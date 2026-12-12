@@ -68,7 +68,7 @@ export async function createPage(
 	});
 }
 
-async function changeDocument(
+export async function changeDocument(
 	db: PoolClient,
 	scope: Scope,
 	current: WikiPage,

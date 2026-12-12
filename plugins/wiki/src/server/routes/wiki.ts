@@ -14,6 +14,7 @@ import {
 	listDocumentLinks,
 	removeDocumentLink,
 } from "../store/document-links.js";
+import { visibleTaskIds } from "../store/materials.js";
 import {
 	createPage,
 	history,
@@ -21,7 +22,6 @@ import {
 	restoreRevision,
 	updatePage,
 } from "../store/pages.js";
-import { visibleTaskIds } from "../store/materials.js";
 import { linkTask, listPageTasks, listTaskPages } from "../store/tasks.js";
 import { movePage, restorePage, trashPage } from "../store/tree.js";
 import {
@@ -32,6 +32,7 @@ import {
 	writeProject,
 	writeTask,
 } from "./guards.js";
+import { registerReviewRoutes } from "./review.js";
 import {
 	database,
 	linkedTasksQuery,
@@ -62,6 +63,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 	const page = `${pages}/:pageId`;
 	const task = `${root}/tasks/:taskId/pages`;
 	const empty = z.strictObject({});
+	registerReviewRoutes(kaneo, getPool, page);
 
 	routes.get(`${root}/access`, read, async (c) => {
 		const { projectId } = scopeOf(c);
