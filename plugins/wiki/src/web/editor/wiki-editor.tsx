@@ -1,6 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
+import type { Editor } from "@tiptap/core";
 import { TableOfContents } from "@tiptap/extension-table-of-contents";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { DecorationSet } from "@tiptap/pm/view";
@@ -14,6 +15,8 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { collaborativeExtensions } from "../live/extensions.js";
+import type { LiveSession } from "../live/session.js";
 import type { WikiScope } from "../wiki-data.js";
 import { editingExtensions } from "./editing-extensions.js";
 import {
@@ -43,6 +46,9 @@ type WikiEditorProps = {
 	pageId?: string;
 	revision?: number;
 	decorations?: DecorationSet;
+	session?: LiveSession;
+	onEditor?: (editor: Editor | null) => void;
+	initialSource?: boolean;
 };
 
 function VisualEditor({
@@ -51,6 +57,8 @@ function VisualEditor({
 	onAssetClick,
 	editable,
 	decorations,
+	session,
+	onEditor,
 	scope,
 	pageId,
 	revision,
@@ -65,18 +73,21 @@ function VisualEditor({
 				...createWikiExtensions(placeholder, {
 					entities: createEntityEditorExtensions(),
 					interactive: editable,
+					collaborative: !!session,
 				}),
+				...(session ? collaborativeExtensions(session) : []),
 				...(editable
 					? editingExtensions
 					: decorations
 						? []
 						: [TableOfContents]),
 			]),
-		[placeholder, editable, decorations],
+		[placeholder, editable, decorations, session],
 	);
 	const editor = useEditor({
 		extensions,
 		onBeforeCreate: ({ editor }) => {
+			if (session) return;
 			editor.options.content = parseWikiMarkdown(editor, value).toJSON();
 		},
 		editable,
@@ -130,7 +141,7 @@ function VisualEditor({
 			},
 		},
 		onUpdate: ({ editor }) => {
-			if (!editor.isEditable) return;
+			if (session || !editor.isEditable) return;
 			const markdown = serializeWikiMarkdown(editor);
 			if (markdown === emitted.current) return;
 			emitted.current = markdown;
@@ -143,12 +154,16 @@ function VisualEditor({
 	}, [editor, editable]);
 
 	useEffect(() => {
-		if (!editor || value === emitted.current) return;
+		if (session || !editor || value === emitted.current) return;
 		editor.commands.setContent(parseWikiMarkdown(editor, value), {
 			emitUpdate: false,
 		});
 		emitted.current = value;
-	}, [editor, value]);
+	}, [editor, value, session]);
+	useEffect(() => {
+		onEditor?.(editor);
+		return () => onEditor?.(null);
+	}, [editor, onEditor]);
 
 	function openAsset(event: MouseEvent<HTMLDivElement>) {
 		if (!onAssetClick || !(event.target instanceof Element)) return;
@@ -185,8 +200,13 @@ function VisualEditor({
 export function WikiEditor(props: WikiEditorProps) {
 	const { value, onChange, editable } = props;
 	const t = useT();
-	const sourceOnly = useMemo(() => requiresMarkdownSource(value), [value]);
-	const [showSource, setShowSource] = useState(sourceOnly);
+	const sourceOnly = useMemo(
+		() => !props.session && requiresMarkdownSource(value),
+		[value, props.session],
+	);
+	const [showSource, setShowSource] = useState(
+		sourceOnly || props.initialSource,
+	);
 	const descriptionId = useId();
 	const source = showSource || sourceOnly;
 	const notice = sourceOnly && (
@@ -196,6 +216,12 @@ export function WikiEditor(props: WikiEditorProps) {
 		</p>
 	);
 
+	if (props.session)
+		return (
+			<div className="wiki-editor wiki-editor-editable">
+				<VisualEditor {...props} />
+			</div>
+		);
 	if (!editable) {
 		return (
 			<div className="wiki-editor">

@@ -36,6 +36,7 @@ export function hasDraft(userId: string, key: string) {
 }
 
 export function PageForm({
+	initialSource,
 	scope,
 	guard,
 	formKey,
@@ -46,6 +47,7 @@ export function PageForm({
 	onSave,
 }: {
 	scope: WikiScope;
+	initialSource?: boolean;
 	guard: RefObject<LeaveGuard | null>;
 	formKey: string;
 	page?: WikiPage;
@@ -201,10 +203,15 @@ export function PageForm({
 			content: conflict.content,
 			expectedRevision: conflict.revision,
 		};
-		if (draft.title === latest.title && draft.content === latest.content)
+		const rebased = {
+			...latest,
+			title: draft.title === base.title ? latest.title : draft.title,
+			content: draft.content === base.content ? latest.content : draft.content,
+		};
+		if (rebased.title === latest.title && rebased.content === latest.content)
 			clearDraft();
 		setBase(latest);
-		setDraft({ ...draft, expectedRevision: latest.expectedRevision });
+		setDraft(rebased);
 		setConflict(null);
 		setReviewed(true);
 		save.reset();
@@ -293,6 +300,7 @@ export function PageForm({
 			<fieldset className="wiki-panel-editor-field" disabled={save.isPending}>
 				<legend>{t("content")}</legend>
 				<WikiEditor
+					initialSource={initialSource}
 					editable={!save.isPending}
 					scope={scope}
 					pageId={page?.id}

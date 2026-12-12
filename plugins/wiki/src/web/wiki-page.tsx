@@ -22,6 +22,8 @@ import {
 	WikiIcon,
 } from "./components.js";
 import { WikiEntityProvider } from "./editor/entities/index.js";
+import { LivePageForm } from "./live/live-page-form.js";
+import { hasPendingSession } from "./live/session.js";
 import { useWikiNavigation } from "./navigation.js";
 import { hasDraft, PageForm } from "./page-form.js";
 import { pageForest } from "./page-tree.js";
@@ -96,7 +98,8 @@ function WikiWorkspace({
 			/>
 			{!projectsQuery.isFetchedAfterMount ||
 			projectsQuery.isPending ||
-			projectsQuery.isError ? (
+			(projectsQuery.isError &&
+				(!projectsQuery.data || isUnavailable(projectsQuery.error))) ? (
 				<div className="wiki-document">
 					<LoadState
 						error={projectsQuery.isError}
@@ -150,7 +153,7 @@ function WikiWorkspace({
 
 type ViewMode =
 	| { kind: "trash" }
-	| { kind: "edit" }
+	| { kind: "edit"; id: string }
 	| { kind: "new"; parentId: string | null };
 
 function ProjectView({
@@ -181,8 +184,11 @@ function ProjectView({
 		queryKey: [...key, "access"],
 		queryFn: () => api.get<ProjectAccess>(`${projectApi}/access`),
 	});
-	const allowed = access.isSuccess && access.isFetchedAfterMount;
-	const canWrite = allowed && access.data.canWrite;
+	const allowed =
+		access.isFetchedAfterMount &&
+		!!access.data &&
+		(access.isSuccess || !isUnavailable(access.error));
+	const canWrite = allowed && !!access.data?.canWrite;
 	const pages = useQuery({
 		...wikiFreshness,
 		queryKey: [...key, "pages"],
@@ -202,10 +208,14 @@ function ProjectView({
 			),
 	});
 	const tree = useMemo(() => pageForest(pages.data ?? []), [pages.data]);
-	const pageId = requestedPageId ?? tree[0]?.page.id ?? null;
+	const pageId =
+		mode?.kind === "edit"
+			? mode.id
+			: (requestedPageId ?? tree[0]?.page.id ?? null);
 	const selected = useQuery({
 		...wikiFreshness,
 		queryKey: [...key, "page", pageId],
+		refetchInterval: mode?.kind ? false : 1500,
 		enabled: allowed && Boolean(pageId),
 		queryFn: () => api.get<WikiPage>(pagePath(project.id, pageId ?? "")),
 	});
@@ -220,7 +230,13 @@ function ProjectView({
 		(mode?.kind === "edit" ||
 			(!mode &&
 				suppressedDraft !== formKey &&
-				hasDraft(scope.userId, formKey)));
+				(hasDraft(scope.userId, formKey) ||
+					hasPendingSession(JSON.stringify([scope.userId, formKey])))));
+	// Keep the recovered editor mounted after the pending entry is consumed.
+	useLayoutEffect(() => {
+		if (editing && !mode && pageId)
+			setView({ pageId: requestedPageId, mode: { kind: "edit", id: pageId } });
+	}, [editing, mode, pageId, requestedPageId]);
 	const searchTerm = search.trim();
 	const searching = Boolean(searchTerm);
 	const subtree = searching ? results : pages;
@@ -354,7 +370,9 @@ function ProjectView({
 								parentId={mode.parentId}
 								scope={scope}
 							/>
-						) : !requestedPageId && (pages.isPending || pages.isError) ? (
+						) : !editing &&
+							!requestedPageId &&
+							(pages.isPending || pages.isError) ? (
 							<LoadState
 								error={pages.isError}
 								retry={() => void pages.refetch()}
@@ -387,7 +405,7 @@ function ProjectView({
 						) : selected.isPending || !document ? (
 							<LoadState skeleton="document" />
 						) : editing ? (
-							<PageForm
+							<LivePageForm
 								formKey={formKey}
 								guard={navigation.guard}
 								key={pageId}
@@ -400,10 +418,10 @@ function ProjectView({
 							/>
 						) : (
 							<WikiDocument
-								canRestore={allowed && access.data.canRestore}
+								canRestore={allowed && !!access.data?.canRestore}
 								canWrite={canWrite}
 								key={pageId}
-								onEdit={() => show({ kind: "edit" })}
+								onEdit={() => show({ kind: "edit", id: pageId })}
 								onNewChild={() => show({ kind: "new", parentId: pageId })}
 								onTrash={() => navigation.navigate(project.id)}
 								page={document}
