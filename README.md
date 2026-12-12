@@ -2,9 +2,9 @@
 title: "Wiki for Kaneo"
 description: "Local development and installation of the standalone Wiki plugin."
 status: LOCAL_PILOT
-version: "0.1.5"
+version: "0.1.7"
 date: "2026-12-13"
-reason: "Translated the Wiki setup and operations guide and updated its section links."
+reason: "Document separate permissions for editing pages and restoring revisions."
 tags: [technical, wiki, plugins]
 ---
 
@@ -119,9 +119,13 @@ Wiki uses a separate PostgreSQL database with a dedicated user. The
 migrator verifies the target database and the checksums of applied SQL
 migrations. Configure `WIKI_DATABASE_URL` and add the package to
 `kaneo.config.mjs` on the separate instance. Read access is based on
-project access. Writing during the pilot requires
-`workspace:manage_settings` and `project:read`. Kaneo validates keys and
-sessions through its standard checks.
+project access. Editors need `project:read` and `task:update`. Linking or
+unlinking a task also requires `task:read` on that task in the same project.
+Restoring a previous revision requires `project:read` and
+`workspace:manage_settings`. Administrators grant access through Kaneo roles
+and project membership. The plugin checks these permissions on each request,
+including requests made with scoped API keys. The project access response
+reports `canWrite` and `canRestore` separately.
 
 S3 is optional. To enable attachments and ZIP export, set
 `WIKI_S3_BUCKET`, `WIKI_S3_ACCESS_KEY_ID`, and `WIKI_S3_SECRET_ACCESS_KEY`.
@@ -152,5 +156,7 @@ and settings held in core.
 
 ## Related documents
 
+- [Editor specification](docs/superpowers/specs/2026-12-13-wiki-editor.md) defines the approved collaborative editing experience.
+- [Implementation plan](docs/superpowers/plans/2026-12-13-wiki-editor.md) tracks work packages and checks.
 - [Wiki migration](ops/migration.md) covers inventory, dry runs, file copying, and rollback.
 - [Kaneo SDK](vendor/kaneo-sdk/UPSTREAM.md) and [editor](vendor/kaneo-editor/UPSTREAM.md) describe the source included in the bundle.

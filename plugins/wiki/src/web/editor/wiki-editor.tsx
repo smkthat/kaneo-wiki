@@ -1,21 +1,21 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { CodeXml, Info, PenLine } from "lucide-react";
 import {
 	type MouseEvent,
 	useEffect,
 	useId,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
 import {
 	createWikiExtensions,
+	parseWikiMarkdown,
 	requiresMarkdownSource,
+	serializeWikiMarkdown,
 	wikiAssetPath,
 } from "./markdown.js";
 import { WikiEditorToolbar } from "./wiki-editor-toolbar.js";
@@ -35,9 +35,6 @@ function VisualEditor({
 	editable,
 }: WikiEditorProps) {
 	const toolsHintId = useId();
-	const original = useRef<
-		{ markdown: string; doc: ProseMirrorNode } | undefined
-	>(undefined);
 	const emitted = useRef(value);
 	const t = useT();
 	const placeholder = t("editorPlaceholder");
@@ -47,8 +44,9 @@ function VisualEditor({
 	);
 	const editor = useEditor({
 		extensions,
-		content: value,
-		contentType: "markdown",
+		onBeforeCreate: ({ editor }) => {
+			editor.options.content = parseWikiMarkdown(editor, value).toJSON();
+		},
 		editable,
 		immediatelyRender: false,
 		editorProps: {
@@ -82,19 +80,12 @@ function VisualEditor({
 		},
 		onUpdate: ({ editor }) => {
 			if (!editor.isEditable) return;
-			const markdown = original.current?.doc.eq(editor.state.doc)
-				? original.current.markdown
-				: editor.getMarkdown();
+			const markdown = serializeWikiMarkdown(editor);
 			if (markdown === emitted.current) return;
 			emitted.current = markdown;
 			onChange?.(markdown);
 		},
 	});
-
-	useLayoutEffect(() => {
-		if (editor)
-			original.current = { markdown: emitted.current, doc: editor.state.doc };
-	}, [editor]);
 
 	useEffect(() => {
 		editor?.setEditable(editable, false);
@@ -102,11 +93,9 @@ function VisualEditor({
 
 	useEffect(() => {
 		if (!editor || value === emitted.current) return;
-		editor.commands.setContent(value, {
-			contentType: "markdown",
+		editor.commands.setContent(parseWikiMarkdown(editor, value), {
 			emitUpdate: false,
 		});
-		original.current = { markdown: value, doc: editor.state.doc };
 		emitted.current = value;
 	}, [editor, value]);
 

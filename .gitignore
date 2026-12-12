@@ -6,7 +6,8 @@ dist/
 .env.local
 ops/runtime/
 coverage/
-output/
+/output/
+.pnpm-store/
 .worktrees/
 .agents/skills/
 .superpowers/

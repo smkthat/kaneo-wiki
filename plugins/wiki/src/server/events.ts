@@ -5,7 +5,9 @@ import { cleanTaskLinks } from "./store/tasks.js";
 
 export function registerWikiEvents(kaneo: WikiContext, getPool: GetPool) {
 	kaneo.on("task.deleted", (event) =>
-		database(() => cleanTaskLinks(getPool(), event, event.taskId)),
+		database(() =>
+			cleanTaskLinks(getPool(), event, event.taskId, event.actorId),
+		),
 	);
 	kaneo.on("task.moved", (event) =>
 		database(() =>
@@ -16,15 +18,21 @@ export function registerWikiEvents(kaneo: WikiContext, getPool: GetPool) {
 					projectId: event.fromProjectId,
 				},
 				event.taskId,
+				event.actorId,
 			),
 		),
 	);
 	kaneo.on("project.moved", (event) =>
 		database(() =>
-			cleanTaskLinks(getPool(), {
-				workspaceId: event.fromWorkspaceId,
-				projectId: event.projectId,
-			}),
+			cleanTaskLinks(
+				getPool(),
+				{
+					workspaceId: event.fromWorkspaceId,
+					projectId: event.projectId,
+				},
+				undefined,
+				event.actorId,
+			),
 		),
 	);
 }

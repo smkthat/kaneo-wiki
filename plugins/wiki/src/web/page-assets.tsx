@@ -1,7 +1,7 @@
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
 import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download as DownloadIcon, FileText, Plus } from "lucide-react";
+import { Download as DownloadIcon, FileText, Plus, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { pagePath } from "../contracts.js";
 import { LoadState } from "./components.js";
@@ -11,6 +11,7 @@ import {
 	wikiFreshness,
 	wikiKey,
 } from "./wiki-data.js";
+import { WikiConfirm } from "./wiki-panel-controls.js";
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
 
 type Asset = { id: string; filename: string; mimeType: string; size: number };
@@ -18,8 +19,12 @@ type Download = { url: string };
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const API_PREFIX = "/api/plugins/wiki";
-const assetPath = (projectId: string, pageId: string, assetId: string) =>
-	`${pagePath(projectId, pageId)}/assets/${encodeURIComponent(assetId)}/download`;
+export const assetDownloadPath = (
+	projectId: string,
+	pageId: string,
+	assetId: string,
+) =>
+	`${API_PREFIX}${pagePath(projectId, pageId)}/assets/${encodeURIComponent(assetId)}/download`;
 
 function openSignedLink(result: Download, tab: Window | null) {
 	const url = new URL(result.url);
@@ -53,13 +58,15 @@ export function useAssetDownload(projectId: string, pageId: string) {
 	});
 	const expected = `${API_PREFIX}${pagePath(projectId, pageId)}/assets/`;
 	return {
-		onAssetClick: (fullPath: string) => {
+		onAssetClick: (fullPath: string, revision?: number) => {
 			if (!fullPath.startsWith(expected) || mutation.isPending) return;
 			const suffix = fullPath.slice(expected.length);
 			if (!/^[a-zA-Z0-9_-]+\/download$/.test(suffix)) return;
 			setUrl(undefined);
 			mutation.mutate({
-				path: fullPath.slice(API_PREFIX.length),
+				path:
+					fullPath.slice(API_PREFIX.length) +
+					(revision === undefined ? "" : `?revision=${revision}`),
 				tab: downloadTarget(),
 			});
 		},
@@ -125,14 +132,29 @@ export function PageAssets({
 		queryFn: () => fetchPages<Asset>((url) => api.get(url), path),
 		retry: false,
 	});
+	const [removal, setRemoval] = useState<{
+		id: string;
+		filename: string;
+		trigger: HTMLButtonElement;
+	} | null>(null);
+	const refresh = () => client.invalidateQueries({ queryKey: wikiKey(scope) });
+	const unlink = useMutation({
+		mutationKey: queryKey,
+		mutationFn: (id: string) => api.delete(`${path}/${encodeURIComponent(id)}`),
+		onSuccess: async () => {
+			await refresh();
+			setRemoval(null);
+		},
+	});
 	const upload = useMutation({
+		mutationKey: queryKey,
 		mutationFn: async (file: File) =>
 			api.post<Asset>(path, {
 				filename: file.name,
 				mimeType: file.type || "application/octet-stream",
 				base64: await fileBase64(file),
 			}),
-		onSuccess: () => client.invalidateQueries({ queryKey }),
+		onSuccess: refresh,
 	});
 
 	if (isPluginApiError(files.error) && files.error.status === 503) return null;
@@ -153,7 +175,8 @@ export function PageAssets({
 							variant="ghost"
 							aria-label={t("attach")}
 							title={t("attach")}
-							disabled={upload.isPending}
+							type="button"
+							disabled={upload.isPending || unlink.isPending}
 							onClick={() => inputRef.current?.click()}
 						>
 							{upload.isPending ? (
@@ -191,7 +214,7 @@ export function PageAssets({
 			) : files.data.length ? (
 				<ul className="wiki-panel-list">
 					{files.data.map(({ id, filename }) => {
-						const url = `${API_PREFIX}${assetPath(scope.projectId, pageId, id)}`;
+						const url = assetDownloadPath(scope.projectId, pageId, id);
 						const safeLabel = filename
 							.replace(/[\x5b\x5d\\]/g, "\\$&")
 							.replace(/[\r\n]/g, " ");
@@ -209,14 +232,34 @@ export function PageAssets({
 									<span>{filename}</span>
 								</Button>
 								{onInsert ? (
-									<Button
-										onClick={() => onInsert(`[${safeLabel}](${url})`)}
-										size="sm"
-										type="button"
-										variant="outline"
-									>
-										{t("insertAttachment")}
-									</Button>
+									<>
+										<Button
+											onClick={() => onInsert(`[${safeLabel}](${url})`)}
+											size="sm"
+											type="button"
+											variant="outline"
+										>
+											{t("insertAttachment")}
+										</Button>
+										<Button
+											type="button"
+											size="icon-xs"
+											variant="ghost"
+											aria-label={t("unlinkAttachment", { filename })}
+											title={t("unlink")}
+											disabled={upload.isPending || unlink.isPending}
+											onClick={(event) => {
+												unlink.reset();
+												setRemoval({
+													id,
+													filename,
+													trigger: event.currentTarget,
+												});
+											}}
+										>
+											<X aria-hidden="true" size={14} />
+										</Button>
+									</>
 								) : null}
 							</li>
 						);
@@ -256,6 +299,23 @@ export function PageAssets({
 					) : null}
 				</>
 			) : null}
+			<WikiConfirm
+				open={Boolean(removal && onInsert)}
+				title={t("unlinkAttachment", { filename: removal?.filename ?? "" })}
+				description={t("unlinkAttachmentConfirm")}
+				confirmLabel={t("unlink")}
+				destructive
+				onOpenChange={(open) => {
+					if (!open) setRemoval(null);
+				}}
+				onConfirm={() => {
+					if (removal && onInsert && !unlink.isPending)
+						unlink.mutate(removal.id);
+				}}
+				pending={unlink.isPending}
+				error={unlink.isError ? t("saveError") : undefined}
+				returnFocus={removal?.trigger}
+			/>
 			<WikiExportStatus mutation={exportMutation} mode="attachments" />
 		</section>
 	);

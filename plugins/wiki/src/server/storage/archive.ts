@@ -80,7 +80,7 @@ async function snapshot(pool: Pool, scope: Scope, pageId?: string) {
 				`SELECT a.id,a.page_id AS "pageId",a.filename,
       a.mime_type AS "mimeType",a.size,a.object_key AS "objectKey" FROM wiki_asset a
       JOIN unnest($3::text[],$4::text[]) r(page_id,id) ON (a.page_id,a.id)=(r.page_id,r.id)
-      WHERE a.workspace_id=$1 AND a.project_id=$2 AND a.status='ready'`,
+      WHERE a.workspace_id=$1 AND a.project_id=$2 AND a.status='ready' AND a.linked`,
 				[
 					...scopeArgs(scope),
 					wanted.map((r) => r.pageId),
@@ -123,7 +123,7 @@ async function snapshotAttachments(pool: Pool, scope: Scope, pageId: string) {
 		const assets = (
 			await db.query<StoredAsset>(
 				`SELECT a.id,a.page_id AS "pageId",a.filename,a.mime_type AS "mimeType",a.size,a.object_key AS "objectKey"
-   FROM wiki_asset a WHERE a.workspace_id=$1 AND a.project_id=$2 AND a.page_id=$3 AND a.status='ready'
+   FROM wiki_asset a WHERE a.workspace_id=$1 AND a.project_id=$2 AND a.page_id=$3 AND a.status='ready' AND a.linked
    ORDER BY a.created_at,a.id LIMIT $4`,
 				[...scopeArgs(scope), pageId, maxAssets + 1],
 			)

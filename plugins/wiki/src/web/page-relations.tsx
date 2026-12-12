@@ -73,18 +73,13 @@ export function PageRelations({
 			const path = `${projectTaskPagesPath(scope.projectId, id)}/${encodeURIComponent(pageId)}`;
 			return link ? api.put(path) : api.delete(path);
 		},
-		onSuccess: async (_result, { id, link }) => {
+		onSuccess: async (_result, { link }) => {
 			if (link) {
 				setTaskId(null);
 				setAdding(false);
 				restoreFocus.current = true;
 			}
-			await Promise.all([
-				queryClient.invalidateQueries({
-					queryKey: [...key, "page-tasks", pageId],
-				}),
-				queryClient.invalidateQueries({ queryKey: [...key, "task-pages", id] }),
-			]);
+			await queryClient.invalidateQueries({ queryKey: key });
 		},
 	});
 	useEffect(() => {

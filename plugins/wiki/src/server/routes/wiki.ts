@@ -21,12 +21,14 @@ import {
 	restoreRevision,
 	updatePage,
 } from "../store/pages.js";
+import { visibleTaskIds } from "../store/materials.js";
 import { linkTask, listPageTasks, listTaskPages } from "../store/tasks.js";
 import { movePage, restorePage, trashPage } from "../store/tree.js";
 import {
 	createGuardProbe,
 	readProject,
 	readTask,
+	restoreProject,
 	writeProject,
 	writeTask,
 } from "./guards.js";
@@ -46,6 +48,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 	const { routes, guard } = kaneo;
 	const read = guard.project("projectId", readProject);
 	const write = guard.project("projectId", writeProject);
+	const restore = guard.project("projectId", restoreProject);
 	const readLinked = guard.task("taskId", readTask, {
 		projectParam: "projectId",
 	});
@@ -53,15 +56,21 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 		projectParam: "projectId",
 	});
 	const probe = createGuardProbe(guard);
+	const probeRestore = createGuardProbe(guard, restoreProject);
 	const root = "/projects/:projectId";
 	const pages = `${root}/pages`;
 	const page = `${pages}/:pageId`;
 	const task = `${root}/tasks/:taskId/pages`;
 	const empty = z.strictObject({});
 
-	routes.get(`${root}/access`, read, async (c) =>
-		c.json({ canWrite: await probe(c, scopeOf(c).projectId) }),
-	);
+	routes.get(`${root}/access`, read, async (c) => {
+		const { projectId } = scopeOf(c);
+		const [canWrite, canRestore] = await Promise.all([
+			probe(c, projectId),
+			probeRestore(c, projectId),
+		]);
+		return c.json({ canWrite, canRestore });
+	});
 
 	routes.get(pages, read, async (c) => {
 		const { q, limit, offset } = parse(pageQuery, c.req.query());
@@ -143,14 +152,18 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 		);
 	});
 	routes.get(`${page}/revisions`, read, async (c) => {
+		const scope = scopeOf(c);
 		const { before, limit } = parse(historyQuery, c.req.query());
 		return c.json(
 			await database(() =>
-				history(getPool(), scopeOf(c), param(c, "pageId"), before, limit),
+				history(getPool(), scope, param(c, "pageId"), before, limit, (id) =>
+					probe(c, scope.projectId, id),
+				),
 			),
 		);
 	});
-	routes.post(`${page}/revisions/:revision/restore`, write, async (c) => {
+	routes.post(`${page}/revisions/:revision/restore`, restore, async (c) => {
+		const scope = scopeOf(c);
 		const { expectedRevision } = await readBody(c, restoreRevisionInput);
 		const revision = parse(
 			z.coerce.number().int().positive().max(2147483647),
@@ -160,11 +173,12 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			await database(() =>
 				restoreRevision(
 					getPool(),
-					scopeOf(c),
+					scope,
 					param(c, "pageId"),
 					c.get("userId"),
 					revision,
 					expectedRevision,
+					(id) => probe(c, scope.projectId, id),
 				),
 			),
 		);
@@ -180,7 +194,13 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 		const input = await readBody(c, documentLinkInput);
 		return c.json(
 			await database(() =>
-				addDocumentLink(getPool(), scopeOf(c), param(c, "pageId"), input),
+				addDocumentLink(
+					getPool(),
+					scopeOf(c),
+					param(c, "pageId"),
+					input,
+					c.get("userId"),
+				),
 			),
 			201,
 		);
@@ -192,6 +212,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 				scopeOf(c),
 				param(c, "pageId"),
 				param(c, "linkId"),
+				c.get("userId"),
 			),
 		);
 		return c.body(null, 204);
@@ -203,15 +224,11 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 		const candidates = await database(() =>
 			listPageTasks(getPool(), scope, param(c, "pageId"), limit, offset),
 		);
-		const visible: { taskId: string }[] = [];
-		// Bound the number of simultaneous queries against the host pool.
-		for (let i = 0; i < candidates.length; i += 4) {
-			const batch = candidates.slice(i, i + 4);
-			const access = await Promise.all(
-				batch.map((row) => probe(c, scope.projectId, row.taskId)),
-			);
-			visible.push(...batch.filter((_, n) => access[n]));
-		}
+		const allowed = await visibleTaskIds(
+			candidates.map((row) => row.taskId),
+			(id) => probe(c, scope.projectId, id),
+		);
+		const visible = candidates.filter((row) => allowed.has(row.taskId));
 		if (cursor)
 			return c.json({
 				items: visible,
@@ -237,6 +254,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 					param(c, "pageId"),
 					param(c, "taskId"),
 					method === "put",
+					c.get("userId"),
 				),
 			);
 			return c.body(null, 204);

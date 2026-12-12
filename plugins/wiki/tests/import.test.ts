@@ -52,3 +52,15 @@ test("rewrites managed links and preserves code examples", () => {
   expect(plan.pages[0].content).toContain("https://elsewhere.test/api/wiki/assets/document");
   expect(plan.pages[0].content).toContain("[Example](/api/wiki/assets/document)");
 });
+
+test.each([
+  { revision: 1, title: "Mismatch" },
+  { revision: 1, content: "Mismatch" },
+  { revision: 2 },
+])("rejects incoherent imported history before staging objects: %j", (change) => {
+  const snapshot = {
+    format: 1, pages: [root], links: [], assets: [],
+    revisions: [{ ...root, page_id: root.id, created_at: stamp, ...change }],
+  };
+  expect(() => planImport(snapshot, manifest)).toThrow("Inconsistent revision history");
+});

@@ -1,3 +1,5 @@
+import type { Asset } from "./domain/assets.js";
+
 export type PageSummary = {
 	id: string;
 	parentId: string | null;
@@ -13,7 +15,16 @@ export type WikiPage = PageSummary & {
 	authorId: string | null;
 };
 
+export type RevisionMaterials = {
+	assets: Asset[];
+	taskIds: string[];
+	unavailableTasks: number;
+	documents: DocumentLink[];
+};
+
 export type Revision = {
+	restoredFrom: number | null;
+	materials: RevisionMaterials | null;
 	revision: number;
 	title: string;
 	content: string;
@@ -23,7 +34,7 @@ export type Revision = {
 
 export type ProjectRef = { id: string; name: string; workspaceId: string };
 export type TaskRef = { id: string; title: string };
-export type ProjectAccess = { canWrite: boolean };
+export type ProjectAccess = { canWrite: boolean; canRestore: boolean };
 
 export const MAX_TITLE_LENGTH = 300;
 export const MAX_CONTENT_LENGTH = 20_000;
