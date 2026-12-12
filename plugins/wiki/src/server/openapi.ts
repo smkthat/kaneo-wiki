@@ -17,12 +17,24 @@ import {
 	restoreRevisionInput,
 	updateInput,
 } from "../domain/input.js";
-import { linkedTasksQuery, pageQuery, paging } from "./routes/support.js";
+import {
+	batchInput,
+	commentInput,
+	decisionInput,
+	resolveInput,
+	reviewId,
+	suggestion,
+	suggestionInput,
+	thread,
+	threadInput,
+} from "../review.js";
 import {
 	peerSchema,
 	syncInput,
 	vectorSchema,
 } from "./collaboration/protocol.js";
+import { suggestionQuery, threadQuery } from "./routes/review.js";
+import { linkedTasksQuery, pageQuery, paging } from "./routes/support.js";
 
 const summary = z.object({
 	id: z.string(),
@@ -63,6 +75,12 @@ const pages = `${project}/pages`;
 const document = `${pages}/{pageId}`;
 const linked = `${project}/tasks/{taskId}/pages`;
 const assetList = `${document}/assets`;
+const review = `${document}/review`;
+const threads = `${review}/threads`;
+const threadPath = `${threads}/{threadId}`;
+const comments = `${threadPath}/comments`;
+const commentPath = `${comments}/{commentId}`;
+const suggestions = `${review}/suggestions`;
 const taskRows = z.array(z.object({ taskId: z.string() }));
 type Operation = {
 	path: string;
@@ -76,6 +94,75 @@ type Operation = {
 };
 
 const operations: Operation[] = [
+	{
+		path: threads,
+		method: "get",
+		id: "listWikiThreads",
+		query: threadQuery,
+		result: z.array(thread),
+	},
+	{
+		path: threads,
+		method: "post",
+		id: "createWikiThread",
+		request: threadInput,
+		result: reviewId,
+		status: 201,
+	},
+	{
+		path: threadPath,
+		method: "patch",
+		id: "resolveWikiThread",
+		request: resolveInput,
+		status: 204,
+	},
+	{ path: threadPath, method: "delete", id: "deleteWikiThread", status: 204 },
+	{
+		path: comments,
+		method: "post",
+		id: "replyToWikiThread",
+		request: commentInput,
+		result: reviewId,
+		status: 201,
+	},
+	{
+		path: commentPath,
+		method: "patch",
+		id: "editWikiComment",
+		request: commentInput,
+		status: 204,
+	},
+	{ path: commentPath, method: "delete", id: "deleteWikiComment", status: 204 },
+	{
+		path: suggestions,
+		method: "get",
+		id: "listWikiSuggestions",
+		query: suggestionQuery,
+		result: z.array(suggestion),
+	},
+	{
+		path: suggestions,
+		method: "post",
+		id: "createWikiSuggestion",
+		request: suggestionInput,
+		result: reviewId,
+		status: 201,
+	},
+	{
+		path: `${suggestions}/batch`,
+		method: "post",
+		id: "createWikiSuggestions",
+		request: batchInput,
+		result: z.object({ ids: z.array(reviewId.shape.id) }),
+		status: 201,
+	},
+	{
+		path: `${review}/decisions`,
+		method: "post",
+		id: "decideWikiSuggestions",
+		request: decisionInput,
+		result: page,
+	},
 	{
 		path: `${document}/sync/open`,
 		method: "post",
@@ -308,6 +395,10 @@ export function generateWikiOpenApi() {
 		};
 		if (op.method !== "get")
 			responses["409"] = { description: "Revision or tree conflict" };
+		if (op.path.startsWith(review) && op.request)
+			responses["413"] = {
+				description: "Review request exceeds the supported size",
+			};
 		if (op.id === "openWikiCollaboration" || op.id === "syncWikiCollaboration")
 			responses["413"] = {
 				description: "Collaboration request exceeds the maximum body size.",

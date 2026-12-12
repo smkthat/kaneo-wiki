@@ -9,12 +9,15 @@ import {
 	restoreRevisionInput,
 	updateInput,
 } from "../../domain/input.js";
+import { createPresence } from "../collaboration/presence.js";
+import { syncInput } from "../collaboration/protocol.js";
 import { type GetPool, requirePage } from "../store/db.js";
 import {
 	addDocumentLink,
 	listDocumentLinks,
 	removeDocumentLink,
 } from "../store/document-links.js";
+import { visibleTaskIds } from "../store/materials.js";
 import {
 	createPage,
 	history,
@@ -22,9 +25,6 @@ import {
 	restoreRevision,
 	updatePage,
 } from "../store/pages.js";
-import { visibleTaskIds } from "../store/materials.js";
-import { createPresence } from "../collaboration/presence.js";
-import { syncInput } from "../collaboration/protocol.js";
 import { openSync, syncPage } from "../store/sync.js";
 import { linkTask, listPageTasks, listTaskPages } from "../store/tasks.js";
 import { movePage, restorePage, trashPage } from "../store/tree.js";
@@ -36,6 +36,7 @@ import {
 	writeProject,
 	writeTask,
 } from "./guards.js";
+import { registerReviewRoutes } from "./review.js";
 import {
 	database,
 	linkedTasksQuery,
@@ -67,6 +68,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 	const task = `${root}/tasks/:taskId/pages`;
 	const empty = z.strictObject({});
 	const presence = createPresence();
+	registerReviewRoutes(kaneo, getPool, page);
 
 	routes.post(
 		`${page}/sync/open`,
