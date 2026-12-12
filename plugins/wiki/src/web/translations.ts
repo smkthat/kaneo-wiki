@@ -21,6 +21,9 @@ const english = {
 	attachments: "Attachments",
 	attachmentsEmpty: "No attachments.",
 	attach: "Attach a file",
+	unlinkAttachment: "Unlink {{filename}}",
+	unlinkAttachmentConfirm:
+		"Remove this file from the current page? Existing links in the text will stop working. Earlier revisions will keep the file.",
 	uploading: "Uploading…",
 	insertAttachment: "Insert link",
 	attachmentSize: "Choose a file up to 5 MB.",
@@ -91,7 +94,10 @@ const english = {
 	restoreConflict:
 		"The page changed while you were restoring a revision. Check the current version and try again.",
 	restoreRevision: "Restore this revision",
-	restoreRevisionConfirm: "Restore this revision as a new version of the page?",
+	restoreRevisionConfirm:
+		"Restore revision {{source}} as a new version after revision {{head}}?",
+	legacyMaterials:
+		"This revision has no material history. Restoring it keeps the current files, task links and related documents.",
 	move: "Move page",
 	parent: "Parent page",
 	root: "Project root",

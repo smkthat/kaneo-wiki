@@ -60,7 +60,7 @@ export function PageDocuments({
 				: api.delete(`${path}/${encodeURIComponent(value.id)}`),
 		onSuccess: async (_, value) => {
 			if (value.kind === "add") reset();
-			await client.invalidateQueries({ queryKey });
+			await client.invalidateQueries({ queryKey: wikiKey(scope) });
 		},
 	});
 	useEffect(() => {

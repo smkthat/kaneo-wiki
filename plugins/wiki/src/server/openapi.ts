@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { assetSchema, exportInput, uploadInput } from "../domain/assets.js";
+import {
+	assetSchema,
+	downloadQuery,
+	exportInput,
+	uploadInput,
+} from "../domain/assets.js";
 import {
 	documentLinkInput,
 	documentLinkSchema,
@@ -34,6 +39,18 @@ const revisions = z.array(
 		content: z.string(),
 		authorId: z.string().nullable(),
 		createdAt: z.iso.datetime(),
+		restoredFrom: z.int().positive().nullable(),
+		materials: z
+			.object({
+				assets: z.array(assetSchema),
+				documents: z.array(documentLinkSchema),
+				taskIds: z.array(z.string()),
+				unavailableTasks: z.int().nonnegative(),
+			})
+			.nullable()
+			.describe(
+				"Null for legacy text-only snapshots. Restoring those keeps the current materials.",
+			),
 	}),
 );
 const project = "/projects/{projectId}";
@@ -90,9 +107,16 @@ const operations: Operation[] = [
 		status: 201,
 	},
 	{
+		path: `${assetList}/{assetId}`,
+		method: "delete",
+		id: "unlinkWikiAsset",
+		status: 204,
+	},
+	{
 		path: `${assetList}/{assetId}/download`,
 		method: "get",
 		id: "downloadWikiAsset",
+		query: downloadQuery,
 		result: z.object({ url: z.url() }),
 	},
 	{

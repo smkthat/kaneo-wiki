@@ -10,6 +10,7 @@ import {
 	scopeArgs,
 	transaction,
 } from "./db.js";
+import { recordMaterialChange } from "./materials.js";
 
 export async function listDocumentLinks(
 	pool: Pool,
@@ -32,6 +33,7 @@ export function addDocumentLink(
 	scope: Scope,
 	pageId: string,
 	input: Omit<DocumentLink, "id">,
+	author: string,
 ) {
 	return transaction(pool, scope, async (db) => {
 		await requirePage(db, scope, pageId);
@@ -49,6 +51,7 @@ export function addDocumentLink(
 			"INSERT INTO wiki_document_link (workspace_id,project_id,page_id,id,title,url) VALUES ($1,$2,$3,$4,$5,$6)",
 			[...args, link.id, link.title, link.url],
 		);
+		await recordMaterialChange(db, scope, [pageId], author);
 		return link;
 	});
 }
@@ -57,6 +60,7 @@ export function removeDocumentLink(
 	scope: Scope,
 	pageId: string,
 	id: string,
+	author: string,
 ) {
 	return transaction(pool, scope, async (db) => {
 		await requirePage(db, scope, pageId);
@@ -65,5 +69,6 @@ export function removeDocumentLink(
 			[...scopeArgs(scope), pageId, id],
 		);
 		if (!result.rowCount) throw missing();
+		await recordMaterialChange(db, scope, [pageId], author);
 	});
 }

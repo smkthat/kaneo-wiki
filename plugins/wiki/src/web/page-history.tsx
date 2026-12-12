@@ -6,14 +6,16 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { ChevronRight, History } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { pagePath, type Revision, type WikiPage } from "../contracts.js";
 import { LoadState } from "./components.js";
 import { WikiEditor } from "./editor/wiki-editor.js";
 import { type WikiScope, wikiFreshness, wikiKey } from "./wiki-data.js";
+import { assetDownloadPath } from "./page-assets.js";
 import { WikiConfirm } from "./wiki-panel-controls.js";
 
 const REVISION_BATCH = 20;
+type Review = { source: number; expectedRevision: number };
 
 export function PageHistory({
 	scope,
@@ -26,14 +28,16 @@ export function PageHistory({
 	page: WikiPage;
 	canRestore: boolean;
 	onClose: () => void;
-	onAssetClick: (path: string) => void;
+	onAssetClick: (path: string, revision?: number) => void;
 }) {
 	const t = useT();
 	const api = usePluginApi();
 	const client = useQueryClient();
-	const [selected, setSelected] = useState<number>();
-	const [restoreTrigger, setRestoreTrigger] =
-		useState<HTMLButtonElement | null>(null);
+	const [review, setReview] = useState<Review>();
+	const selected = review?.source;
+	const [confirmation, setConfirmation] = useState<
+		(Review & { trigger: HTMLButtonElement }) | null
+	>(null);
 	const headingId = useId();
 	const previewId = useId();
 	const path = `${pagePath(scope.projectId, page.id)}/revisions`;
@@ -50,9 +54,9 @@ export function PageHistory({
 			batch.length === REVISION_BATCH ? batch.at(-1)?.revision : undefined,
 	});
 	const restore = useMutation({
-		mutationFn: (revision: number) =>
-			api.post<WikiPage>(`${path}/${revision}/restore`, {
-				expectedRevision: page.revision,
+		mutationFn: ({ source, expectedRevision }: Review) =>
+			api.post<WikiPage>(`${path}/${source}/restore`, {
+				expectedRevision,
 			}),
 		onSuccess: async (current) => {
 			client.setQueryData([...key, "page", current.id], current);
@@ -66,6 +70,26 @@ export function PageHistory({
 	});
 	const revisions = history.data?.pages.flat() ?? [];
 	const preview = revisions.find(({ revision }) => revision === selected);
+	const stale = Boolean(
+		review &&
+			(review.expectedRevision !== page.revision ||
+				revisions[0]?.revision !== review.expectedRevision ||
+				(isPluginApiError(restore.error) && restore.error.status === 409)),
+	);
+	const canConfirm =
+		canRestore &&
+		!stale &&
+		Boolean(
+			preview &&
+				confirmation &&
+				confirmation.source === preview.revision &&
+				confirmation.expectedRevision === page.revision &&
+				confirmation.source !== confirmation.expectedRevision,
+		);
+	useEffect(() => {
+		if (!canConfirm) setConfirmation(null);
+	}, [canConfirm]);
+
 	const date = new Intl.DateTimeFormat(t("locale"), {
 		dateStyle: "medium",
 		timeStyle: "short",
@@ -82,6 +106,11 @@ export function PageHistory({
 					{t("close")}
 				</Button>
 			</div>
+			{stale && !restore.isPending && !restore.isSuccess ? (
+				<p role="alert" className="wiki-panel-error">
+					{t("restoreConflict")}
+				</p>
+			) : null}
 			{history.isPending ||
 			(history.isError && !history.isFetchNextPageError) ? (
 				<LoadState
@@ -99,7 +128,11 @@ export function PageHistory({
 									className="wiki-panel-revision"
 									onClick={() => {
 										restore.reset();
-										setSelected(selected === revision ? undefined : revision);
+										setReview(
+											selected === revision
+												? undefined
+												: { source: revision, expectedRevision: page.revision },
+										);
 									}}
 									size="sm"
 									type="button"
@@ -122,15 +155,62 @@ export function PageHistory({
 										<WikiEditor
 											editable={false}
 											key={preview.revision}
-											onAssetClick={onAssetClick}
+											onAssetClick={(path) =>
+												onAssetClick(
+													path,
+													preview.materials ? preview.revision : undefined,
+												)
+											}
 											value={preview.content}
 										/>
-										{canRestore && preview.revision !== page.revision ? (
+										{preview.materials ? (
+											preview.materials.assets.length ? (
+												<ul
+													className="wiki-panel-list"
+													aria-label={t("attachments")}
+												>
+													{preview.materials.assets.map(({ id, filename }) => (
+														<li key={id} className="wiki-panel-row">
+															<Button
+																type="button"
+																size="sm"
+																variant="ghost"
+																className="wiki-panel-row-button"
+																onClick={() =>
+																	onAssetClick(
+																		assetDownloadPath(
+																			scope.projectId,
+																			page.id,
+																			id,
+																		),
+																		preview.revision,
+																	)
+																}
+															>
+																<span>{filename}</span>
+															</Button>
+														</li>
+													))}
+												</ul>
+											) : null
+										) : (
+											<p className="wiki-panel-notice">
+												{t("legacyMaterials")}
+											</p>
+										)}
+										{canRestore &&
+										review &&
+										preview.revision !== page.revision ? (
 											<Button
-												disabled={restore.isPending}
+												disabled={
+													restore.isPending || stale || history.isFetching
+												}
 												onClick={(event) => {
 													restore.reset();
-													setRestoreTrigger(event.currentTarget);
+													setConfirmation({
+														...review,
+														trigger: event.currentTarget,
+													});
 												}}
 												size="sm"
 												type="button"
@@ -173,26 +253,25 @@ export function PageHistory({
 			)}
 			<WikiConfirm
 				confirmLabel={t("restoreRevision")}
-				description={t("restoreRevisionConfirm")}
-				error={
-					restore.isError
-						? t(
-								isPluginApiError(restore.error) && restore.error.status === 409
-									? "restoreConflict"
-									: "saveError",
-							)
+				description={
+					confirmation
+						? t("restoreRevisionConfirm", {
+								source: confirmation.source,
+								head: confirmation.expectedRevision,
+							}) + (preview?.materials ? "" : ` ${t("legacyMaterials")}`)
 						: undefined
 				}
+				error={restore.isError ? t("saveError") : undefined}
 				onConfirm={() => {
-					if (canRestore && preview && preview.revision !== page.revision)
-						restore.mutate(preview.revision);
+					if (canConfirm && confirmation && !restore.isPending)
+						restore.mutate(confirmation);
 				}}
 				onOpenChange={(open) => {
-					if (!open) setRestoreTrigger(null);
+					if (!open) setConfirmation(null);
 				}}
-				open={restoreTrigger !== null}
+				open={canConfirm}
 				pending={restore.isPending}
-				returnFocus={restoreTrigger}
+				returnFocus={confirmation?.trigger}
 				title={t("restoreRevision")}
 			/>
 		</section>

@@ -8,6 +8,7 @@ import {
 	scopeArgs,
 	transaction,
 } from "../store/db.js";
+import { recordMaterialChange } from "../store/materials.js";
 import type { Objects } from "./objects.js";
 
 const fields = `a.id, a.filename, a.size, a.mime_type AS "mimeType"`;
@@ -26,7 +27,7 @@ export async function listAssets(
 	return (
 		await pool.query<Asset>(
 			`SELECT ${fields} FROM wiki_asset a ${active}
-    WHERE ${owner} AND a.status='ready' ORDER BY a.created_at, a.id LIMIT $4 OFFSET $5`,
+    WHERE ${owner} AND a.status='ready' AND a.linked ORDER BY a.created_at, a.id LIMIT $4 OFFSET $5`,
 			[...scopeArgs(scope), pageId, limit, offset],
 		)
 	).rows;
@@ -37,14 +38,38 @@ export async function findAsset(
 	scope: Scope,
 	pageId: string,
 	id: string,
+	revision?: number,
 ) {
 	const { rows } = await pool.query<StoredAsset>(
 		`SELECT ${fields}, a.object_key AS "objectKey", a.page_id AS "pageId"
-    FROM wiki_asset a ${active} WHERE ${owner} AND a.id=$4 AND a.status='ready'`,
-		[...scopeArgs(scope), pageId, id],
+    FROM wiki_asset a ${active} WHERE ${owner} AND a.id=$4 AND a.status='ready'
+    AND CASE WHEN $5::int IS NULL THEN a.linked ELSE EXISTS (
+      SELECT 1 FROM wiki_revision_material m
+      WHERE (m.workspace_id,m.project_id,m.page_id)=(a.workspace_id,a.project_id,a.page_id)
+      AND m.revision=$5 AND a.id=ANY(m.asset_ids)
+    ) END`,
+		[...scopeArgs(scope), pageId, id, revision ?? null],
 	);
 	if (!rows[0]) throw missing();
 	return rows[0];
+}
+
+export function unlinkAsset(
+	pool: Pool,
+	scope: Scope,
+	pageId: string,
+	id: string,
+	author: string,
+) {
+	return transaction(pool, scope, async (db) => {
+		await requirePage(db, scope, pageId);
+		const result = await db.query(
+			`UPDATE wiki_asset a SET linked=false WHERE ${owner} AND a.id=$4 AND a.status='ready' AND a.linked`,
+			[...scopeArgs(scope), pageId, id],
+		);
+		if (!result.rowCount) throw missing();
+		await recordMaterialChange(db, scope, [pageId], author);
+	});
 }
 
 export async function uploadAsset(
@@ -55,6 +80,7 @@ export async function uploadAsset(
 	filename: string,
 	mimeType: string,
 	bytes: Buffer,
+	author: string,
 ) {
 	const id = randomUUID();
 	const key = objects.key("assets");
@@ -85,6 +111,7 @@ export async function uploadAsset(
 			args,
 		);
 		if (!ready.rowCount) throw missing();
+		await recordMaterialChange(db, scope, [pageId], author);
 	});
 	return { id, filename, mimeType, size: bytes.length };
 }

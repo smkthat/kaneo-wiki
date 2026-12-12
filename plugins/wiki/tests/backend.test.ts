@@ -1,5 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type {
 	PermissionRequirement,
 	PluginEnv,
@@ -250,6 +254,24 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 				"utf8",
 			),
 		);
+		await pool.query(`
+      INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
+        VALUES ('w1','p1','legacy',0,'Current','Head text',2);
+      INSERT INTO wiki_revision (workspace_id,project_id,page_id,revision,title,content)
+        VALUES ('w1','p1','legacy',1,'Earlier','Old text'),('w1','p1','legacy',2,'Current','Head text');
+      INSERT INTO wiki_page_task VALUES ('w1','p1','legacy','old-task');
+      INSERT INTO wiki_document_link (workspace_id,project_id,page_id,id,title,url)
+        VALUES ('w1','p1','legacy','guide','Guide','/guide');
+      INSERT INTO wiki_asset (workspace_id,project_id,page_id,id,filename,mime_type,size,object_key,status)
+        VALUES ('w1','p1','legacy','file','file.txt','text/plain',0,'${schema}/legacy/ready','ready'),
+               ('w1','p1','legacy','pending','empty.txt','text/plain',0,'${schema}/legacy/pending','pending');
+    `);
+		await pool.query(
+			await readFile(
+				new URL("../migrations/004_material_history.sql", import.meta.url),
+				"utf8",
+			),
+		);
 	});
 	afterAll(async () => {
 		if (options) {
@@ -290,6 +312,350 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 			title: "Access",
 			revision: 3,
 		});
+	});
+
+	it("backfills only the known head and preserves materials on a legacy restore", async () => {
+		taskProjects.set("old-task", "p1");
+		const page = `${root}/legacy`;
+		const history = async () => (await call(`${page}/revisions`)).json();
+		const [head, previous] = await history();
+		expect(previous.materials).toBeNull();
+		expect(head.materials).toEqual({
+			assets: [
+				{ id: "file", filename: "file.txt", size: 0, mimeType: "text/plain" },
+			],
+			taskIds: ["old-task"],
+			unavailableTasks: 0,
+			documents: [{ id: "guide", title: "Guide", url: "/guide" }],
+		});
+		const restore = await call(`${page}/revisions/1/restore`, "POST", {
+			expectedRevision: 2,
+		});
+		expect(await restore.json()).toMatchObject({
+			revision: 3,
+			title: "Earlier",
+			content: "Old text",
+		});
+		expect((await history())[0]).toMatchObject({
+			restoredFrom: 1,
+			materials: head.materials,
+		});
+		expect((await call(`${page}/assets/file/download?revision=1`)).status).toBe(
+			404,
+		);
+	});
+
+	it("replays the legacy importer without duplicating history or inventing earlier materials", async () => {
+		if (!dsn) throw new Error("Missing test database");
+		const folder = await mkdtemp(join(tmpdir(), "wiki-material-import-"));
+		const snapshot = join(folder, "snapshot.json");
+		const manifest = join(folder, "manifest.json");
+		const stamp = "2026-01-02T03:04:05.000Z";
+		const projectId = "p1",
+			workspaceId = "w1";
+		const body = {
+			page_id: "imported",
+			title: "Import",
+			content: "Imported",
+			author_id: null,
+			revision: 2,
+		};
+		const url = new URL(dsn);
+		url.searchParams.set("options", `-c search_path=${schema}`);
+		taskProjects.set("imported-task", projectId);
+		try {
+			await writeFile(
+				snapshot,
+				JSON.stringify({
+					format: 1,
+					pages: [
+						{
+							...body,
+							id: body.page_id,
+							workspace_id: workspaceId,
+							project_id: projectId,
+							parent_id: null,
+							position: 0,
+							updated_at: stamp,
+							deleted_at: null,
+							deletion_group_id: null,
+						},
+					],
+					revisions: [
+						{ ...body, revision: 1, content: "Previous", created_at: stamp },
+						{ ...body, created_at: stamp },
+					],
+					links: [{ page_id: body.page_id, task_id: "imported-task" }],
+					assets: [],
+				}),
+			);
+			await writeFile(
+				manifest,
+				JSON.stringify({
+					projects: [{ projectId, workspaceId }],
+					tasks: [
+						{ id: "imported-task", projectId },
+						{ id: "extra-task", projectId },
+					],
+				}),
+			);
+			const apply = () =>
+				execFileSync(
+					process.execPath,
+					[
+						fileURLToPath(
+							new URL("../scripts/import-legacy.mjs", import.meta.url),
+						),
+						snapshot,
+						manifest,
+						"--apply",
+					],
+					{
+						env: { ...process.env, WIKI_DATABASE_URL: url.toString() },
+						timeout: 10000,
+						stdio: "pipe",
+					},
+				);
+			apply();
+			apply();
+			const changed = JSON.parse(await readFile(snapshot, "utf8"));
+			changed.links.push({ page_id: body.page_id, task_id: "extra-task" });
+			await writeFile(snapshot, JSON.stringify(changed));
+			expect(apply).toThrow(
+				"Import would change the materials of an existing revision",
+			);
+			expect(
+				(
+					await pool.query(
+						"SELECT task_id FROM wiki_page_task WHERE page_id='imported'",
+					)
+				).rows,
+			).toEqual([{ task_id: "imported-task" }]);
+			const rows = await (await call(`${root}/imported/revisions`)).json();
+			expect(rows).toMatchObject([
+				{ revision: 2, materials: { taskIds: ["imported-task"] } },
+				{ revision: 1, materials: null },
+			]);
+		} finally {
+			await rm(folder, { recursive: true, force: true });
+		}
+	});
+
+	it.skipIf(!options)(
+		"retains unlinked objects for the correct revision, rolls back failures and excludes them from both archives",
+		async () => {
+			const { id } = await make("Retention");
+			const page = `${root}/${id}`;
+			const payload = {
+				filename: "history.txt",
+				mimeType: "text/plain",
+				base64: Buffer.from("Historical bytes").toString("base64"),
+			};
+			const uploaded = await call(
+				`${page}/assets`,
+				"POST",
+				payload,
+				"uploader",
+			);
+			expect(uploaded.status).toBe(201);
+			const asset = await uploaded.json();
+			const path = `${page}/assets/${asset.id}`;
+			const download = `${path}/download`;
+			const link = assetPath("p1", id, asset.id);
+			expect(
+				(
+					await call(page, "PATCH", {
+						title: "Retention",
+						content: `[File](${link})`,
+						expectedRevision: 2,
+					})
+				).status,
+			).toBe(200);
+			expect((await call(path, "DELETE", undefined, "reader")).status).toBe(
+				403,
+			);
+			expect((await call(path, "DELETE", undefined, "unlinker")).status).toBe(
+				204,
+			);
+			expect((await call(path, "DELETE")).status).toBe(404);
+			expect(await (await call(`${page}/assets`)).json()).toEqual([]);
+			expect((await call(download)).status).toBe(404);
+			expect((await call(`${download}?revision=4`)).status).toBe(404);
+			expect((await call(`${download}?revision=0`)).status).toBe(400);
+			expect(
+				(await call(`${download}?revision=2`, "GET", undefined, "stranger"))
+					.status,
+			).toBe(404);
+			const history = await (await call(`${page}/revisions`)).json();
+			expect(history[0]).toMatchObject({
+				revision: 4,
+				authorId: "unlinker",
+				materials: { assets: [] },
+			});
+			expect(history[2]).toMatchObject({
+				revision: 2,
+				authorId: "uploader",
+				materials: { assets: [asset] },
+			});
+			const old = await (
+				await call(`${download}?revision=2`, "GET", undefined, "reader")
+			).json();
+			expect(await (await fetch(old.url)).text()).toBe("Historical bytes");
+			const exports = "/projects/p1/exports";
+			expect(
+				(await call(exports, "POST", { pageId: id, mode: "attachments" }))
+					.status,
+			).toBe(400);
+			const archive = await (
+				await call(exports, "POST", { pageId: id })
+			).json();
+			expect(archive.skipped).toEqual([asset.id]);
+			expect(
+				Buffer.from(await (await fetch(archive.url)).arrayBuffer()).includes(
+					Buffer.from("Historical bytes"),
+				),
+			).toBe(false);
+			const current = await (
+				await call(`${page}/documents`, "POST", {
+					title: "Current",
+					url: "/current",
+				})
+			).json();
+			const task = `/projects/p1/tasks/t2/pages/${id}`;
+			expect((await call(task, "PUT")).status).toBe(204);
+			const restore = () =>
+				call(`${page}/revisions/2/restore`, "POST", { expectedRevision: 6 });
+			// Fail the last write after all three membership sets and text have changed.
+			await pool.query(
+				`ALTER TABLE wiki_revision_material ADD CONSTRAINT force_failure CHECK (revision<>7 OR page_id<>'${id}')`,
+			);
+			try {
+				expect((await restore()).status).toBe(500);
+				expect(await (await call(page)).json()).toMatchObject({
+					revision: 6,
+					content: `[File](${link})`,
+				});
+				expect(await (await call(`${page}/documents`)).json()).toEqual([
+					current,
+				]);
+				expect(await (await call(`${page}/tasks`)).json()).toEqual([
+					{ taskId: "t2" },
+				]);
+				expect((await call(download)).status).toBe(404);
+			} finally {
+				await pool.query(
+					"ALTER TABLE wiki_revision_material DROP CONSTRAINT force_failure",
+				);
+			}
+			expect((await restore()).status).toBe(200);
+			expect(await (await call(`${page}/documents`)).json()).toEqual([]);
+			expect(await (await call(`${page}/tasks`)).json()).toEqual([]);
+			expect(await (await call(`${page}/assets`)).json()).toEqual([asset]);
+			expect(
+				await (await fetch((await (await call(download)).json()).url)).text(),
+			).toBe("Historical bytes");
+		},
+	);
+	it("versions material edits once, filters history and guards restores by the reviewed head", async () => {
+		const { id } = await make("History");
+		const page = `${root}/${id}`;
+		const task = `/projects/p1/tasks/t2/pages/${id}`;
+		const document = { title: "Plan", url: "/plan" };
+		const link = await (
+			await call(`${page}/documents`, "POST", document, "editor-a")
+		).json();
+		expect((await call(task, "PUT", undefined, "editor-b")).status).toBe(204);
+		expect((await call(task, "PUT")).status).toBe(204);
+		expect(
+			(
+				await call(page, "PATCH", {
+					title: "New title",
+					content: "",
+					expectedRevision: 3,
+				})
+			).status,
+		).toBe(200);
+		expect((await call(`${page}/documents/${link.id}`, "DELETE")).status).toBe(
+			204,
+		);
+		const history = async () => (await call(`${page}/revisions`)).json();
+		const restore = (expectedRevision: number) =>
+			call(`${page}/revisions/3/restore`, "POST", { expectedRevision });
+		expect((await restore(4)).status).toBe(409);
+		expect(await (await call(`${page}/documents`)).json()).toEqual([]);
+		const empty = {
+			assets: [],
+			documents: [],
+			taskIds: [],
+			unavailableTasks: 0,
+		};
+		const linked = { ...empty, documents: [link], taskIds: ["t2"] };
+		expect(await history()).toMatchObject([
+			{ revision: 5, materials: { ...linked, documents: [] } },
+			{ revision: 4, title: "New title", materials: linked },
+			{ revision: 3, authorId: "editor-b", materials: linked },
+			{
+				revision: 2,
+				authorId: "editor-a",
+				materials: { ...empty, documents: [link] },
+			},
+			{ revision: 1, restoredFrom: null, materials: empty },
+		]);
+		expect((await restore(5)).status).toBe(200);
+		expect(await (await call(`${page}/documents`)).json()).toEqual([link]);
+		expect((await restore(6)).status).toBe(200);
+		expect((await history())[0]).toMatchObject({
+			revision: 7,
+			restoredFrom: 3,
+			materials: linked,
+		});
+		taskProjects.delete("t2");
+		try {
+			const scope = { workspaceId: "w1", projectId: "p1" };
+			await cleanTaskLinks(pool, scope, "t2", "deleter");
+			await cleanTaskLinks(pool, scope, "t2", "deleter");
+			const rows = await history();
+			expect(rows[0]).toMatchObject({
+				revision: 8,
+				authorId: "deleter",
+				materials: { ...linked, taskIds: [] },
+			});
+			expect(rows[1].materials).toEqual({
+				...linked,
+				taskIds: [],
+				unavailableTasks: 1,
+			});
+			expect((await restore(8)).status).toBe(200);
+		} finally {
+			taskProjects.set("t2", "p1");
+		}
+		expect(await (await call(`${page}/tasks`)).json()).toEqual([]);
+	});
+	it("restores visible tasks while protecting inaccessible current links", async () => {
+		const { id } = await make("Task access");
+		const page = `${root}/${id}`;
+		const link = (task: string, method: string) =>
+			call(`/projects/p1/tasks/${task}/pages/${id}`, method);
+		taskProjects.set("visible", "p1");
+		taskProjects.set("hidden", "p1");
+		await link("visible", "PUT");
+		await link("visible", "DELETE");
+		await link("hidden", "PUT");
+		taskProjects.delete("hidden");
+		const restored = await call(`${page}/revisions/2/restore`, "POST", {
+			expectedRevision: 4,
+		});
+		expect(restored.status).toBe(200);
+		const [head] = await (await call(`${page}/revisions`)).json();
+		expect(head.materials).toMatchObject({
+			taskIds: ["visible"],
+			unavailableTasks: 1,
+		});
+		taskProjects.set("hidden", "p1");
+		expect(await (await call(`${page}/tasks`)).json()).toEqual([
+			{ taskId: "hidden" },
+			{ taskId: "visible" },
+		]);
 	});
 
 	it("scopes links to their page and preserves them until cascade deletion", async () => {
@@ -360,7 +726,7 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 					await call(`${root}/${id}`, "PATCH", {
 						title: "Attachments archive",
 						content: `Markdown sentinel [file](${assetPath("p1", id, first.id)})`,
-						expectedRevision: 1,
+						expectedRevision: 3,
 					})
 				).status,
 			).toBe(200);
@@ -443,7 +809,7 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 					await call(path, "PATCH", {
 						title: "Exported page",
 						content,
-						expectedRevision: 1,
+						expectedRevision: 2,
 					})
 				).status,
 			).toBe(200);
@@ -486,15 +852,15 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 					await call(path, "PATCH", {
 						title: "Exported page",
 						content: "",
-						expectedRevision: 2,
+						expectedRevision: 4,
 					})
 				).status,
 			).toBe(200);
 			expect(await (await fetch(url)).text()).toBe("Wiki fixture bytes");
 			expect(
 				(
-					await call(`${path}/revisions/2/restore`, "POST", {
-						expectedRevision: 3,
+					await call(`${path}/revisions/3/restore`, "POST", {
+						expectedRevision: 5,
 					})
 				).status,
 			).toBe(200);
@@ -564,6 +930,7 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 				"race.txt",
 				"text/plain",
 				Buffer.from("late bytes"),
+				"writer",
 			);
 			await inFlight;
 			const key = (

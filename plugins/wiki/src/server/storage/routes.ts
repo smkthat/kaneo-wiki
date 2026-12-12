@@ -1,6 +1,7 @@
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import {
+	downloadQuery,
 	exportInput,
 	maxBase64Length,
 	maxUploadBytes,
@@ -22,7 +23,7 @@ import {
 } from "../routes/support.js";
 import { type GetPool, invalid } from "../store/db.js";
 import { makeExport } from "./archive.js";
-import { findAsset, listAssets, uploadAsset } from "./assets.js";
+import { findAsset, listAssets, unlinkAsset, uploadAsset } from "./assets.js";
 import {
 	createObjects,
 	type StorageOptions,
@@ -72,15 +73,35 @@ export function registerStorageRoutes(
 						input.filename,
 						input.mimeType,
 						bytes,
+						c.get("userId"),
 					),
 				),
 				201,
 			);
 		},
 	);
+	kaneo.routes.delete(`${assets}/:assetId`, write, async (c) => {
+		await database(() =>
+			unlinkAsset(
+				getPool(),
+				scopeOf(c),
+				param(c, "pageId"),
+				param(c, "assetId"),
+				c.get("userId"),
+			),
+		);
+		return c.body(null, 204);
+	});
 	kaneo.routes.get(`${assets}/:assetId/download`, read, async (c) => {
+		const { revision } = parse(downloadQuery, c.req.query());
 		const asset = await database(() =>
-			findAsset(getPool(), scopeOf(c), param(c, "pageId"), param(c, "assetId")),
+			findAsset(
+				getPool(),
+				scopeOf(c),
+				param(c, "pageId"),
+				param(c, "assetId"),
+				revision,
+			),
 		);
 		return c.json({
 			url: await configured().sign(asset.objectKey, asset.filename),

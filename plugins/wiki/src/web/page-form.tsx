@@ -1,6 +1,10 @@
 import { Button, Input, Label, Spinner } from "@kaneo/plugin-sdk/ui";
 import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	useIsMutating,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import {
 	type FormEvent,
 	type RefObject,
@@ -83,6 +87,23 @@ export function PageForm({
 		? pagePath(scope.projectId, page.id)
 		: `${projectPath(scope.projectId)}/pages`;
 	const mounted = useRef(false);
+	const changingAssets =
+		useIsMutating({ mutationKey: [...wikiKey(scope), "assets", page?.id] }) > 0;
+
+	// Material changes advance the head without editing the text. Rebase only
+	// when the original document is still intact, never against a remote edit.
+	useEffect(() => {
+		if (
+			!page ||
+			conflict ||
+			page.revision <= base.expectedRevision ||
+			page.title !== base.title ||
+			page.content !== base.content
+		)
+			return;
+		setBase({ ...base, expectedRevision: page.revision });
+		setDraft((previous) => ({ ...previous, expectedRevision: page.revision }));
+	}, [base, page, conflict]);
 
 	function clearDraft() {
 		if (retainedDraft?.key === key) retainedDraft = undefined;
@@ -166,6 +187,7 @@ export function PageForm({
 			overTitleLimit ||
 			overContentLimit ||
 			save.isPending ||
+			changingAssets ||
 			conflict
 		)
 			return;
@@ -205,7 +227,7 @@ export function PageForm({
 						{t("cancel")}
 					</Button>
 					<Button
-						disabled={save.isPending || Boolean(conflict)}
+						disabled={save.isPending || changingAssets || Boolean(conflict)}
 						size="sm"
 						type="submit"
 					>
