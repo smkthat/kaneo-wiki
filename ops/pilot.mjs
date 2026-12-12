@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 
 const base = "http://127.0.0.1:41871";
-const password = `pilot-${randomUUID()}-only`;
 const nonce = randomUUID().slice(0, 7);
 const linkedTitle = "Base LMS release procedure";
 
@@ -12,6 +11,7 @@ function session() {
   return async (method, path, body, expected) => {
     const response = await fetch(`${base}/api${path}`, {
       method,
+      redirect: "error",
       headers: {
         origin: base,
         cookie: [...cookies].map(([key, value]) => `${key}=${value}`).join("; "),
@@ -27,7 +27,7 @@ function session() {
     }
     const raw = await response.text();
     if (!expected.includes(response.status)) {
-      throw new Error(`${method} ${path}: ${response.status} ${raw.slice(0, 300)}`);
+      throw new Error(`${method} ${path} returned HTTP ${response.status}`);
     }
     return raw && response.headers.get("content-type")?.includes("application/json") ? JSON.parse(raw) : undefined;
   };
@@ -36,9 +36,10 @@ function session() {
 async function user(label) {
   const api = session();
   const email = `wiki-${label}-${nonce}@example.com`;
+  const password = `pilot-${randomUUID()}-only`;
   await api("POST", "/auth/sign-up/email", { name: `Wiki ${label}`, email, password }, [200]);
   await api("POST", "/auth/sign-in/email", { email, password }, [200]);
-  return { api, email };
+  return { api, credentials: { email, password } };
 }
 
 async function project(api, slug, name) {
@@ -47,8 +48,9 @@ async function project(api, slug, name) {
   return { workspace, project };
 }
 
-const { api, email } = await user("owner");
-const { api: foreignApi, email: viewerEmail } = await user("foreign");
+const { api, credentials: owner } = await user("owner");
+const { api: viewerApi, credentials: viewer } = await user("viewer");
+const { api: editorApi, credentials: editor } = await user("editor");
 const { workspace, project: p } = await project(api, "lms", "base-lms");
 const other = await project(api, "ops", "infra-local");
 const projectPath = `/plugins/wiki/projects/${p.id}`;
@@ -56,8 +58,8 @@ const pages = `${projectPath}/pages`;
 await api("GET", pages, undefined, [404]);
 await api("PUT", `/plugins/wiki/workspace/${workspace.id}`, { enabled: true }, [200]);
 await api("GET", `/plugins/wiki/projects/${other.project.id}/pages`, undefined, [404]);
-await foreignApi("GET", pages, undefined, [403, 404]);
-assert.equal((await api("GET", `${projectPath}/access`, undefined, [200])).canWrite, true);
+await viewerApi("GET", pages, undefined, [403, 404]);
+assert.deepEqual(await api("GET", `${projectPath}/access`, undefined, [200]), { canWrite: true, canRestore: true });
 
 const first = await api("POST", pages, { title: linkedTitle, content: "## Before release\n\n- Check the catalog and sign-in.\n", parentId: null }, [200, 201]);
 const page = `${pages}/${first.id}`;
@@ -70,29 +72,76 @@ const columns = await api("GET", `/column/${p.id}`, undefined, [200, 404]);
 const detail = await api("GET", `/project/${p.id}`, undefined, [200]);
 const status = (Array.isArray(columns) ? columns[0]?.slug : undefined) ?? detail.columns?.[0]?.slug ?? "to-do";
 const task = await api("POST", `/task/${p.id}`, { title: "Verify the Wiki release", description: "Local plugin acceptance testing.", priority: "medium", status }, [200, 201]);
-const invited = await api("POST", "/auth/organization/invite-member", {
-  organizationId: workspace.id, email: viewerEmail, role: "viewer", projectAccess: "selected", projectIds: [p.id],
-}, [200, 201]);
-await foreignApi("POST", "/auth/organization/accept-invitation", { invitationId: invited.id }, [200]);
-assert.equal((await foreignApi("GET", `${projectPath}/access`, undefined, [200])).canWrite, false);
-assert.equal((await foreignApi("GET", page, undefined, [200])).id, first.id);
-await foreignApi("PATCH", page, { title: linkedTitle, content: "Viewer", expectedRevision: next.revision }, [403]);
+async function invite(client, email, role) {
+  const invited = await api("POST", "/auth/organization/invite-member", {
+    organizationId: workspace.id, email, role, projectAccess: "selected", projectIds: [p.id],
+  }, [200, 201]);
+  await client("POST", "/auth/organization/accept-invitation", { invitationId: invited.id }, [200]);
+  const access = await client("GET", `${projectPath}/access`, undefined, [200]);
+  assert.deepEqual(access, { canWrite: role === "member", canRestore: false });
+}
+await invite(viewerApi, viewer.email, "viewer");
+await invite(editorApi, editor.email, "member");
+assert.equal((await viewerApi("GET", page, undefined, [200])).id, first.id);
+await viewerApi("PATCH", page, { title: linkedTitle, content: "Viewer", expectedRevision: next.revision }, [403]);
+await viewerApi("POST", `${page}/sync/open`, {}, [403]);
+await editorApi("POST", `${page}/revisions/${first.revision}/restore`, { expectedRevision: next.revision }, [403]);
+
+const demoTitle = "Course launch checklist";
+const demo = await api("POST", pages, {
+  title: demoTitle,
+  content: "## Before launch\n\nCheck the course catalog and enrollment flow.",
+  parentId: null,
+}, [201]);
+const demoPath = `${pages}/${demo.id}`;
+const content = `## Before launch
+
+Open the **course catalog** as a learner and check the enrollment flow.
+
+- Confirm the start date and time zone.
+- Preview the first lesson on a phone.
+- Send a test invitation to the review group.
+
+> Keep enrollment closed until the review group can open every lesson.
+
+## Release owners
+
+| Area | Owner | Status |
+| --- | --- | --- |
+| Course content | Learning team | Approved |
+| Enrollment | Support | In review |
+| Invitations | Operations | Scheduled |
+
+## Launch day
+
+1. Enable enrollment.
+2. Verify the welcome email.
+3. Check the first completion report.`;
+const edited = await editorApi("PATCH", demoPath, {
+  title: demoTitle, content, expectedRevision: demo.revision,
+}, [200]);
+assert.equal(edited.revision, demo.revision + 1);
+assert.equal((await viewerApi("GET", demoPath, undefined, [200])).content, content);
 const path = `${projectPath}/tasks/${task.id}/pages`;
 await api("PUT", `${path}/${first.id}`, undefined, [200, 204]);
 assert.equal((await api("GET", path, undefined, [200]))[0]?.id, first.id);
 if (process.env.WIKI_PILOT_FILES === "1") {
+  function download(url) {
+    if (new URL(url).origin !== "http://127.0.0.1:41873") throw new Error("Expected local pilot storage");
+    return fetch(url, { headers: { origin: base }, redirect: "error", signal: AbortSignal.timeout(10_000) });
+  }
   const bytes = Buffer.from("Sample attachment for verification");
   const stored = await api("POST", `${page}/assets`, { filename: "sample.txt", mimeType: "text/plain", base64: bytes.toString("base64") }, [201]);
   const downloadPath = `${page}/assets/${stored.id}/download`;
   const { url } = await api("GET", downloadPath, undefined, [200]);
-  const file = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  const file = await download(url);
   assert.equal(file.status, 200);
   assert.deepEqual(Buffer.from(await file.arrayBuffer()), bytes);
   const document = await api("GET", page, undefined, [200]);
   await api("PATCH", page, { title: linkedTitle, content: `${document.content}\n\n[Attachment](/api${downloadPath})`, expectedRevision: document.revision }, [200]);
   const archive = await api("POST", `${projectPath}/exports`, { pageId: first.id }, [200, 201]);
   assert.deepEqual(archive.skipped, []);
-  const zip = await fetch(archive.url, { headers: { origin: base }, signal: AbortSignal.timeout(10_000) });
+  const zip = await download(archive.url);
   assert.equal(zip.status, 200);
   assert.equal(zip.headers.get("access-control-allow-origin"), base);
   assert.equal(Buffer.from(await zip.arrayBuffer()).readUInt32LE(0), 0x04034b50);
@@ -104,6 +153,10 @@ await api("PUT", `/plugins/wiki/workspace/${workspace.id}`, { enabled: true }, [
 assert.equal((await api("GET", page, undefined, [200])).title, linkedTitle);
 
 if (process.argv[2]) {
-  await writeFile(process.argv[2], JSON.stringify({ email, password, workspaceId: workspace.id, projectId: p.id, pageId: first.id, taskId: task.id }), { mode: 0o600 });
+  const fixture = {
+    ...owner, owner, editor, viewer,
+    workspaceId: workspace.id, projectId: p.id, pageId: first.id, demoPageId: demo.id, taskId: task.id,
+  };
+  await writeFile(process.argv[2], JSON.stringify(fixture), { mode: 0o600, flag: "wx" });
 }
-console.log("PASS: Workspace opt-in verified across two workspaces. Non-members are denied, Viewers have read-only access, stale revisions return 409, task links work, and data survives disabling the plugin.");
+console.log("PASS: Workspace opt-in, non-member denial, viewer read access, member editing, admin-only restore, stale revisions, task links and data retention verified.");
