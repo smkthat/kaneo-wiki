@@ -101,3 +101,17 @@ it("limits range decisions to suggestions fully inside the current selection", a
 		["a"],
 	);
 });
+it.each([
+	["A\n\nB", "B\n\nA"],
+	["A\n\nAB", "AB\n\nABC"],
+	["**Same**\n\nSame", "Same\n\n**Same**"],
+	["First\n\nSecond\n\nThird", "Second\n\nThird\n\nFirst"],
+	["One two\n\nThree", "One\n\ntwo Three"],
+	["First\n\nSecond\n\nThird", "Fi\n\nrst\n\nSecond Third"],
+	["Alpha\n\nBeta", "Bet**a**\n\nAlpha"],
+])(
+	"preserves moves and joins as a single proposal for %s",
+	(source, target) => {
+		expect(splitProposals(source, target)).toEqual([target]);
+	},
+);

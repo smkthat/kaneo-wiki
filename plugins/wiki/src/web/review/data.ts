@@ -6,6 +6,7 @@ import {
 } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
+import { useEffect } from "react";
 import { pagePath, type WikiPage } from "../../contracts.js";
 import type {
 	ReviewDecision,
@@ -21,6 +22,8 @@ export type ReviewProps = {
 	editor?: Editor | null;
 	flush?: () => Promise<WikiPage>;
 	onAccepted?: (page: WikiPage) => void;
+	onBusyChange?: (busy: boolean) => void;
+	unsaved?: boolean;
 };
 type Request = (api: ApiClient, path: string) => Promise<unknown>;
 
@@ -67,8 +70,19 @@ export function useReview(
 	const threads = useQuery({
 		...settings,
 		queryKey: [...key, "threads"],
-		queryFn: () => all<ReviewThread>(api, `${path}/threads`, 100),
+		queryFn: async () => ({
+			requestedRevision: page.revision,
+			rows: await all<ReviewThread>(api, `${path}/threads`, 100),
+		}),
 	});
+	const { refetch } = threads;
+	const requestedRevision = threads.data?.requestedRevision;
+	useEffect(() => {
+		if (requestedRevision === undefined || requestedRevision === page.revision)
+			return;
+		const timer = setTimeout(() => void refetch(), 350);
+		return () => clearTimeout(timer);
+	}, [page.revision, requestedRevision, refetch]);
 	const suggestions = useQuery({
 		...settings,
 		queryKey: [...key, "suggestions"],
@@ -115,7 +129,8 @@ export function useReview(
 		failed,
 		reload,
 		decide,
-		threads: ready ? (threads.data ?? noThreads) : noThreads,
+		threads: ready ? (threads.data?.rows ?? noThreads) : noThreads,
+		anchorsPending: !failed && (!ready || requestedRevision !== page.revision),
 		suggestions: ready ? (suggestions.data ?? []) : [],
 		names: new Map(
 			(members.isError ? [] : (members.data ?? [])).map((row) => [

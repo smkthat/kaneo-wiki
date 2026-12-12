@@ -16,6 +16,7 @@ export function useHighlights(
 	threads: ReviewThread[],
 	revision: number,
 	onOpen: (id?: string) => void,
+	defer: boolean,
 ) {
 	const current = useRef(onOpen);
 	current.current = onOpen;
@@ -76,8 +77,17 @@ export function useHighlights(
 	}, [editor]);
 	useEffect(() => {
 		if (!editor || editor.isDestroyed) return;
+		// Keep the plugin's transaction-mapped ranges until offsets match the editor.
+		if (
+			defer ||
+			threads.some(
+				(thread) =>
+					thread.mappedAnchor && thread.mappedAnchor.revision !== revision,
+			)
+		)
+			return;
 		const { doc, tr } = editor.state;
 		const next = anchorHighlights(doc, threads, revision);
 		editor.view.dispatch(tr.setMeta(key, next).setMeta("addToHistory", false));
-	}, [editor, threads, revision]);
+	}, [editor, threads, revision, defer]);
 }
