@@ -21,6 +21,7 @@ import {
 	listThreads,
 	type ReviewSession,
 	resolveThread,
+	reviewSummary,
 	suggest,
 	withReview,
 } from "../store/review.js";
@@ -67,9 +68,15 @@ export function registerReviewRoutes(
 				param(c, "pageId"),
 				c.get("userId"),
 				fn,
+				c.req.method === "GET" || c.req.method === "HEAD"
+					? "snapshot"
+					: "project",
 			),
 		);
 	}
+	routes.get(`${review}/summary`, allowed, async (c) =>
+		c.json(await run(c, reviewSummary)),
+	);
 	routes.get(threads, allowed, async (c) => {
 		const options = parse(threadQuery, c.req.query());
 		return c.json(await run(c, (s) => listThreads(s, options)));

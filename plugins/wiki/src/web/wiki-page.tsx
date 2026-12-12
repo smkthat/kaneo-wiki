@@ -28,8 +28,8 @@ import { useWikiNavigation } from "./navigation.js";
 import { hasDraft, PageForm } from "./page-form.js";
 import { pageForest } from "./page-tree.js";
 import {
+	authorizedRead,
 	fetchPages,
-	isUnavailable,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
@@ -71,8 +71,10 @@ function WikiWorkspace({
 		...wikiFreshness,
 		queryKey: ["wiki", userId, workspaceId, "projects"],
 		queryFn: () =>
-			api.get<ProjectRef[]>(
-				`/project?workspaceId=${encodeURIComponent(workspaceId)}`,
+			authorizedRead(
+				api.get<ProjectRef[]>(
+					`/project?workspaceId=${encodeURIComponent(workspaceId)}`,
+				),
 			),
 	});
 	const projects = (projectsQuery.data ?? []).filter(
@@ -98,11 +100,10 @@ function WikiWorkspace({
 			/>
 			{!projectsQuery.isFetchedAfterMount ||
 			projectsQuery.isPending ||
-			(projectsQuery.isError &&
-				(!projectsQuery.data || isUnavailable(projectsQuery.error))) ? (
+			!projectsQuery.data ? (
 				<div className="wiki-document">
 					<LoadState
-						error={projectsQuery.isError}
+						error={projectsQuery.isError || projectsQuery.data === null}
 						retry={() => void projectsQuery.refetch()}
 						skeleton="document"
 					/>
@@ -182,42 +183,51 @@ function ProjectView({
 	const access = useQuery({
 		...wikiFreshness,
 		queryKey: [...key, "access"],
-		queryFn: () => api.get<ProjectAccess>(`${projectApi}/access`),
+		queryFn: () =>
+			authorizedRead(api.get<ProjectAccess>(`${projectApi}/access`)),
 	});
-	const allowed =
-		access.isFetchedAfterMount &&
-		!!access.data &&
-		(access.isSuccess || !isUnavailable(access.error));
+	const allowed = access.isFetchedAfterMount && !!access.data;
 	const canWrite = allowed && !!access.data?.canWrite;
 	const pages = useQuery({
 		...wikiFreshness,
 		queryKey: [...key, "pages"],
 		enabled: allowed,
 		queryFn: () =>
-			fetchPages<PageSummary>((path) => api.get(path), `${projectApi}/pages`),
+			authorizedRead(
+				fetchPages<PageSummary>((path) => api.get(path), `${projectApi}/pages`),
+			),
 	});
 	const results = useQuery({
 		...wikiFreshness,
 		queryKey: [...key, "search", query],
 		enabled: allowed && Boolean(query),
 		queryFn: () =>
-			fetchPages<PageSummary>(
-				(path) => api.get(path),
-				`${projectApi}/pages`,
-				query,
+			authorizedRead(
+				fetchPages<PageSummary>(
+					(path) => api.get(path),
+					`${projectApi}/pages`,
+					query,
+				),
 			),
 	});
 	const tree = useMemo(() => pageForest(pages.data ?? []), [pages.data]);
+	// Keep the implicit selection stable if the tree is reordered during a review.
+	const [implicitId, setImplicitId] = useState<string>();
+	const implicit = pages.data?.some(({ id }) => id === implicitId)
+		? implicitId
+		: tree[0]?.page.id;
+	useEffect(() => {
+		setImplicitId(requestedPageId ? undefined : implicit);
+	}, [requestedPageId, implicit]);
 	const pageId =
-		mode?.kind === "edit"
-			? mode.id
-			: (requestedPageId ?? tree[0]?.page.id ?? null);
+		mode?.kind === "edit" ? mode.id : (requestedPageId ?? implicit ?? null);
 	const selected = useQuery({
 		...wikiFreshness,
 		queryKey: [...key, "page", pageId],
 		refetchInterval: mode?.kind ? false : 1500,
 		enabled: allowed && Boolean(pageId),
-		queryFn: () => api.get<WikiPage>(pagePath(project.id, pageId ?? "")),
+		queryFn: () =>
+			authorizedRead(api.get<WikiPage>(pagePath(project.id, pageId ?? ""))),
 	});
 	const document = selected.data;
 	const formKey = JSON.stringify([scope.workspaceId, scope.projectId, pageId]);
@@ -297,11 +307,12 @@ function ProjectView({
 										currentId: mode?.kind === "trash" ? null : pageId,
 										search,
 										onSearch: setSearch,
-										results: results.data,
+										results: results.data ?? undefined,
 										loading:
 											(searching && searchTerm !== query) || subtree.isPending,
 										error:
-											(!searching || searchTerm === query) && subtree.isError,
+											(!searching || searchTerm === query) &&
+											(subtree.isError || subtree.data === null),
 										retry: () => void subtree.refetch(),
 										onNew: canWrite
 											? () => show({ kind: "new", parentId: null })
@@ -328,8 +339,13 @@ function ProjectView({
 					tabIndex={-1}
 				>
 					<div className="wiki-document">
+						{allowed && !mode && selected.isError && document && (
+							<p role="status" className="wiki-editor-notice">
+								Showing the last saved copy. Reconnecting…
+							</p>
+						)}
 						{!allowed ? (
-							isUnavailable(access.error) ? (
+							access.data === null ? (
 								<p className="wiki-feedback" role="alert">
 									{t("projectUnavailable")}
 								</p>
@@ -370,11 +386,9 @@ function ProjectView({
 								parentId={mode.parentId}
 								scope={scope}
 							/>
-						) : !editing &&
-							!requestedPageId &&
-							(pages.isPending || pages.isError) ? (
+						) : !editing && !requestedPageId && !pages.data ? (
 							<LoadState
-								error={pages.isError}
+								error={pages.isError || pages.data === null}
 								retry={() => void pages.refetch()}
 								skeleton="document"
 							/>
@@ -393,15 +407,12 @@ function ProjectView({
 									</WikiButton>
 								) : null}
 							</WikiEmptyState>
-						) : selected.isError &&
-							(isUnavailable(selected.error) || !editing) ? (
-							isUnavailable(selected.error) ? (
-								<p className="wiki-feedback" role="alert">
-									{t("unavailable")}
-								</p>
-							) : (
-								<LoadState error retry={() => void selected.refetch()} />
-							)
+						) : document === null ? (
+							<p className="wiki-feedback" role="alert">
+								{t("unavailable")}
+							</p>
+						) : selected.isError && !document ? (
+							<LoadState error retry={() => void selected.refetch()} />
 						) : selected.isPending || !document ? (
 							<LoadState skeleton="document" />
 						) : editing ? (
@@ -418,6 +429,7 @@ function ProjectView({
 							/>
 						) : (
 							<WikiDocument
+								guard={navigation.guard}
 								canRestore={allowed && !!access.data?.canRestore}
 								canWrite={canWrite}
 								key={pageId}
@@ -425,7 +437,7 @@ function ProjectView({
 								onNewChild={() => show({ kind: "new", parentId: pageId })}
 								onTrash={() => navigation.navigate(project.id)}
 								page={document}
-								pages={pages.isSuccess ? pages.data : []}
+								pages={pages.data ?? []}
 								projectName={project.name}
 								scope={scope}
 							/>

@@ -413,6 +413,27 @@ it("offers H2 through H6 in the toolbar and omits H1", async () => {
 	}
 });
 
+it("keeps a block without an ID byte-identical across visual and source tabs", async () => {
+	const original =
+		':::wiki {"type":"wikiCallout","content":[{"type":"paragraph"}]}';
+	const onChange = vi.fn<(markdown: string) => void>();
+	await act(async () =>
+		root.render(<Draft original={original} onChange={onChange} />),
+	);
+	await act(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 15));
+	});
+	const [visual, source] =
+		host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+	await act(async () => source.click());
+	expect(host.querySelector("textarea")?.value).toBe(original);
+	await act(async () => visual.click());
+	await act(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 15));
+	});
+	expect(onChange).not.toHaveBeenCalled();
+});
+
 it("edits Wiki directives as source and never automatically loads embedded media", async () => {
 	const original =
 		':::wiki {"type":"embedBlock","attrs":{"url":"https://www.youtube.com/watch?v=abc123","mode":"embed"}}';

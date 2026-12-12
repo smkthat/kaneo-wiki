@@ -2,18 +2,20 @@ import { Menu } from "@base-ui/react/menu";
 import { Badge, Separator } from "@kaneo/plugin-sdk/ui";
 import { useKaneoApi, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Editor } from "@tiptap/core";
 import { Download } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { type PageSummary, pagePath, type WikiPage } from "../contracts.js";
 import { WikiButton, WikiIcon } from "./components.js";
 import { WikiEditor } from "./editor/wiki-editor.js";
-import { wikiHref } from "./navigation.js";
+import { type LeaveGuard, wikiHref } from "./navigation.js";
 import { PageAssets, useAssetDownload } from "./page-assets.js";
 import { PageDocuments } from "./page-documents.js";
 import { PageHistory } from "./page-history.js";
 import { PageMove } from "./page-move.js";
 import { PageRelations } from "./page-relations.js";
 import { pageAncestors } from "./page-tree.js";
+import { ReviewTools } from "./review/index.js";
 import { activeTocIndex } from "./toc-position.js";
 import { type WikiScope, wikiKey } from "./wiki-data.js";
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
@@ -37,6 +39,7 @@ function authorImageUrl(image: string | null | undefined) {
 }
 
 export function WikiDocument({
+	guard,
 	page,
 	pages,
 	projectName,
@@ -47,6 +50,7 @@ export function WikiDocument({
 	onNewChild,
 	onTrash,
 }: {
+	guard?: RefObject<LeaveGuard | null>;
 	page: WikiPage;
 	pages: PageSummary[];
 	projectName: string;
@@ -59,6 +63,19 @@ export function WikiDocument({
 }) {
 	const t = useT();
 	const materialsId = useId();
+	const [editor, setEditor] = useState<Editor | null>(null);
+	const [reviewBusy, setReviewBusy] = useState(false);
+	useEffect(() => {
+		if (!guard || !reviewBusy || !canWrite) return;
+		const review = {
+			message: "Discard your unsaved review?",
+			discard: () => setReviewBusy(false),
+		};
+		guard.current = review;
+		return () => {
+			if (guard.current === review) guard.current = null;
+		};
+	}, [guard, reviewBusy, canWrite]);
 	const materialsHeading = useRef<HTMLHeadingElement>(null);
 	const [activeId, setActiveId] = useState<number | "materials" | null>(null);
 	const pageExport = useWikiExport({
@@ -393,6 +410,14 @@ export function WikiDocument({
 							{t("updated", { date: updated })}
 						</time>
 					</span>
+					{canWrite && (
+						<ReviewTools
+							scope={scope}
+							page={page}
+							editor={editor}
+							onBusyChange={setReviewBusy}
+						/>
+					)}
 					{!canWrite ? (
 						<Badge size="sm" variant="secondary">
 							{t("readOnly")}
@@ -434,6 +459,7 @@ export function WikiDocument({
 						{page.content ? (
 							<WikiEditor
 								editable={false}
+								onEditor={setEditor}
 								scope={scope}
 								pageId={page.id}
 								key={page.revision}
