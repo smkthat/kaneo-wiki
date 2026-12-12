@@ -11,8 +11,8 @@ import type { WikiPage } from "../src/contracts.js";
 import { useAssetDownload } from "../src/web/page-assets.js";
 import { PageForm } from "../src/web/page-form.js";
 import { PageHistory } from "../src/web/page-history.js";
-import { wikiKey } from "../src/web/wiki-data.js";
 import { translations } from "../src/web/translations.js";
+import { wikiKey } from "../src/web/wiki-data.js";
 
 const scope = { workspaceId: "w", projectId: "p", userId: "u" };
 const key = [...wikiKey(scope), "page", "one"];
@@ -35,6 +35,7 @@ let host: HTMLElement;
 let root: ReturnType<typeof createRoot>;
 let client: QueryClient;
 let legacy = false;
+let canRestore = true;
 
 vi.mock("@kaneo/plugin-sdk/ui", () => ({
 	Button: ({
@@ -52,6 +53,11 @@ vi.mock("@kaneo/plugin-sdk/ui", () => ({
 	Skeleton: "div",
 }));
 vi.mock("@kaneo/plugin-sdk/web", () => ({
+	useKaneoApi: () => ({ get: async () => [{ id: "u", name: "Robin" }] }),
+	useTasks: () => ({
+		data: [{ id: "task", title: "Check changes", projectId: "p" }],
+	}),
+	useOpenTask: () => vi.fn(),
 	usePluginApi: () => api,
 	isPluginApiError: (error?: Error) =>
 		error instanceof Error && "status" in error,
@@ -80,6 +86,29 @@ vi.mock("../src/web/editor/wiki-editor.js", () => ({
 	),
 }));
 vi.mock("../src/web/wiki-panel-controls.js", () => ({
+	WikiSelect: ({
+		value,
+		options,
+		onChange,
+		label,
+	}: {
+		value: string;
+		options: { label: string; value: string }[];
+		onChange: (value: string) => void;
+		label: string;
+	}) => (
+		<select
+			aria-label={label}
+			value={value}
+			onChange={(event) => onChange(event.target.value)}
+		>
+			{options.map((row) => (
+				<option key={row.value} value={row.value}>
+					{row.label}
+				</option>
+			))}
+		</select>
+	),
 	WikiConfirm: ({
 		open,
 		onConfirm,
@@ -126,7 +155,7 @@ function View({ edit }: { edit: boolean }) {
 		<PageHistory
 			scope={scope}
 			page={current}
-			canRestore
+			canRestore={canRestore}
 			onClose={vi.fn()}
 			onAssetClick={downloads.onAssetClick}
 		/>
@@ -142,7 +171,7 @@ async function render(edit = false) {
 	);
 }
 const button = (text: string) =>
-	Array.from(host.querySelectorAll("button")).find(
+	Array.from(document.querySelectorAll("button")).find(
 		(b) =>
 			b.textContent?.includes(text) || b.getAttribute("aria-label") === text,
 	);
@@ -175,6 +204,7 @@ beforeEach(() => {
 	page = initial;
 	files = [file];
 	legacy = false;
+	canRestore = true;
 	api.get.mockImplementation(async (path: string) => {
 		if (path.includes("/revisions"))
 			return [
@@ -301,7 +331,9 @@ it("uses historical file membership and invalidates confirmation on refetch", as
 		await client.invalidateQueries({ queryKey: wikiKey(scope) });
 	});
 	await until(() => !button("Confirm"));
-	expect(host.textContent).toContain(translations["en-US"].restoreConflict);
+	expect(document.body.textContent).toContain(
+		translations["en-US"].restoreConflict,
+	);
 	expect(api.post).not.toHaveBeenCalled();
 });
 it("requires a fresh review after a rejected restore and explains legacy revisions", async () => {
@@ -311,7 +343,9 @@ it("requires a fresh review after a rejected restore and explains legacy revisio
 	);
 	await render();
 	await click("Revision 1");
-	expect(host.textContent).toContain(translations["en-US"].legacyMaterials);
+	expect(document.body.textContent).toContain(
+		translations["en-US"].legacyMaterials,
+	);
 	await click("Restore this revision");
 	await click("Confirm");
 	await until(() => !button("Confirm"));
@@ -320,5 +354,121 @@ it("requires a fresh review after a rejected restore and explains legacy revisio
 		{ expectedRevision: 2 },
 	);
 	expect(button("Restore this revision")?.disabled ?? true).toBe(true);
-	expect(host.textContent).toContain(translations["en-US"].restoreConflict);
+	expect(document.body.textContent).toContain(
+		translations["en-US"].restoreConflict,
+	);
+});
+
+it("compares two non-head revisions, swaps sides and restores the selected revision against the head", async () => {
+	const materials = {
+		assets: [],
+		taskIds: [],
+		documents: [],
+		unavailableTasks: 0,
+	};
+	const head = {
+		...initial,
+		createdAt: initial.updatedAt,
+		revision: 4,
+		materials,
+	};
+	const revisions = [
+		head,
+		{
+			...head,
+			revision: 3,
+			title: "Draft",
+			content: "First result",
+			materials: { ...materials, taskIds: ["task"] },
+		},
+		{ ...head, revision: 2, content: "Second result", restoredFrom: 1 },
+		{ ...head, revision: 1 },
+	];
+	page = head;
+	api.get.mockResolvedValue(revisions);
+	api.post.mockResolvedValue({ ...head, revision: 5 });
+	await render();
+	await click("Revision 3");
+	await click("Compare");
+	const select = document.querySelector<HTMLSelectElement>(
+		'select[aria-label="Compare from"]',
+	);
+	expect(select).toBeTruthy();
+	await act(async () => {
+		if (select) {
+			select.value = "1";
+			select.dispatchEvent(new Event("change", { bubbles: true }));
+		}
+	});
+	expect(document.querySelector('[data-side="before"]')?.textContent).toContain(
+		"Initial",
+	);
+	const newSelect = document.querySelector<HTMLSelectElement>(
+		'select[aria-label="Compare from"]',
+	);
+	await act(async () => {
+		if (newSelect) {
+			newSelect.value = "2";
+			newSelect.dispatchEvent(new Event("change", { bubbles: true }));
+		}
+	});
+	const pane = (side: string) =>
+		document.querySelector(`[data-side="${side}"]`);
+	expect(pane("before")?.textContent).toContain("Second result");
+	expect(pane("after")?.textContent).toContain("First result");
+	expect(pane("after")?.textContent).toContain("Check changes");
+	expect(pane("before")?.textContent).toContain("Robin");
+	expect(pane("before")?.textContent).toContain("Restored from revision 1");
+	await click("Next change");
+	expect(document.body.textContent).toContain("2 of 3");
+	await click("Compare Markdown source");
+	expect(pane("before")?.querySelector("pre")?.textContent).toBe(
+		"Second result",
+	);
+	await click("Compare Markdown source");
+	expect(pane("before")?.querySelector("pre")).toBeNull();
+	await click("Swap revisions");
+	expect(pane("before")?.textContent).toContain("First result");
+	expect(pane("after")?.textContent).toContain("Second result");
+	expect(api.post).not.toHaveBeenCalled();
+	await click("Restore this revision");
+	await click("Confirm");
+	await until(() => api.post.mock.calls.length > 0);
+	expect(api.post).toHaveBeenCalledWith(
+		"/projects/p/pages/one/revisions/2/restore",
+		{ expectedRevision: 4 },
+	);
+});
+
+it("allows readers to inspect older batches without offering restore", async () => {
+	canRestore = false;
+	page = { ...initial, revision: 21 };
+	const history = Array.from({ length: 21 }, (_, i) => ({
+		...page,
+		revision: 21 - i,
+		createdAt: page.updatedAt,
+		content: `Body ${21 - i}`,
+	}));
+	api.get.mockImplementation(async (path: string) =>
+		path.includes("before=2") ? history.slice(20) : history.slice(0, 20),
+	);
+	await render();
+	await click("Load older revisions");
+	await until(
+		() => document.querySelectorAll(".wiki-history-entry").length === 21,
+	);
+	await act(async () =>
+		document
+			.querySelectorAll<HTMLButtonElement>(".wiki-history-entry")[20]
+			.click(),
+	);
+	expect(api.get).toHaveBeenCalledWith(
+		"/projects/p/pages/one/revisions?limit=20&before=2",
+	);
+	expect(document.querySelector(".wiki-history-body")?.textContent).toContain(
+		"Body 1",
+	);
+	await click("Compare");
+	expect(button("Restore this revision")).toBeUndefined();
+	expect(api.post).not.toHaveBeenCalled();
 });
