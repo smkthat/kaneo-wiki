@@ -145,6 +145,12 @@ it("guards review requests before body parsing and enforces bounded inputs", asy
 	const { call } = fixture(createPoolProvider());
 	const review = "/projects/p1/pages/doc/review";
 	expect(
+		(await call(`${review}/summary`, "GET", undefined, "reader")).status,
+	).toBe(403);
+	expect(
+		(await call(`${review}/summary`, "GET", undefined, "stranger")).status,
+	).toBe(404);
+	expect(
 		(
 			await call(
 				`${review}/threads`,
@@ -601,6 +607,77 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 		expect(current.page).toMatchObject({ revision: 2, content: "Approved" });
 		expect((await submit({ update: client.update() })).status).toBe(409);
 		expect(await (await call(`${page}/revisions`)).json()).toHaveLength(2);
+	});
+
+	it("summarizes pending reviews and current anchor positions without exposing text", async () => {
+		const { id } = await make("Summary");
+		const page = `${root}/${id}`;
+		const review = `${page}/review`;
+		const summary = async () => {
+			const response = await call(
+				`${review}/summary`,
+				"GET",
+				undefined,
+				"editor",
+			);
+			expect(response.status).toBe(200);
+			return response.json();
+		};
+		expect(await summary()).toEqual({ revision: 1, pending: 0, anchors: [] });
+		const add = async (from?: number, to?: number) => {
+			const result = await call(`${review}/threads`, "POST", {
+				body: "Private review",
+				anchor: from ? { revision: 1, from, to } : undefined,
+			});
+			expect(result.status).toBe(201);
+			return (await result.json()).id;
+		};
+		const active = await add(1, 9);
+		const resolved = await add(1, 9);
+		await add(10, 17);
+		await add();
+		expect(
+			(await call(`${review}/threads/${resolved}`, "PATCH", { resolved: true }))
+				.status,
+		).toBe(204);
+		const proposals = await call(`${review}/suggestions/batch`, "POST", {
+			baseRevision: 1,
+			contents: ["Private change", "Withdrawn"],
+			groupId: "summary",
+		});
+		const { ids } = await proposals.json();
+		expect(
+			(
+				await call(`${review}/decisions`, "POST", {
+					decision: "reject",
+					expectedRevision: 1,
+					ids: [ids[1]],
+				})
+			).status,
+		).toBe(200);
+		expect(
+			(
+				await call(page, "PATCH", {
+					title: "Summary",
+					content: "New document",
+					expectedRevision: 1,
+				})
+			).status,
+		).toBe(200);
+		// The orphaned and page-level discussions still count, but have no highlight.
+		expect(await summary()).toEqual({
+			revision: 2,
+			pending: 4,
+			anchors: [
+				{
+					id: active,
+					mappedAnchor: { revision: 2, from: 5, to: 13, quote: "" },
+				},
+			],
+		});
+		expect(
+			(await call(`${review}/summary`.replace("/p1/", "/p2/"))).status,
+		).toBe(404);
 	});
 
 	it("keeps overlapping review threads scoped, editable by their authors and available after removing their targets", async () => {
