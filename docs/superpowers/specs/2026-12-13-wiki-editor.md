@@ -2,9 +2,9 @@
 title: "Collaborative Wiki editor"
 description: "Owner decisions and acceptance criteria for the Wiki plugin."
 status: APPROVED_SCOPE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-13"
-reason: "Record the approved HTTP transport, access rules, reversible Markdown and revision boundaries."
+reason: "Clarify the language of board updates and the native task view on the pilot."
 tags: [concept, wiki, plugins]
 ---
 
@@ -30,7 +30,7 @@ selection when interacting with menus. Support narrow screens and both themes.
 
 Each page, task, project and user reference supports a mention, inline node,
 mark on custom text and block card. Show live details and use the native task
-dialog for changes. Search pages and tasks in the current project. Search
+view for changes. Search pages and tasks in the current project. Search
 projects and users within the accessible workspace. Check the viewing user's
 access when resolving details. Display an unavailable state after access loss.
 Render safe local media immediately. Show the domain before a click loads an
@@ -74,7 +74,8 @@ preserve current materials. Preserve discussions across restores.
 ## Delivery
 
 Use English for all repository content, commits, PRs and interface copy.
-Preserve user-authored data in its original language. Review milestone branches
+Use Russian for project tasks and progress notes in Kaneo. Preserve the
+original language of user-authored data. Review milestone branches
 and merge substantial changes through PRs into develop. Verify on the local
 pilot after a backup and rehearsal. The tracking instance is separate.
 
@@ -82,7 +83,8 @@ pilot after a backup and rehearsal. The tracking instance is separate.
 
 - [Project guide](../../../README.md) covers installation and operation.
 - [Implementation plan](../plans/2026-12-13-wiki-editor.md) maps milestones to checks.
-- [Kaneo plugin guide](https://kaneo.app/docs/core/plugins/writing-plugins) defines the host contract.
+- [Kaneo plugin guide](https://kaneo.app/docs/core/plugins/writing-plugins)
+  defines the host contract.
 - [Compare](https://tiptap.dev/docs/compare/getting-started/overview),
   [Tracked Changes](https://tiptap.dev/docs/tracked-changes/getting-started/overview)
   and [Comments](https://tiptap.dev/docs/comments/getting-started/overview) provide

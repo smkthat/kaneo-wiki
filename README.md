@@ -2,9 +2,9 @@
 title: "Wiki for Kaneo"
 description: "Local development and installation of the standalone Wiki plugin."
 status: LOCAL_PILOT
-version: "0.1.7"
+version: "0.2.0"
 date: "2026-12-13"
-reason: "Document separate permissions for editing pages and restoring revisions."
+reason: "Document the collaborative editor, pilot upgrade and migration order for 0.2.0."
 tags: [technical, wiki, plugins]
 ---
 
@@ -12,7 +12,20 @@ tags: [technical, wiki, plugins]
 
 The package adds Wiki to the main workspace menu, an **Open project Wiki**
 command to the command palette, and linked pages to task details. It uses
-Plugin API v1 and the standard Kaneo editor source from a pinned upstream commit.
+Plugin API v1 and Tiptap 3.32.0. Editing, collaboration, review and history
+run in one package inside Kaneo. The host needs no patches or additional
+collaboration service.
+
+- [Use the editor](docs/wiki-editor.md) for blocks, shortcuts, Markdown,
+  live editing, comments, suggestions and version recovery.
+- [Build the package](#build) and [start a local pilot](#local-pilot).
+- [Upgrade an existing pilot](#upgrade-an-existing-pilot) or
+  [import data from the old fork](ops/migration.md).
+- [Configure access and storage](#operations).
+
+Keep repository content, interface text, commits and pull requests in English.
+Write work items and progress notes on the Kaneo project board in Russian.
+Preserve the language of user-authored Wiki content.
 
 ## Navigation and links
 
@@ -46,17 +59,6 @@ When calling `POST /projects/{projectId}/exports`, use the optional
 The `attachments` mode requires `pageId` and exports only files from that
 page. Both modes use the same access checks and export limits.
 
-Upgrading an existing pilot requires
-`plugins/wiki/migrations/003_document_links.sql`. The standard migrator
-in [Local pilot](#local-pilot) applies it and preserves existing pages and
-files. The generated `plugins/wiki/dist/openapi.json` describes the new
-API routes.
-
-The editor toolbar offers H2 through H6. The page title serves as the H1.
-Older Markdown can contain H1 headings, which the editor preserves as
-written. H4 through H6 work in visual editing mode, persist in Markdown,
-and appear in the table of contents with level-specific indentation.
-
 ## Build
 
 Use Node.js 24.22.3 or a compatible newer version and pnpm 10.32.1.
@@ -76,7 +78,8 @@ mkdir -p output
 pnpm --filter @local/kaneo-wiki pack --pack-destination "$PWD/output"
 ```
 
-The build produces `output/local-kaneo-wiki-0.1.1.tgz`. The build uses
+The pack step produces `output/local-kaneo-wiki-0.2.0.tgz`. The build writes
+the API contract to `plugins/wiki/dist/openapi.json`. It uses
 the [vendored SDK](vendor/kaneo-sdk/UPSTREAM.md) because npm did not carry
 the SDK for the target revision. The bundle includes the
 [editor source](vendor/kaneo-editor/UPSTREAM.md) and uses the host’s
@@ -85,15 +88,21 @@ indicators, and other available components from `@kaneo/plugin-sdk/ui`.
 Menus, selection lists, editor tabs, and dialogs use the same Base UI
 version and theme tokens as the target Kaneo build.
 
+To include database tests, point `WIKI_TEST_DATABASE_URL` at an isolated
+test database before running `pnpm test`. For file scenarios, also set
+`WIKI_TEST_S3_ENDPOINT`, `WIKI_TEST_S3_BUCKET`, `WIKI_TEST_S3_ACCESS_KEY`
+and `WIKI_TEST_S3_SECRET_KEY` for disposable test storage. Check the skipped
+test count before reporting coverage.
+
 ## Local pilot
 
-Build the standard Kaneo image from the target commit with the tag
-`kaneo-wiki-host:91e5d74f`. Run
+For a first installation, build the Kaneo image from the target commit
+with the tag `kaneo-wiki-host:91e5d74f`. Run
 `docker build -f Dockerfile.kaneo -t kaneo-wiki-host:91e5d74f .`
 with a clean checkout of the target commit as the build context.
 
 ```bash
-bash ops/install-packed.sh output/local-kaneo-wiki-0.1.1.tgz
+bash ops/install-packed.sh output/local-kaneo-wiki-0.2.0.tgz
 docker compose -f ops/compose.yml up -d --wait postgres minio
 bash ops/provision-storage.sh
 WIKI_DATABASE_URL=postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki \
@@ -112,6 +121,43 @@ and verifies opt-in, access restrictions, revisions, and task links.
 To use separate origins, add `-f ops/compose.split.yml` to the Compose
 commands. The web app stays on port 41871, and the browser accesses the
 API on port 41874.
+
+## Upgrade an existing pilot
+
+Use the same Compose files and project as the running pilot. Rehearse on a
+restored copy before upgrading the original. Build and pack the new version
+first. Keep the previous archive, host configuration and storage credentials.
+
+1. Ask editors to finish saving or download pending drafts. Suspend writes and
+   stop the pilot host with `docker compose -f ops/compose.yml stop kaneo`.
+   Leave PostgreSQL and MinIO running.
+2. Take matching backups of both databases and the private bucket, including
+   objects referenced only by history. Verify restoration on an isolated copy.
+   A page ZIP contains current materials only and cannot restore the database.
+3. Run the following from the repository root. Stop on any error. The installer
+   refreshes the runtime package and copies `ops/kaneo.config.mjs`. Preserve
+   any pilot-specific changes to that configuration before starting the host.
+
+```bash
+bash ops/install-packed.sh output/local-kaneo-wiki-0.2.0.tgz
+WIKI_DATABASE_URL=postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki \
+  pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs
+docker compose -f ops/compose.yml up -d --wait --no-deps --force-recreate kaneo
+```
+
+The migrator runs in one transaction. It checks applied SQL checksums and
+applies missing files in order. Migrations 001–003 cover pages, assets and
+document links. Migration 004 records materials for the current revision of
+each page. Migration 005 adds collaboration state. Migration 006 adds threads
+and suggestions. Do not edit an applied migration or run the old writer after
+migration. See [history limits](docs/wiki-editor.md#history-and-restore).
+
+Check the health endpoint, the installed package version, a pre-upgrade page
+and an attachment. Run the [pilot checks](docs/wiki-editor.md#pilot-checks)
+before resuming writes. If rollback is necessary, stop the host, reinstall
+the previous package and configuration, and restore the matching data and
+objects before restarting. A snapshot rollback loses later edits. Preserve
+any new work separately before restoring.
 
 ## Operations
 
@@ -141,12 +187,13 @@ list and remain available in Wiki. Pages can be read and edited without
 object storage. Disabling the plugin preserves its database and files.
 
 Before moving existing data, validate a snapshot on a copy.
-`scripts/export-legacy.mjs` creates a read-only export of the source
-Wiki. `scripts/import-legacy.mjs` defaults to a dry run. Verify project
-IDs, skipped records, and file access before applying the import. The
-[migration guide](ops/migration.md) documents the full options and format.
+From `plugins/wiki`, `scripts/export-legacy.mjs` creates a read-only export
+of the source Wiki. `scripts/import-legacy.mjs` defaults to a dry run.
+Verify project IDs, skipped records, and file access before applying the
+import. See the [migration guide](ops/migration.md) for all options.
 
-To stop the test instance, run `docker compose -f ops/compose.yml stop`.
+To stop the test instance from the repository root, run
+`docker compose -f ops/compose.yml stop`.
 This stops the services in the Compose project and preserves its volumes.
 To disable Wiki for a workspace, turn it off in settings. If startup
 fails, start Kaneo core with `DISABLE_PLUGINS=true` or remove the plugin
@@ -156,7 +203,12 @@ and settings held in core.
 
 ## Related documents
 
-- [Editor specification](docs/superpowers/specs/2026-12-13-wiki-editor.md) defines the approved collaborative editing experience.
-- [Implementation plan](docs/superpowers/plans/2026-12-13-wiki-editor.md) tracks work packages and checks.
-- [Wiki migration](ops/migration.md) covers inventory, dry runs, file copying, and rollback.
-- [Kaneo SDK](vendor/kaneo-sdk/UPSTREAM.md) and [editor](vendor/kaneo-editor/UPSTREAM.md) describe the source included in the bundle.
+- [Wiki editor](docs/wiki-editor.md) explains editing and review workflows.
+- [Editor specification](docs/superpowers/specs/2026-12-13-wiki-editor.md)
+  defines the approved collaborative editing experience.
+- [Implementation plan](docs/superpowers/plans/2026-12-13-wiki-editor.md)
+  tracks work packages and checks.
+- [Wiki migration](ops/migration.md) covers inventory, dry runs, file copying
+  and rollback.
+- [Kaneo SDK](vendor/kaneo-sdk/UPSTREAM.md) and
+  [editor](vendor/kaneo-editor/UPSTREAM.md) describe the bundled source.
