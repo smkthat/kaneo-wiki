@@ -1,5 +1,13 @@
 const english = {
 	editorBold: "Bold",
+	editorUnderline: "Underline",
+	editorStrike: "Strikethrough",
+	editorHighlight: "Highlight",
+	toggleHeaderRow: "Toggle header row",
+	toggleHeaderColumn: "Toggle header column",
+	toggleHeaderCell: "Toggle header cell",
+	mergeCells: "Merge cells",
+	splitCell: "Split cell",
 	editorItalic: "Italic",
 	editorCode: "Inline code",
 	editorHeadingTwo: "Heading level two",
@@ -30,7 +38,7 @@ const english = {
 	editorSource: "Markdown source",
 	editorSourceOnly:
 		"This page contains formatting available in Markdown source.",
-	editorPlaceholder: "Write the page content…",
+	editorPlaceholder: "Write something or type / for blocks…",
 };
 
 export const editorTranslations = { "en-US": english };

@@ -1,6 +1,9 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
+import { TableOfContents } from "@tiptap/extension-table-of-contents";
+import { NodeSelection } from "@tiptap/pm/state";
+import type { DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { CodeXml, Info, PenLine } from "lucide-react";
 import {
@@ -11,6 +14,12 @@ import {
 	useRef,
 	useState,
 } from "react";
+import type { WikiScope } from "../wiki-data.js";
+import { editingExtensions } from "./editing-extensions.js";
+import {
+	createEntityEditorExtensions,
+	WikiEntityPicker,
+} from "./entities/index.js";
 import {
 	createWikiExtensions,
 	parseWikiMarkdown,
@@ -18,14 +27,22 @@ import {
 	serializeWikiMarkdown,
 	wikiAssetPath,
 } from "./markdown.js";
+import { MediaProvider, MediaTools, mediaViews } from "./media/index.js";
+import { copySelection, pasteSelection } from "./wiki-clipboard.js";
 import { WikiEditorToolbar } from "./wiki-editor-toolbar.js";
 import "./wiki-editor.css";
+import "katex/dist/katex.min.css";
+import "./writing.css";
 
 type WikiEditorProps = {
 	value: string;
 	onChange?: (value: string) => void;
 	onAssetClick?: (path: string) => void;
 	editable: boolean;
+	scope?: WikiScope;
+	pageId?: string;
+	revision?: number;
+	decorations?: DecorationSet;
 };
 
 function VisualEditor({
@@ -33,14 +50,29 @@ function VisualEditor({
 	onChange,
 	onAssetClick,
 	editable,
+	decorations,
+	scope,
+	pageId,
+	revision,
 }: WikiEditorProps) {
 	const toolsHintId = useId();
 	const emitted = useRef(value);
 	const t = useT();
 	const placeholder = t("editorPlaceholder");
 	const extensions = useMemo(
-		() => createWikiExtensions(placeholder),
-		[placeholder],
+		() =>
+			mediaViews([
+				...createWikiExtensions(placeholder, {
+					entities: createEntityEditorExtensions(),
+					interactive: editable,
+				}),
+				...(editable
+					? editingExtensions
+					: decorations
+						? []
+						: [TableOfContents]),
+			]),
+		[placeholder, editable, decorations],
 	);
 	const editor = useEditor({
 		extensions,
@@ -50,6 +82,25 @@ function VisualEditor({
 		editable,
 		immediatelyRender: false,
 		editorProps: {
+			handleClickOn(view, _pos, node, nodePos, _event, direct) {
+				if (
+					!view.editable ||
+					!direct ||
+					!["inlineMath", "blockMath"].includes(node.type.name)
+				)
+					return false;
+				view.dispatch(
+					view.state.tr.setSelection(
+						NodeSelection.create(view.state.doc, nodePos),
+					),
+				);
+				view.dom.dispatchEvent(
+					new CustomEvent("wiki-math", { detail: node.type.name }),
+				);
+				return true;
+			},
+			decorations: () => decorations ?? null,
+			transformPastedHTML: () => "",
 			attributes: {
 				class: "wiki-editor-content",
 				role: editable ? "textbox" : "document",
@@ -63,16 +114,16 @@ function VisualEditor({
 				"aria-label": t("editorContent"),
 			},
 			handleDOMEvents: {
-				paste(view, event) {
-					if (!view.editable) return false;
-					// Paste text to avoid requests to remote resources embedded in clipboard HTML.
-					event.preventDefault();
-					const text = event.clipboardData?.getData("text/plain");
-					if (text) view.pasteText(text);
-					return true;
-				},
+				copy: copySelection,
+				cut: copySelection,
+				paste: pasteSelection,
 				drop(view, event) {
-					if (!view.editable || view.dragging) return false;
+					if (
+						!view.editable ||
+						view.dragging ||
+						event.dataTransfer?.files?.length
+					)
+						return false;
 					event.preventDefault();
 					return true;
 				},
@@ -109,19 +160,25 @@ function VisualEditor({
 	}
 
 	return (
-		<>
+		<MediaProvider scope={scope} pageId={pageId} revision={revision}>
 			{editable && (
 				<span className="sr-only" id={toolsHintId}>
 					{t("editorToolbarShortcut")}
 				</span>
 			)}
-			{editable && editor && <WikiEditorToolbar editor={editor} />}
+			{editable && editor && (
+				<>
+					<WikiEditorToolbar editor={editor} />
+					<WikiEntityPicker editor={editor} />
+					<MediaTools editor={editor} />
+				</>
+			)}
 			<EditorContent
 				className="kaneo-tiptap-content wiki-editor-prose"
 				editor={editor}
 				onClickCapture={openAsset}
 			/>
-		</>
+		</MediaProvider>
 	);
 }
 

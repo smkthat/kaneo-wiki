@@ -11,13 +11,13 @@ import {
 	wikiFreshness,
 	wikiKey,
 } from "./wiki-data.js";
-import { WikiConfirm } from "./wiki-panel-controls.js";
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
+import { WikiConfirm } from "./wiki-panel-controls.js";
 
 type Asset = { id: string; filename: string; mimeType: string; size: number };
 type Download = { url: string };
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const API_PREFIX = "/api/plugins/wiki";
 export const assetDownloadPath = (
 	projectId: string,
@@ -97,6 +97,21 @@ async function fileBase64(file: File) {
 	return btoa(binary);
 }
 
+export function useAssetUpload(scope: WikiScope, pageId: string) {
+	const api = usePluginApi();
+	const client = useQueryClient();
+	return useMutation({
+		mutationKey: [...wikiKey(scope), "assets", pageId],
+		mutationFn: async (file: File) =>
+			api.post<Asset>(`${pagePath(scope.projectId, pageId)}/assets`, {
+				filename: file.name,
+				mimeType: file.type || "application/octet-stream",
+				base64: await fileBase64(file),
+			}),
+		onSuccess: () => client.invalidateQueries({ queryKey: wikiKey(scope) }),
+	});
+}
+
 export function PageAssets({
 	scope,
 	pageId,
@@ -146,16 +161,7 @@ export function PageAssets({
 			setRemoval(null);
 		},
 	});
-	const upload = useMutation({
-		mutationKey: queryKey,
-		mutationFn: async (file: File) =>
-			api.post<Asset>(path, {
-				filename: file.name,
-				mimeType: file.type || "application/octet-stream",
-				base64: await fileBase64(file),
-			}),
-		onSuccess: refresh,
-	});
+	const upload = useAssetUpload(scope, pageId);
 
 	if (isPluginApiError(files.error) && files.error.status === 503) return null;
 
