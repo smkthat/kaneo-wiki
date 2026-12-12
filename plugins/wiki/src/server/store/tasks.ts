@@ -7,6 +7,7 @@ import {
 	scopeArgs,
 	transaction,
 } from "./db.js";
+import { recordMaterialChange } from "./materials.js";
 
 export async function listPageTasks(
 	pool: Pool,
@@ -47,6 +48,7 @@ export function linkTask(
 	id: string,
 	taskId: string,
 	add: boolean,
+	author: string,
 ) {
 	return transaction(pool, scope, async (db) => {
 		await requirePage(db, scope, id);
@@ -54,16 +56,28 @@ export function linkTask(
 			? `INSERT INTO wiki_page_task (workspace_id,project_id,page_id,task_id) VALUES ($1,$2,$3,$4)
        ON CONFLICT DO NOTHING`
 			: "DELETE FROM wiki_page_task WHERE workspace_id=$1 AND project_id=$2 AND page_id=$3 AND task_id=$4";
-		await db.query(sql, [...scopeArgs(scope), id, taskId]);
+		const changed = await db.query(sql, [...scopeArgs(scope), id, taskId]);
+		if (changed.rowCount) await recordMaterialChange(db, scope, [id], author);
 	});
 }
 
-export function cleanTaskLinks(pool: Pool, scope: Scope, taskId?: string) {
+export function cleanTaskLinks(
+	pool: Pool,
+	scope: Scope,
+	taskId?: string,
+	author: string | null = null,
+) {
 	return transaction(pool, scope, async (db) => {
-		await db.query(
+		const deleted = await db.query<{ page_id: string }>(
 			`DELETE FROM wiki_page_task WHERE workspace_id=$1 AND project_id=$2
-      AND ($3::text IS NULL OR task_id=$3)`,
+      AND ($3::text IS NULL OR task_id=$3) RETURNING page_id`,
 			[...scopeArgs(scope), taskId ?? null],
+		);
+		await recordMaterialChange(
+			db,
+			scope,
+			[...new Set(deleted.rows.map((row) => row.page_id))],
+			author,
 		);
 	});
 }

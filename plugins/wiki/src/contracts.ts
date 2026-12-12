@@ -1,3 +1,5 @@
+import type { Asset } from "./domain/assets.js";
+
 export type PageSummary = {
 	id: string;
 	parentId: string | null;
@@ -13,7 +15,16 @@ export type WikiPage = PageSummary & {
 	authorId: string | null;
 };
 
+export type RevisionMaterials = {
+	assets: Asset[];
+	taskIds: string[];
+	unavailableTasks: number;
+	documents: DocumentLink[];
+};
+
 export type Revision = {
+	restoredFrom: number | null;
+	materials: RevisionMaterials | null;
 	revision: number;
 	title: string;
 	content: string;

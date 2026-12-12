@@ -24,6 +24,9 @@ export const uploadInput = z.strictObject({
 		.regex(/^[\w.+-]+\/[\w.+-]+$/),
 	base64: z.string().max(maxBase64Length),
 });
+export const downloadQuery = z.strictObject({
+	revision: z.coerce.number().int().positive().max(2147483647).optional(),
+});
 export const exportInput = z
 	.strictObject({
 		pageId: identifier.optional(),

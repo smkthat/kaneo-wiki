@@ -58,7 +58,7 @@ export async function importObjects(client, plan) {
       }
       if (digest(await readObject(to, object_key, size)) !== checksum) throw new Error(`Checksum mismatch for attachment ${id}`);
       if (!published) candidates.push(object_key);
-      results.push({ id, workspace_id, project_id, page_id, filename, mime_type, size, object_key, status: "ready", created_at: published?.created_at ?? pages.get(page_id).updated_at });
+      results.push({ id, workspace_id, project_id, page_id, filename, mime_type, size, object_key, status: "ready", linked: true, created_at: published?.created_at ?? pages.get(page_id).updated_at });
     }
     return { rows: results, candidates };
   } finally {

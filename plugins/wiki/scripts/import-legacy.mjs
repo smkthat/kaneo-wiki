@@ -40,7 +40,7 @@ try {
   await client.query("SET LOCAL statement_timeout = '30s'");
   await client.query("SELECT pg_advisory_xact_lock(hashtext('local-kaneo-wiki-import'))");
   // The lock prevents concurrent UI and API writes during import.
-  await client.query("LOCK TABLE wiki_page, wiki_revision, wiki_page_task, wiki_asset IN SHARE ROW EXCLUSIVE MODE");
+  await client.query("LOCK TABLE wiki_page, wiki_revision, wiki_page_task, wiki_asset, wiki_document_link, wiki_revision_material IN SHARE ROW EXCLUSIVE MODE");
   for (const { name, keys, rows } of tables) {
     if (!rows.length) continue;
     // Table and column names come from the local schema contract. Values are parameterized.
@@ -51,6 +51,22 @@ try {
     await client.query(`INSERT INTO ${name} SELECT * FROM jsonb_populate_recordset(NULL::${name}, $1::jsonb)
       ON CONFLICT (${keys.join(", ")}) DO NOTHING`, [JSON.stringify(rows)]);
   }
+  // Only the imported head has a known set of materials. Replaying a snapshot
+  // must never rewrite an existing revision or infer older memberships.
+  const pages = [JSON.stringify(plan.pages)];
+  await client.query(`INSERT INTO wiki_revision (workspace_id,project_id,page_id,revision,title,content,author_id,created_at)
+    SELECT workspace_id,project_id,id,revision,title,content,author_id,updated_at
+    FROM jsonb_populate_recordset(NULL::wiki_page, $1::jsonb) ON CONFLICT DO NOTHING`, pages);
+  const conflicting = await client.query(`SELECT 1 FROM wiki_material_head h
+    JOIN wiki_revision_material m USING (workspace_id,project_id,page_id,revision)
+    JOIN jsonb_populate_recordset(NULL::wiki_page, $1::jsonb) p
+    ON (h.workspace_id,h.project_id,h.page_id)=(p.workspace_id,p.project_id,p.id)
+    WHERE h.asset_ids <> m.asset_ids OR h.task_ids <> m.task_ids LIMIT 1`, pages);
+  if (conflicting.rowCount) throw new Error("Import would change the materials of an existing revision.");
+  await client.query(`INSERT INTO wiki_revision_material (workspace_id,project_id,page_id,revision,asset_ids,task_ids,documents)
+    SELECT h.* FROM wiki_material_head h JOIN jsonb_populate_recordset(NULL::wiki_page, $1::jsonb) p
+    ON (h.workspace_id,h.project_id,h.page_id)=(p.workspace_id,p.project_id,p.id)
+    ON CONFLICT DO NOTHING`, pages);
   for (const key of importedAssets.candidates) {
     const removed = await client.query("DELETE FROM wiki_object_cleanup WHERE object_key=$1 AND attempts=0 AND due_at>now()", [key]);
     if (!removed.rowCount) throw new Error("Cleanup is already processing the attachment candidate. Retry the import.");
