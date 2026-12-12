@@ -32,7 +32,12 @@ export type Revision = {
 	createdAt: string;
 };
 
-export type ProjectRef = { id: string; name: string; workspaceId: string };
+export type ProjectRef = {
+	id: string;
+	name: string;
+	workspaceId: string;
+	slug?: string;
+};
 export type TaskRef = { id: string; title: string };
 export type ProjectAccess = { canWrite: boolean; canRestore: boolean };
 

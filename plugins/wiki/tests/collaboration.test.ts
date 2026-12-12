@@ -1,5 +1,5 @@
-import { prosemirrorToYDoc } from "@tiptap/y-tiptap";
 import { Editor } from "@tiptap/core";
+import { prosemirrorToYDoc } from "@tiptap/y-tiptap";
 import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import {
@@ -52,6 +52,50 @@ it("keeps unchanged Markdown bytes and merges independent text runs in an empty 
 	const first = mergeDocument("", empty.state, insert("X"));
 	const second = mergeDocument(first.content, first.state, insert("Y"));
 	expect(second.content).toMatch(/^\*\*(XY|YX)\*\*$/);
+});
+
+it("preserves rich content and entity ids in the collaborative projection", () => {
+	const paragraph = {
+		type: "paragraph",
+		attrs: { textAlign: "right" },
+		content: [
+			{
+				type: "text",
+				text: "A label",
+				marks: [
+					{ type: "textStyle", attrs: { fontSize: "18px" } },
+					{ type: "wikiEntityLink", attrs: { kind: "page", id: "page_2" } },
+				],
+			},
+			{ type: "wikiEntityMention", attrs: { kind: "user", id: "me" } },
+			{ type: "inlineMath", attrs: { latex: "x+2" } },
+		],
+	};
+	const source = [
+		paragraph,
+		{ type: "wikiEntityCard", attrs: { kind: "task", id: "task_1" } },
+		{ type: "wikiCallout", content: [paragraph] },
+		{ type: "video", attrs: { src: "https://example.com/v.mp4" } },
+	]
+		.map((node) => `:::wiki ${JSON.stringify(node)}`)
+		.join("\n\n");
+	const stored = seedDocument(source);
+	const doc = new Y.Doc();
+	const root = doc.getXmlFragment("default");
+	Y.applyUpdate(doc, stored.state);
+	const text = (root.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+	text.insert(0, "New ");
+	const merged = mergeDocument(
+		source,
+		stored.state,
+		Buffer.from(Y.encodeStateAsUpdate(doc, stored.vector)).toString("base64"),
+	);
+	expect(merged.content).toContain("New ");
+	expect(merged.content).toContain("task_1");
+	expect(merged.content).toContain("wikiEntityLink");
+	expect(merged.content).toContain("example.com/v.mp4");
+	expect(() => seedDocument(merged.content)).not.toThrow();
+	doc.destroy();
 });
 
 it("does not save hidden root attributes or out-of-order updates", () => {

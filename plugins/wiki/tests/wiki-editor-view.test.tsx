@@ -12,6 +12,9 @@ import { editorTranslations } from "../src/web/editor/translations.js";
 import { WikiEditor } from "../src/web/editor/wiki-editor.js";
 
 const ui = {
+	Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => (
+		<input {...props} />
+	),
 	Button: ({ variant: _variant, size: _size, ...props }: ButtonProps) => (
 		<button {...props} />
 	),
@@ -83,6 +86,63 @@ function Draft({
 		/>
 	);
 }
+
+it("filters blocks from the keyboard and converts the current paragraph", async () => {
+	await act(async () => root.render(<Draft original="" onChange={vi.fn()} />));
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface) throw new Error("Editor is not open");
+	await act(async () => {
+		surface.editor.view.focus();
+		surface.editor.commands.insertContent("\\heading");
+	});
+	expect(document.querySelectorAll(".wiki-block-list button")).toHaveLength(5);
+	for (const key of ["ArrowDown", "Enter"]) {
+		await act(async () => {
+			surface.dispatchEvent(
+				new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+			);
+		});
+	}
+	expect(surface.querySelector("h3")?.textContent).toBe("");
+	expect(document.querySelector(".wiki-block-list")).toBeNull();
+});
+
+it("replaces matches with the latest replacement field value", async () => {
+	await act(async () =>
+		root.render(<Draft original="one plus one" onChange={vi.fn()} />),
+	);
+	await act(async () =>
+		host
+			.querySelector<HTMLButtonElement>('[aria-label="Find and replace"]')
+			?.click(),
+	);
+	for (const [label, value] of [
+		["Find text", "one"],
+		["Replacement", "two"],
+	]) {
+		const input = host.querySelector<HTMLInputElement>(
+			`input[aria-label="${label}"]`,
+		);
+		if (!input) throw new Error("Missing " + label);
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(
+				HTMLInputElement.prototype,
+				"value",
+			)?.set?.call(input, value);
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	}
+	await act(async () =>
+		Array.from(host.querySelectorAll("button"))
+			.find((b) => b.textContent === "Replace all")
+			?.click(),
+	);
+	expect(host.querySelector(".wiki-editor-content")?.textContent).toBe(
+		"two plus two",
+	);
+});
 
 it("preserves formatting when opening the editor and undoing an edit", async () => {
 	const original = "Résumé\n=========\n\nBody text\n";

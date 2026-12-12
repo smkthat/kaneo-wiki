@@ -1,0 +1,156 @@
+import {
+	useCurrentUser,
+	useKaneoApi,
+	useOpenTask,
+	usePluginApi,
+} from "@kaneo/plugin-sdk/web";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { createContext, type ReactNode, useContext } from "react";
+import { type WikiScope, wikiFreshness, wikiKey } from "../../wiki-data.js";
+import {
+	fetchEntityDirectory,
+	isDirectoryKind,
+	resolveEntity,
+	searchDirectory,
+	searchEntities,
+} from "./data.js";
+import type { EntityKind, EntityReference } from "./schema.js";
+
+type EntityContext = {
+	scope: WikiScope;
+	apis: {
+		wiki: ReturnType<typeof usePluginApi>;
+		kaneo: ReturnType<typeof useKaneoApi>;
+	};
+	openTask: ReturnType<typeof useOpenTask>;
+};
+
+const WikiEntityContext = createContext<EntityContext | null>(null);
+const queryOptions = {
+	...wikiFreshness,
+	gcTime: 0,
+	refetchInterval: 30_000,
+	retry: false,
+} as const;
+
+type ProviderProps = {
+	scope?: WikiScope;
+	confirmNavigate?: (action: () => void) => boolean;
+	children: ReactNode;
+};
+
+export function WikiEntityProvider({
+	scope,
+	confirmNavigate,
+	children,
+}: ProviderProps) {
+	return scope ? (
+		<ScopedEntityProvider scope={scope} confirmNavigate={confirmNavigate}>
+			{children}
+		</ScopedEntityProvider>
+	) : (
+		children
+	);
+}
+
+function ScopedEntityProvider({
+	scope,
+	confirmNavigate,
+	children,
+}: ProviderProps & { scope: WikiScope }) {
+	const user = useCurrentUser();
+	const wiki = usePluginApi();
+	const kaneo = useKaneoApi();
+	const openTask = useOpenTask();
+	const context =
+		user?.id === scope.userId
+			? {
+					scope,
+					apis: { wiki, kaneo },
+					openTask: (id: string) => {
+						if (confirmNavigate) confirmNavigate(() => openTask(id));
+						else openTask(id);
+					},
+				}
+			: null;
+	return (
+		<WikiEntityContext.Provider value={context}>
+			{children}
+		</WikiEntityContext.Provider>
+	);
+}
+
+export function useEntityContext() {
+	return useContext(WikiEntityContext);
+}
+
+function directoryQuery(
+	context: EntityContext,
+	kind: Extract<EntityKind, "project" | "user">,
+) {
+	return {
+		...queryOptions,
+		queryKey: [...wikiKey(context.scope), "entity-directory", kind],
+		queryFn: () => fetchEntityDirectory(context.apis, context.scope, kind),
+	};
+}
+
+export function useEntityRecord(
+	context: EntityContext,
+	reference: EntityReference,
+) {
+	const { apis, scope } = context;
+	const query = useQuery(
+		isDirectoryKind(reference.kind)
+			? directoryQuery(context, reference.kind)
+			: {
+					...queryOptions,
+					queryKey: [
+						...wikiKey(scope),
+						"entity-reference",
+						reference.kind,
+						reference.id,
+					],
+					queryFn: () => resolveEntity(apis, scope, reference),
+				},
+	);
+	return {
+		item:
+			query.isSuccess && query.isFetchedAfterMount
+				? (query.data.find(({ id }) => id === reference.id) ?? null)
+				: null,
+		loading: !query.isError && (!query.isFetchedAfterMount || query.isPending),
+	};
+}
+
+export function useEntitySearch(
+	context: EntityContext,
+	kinds: readonly EntityKind[],
+	term: string,
+) {
+	const { apis, scope } = context;
+	const queries = useQueries({
+		queries: kinds.map((kind) =>
+			isDirectoryKind(kind)
+				? directoryQuery(context, kind)
+				: {
+						...queryOptions,
+						queryKey: [...wikiKey(scope), "entity-search", kind, term],
+						queryFn: () => searchEntities(apis, scope, kind, term),
+					},
+		),
+	});
+	return {
+		items: queries.flatMap((query, index) => {
+			if (!query.isSuccess || !query.isFetchedAfterMount) return [];
+			return isDirectoryKind(kinds[index])
+				? searchDirectory(query.data, term)
+				: query.data;
+		}),
+		loading: queries.some(
+			(query) =>
+				!query.isError && (!query.isFetchedAfterMount || query.isPending),
+		),
+		error: queries.some((query) => query.isError),
+	};
+}
