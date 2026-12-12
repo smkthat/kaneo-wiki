@@ -62,7 +62,7 @@ wording. Search covers pages and tasks in this project and the projects and
 members available to you in this workspace.
 
 References resolve with the viewer's permissions. A task card shows current
-details and opens Kaneo's task dialog for edits. An unavailable target may
+details and opens Kaneo's task view for edits. An unavailable target may
 have been deleted or restricted. Text you write yourself remains visible to
 page readers. Adding a task card to the body and adding a manual task link
 under **Materials** are separate actions.
@@ -183,7 +183,10 @@ There is no separate socket server.
 - Local changes schedule a sync within about 400 ms. Idle editors poll about
   every 550 ms with peers, 1.2 seconds alone or 5 seconds in a hidden tab.
   Retry delays grow to 15 seconds. Active readers poll roughly every
-  1.5 seconds. These intervals exclude network time and browser throttling.
+  1.5 seconds. The closed review panel requests counts and anchor positions
+  every 25 seconds. Opening it fetches discussions and proposals, then
+  refreshes them every eight seconds. These intervals exclude network time
+  and browser throttling.
 - Presence is temporary and local to one Kaneo process. It expires after
   20 seconds without updates and tracks up to 64 clients per session and
   512 active sessions. A restart clears presence.

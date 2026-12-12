@@ -23,6 +23,10 @@ collaboration service.
   [import data from the old fork](ops/migration.md).
 - [Configure access and storage](#operations).
 
+Keep repository content, interface text, commits and pull requests in English.
+Write work items and progress notes on the Kaneo project board in Russian.
+Preserve the language of user-authored Wiki content.
+
 ## Navigation and links
 
 The pages panel is 240 px wide by default. On desktop, drag the panel divider

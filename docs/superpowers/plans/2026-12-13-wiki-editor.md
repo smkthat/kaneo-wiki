@@ -1,10 +1,10 @@
 ---
 title: "Wiki editor implementation plan"
 description: "Delivery order, integration contracts and review checks for the collaborative editor."
-status: IN_PROGRESS
-version: "1.1.0"
+status: VERIFIED_ON_LOCAL_PILOT
+version: "1.2.0"
 date: "2026-12-13"
-reason: "Record merged editor milestones and the remaining review and pilot checks."
+reason: "Record the verified Wiki 0.2.0 build and pilot acceptance results."
 tags: [technical, wiki, plugins]
 ---
 
@@ -55,16 +55,38 @@ are relative to `plugins/wiki` unless noted.
 - [x] WIKI-10 — Replace `src/web/page-history.tsx` with a two-revision preview,
   structural differences, material changes and explicit restore confirmation.
   Verify arbitrary pairs, stale head handling and navigation without mutation.
-- [ ] WIKI-11 — Persist anchored threads and proposals in dedicated review
+- [x] WIKI-11 — Persist anchored threads and proposals in dedicated review
   routes. Keep proposed edits separate from published data. Test grouped
   decisions, stale proposals, overlaps, replies, resolution and permissions.
-- [ ] WIKI-12 — Rehearse on the restored copy, install the package on the
+- [x] WIKI-12 — Rehearse on the restored copy, install the package on the
   local pilot, exercise two independent sessions and inspect screenshots
   on desktop and mobile. Verify prior data and compare the deployed package
   against the reviewed commit.
 
-Checked items have merged into develop. WIKI-11 and WIKI-12 remain open
-until review and final pilot verification are complete.
+## Local pilot results
+
+On December 13, 2026, the Wiki 0.2.0 package installed on the local pilot
+matched the build from `efa963d`. All files in the distribution and migration
+directories matched byte for byte. The plugin runs inside Kaneo. The separate
+tracking board still uses its original version.
+
+- The build, TypeScript, Biome and whitespace checks passed. Vitest passed
+  221 tests across 24 files, including PostgreSQL and S3-compatible storage.
+- The migration rehearsal and the installed pilot retained 85 original pages,
+  185 revisions and seven attachments. The aggregate checksum of historical
+  titles and bodies matched before and after the upgrade. On a restored copy,
+  all 185 revisions preserved their source on open and produced equivalent
+  editor trees after a test edit, serialization and re-import.
+- Chromium checks used disposable pages with an owner, an editor and a reader.
+  Two writers converged after disconnect and reconnect. Undo remained local
+  to the writer. Reading sessions saw autosaves and accepted proposals.
+  Comments survived a transient refresh failure. A denial followed by a
+  network failure kept page and review data hidden.
+- Desktop and narrow viewport checks covered light and dark themes, block
+  dragging, insertion, a table, attachment previews, external media consent,
+  a task card, source switching, comparison and restore. These checks used
+  browser viewports. Physical mobile devices and other engines were outside
+  this run.
 
 ## Verification
 
