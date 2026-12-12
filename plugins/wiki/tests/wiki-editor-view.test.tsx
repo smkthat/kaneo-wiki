@@ -1,0 +1,348 @@
+// @vitest-environment jsdom
+import type {
+	ButtonProps,
+	SeparatorProps,
+	TextareaProps,
+} from "@kaneo/plugin-sdk/ui";
+import type { Editor } from "@tiptap/core";
+import { act, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { editorTranslations } from "../src/web/editor/translations.js";
+import { WikiEditor } from "../src/web/editor/wiki-editor.js";
+
+const ui = {
+	Button: ({ variant: _variant, size: _size, ...props }: ButtonProps) => (
+		<button {...props} />
+	),
+	Separator: ({ orientation, className }: SeparatorProps) => (
+		<span
+			aria-hidden="true"
+			data-orientation={orientation}
+			className={className}
+		/>
+	),
+	Textarea: ({ className, ...props }: TextareaProps) => (
+		<span className={className}>
+			<textarea {...props} />
+		</span>
+	),
+};
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+	const rect = new DOMRect(8, 8, 10, 18);
+	// JSDOM does not calculate the line geometry Tiptap uses for positioning.
+	Object.defineProperty(Range.prototype, "getClientRects", {
+		configurable: true,
+		value: () => [rect],
+	});
+	Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+		configurable: true,
+		value: () => rect,
+	});
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+	vi.stubGlobal("ClipboardEvent", Event);
+	vi.stubGlobal("scrollBy", vi.fn());
+	vi.stubGlobal("__KANEO_PLUGIN_HOST__", {
+		ui,
+		useT: () => (key: keyof (typeof editorTranslations)["en-US"]) =>
+			editorTranslations["en-US"][key],
+	});
+	host = document.createElement("div");
+	document.body.append(host);
+	root = createRoot(host);
+});
+
+afterEach(async () => {
+	await act(async () => root.unmount());
+	host.remove();
+	Reflect.deleteProperty(Range.prototype, "getClientRects");
+	Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+	vi.unstubAllGlobals();
+});
+
+function Draft({
+	original,
+	onChange,
+}: {
+	original: string;
+	onChange: (markdown: string) => void;
+}) {
+	const [value, setValue] = useState(original);
+	return (
+		<WikiEditor
+			editable
+			value={value}
+			onChange={(markdown) => {
+				onChange(markdown);
+				setValue(markdown);
+			}}
+		/>
+	);
+}
+
+it("preserves formatting when opening the editor and undoing an edit", async () => {
+	const original = "Résumé\n=========\n\nBody text\n";
+	const onChange = vi.fn<(markdown: string) => void>();
+
+	await act(async () =>
+		root.render(<Draft original={original} onChange={onChange} />),
+	);
+	expect(host.querySelector("h1")?.textContent).toBe("Résumé");
+	expect(onChange).not.toHaveBeenCalled();
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	expect(surface).not.toBeNull();
+	if (!surface) throw new Error("Editor is not open");
+	await act(async () => {
+		surface.editor.commands.insertContentAt(1, "New ");
+	});
+	expect(onChange).toHaveBeenLastCalledWith(
+		expect.stringContaining("New Résumé"),
+	);
+	await act(async () => {
+		surface.editor.commands.undo();
+	});
+	expect(onChange).toHaveBeenLastCalledWith(original);
+});
+
+it("displays legacy HTML markup as literal text in both access modes", async () => {
+	const original =
+		'# Page\n\n<kaneo-embed url="https://www.youtube.com/watch?v=abc123" mode="embed" />\n';
+	const onChange = vi.fn<(markdown: string) => void>();
+	await act(async () =>
+		root.render(<WikiEditor editable value={original} onChange={onChange} />),
+	);
+	expect(host.querySelector("textarea")?.value).toBe(original);
+	expect(host.querySelector("iframe, img, [contenteditable=true]")).toBeNull();
+	await act(async () =>
+		root.render(<WikiEditor editable={false} value={original} />),
+	);
+	expect(host.querySelector("pre")?.textContent).toBe(original);
+	expect(host.querySelector("iframe, img, textarea")).toBeNull();
+	expect(onChange).not.toHaveBeenCalled();
+});
+
+it("opens a private attachment in one action in read mode", async () => {
+	const path =
+		"/api/plugins/wiki/projects/project-1/pages/page-1/assets/asset-1/download";
+	const onAssetClick = vi.fn<(path: string) => void>();
+	await act(async () =>
+		root.render(
+			<WikiEditor
+				editable={false}
+				value={`[File](${path})`}
+				onAssetClick={onAssetClick}
+			/>,
+		),
+	);
+	const link = host.querySelector("a");
+	expect(host.querySelector("[contenteditable=false]")).not.toBeNull();
+	expect(link?.getAttribute("href")).toBe(path);
+	expect(onAssetClick).not.toHaveBeenCalled();
+	const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+	link?.dispatchEvent(click);
+	expect(onAssetClick).toHaveBeenCalledExactlyOnceWith(path);
+	expect(click.defaultPrevented).toBe(true);
+});
+
+it("pastes clipboard text without embedding external HTML", async () => {
+	const onChange = vi.fn<(markdown: string) => void>();
+	await act(async () =>
+		root.render(<Draft original="Opening text" onChange={onChange} />),
+	);
+	const surface = host.querySelector(".wiki-editor-content");
+	const paste = new Event("paste", { bubbles: true, cancelable: true });
+	Object.defineProperty(paste, "clipboardData", {
+		value: {
+			getData: (type: string) => {
+				if (type === "text/plain") return "Text from the clipboard";
+				if (type === "text/html") {
+					return '<kaneo-embed url="https://www.youtube.com/watch?v=abc123" mode="embed" />';
+				}
+				return "";
+			},
+		},
+	});
+	await act(async () => {
+		surface?.dispatchEvent(paste);
+	});
+	expect(paste.defaultPrevented).toBe(true);
+	expect(surface?.textContent).toContain("Text from the clipboard");
+	expect(host.querySelector("iframe, img, kaneo-embed")).toBeNull();
+	expect(onChange).toHaveBeenLastCalledWith(
+		expect.stringContaining("Text from the clipboard"),
+	);
+});
+
+it("switches modes by keyboard and shows the selection’s formatting", async () => {
+	const original = "## Heading\n\nSome **bold** text";
+	const onChange = vi.fn<(markdown: string) => void>();
+	await act(async () =>
+		root.render(<Draft original={original} onChange={onChange} />),
+	);
+	const heading = host.querySelector<HTMLButtonElement>(
+		'button[aria-label="Heading level two"]',
+	);
+	const bold = host.querySelector<HTMLButtonElement>(
+		'button[aria-label="Bold"]',
+	);
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	expect(heading?.getAttribute("aria-pressed")).toBe("true");
+	if (!surface || !bold) throw new Error("Toolbar or editor was not found");
+	await act(async () => {
+		surface.editor.commands.setTextSelection({ from: 15, to: 19 });
+	});
+	expect(bold.getAttribute("aria-pressed")).toBe("true");
+	expect(heading?.getAttribute("aria-pressed")).toBe("false");
+	await act(async () => {
+		bold.click();
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => resolve()),
+		);
+	});
+	expect(surface.querySelector("strong")).toBeNull();
+	const [visual, source] =
+		host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+	await act(async () => {
+		visual.focus();
+		visual.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "ArrowRight",
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+	});
+	expect(document.activeElement).toBe(source);
+	await act(async () => {
+		source.click();
+	});
+	expect(host.querySelector("textarea")?.value).toContain("Some bold text");
+	expect(host.querySelector(".wiki-editor-toolbar")).toBeNull();
+	await act(async () => {
+		visual.click();
+	});
+	expect(host.querySelector(".wiki-editor-content")?.textContent).toContain(
+		"Some bold text",
+	);
+	expect(host.querySelector("textarea")).toBeNull();
+});
+
+it("opens the current table toolbar with the keyboard and inserts a column", async () => {
+	const onChange = vi.fn<(markdown: string) => void>();
+	await act(async () =>
+		root.render(
+			<Draft
+				original={"| A | B |\n| --- | --- |\n| a | b |"}
+				onChange={onChange}
+			/>,
+		),
+	);
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface) throw new Error("Editor is not open");
+	await act(async () => {
+		surface.editor.commands.setTextSelection(4);
+		surface.editor.view.focus();
+	});
+	await act(async () => {
+		surface.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "F10",
+				altKey: true,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+	});
+	const table = host.querySelector(
+		'[role="toolbar"][aria-label="Table actions"]',
+	);
+	await act(async () => {
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => resolve()),
+		);
+	});
+	expect(table?.contains(document.activeElement)).toBe(true);
+	const after = table?.querySelector<HTMLButtonElement>(
+		'button[aria-label="Insert column right"]',
+	);
+	await vi.waitFor(() => expect(after?.tabIndex).toBe(-1));
+	await act(async () => {
+		document.activeElement?.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "ArrowRight",
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+	});
+	await vi.waitFor(() => expect(document.activeElement).toBe(after));
+	expect(document.querySelector(".wiki-editor-tooltip")?.textContent).toBe(
+		"Insert column right",
+	);
+	const selection = surface.editor.state.selection.toJSON();
+	await act(async () => {
+		after?.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "Escape",
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+	});
+	expect(document.activeElement).toBe(surface);
+	expect(surface.editor.state.selection.toJSON()).toEqual(selection);
+
+	await act(async () => {
+		after?.click();
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => resolve()),
+		);
+	});
+	expect(surface.querySelectorAll("tr:first-child th")).toHaveLength(3);
+	expect(onChange).toHaveBeenCalled();
+});
+
+it("offers H2 through H6 in the toolbar and omits H1", async () => {
+	const onChange = vi.fn<(markdown: string) => void>();
+	await act(async () =>
+		root.render(<Draft original="Heading text" onChange={onChange} />),
+	);
+	expect(
+		host.querySelector('button[aria-label="Heading level one"]'),
+	).toBeNull();
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface) throw new Error("Editor is not open");
+	const names = ["two", "three", "four", "five", "six"];
+	for (const [index, name] of names.entries()) {
+		const button = host.querySelector<HTMLButtonElement>(
+			`button[aria-label="Heading level ${name}"]`,
+		);
+		expect(button).not.toBeNull();
+		await act(async () => {
+			surface.editor.commands.setTextSelection(1);
+			button?.click();
+			await new Promise<void>((resolve) =>
+				requestAnimationFrame(() => resolve()),
+			);
+		});
+		expect(surface.querySelector(`h${index + 2}`)?.textContent).toBe(
+			"Heading text",
+		);
+		expect(button?.getAttribute("aria-pressed")).toBe("true");
+		expect(onChange).toHaveBeenLastCalledWith(
+			expect.stringContaining(`${"#".repeat(index + 2)} Heading text`),
+		);
+	}
+});

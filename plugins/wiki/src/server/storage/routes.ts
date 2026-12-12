@@ -1,0 +1,108 @@
+import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
+import {
+	exportInput,
+	maxBase64Length,
+	maxUploadBytes,
+	uploadInput,
+} from "../../domain/assets.js";
+import {
+	createGuardProbe,
+	readProject,
+	writeProject,
+} from "../routes/guards.js";
+import {
+	database,
+	paging,
+	param,
+	parse,
+	readBody,
+	scopeOf,
+	type WikiContext,
+} from "../routes/support.js";
+import { type GetPool, invalid } from "../store/db.js";
+import { makeExport } from "./archive.js";
+import { findAsset, listAssets, uploadAsset } from "./assets.js";
+import {
+	createObjects,
+	type StorageOptions,
+	storageOffline,
+} from "./objects.js";
+
+export function registerStorageRoutes(
+	kaneo: WikiContext,
+	getPool: GetPool,
+	options?: StorageOptions,
+) {
+	const objects = options ? createObjects(options) : undefined;
+	const configured = () => {
+		if (!objects) throw storageOffline();
+		return objects;
+	};
+	const base = "/projects/:projectId";
+	const assets = `${base}/pages/:pageId/assets`;
+	const read = kaneo.guard.project("projectId", readProject);
+	const canStillRead = createGuardProbe(kaneo.guard, readProject);
+	const write = kaneo.guard.project("projectId", writeProject);
+	kaneo.routes.get(assets, read, async (c) => {
+		const { limit, offset } = parse(paging, c.req.query());
+		return c.json(
+			await database(() =>
+				listAssets(getPool(), scopeOf(c), param(c, "pageId"), limit, offset),
+			),
+		);
+	});
+	kaneo.routes.post(
+		assets,
+		bodyLimit({ maxSize: maxBase64Length + 8192 }),
+		write,
+		async (c) => {
+			const input = await readBody(c, uploadInput);
+			const bytes = Buffer.from(input.base64, "base64");
+			if (bytes.length > maxUploadBytes) throw new HTTPException(413);
+			if (bytes.toString("base64") !== input.base64)
+				throw invalid("Invalid base64 attachment");
+			return c.json(
+				await database(() =>
+					uploadAsset(
+						getPool(),
+						configured(),
+						scopeOf(c),
+						param(c, "pageId"),
+						input.filename,
+						input.mimeType,
+						bytes,
+					),
+				),
+				201,
+			);
+		},
+	);
+	kaneo.routes.get(`${assets}/:assetId/download`, read, async (c) => {
+		const asset = await database(() =>
+			findAsset(getPool(), scopeOf(c), param(c, "pageId"), param(c, "assetId")),
+		);
+		return c.json({
+			url: await configured().sign(asset.objectKey, asset.filename),
+		});
+	});
+	let activeExports = 0;
+	kaneo.routes.post(`${base}/exports`, read, async (c) => {
+		const { pageId, mode } = await readBody(c, exportInput, true);
+		if (activeExports >= 1)
+			throw new HTTPException(429, { message: "Wiki export in progress" });
+		activeExports++;
+		try {
+			const scope = scopeOf(c);
+			const result = await database(() =>
+				makeExport(getPool(), configured(), scope, pageId, mode),
+			);
+			if (!(await canStillRead(c, scope.projectId)))
+				throw new HTTPException(403);
+			return c.json(result);
+		} finally {
+			activeExports--;
+		}
+	});
+	return objects;
+}

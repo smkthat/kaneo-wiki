@@ -1,0 +1,153 @@
+import { Drawer } from "@base-ui/react/drawer";
+import { useT } from "@kaneo/plugin-sdk/web";
+import { X } from "lucide-react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { WikiButton, WikiIcon } from "./components.js";
+import { sidebarWidth } from "./wiki-layout-width.js";
+
+export function WikiLayout({
+	sidebar,
+	children,
+	storageKey,
+}: {
+	sidebar: (close: () => void) => ReactNode;
+	children: ReactNode;
+	storageKey: string;
+}) {
+	const t = useT();
+	const id = useId();
+	const root = useRef<HTMLDivElement>(null);
+	const drag = useRef<{ id: number; x: number; width: number } | null>(null);
+	const [available, setAvailable] = useState(0);
+	const [open, setOpen] = useState(false);
+	const [dragging, setDragging] = useState(false);
+	const [preferred, setPreferred] = useState(() => {
+		try {
+			const saved = Number(localStorage.getItem(storageKey));
+			return saved >= 216 && saved <= 420 ? saved : 240;
+		} catch {
+			return 240;
+		}
+	});
+	const mobile = available > 0 && available < 608;
+	const width = sidebarWidth(preferred, available);
+	const maximum = sidebarWidth(420, available);
+	useEffect(() => {
+		const element = root.current;
+		if (!element) return;
+		const observer = new ResizeObserver(() =>
+			setAvailable(element.clientWidth),
+		);
+		setAvailable(element.clientWidth);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, []);
+	useEffect(() => {
+		if (!mobile) setOpen(false);
+	}, [mobile]);
+	function update(value: number) {
+		const next = sidebarWidth(value, available);
+		setPreferred(next);
+		try {
+			localStorage.setItem(storageKey, String(next));
+		} catch {
+			/* Browser storage can be unavailable. */
+		}
+	}
+	function stopDrag() {
+		drag.current = null;
+		setDragging(false);
+	}
+	return (
+		<div
+			ref={root}
+			className="wiki-layout"
+			data-resizing={dragging || undefined}
+			data-mobile={mobile || undefined}
+			style={
+				mobile
+					? undefined
+					: { gridTemplateColumns: `${width}px minmax(0, 1fr)` }
+			}
+		>
+			{mobile ? (
+				<Drawer.Root open={open} onOpenChange={setOpen} swipeDirection="left">
+					<div className="wiki-mobile-pages-bar">
+						<Drawer.Trigger render={<WikiButton size="sm" variant="ghost" />}>
+							<WikiIcon name="file" className="wiki-mobile-pages-icon" />
+							{t("pages")}
+						</Drawer.Trigger>
+					</div>
+					<Drawer.Portal>
+						<Drawer.Backdrop className="wiki-drawer-backdrop" />
+						<Drawer.Viewport className="wiki-drawer-viewport">
+							<Drawer.Popup className="wiki-drawer-popup">
+								<div className="wiki-drawer-heading">
+									<Drawer.Title>{t("pages")}</Drawer.Title>
+									<Drawer.Close
+										aria-label={t("close")}
+										render={<WikiButton size="icon-sm" variant="ghost" />}
+									>
+										<X aria-hidden="true" size={16} />
+									</Drawer.Close>
+								</div>
+								<Drawer.Content className="wiki-drawer-content">
+									{sidebar(() => setOpen(false))}
+								</Drawer.Content>
+							</Drawer.Popup>
+						</Drawer.Viewport>
+					</Drawer.Portal>
+				</Drawer.Root>
+			) : (
+				<>
+					<div className="wiki-sidebar-slot" id={id}>
+						{sidebar(() => {})}
+					</div>
+					<hr
+						tabIndex={0}
+						aria-label={t("resizePages")}
+						aria-controls={id}
+						aria-orientation="vertical"
+						aria-valuemin={216}
+						aria-valuemax={maximum}
+						aria-valuenow={width}
+						title={t("resizePagesHint")}
+						className="wiki-sidebar-resize"
+						style={{ left: width }}
+						onDoubleClick={() => update(240)}
+						onKeyDown={(event) => {
+							const step = event.shiftKey ? 32 : 8;
+							const values: Record<string, number> = {
+								ArrowLeft: width - step,
+								ArrowRight: width + step,
+								Home: 216,
+								End: maximum,
+							};
+							if (event.key in values) {
+								event.preventDefault();
+								update(values[event.key]);
+							}
+						}}
+						onPointerDown={(event) => {
+							if (event.button !== 0) return;
+							event.preventDefault();
+							event.currentTarget.focus();
+							event.currentTarget.setPointerCapture(event.pointerId);
+							drag.current = { id: event.pointerId, x: event.clientX, width };
+							setDragging(true);
+						}}
+						onPointerMove={(event) => {
+							const start = drag.current;
+							if (start?.id === event.pointerId)
+								update(start.width + event.clientX - start.x);
+						}}
+						onPointerUp={stopDrag}
+						onPointerCancel={stopDrag}
+						onLostPointerCapture={stopDrag}
+					/>
+				</>
+			)}
+			{children}
+		</div>
+	);
+}

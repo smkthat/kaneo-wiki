@@ -1,0 +1,6 @@
+services:
+  kaneo:
+    environment:
+      KANEO_API_URL: http://127.0.0.1:41874/api
+    ports:
+      - "127.0.0.1:41874:1337"

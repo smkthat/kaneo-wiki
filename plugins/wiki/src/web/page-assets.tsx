@@ -1,0 +1,262 @@
+import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
+import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download as DownloadIcon, FileText, Plus } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { pagePath } from "../contracts.js";
+import { LoadState } from "./components.js";
+import {
+	fetchPages,
+	type WikiScope,
+	wikiFreshness,
+	wikiKey,
+} from "./wiki-data.js";
+import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
+
+type Asset = { id: string; filename: string; mimeType: string; size: number };
+type Download = { url: string };
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const API_PREFIX = "/api/plugins/wiki";
+const assetPath = (projectId: string, pageId: string, assetId: string) =>
+	`${pagePath(projectId, pageId)}/assets/${encodeURIComponent(assetId)}/download`;
+
+function openSignedLink(result: Download, tab: Window | null) {
+	const url = new URL(result.url);
+	if (!["http:", "https:"].includes(url.protocol))
+		throw new Error("Invalid URL");
+	if (tab && !tab.closed) tab.location.href = url.href;
+	return url.href;
+}
+
+function downloadTarget() {
+	const tab = window.open("about:blank", "_blank");
+	if (tab) tab.opener = null;
+	return tab;
+}
+
+export function useAssetDownload(projectId: string, pageId: string) {
+	const api = usePluginApi();
+	const t = useT();
+	const [url, setUrl] = useState<string>();
+	const mutation = useMutation({
+		mutationFn: async ({ path, tab }: { path: string; tab: Window | null }) => {
+			try {
+				const result = await api.get<Download>(path);
+				const link = openSignedLink(result, tab);
+				if (!tab) setUrl(link);
+			} catch (error) {
+				tab?.close();
+				throw error;
+			}
+		},
+	});
+	const expected = `${API_PREFIX}${pagePath(projectId, pageId)}/assets/`;
+	return {
+		onAssetClick: (fullPath: string) => {
+			if (!fullPath.startsWith(expected) || mutation.isPending) return;
+			const suffix = fullPath.slice(expected.length);
+			if (!/^[a-zA-Z0-9_-]+\/download$/.test(suffix)) return;
+			setUrl(undefined);
+			mutation.mutate({
+				path: fullPath.slice(API_PREFIX.length),
+				tab: downloadTarget(),
+			});
+		},
+		downloading: mutation.isPending,
+		downloadStatus: mutation.isError ? (
+			<p className="wiki-panel-error" role="alert">
+				{t("downloadFailed")}
+			</p>
+		) : url ? (
+			<a
+				className="wiki-panel-link"
+				href={url}
+				rel="noreferrer"
+				target="_blank"
+			>
+				{t("download")}
+			</a>
+		) : null,
+	};
+}
+
+async function fileBase64(file: File) {
+	const bytes = new Uint8Array(await file.arrayBuffer());
+	let binary = "";
+	for (let offset = 0; offset < bytes.length; offset += 16384) {
+		binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
+	}
+	return btoa(binary);
+}
+
+export function PageAssets({
+	scope,
+	pageId,
+	onAssetClick,
+	downloading,
+	onInsert,
+	embedded = false,
+}: {
+	scope: WikiScope;
+	pageId: string;
+	onAssetClick: (path: string) => void;
+	downloading: boolean;
+	onInsert?: (markdown: string) => void;
+	embedded?: boolean;
+}) {
+	const t = useT();
+	const api = usePluginApi();
+	const client = useQueryClient();
+	const inputRef = useRef<HTMLInputElement>(null);
+	const headingId = useId();
+	const Heading = embedded ? "h3" : "h2";
+	const [sizeError, setSizeError] = useState(false);
+	const path = `${pagePath(scope.projectId, pageId)}/assets`;
+	const queryKey = [...wikiKey(scope), "assets", pageId];
+	const exportMutation = useWikiExport({
+		projectId: scope.projectId,
+		pageId,
+		mode: "attachments",
+	});
+	const files = useQuery({
+		...wikiFreshness,
+		queryKey,
+		queryFn: () => fetchPages<Asset>((url) => api.get(url), path),
+		retry: false,
+	});
+	const upload = useMutation({
+		mutationFn: async (file: File) =>
+			api.post<Asset>(path, {
+				filename: file.name,
+				mimeType: file.type || "application/octet-stream",
+				base64: await fileBase64(file),
+			}),
+		onSuccess: () => client.invalidateQueries({ queryKey }),
+	});
+
+	if (isPluginApiError(files.error) && files.error.status === 503) return null;
+
+	return (
+		<section
+			aria-labelledby={headingId}
+			className={
+				embedded ? "wiki-work-panel" : "wiki-work-panel wiki-work-panel--card"
+			}
+		>
+			<div className="wiki-panel-heading-row">
+				<Heading id={headingId}>{t("attachments")}</Heading>
+				<div className="wiki-actions">
+					{onInsert && files.isSuccess ? (
+						<Button
+							size="icon-xs"
+							variant="ghost"
+							aria-label={t("attach")}
+							title={t("attach")}
+							disabled={upload.isPending}
+							onClick={() => inputRef.current?.click()}
+						>
+							{upload.isPending ? (
+								<Spinner />
+							) : (
+								<Plus aria-hidden="true" size={14} />
+							)}
+						</Button>
+					) : null}
+					<Button
+						size="icon-xs"
+						type="button"
+						variant="ghost"
+						disabled={
+							exportMutation.isPending || !files.isSuccess || !files.data.length
+						}
+						onClick={() => exportMutation.mutate()}
+						aria-label={t(
+							exportMutation.isPending ? "exporting" : "exportAttachments",
+						)}
+						title={t(
+							exportMutation.isPending ? "exporting" : "exportAttachments",
+						)}
+					>
+						{exportMutation.isPending ? (
+							<Spinner />
+						) : (
+							<DownloadIcon aria-hidden="true" size={14} />
+						)}
+					</Button>
+				</div>
+			</div>
+			{files.isPending || files.isError ? (
+				<LoadState error={files.isError} retry={() => void files.refetch()} />
+			) : files.data.length ? (
+				<ul className="wiki-panel-list">
+					{files.data.map(({ id, filename }) => {
+						const url = `${API_PREFIX}${assetPath(scope.projectId, pageId, id)}`;
+						const safeLabel = filename
+							.replace(/[\x5b\x5d\\]/g, "\\$&")
+							.replace(/[\r\n]/g, " ");
+						return (
+							<li className="wiki-panel-row" key={id}>
+								<Button
+									className="wiki-panel-row-button"
+									disabled={downloading}
+									onClick={() => onAssetClick(url)}
+									size="sm"
+									type="button"
+									variant="ghost"
+								>
+									<FileText aria-hidden="true" />
+									<span>{filename}</span>
+								</Button>
+								{onInsert ? (
+									<Button
+										onClick={() => onInsert(`[${safeLabel}](${url})`)}
+										size="sm"
+										type="button"
+										variant="outline"
+									>
+										{t("insertAttachment")}
+									</Button>
+								) : null}
+							</li>
+						);
+					})}
+				</ul>
+			) : (
+				<p className="wiki-panel-desc">{t("attachmentsEmpty")}</p>
+			)}
+			{onInsert && files.isSuccess ? (
+				<>
+					<input
+						aria-label={t("attach")}
+						hidden
+						onChange={(event) => {
+							const file = event.target.files?.[0];
+							event.target.value = "";
+							if (!file) return;
+							upload.reset();
+							setSizeError(file.size === 0 || file.size > MAX_FILE_BYTES);
+							if (file.size > 0 && file.size <= MAX_FILE_BYTES)
+								upload.mutate(file);
+						}}
+						ref={inputRef}
+						type="file"
+					/>
+					{sizeError || upload.isError ? (
+						<p className="wiki-panel-error" role="alert">
+							{t(
+								sizeError
+									? "attachmentSize"
+									: isPluginApiError(upload.error) &&
+											upload.error.status === 503
+										? "attachmentUnavailable"
+										: "saveError",
+							)}
+						</p>
+					) : null}
+				</>
+			) : null}
+			<WikiExportStatus mutation={exportMutation} mode="attachments" />
+		</section>
+	);
+}

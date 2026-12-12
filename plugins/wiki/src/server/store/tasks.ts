@@ -1,0 +1,69 @@
+import type { Pool } from "pg";
+import {
+	inScope,
+	metadata,
+	requirePage,
+	type Scope,
+	scopeArgs,
+	transaction,
+} from "./db.js";
+
+export async function listPageTasks(
+	pool: Pool,
+	scope: Scope,
+	id: string,
+	limit: number,
+	offset: number,
+) {
+	await requirePage(pool, scope, id);
+	const { rows } = await pool.query<{ taskId: string }>(
+		`SELECT l.task_id AS "taskId" FROM wiki_page_task l JOIN wiki_page p ON
+      (p.workspace_id,p.project_id,p.id) = (l.workspace_id,l.project_id,l.page_id)
+      WHERE ${inScope} AND p.id = $3 AND p.deleted_at IS NULL ORDER BY l.task_id LIMIT $4 OFFSET $5`,
+		[...scopeArgs(scope), id, limit, offset],
+	);
+	return rows;
+}
+
+export async function listTaskPages(
+	pool: Pool,
+	scope: Scope,
+	id: string,
+	limit: number,
+	offset: number,
+) {
+	const { rows } = await pool.query(
+		`SELECT ${metadata} FROM wiki_page_task l JOIN wiki_page p ON
+      (p.workspace_id,p.project_id,p.id) = (l.workspace_id,l.project_id,l.page_id)
+      WHERE ${inScope} AND l.task_id = $3 AND p.deleted_at IS NULL ORDER BY p.title, p.id LIMIT $4 OFFSET $5`,
+		[...scopeArgs(scope), id, limit, offset],
+	);
+	return rows;
+}
+
+export function linkTask(
+	pool: Pool,
+	scope: Scope,
+	id: string,
+	taskId: string,
+	add: boolean,
+) {
+	return transaction(pool, scope, async (db) => {
+		await requirePage(db, scope, id);
+		const sql = add
+			? `INSERT INTO wiki_page_task (workspace_id,project_id,page_id,task_id) VALUES ($1,$2,$3,$4)
+       ON CONFLICT DO NOTHING`
+			: "DELETE FROM wiki_page_task WHERE workspace_id=$1 AND project_id=$2 AND page_id=$3 AND task_id=$4";
+		await db.query(sql, [...scopeArgs(scope), id, taskId]);
+	});
+}
+
+export function cleanTaskLinks(pool: Pool, scope: Scope, taskId?: string) {
+	return transaction(pool, scope, async (db) => {
+		await db.query(
+			`DELETE FROM wiki_page_task WHERE workspace_id=$1 AND project_id=$2
+      AND ($3::text IS NULL OR task_id=$3)`,
+			[...scopeArgs(scope), taskId ?? null],
+		);
+	});
+}

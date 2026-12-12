@@ -1,0 +1,36 @@
+const english = {
+	editorBold: "Bold",
+	editorItalic: "Italic",
+	editorCode: "Inline code",
+	editorHeadingTwo: "Heading level two",
+	editorHeadingThree: "Heading level three",
+	editorHeadingFour: "Heading level four",
+	editorHeadingFive: "Heading level five",
+	editorHeadingSix: "Heading level six",
+	editorBulletList: "Bulleted list",
+	editorOrderedList: "Numbered list",
+	editorTaskList: "Task list",
+	editorQuote: "Quote",
+	editorCodeBlock: "Code block",
+	editorInsertTable: "Insert table",
+	editorTableLabel: "Table actions",
+	addColumnBefore: "Insert column left",
+	addColumnAfter: "Insert column right",
+	deleteColumn: "Delete column",
+	addRowBefore: "Insert row above",
+	addRowAfter: "Insert row below",
+	deleteRow: "Delete row",
+	deleteTable: "Delete table",
+	editorMode: "Editor mode",
+	editorToolbarShortcut:
+		"Alt+F10 opens the toolbar for the current text or table. Escape returns to the editor.",
+	editorVisual: "Visual editor",
+	editorFormatting: "Page formatting",
+	editorContent: "Page content",
+	editorSource: "Markdown source",
+	editorSourceOnly:
+		"This page contains formatting available in Markdown source.",
+	editorPlaceholder: "Write the page content…",
+};
+
+export const editorTranslations = { "en-US": english };

@@ -1,0 +1,273 @@
+import { z } from "zod";
+import { assetSchema, exportInput, uploadInput } from "../domain/assets.js";
+import {
+	documentLinkInput,
+	documentLinkSchema,
+} from "../domain/document-links.js";
+import {
+	createInput,
+	historyQuery,
+	moveInput,
+	restoreInput,
+	restoreRevisionInput,
+	updateInput,
+} from "../domain/input.js";
+import { linkedTasksQuery, pageQuery, paging } from "./routes/support.js";
+
+const summary = z.object({
+	id: z.string(),
+	parentId: z.string().nullable(),
+	title: z.string(),
+	position: z.int().nonnegative(),
+	revision: z.int().positive(),
+	updatedAt: z.iso.datetime(),
+	deletedAt: z.iso.datetime().nullable(),
+});
+const page = summary.extend({
+	content: z.string(),
+	authorId: z.string().nullable(),
+});
+const revisions = z.array(
+	z.object({
+		revision: z.int().positive(),
+		title: z.string(),
+		content: z.string(),
+		authorId: z.string().nullable(),
+		createdAt: z.iso.datetime(),
+	}),
+);
+const project = "/projects/{projectId}";
+const pages = `${project}/pages`;
+const document = `${pages}/{pageId}`;
+const linked = `${project}/tasks/{taskId}/pages`;
+const assetList = `${document}/assets`;
+const taskRows = z.array(z.object({ taskId: z.string() }));
+type Operation = {
+	path: string;
+	method: string;
+	id: string;
+	result?: z.ZodType;
+	request?: z.ZodType;
+	query?: z.ZodObject;
+	status?: number;
+	optionalBody?: boolean;
+};
+
+const operations: Operation[] = [
+	{
+		path: `${document}/documents`,
+		method: "get",
+		id: "listWikiDocumentLinks",
+		result: z.array(documentLinkSchema),
+	},
+	{
+		path: `${document}/documents`,
+		method: "post",
+		id: "addWikiDocumentLink",
+		request: documentLinkInput,
+		result: documentLinkSchema,
+		status: 201,
+	},
+	{
+		path: `${document}/documents/{linkId}`,
+		method: "delete",
+		id: "removeWikiDocumentLink",
+		status: 204,
+	},
+	{
+		path: assetList,
+		method: "get",
+		id: "listWikiAssets",
+		query: paging,
+		result: z.array(assetSchema),
+	},
+	{
+		path: assetList,
+		method: "post",
+		id: "uploadWikiAsset",
+		request: uploadInput,
+		result: assetSchema,
+		status: 201,
+	},
+	{
+		path: `${assetList}/{assetId}/download`,
+		method: "get",
+		id: "downloadWikiAsset",
+		result: z.object({ url: z.url() }),
+	},
+	{
+		path: `${project}/exports`,
+		method: "post",
+		id: "exportWikiPages",
+		request: exportInput,
+		optionalBody: true,
+		result: z.object({ url: z.url(), skipped: z.array(z.string()) }),
+	},
+	{
+		path: `${project}/access`,
+		method: "get",
+		id: "getWikiProjectAccess",
+		result: z.object({ canWrite: z.boolean() }),
+	},
+	{
+		path: pages,
+		method: "get",
+		id: "listWikiPages",
+		query: pageQuery,
+		result: z.array(summary),
+	},
+	{
+		path: pages,
+		method: "post",
+		id: "createWikiPage",
+		request: createInput,
+		result: page,
+		status: 201,
+	},
+	{
+		path: `${project}/trash`,
+		method: "get",
+		id: "listWikiTrash",
+		query: paging,
+		result: z.array(summary),
+	},
+	{ path: document, method: "get", id: "getWikiPage", result: page },
+	{
+		path: document,
+		method: "patch",
+		id: "saveWikiPage",
+		request: updateInput,
+		result: page,
+	},
+	{
+		path: `${document}/move`,
+		method: "post",
+		id: "moveWikiPage",
+		request: moveInput,
+		result: page,
+	},
+	{
+		path: `${document}/trash`,
+		method: "post",
+		id: "trashWikiPage",
+		result: page,
+	},
+	{
+		path: `${document}/restore`,
+		method: "post",
+		id: "restoreWikiPage",
+		request: restoreInput,
+		optionalBody: true,
+		result: page,
+	},
+	{
+		path: `${document}/revisions`,
+		method: "get",
+		id: "listWikiRevisions",
+		query: historyQuery,
+		result: revisions,
+	},
+	{
+		path: `${document}/revisions/{revision}/restore`,
+		method: "post",
+		id: "restoreWikiRevision",
+		request: restoreRevisionInput,
+		result: page,
+	},
+	{
+		path: `${document}/tasks`,
+		method: "get",
+		id: "listWikiPageTasks",
+		query: linkedTasksQuery,
+		result: z.union([
+			taskRows,
+			z.object({ items: taskRows, nextOffset: z.int().nullable() }),
+		]),
+	},
+	{
+		path: linked,
+		method: "get",
+		id: "listTaskWikiPages",
+		query: paging,
+		result: z.array(summary),
+	},
+	{
+		path: `${linked}/{pageId}`,
+		method: "put",
+		id: "linkWikiTask",
+		status: 204,
+	},
+	{
+		path: `${linked}/{pageId}`,
+		method: "delete",
+		id: "unlinkWikiTask",
+		status: 204,
+	},
+];
+
+function jsonSchema(schema: z.ZodType) {
+	const { $schema: _, ...result } = z.toJSONSchema(schema, { io: "input" });
+	return result;
+}
+const json = (schema: z.ZodType) => ({
+	"application/json": { schema: jsonSchema(schema) },
+});
+
+export function generateWikiOpenApi() {
+	const paths: Record<string, Record<string, unknown>> = {};
+	for (const op of operations) {
+		const parameters: unknown[] = Array.from(
+			op.path.matchAll(/\{(\w+)\}/g),
+			([, name]) => ({
+				in: "path",
+				name,
+				required: true,
+				schema:
+					name === "revision"
+						? { type: "integer", minimum: 1 }
+						: { type: "string" },
+			}),
+		);
+		if (op.query) {
+			const fields = jsonSchema(op.query).properties ?? {};
+			parameters.push(
+				...Object.entries(fields).map(([name, schema]) => ({
+					in: "query",
+					name,
+					required: false,
+					schema,
+				})),
+			);
+		}
+		const responses: Record<string, unknown> = {
+			[op.status ?? 200]: {
+				description: "Success",
+				...(op.result && { content: json(op.result) }),
+			},
+			"400": { description: "Invalid request" },
+			"401": { description: "Authentication required" },
+			"403": { description: "Insufficient permissions" },
+			"404": {
+				description: "Resource unavailable in this project or plugin disabled",
+			},
+			"503": { description: "Wiki database or host unavailable" },
+		};
+		if (op.method !== "get")
+			responses["409"] = { description: "Revision or tree conflict" };
+		paths[op.path] ??= {};
+		paths[op.path][op.method] = {
+			operationId: op.id,
+			parameters,
+			responses,
+			...(op.request && {
+				requestBody: { required: !op.optionalBody, content: json(op.request) },
+			}),
+		};
+	}
+	return {
+		openapi: "3.1.0",
+		info: { title: "Kaneo Wiki", version: "0.1.0" },
+		servers: [{ url: "/api/plugins/wiki" }],
+		paths,
+	};
+}

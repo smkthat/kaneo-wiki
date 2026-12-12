@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.cache/
+*.tgz
+.env
+.env.local
+ops/runtime/
+coverage/
+output/
+.worktrees/
+.agents/skills/
+.superpowers/

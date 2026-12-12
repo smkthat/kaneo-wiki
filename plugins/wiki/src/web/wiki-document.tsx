@@ -1,0 +1,445 @@
+import { Menu } from "@base-ui/react/menu";
+import { Badge, Separator } from "@kaneo/plugin-sdk/ui";
+import { useKaneoApi, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { type PageSummary, pagePath, type WikiPage } from "../contracts.js";
+import { WikiButton, WikiIcon } from "./components.js";
+import { WikiEditor } from "./editor/wiki-editor.js";
+import { wikiHref } from "./navigation.js";
+import { PageAssets, useAssetDownload } from "./page-assets.js";
+import { PageDocuments } from "./page-documents.js";
+import { PageHistory } from "./page-history.js";
+import { PageMove } from "./page-move.js";
+import { PageRelations } from "./page-relations.js";
+import { pageAncestors } from "./page-tree.js";
+import { activeTocIndex } from "./toc-position.js";
+import { type WikiScope, wikiKey } from "./wiki-data.js";
+import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
+import { WikiConfirm, WikiDisclosure } from "./wiki-panel-controls.js";
+
+export function WikiDocument({
+	page,
+	pages,
+	projectName,
+	scope,
+	canWrite,
+	onEdit,
+	onNewChild,
+	onTrash,
+}: {
+	page: WikiPage;
+	pages: PageSummary[];
+	projectName: string;
+	scope: WikiScope;
+	canWrite: boolean;
+	onEdit: () => void;
+	onNewChild: () => void;
+	onTrash: () => void;
+}) {
+	const t = useT();
+	const materialsId = useId();
+	const materialsHeading = useRef<HTMLHeadingElement>(null);
+	const [activeId, setActiveId] = useState<number | "materials" | null>(null);
+	const pageExport = useWikiExport({
+		projectId: scope.projectId,
+		pageId: page.id,
+	});
+	const api = usePluginApi();
+	const kaneoApi = useKaneoApi();
+	const members = useQuery({
+		queryKey: ["wiki", scope.userId, scope.workspaceId, "members"],
+		queryFn: () =>
+			kaneoApi.get<{ id: string; name: string; image: string | null }[]>(
+				`/workspace/${encodeURIComponent(scope.workspaceId)}/members`,
+			),
+		enabled: Boolean(page.authorId),
+	});
+	const author = members.data?.find((member) => member.id === page.authorId);
+	const [failedImage, setFailedImage] = useState<string | null>(null);
+	const initials = author?.name
+		.trim()
+		.split(/\s+/)
+		.slice(0, 2)
+		.map((part) => Array.from(part)[0])
+		.join("")
+		.toLocaleUpperCase();
+	const client = useQueryClient();
+	const [panel, setPanel] = useState<"history" | "move" | null>(null);
+	const [confirmTrash, setConfirmTrash] = useState(false);
+	const actionsTrigger = useRef<HTMLButtonElement>(null);
+	const historyTrigger = useRef<HTMLButtonElement>(null);
+	const restoreHistoryFocus = useRef(false);
+	const [headings, setHeadings] = useState<
+		{ element: HTMLElement; id: number }[]
+	>([]);
+	const assets = useAssetDownload(scope.projectId, page.id);
+	const body = useRef<HTMLDivElement>(null);
+	const ancestors = pageAncestors(pages, page);
+	const updated = new Intl.DateTimeFormat(t("locale"), {
+		dateStyle: "medium",
+	}).format(new Date(page.updatedAt));
+	const trash = useMutation({
+		mutationFn: () => api.post(`${pagePath(scope.projectId, page.id)}/trash`),
+		onSuccess: async () => {
+			await client.invalidateQueries({ queryKey: wikiKey(scope) });
+			onTrash();
+		},
+	});
+
+	useEffect(() => {
+		const element = body.current;
+		if (!element) {
+			setHeadings([]);
+			return;
+		}
+		const ids = new WeakMap<HTMLElement, number>();
+		let nextId = 0;
+		const readHeadings = () =>
+			setHeadings(
+				Array.from(
+					element.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+					(element) => {
+						let id = ids.get(element);
+						if (id === undefined) {
+							id = nextId++;
+							ids.set(element, id);
+						}
+						return { element, id };
+					},
+				),
+			);
+		readHeadings();
+		const observer = new MutationObserver(readHeadings);
+		observer.observe(element, {
+			childList: true,
+			subtree: true,
+			characterData: true,
+		});
+		return () => observer.disconnect();
+	}, []);
+
+	useEffect(() => {
+		const content = body.current,
+			material = materialsHeading.current;
+		if (!content || !material) return;
+		const targets = [
+			...headings,
+			{ element: material, id: "materials" as const },
+		];
+		let frame = 0;
+		function update() {
+			frame = 0;
+			let root: HTMLElement | null = content?.parentElement ?? null;
+			while (root) {
+				if (
+					/auto|scroll/.test(getComputedStyle(root).overflowY) &&
+					root.scrollHeight > root.clientHeight + 1
+				)
+					break;
+				root = root.parentElement;
+			}
+			const top = root?.getBoundingClientRect().top ?? 0;
+			const atEnd = root
+				? root.scrollTop > 0 &&
+					root.scrollTop + root.clientHeight >= root.scrollHeight - 2
+				: window.scrollY > 0 &&
+					window.scrollY + window.innerHeight >=
+						document.documentElement.scrollHeight - 2;
+			const index = activeTocIndex(
+				targets.map((target) => target.element.getBoundingClientRect().top),
+				top + 48,
+				atEnd,
+			);
+			setActiveId(targets[index]?.id ?? null);
+		}
+		function schedule() {
+			if (!frame) frame = requestAnimationFrame(update);
+		}
+		document.addEventListener("scroll", schedule, {
+			capture: true,
+			passive: true,
+		});
+		window.addEventListener("resize", schedule);
+		const observer = new ResizeObserver(schedule);
+		observer.observe(content);
+		observer.observe(material);
+		schedule();
+		return () => {
+			document.removeEventListener("scroll", schedule, true);
+			window.removeEventListener("resize", schedule);
+			observer.disconnect();
+			cancelAnimationFrame(frame);
+		};
+	}, [headings]);
+	function goToHeading(heading: HTMLElement, id: number | "materials") {
+		heading.setAttribute("tabindex", "-1");
+		heading.focus({ preventScroll: true });
+		heading.scrollIntoView({ block: "start" });
+		setActiveId(id);
+	}
+
+	useEffect(() => {
+		if (panel === "history" || !restoreHistoryFocus.current) return;
+		restoreHistoryFocus.current = false;
+		historyTrigger.current?.focus();
+	}, [panel]);
+
+	function closeHistory() {
+		restoreHistoryFocus.current = true;
+		setPanel(null);
+	}
+
+	const tocBaseLevel = Math.min(
+		2,
+		...headings.map(({ element }) => Number(element.tagName.slice(1))),
+	);
+	const contents = (
+		<ul className="wiki-list wiki-toc-list">
+			{headings.map(({ element: heading, id }) => (
+				<li key={id}>
+					<WikiButton
+						className="wiki-toc-link"
+						style={{
+							paddingInlineStart: `${0.375 + (Number(heading.tagName.slice(1)) - tocBaseLevel) * 0.625}rem`,
+						}}
+						aria-current={activeId === id ? "location" : undefined}
+						onClick={() => goToHeading(heading, id)}
+						size="xs"
+						variant="ghost"
+					>
+						{heading.textContent}
+					</WikiButton>
+				</li>
+			))}
+			<li>
+				<WikiButton
+					className="wiki-toc-link"
+					style={{
+						paddingInlineStart: `${0.375 + (2 - tocBaseLevel) * 0.625}rem`,
+					}}
+					aria-current={activeId === "materials" ? "location" : undefined}
+					onClick={() => {
+						if (materialsHeading.current)
+							goToHeading(materialsHeading.current, "materials");
+					}}
+					size="xs"
+					variant="ghost"
+				>
+					{t("materials")}
+				</WikiButton>
+			</li>
+		</ul>
+	);
+
+	return (
+		<>
+			<header className="wiki-document-header">
+				<div className="wiki-document-toolbar">
+					<nav aria-label={t("parent")} className="wiki-ancestry">
+						<WikiIcon name="file" />
+						<span>{projectName}</span>
+						{ancestors.map(({ id, title }) => (
+							<span className="wiki-ancestor" key={id}>
+								<WikiIcon name="chevron" />
+								<a href={wikiHref(scope.workspaceId, scope.projectId, id)}>
+									{title}
+								</a>
+							</span>
+						))}
+					</nav>
+					<div className="wiki-actions wiki-document-actions">
+						<WikiButton
+							aria-expanded={panel === "history"}
+							onClick={() =>
+								panel === "history" ? closeHistory() : setPanel("history")
+							}
+							ref={historyTrigger}
+							variant={panel === "history" ? "secondary" : "outline"}
+						>
+							<WikiIcon name="history" />
+							{t("history")}
+						</WikiButton>
+						{canWrite ? (
+							<WikiButton onClick={onEdit} primary>
+								<WikiIcon name="pencil" />
+								{t("editPage")}
+							</WikiButton>
+						) : null}
+						<Menu.Root>
+							<Menu.Trigger
+								aria-label={t("more")}
+								ref={actionsTrigger}
+								render={<WikiButton size="icon-sm" />}
+								title={t("more")}
+							>
+								<WikiIcon name="more" />
+							</Menu.Trigger>
+							<Menu.Portal>
+								<Menu.Positioner
+									align="end"
+									className="wiki-popup-positioner"
+									sideOffset={4}
+								>
+									<Menu.Popup className="wiki-popup">
+										<div className="wiki-popup-list">
+											<Menu.Item
+												className="wiki-popup-item"
+												disabled={pageExport.isPending}
+												onClick={() => pageExport.mutate()}
+											>
+												<Download aria-hidden="true" size={14} />
+												{t(pageExport.isPending ? "exporting" : "exportZip")}
+											</Menu.Item>
+											{canWrite ? (
+												<>
+													<Menu.Separator className="wiki-popup-separator" />
+													<Menu.Item
+														className="wiki-popup-item"
+														onClick={onNewChild}
+													>
+														<WikiIcon name="plus" />
+														{t("newChild")}
+													</Menu.Item>
+													<Menu.Item
+														className="wiki-popup-item"
+														onClick={() => setPanel("move")}
+													>
+														<WikiIcon name="move" />
+														{t("move")}
+													</Menu.Item>
+													<Menu.Separator className="wiki-popup-separator" />
+													<Menu.Item
+														className="wiki-popup-item wiki-popup-destructive"
+														disabled={trash.isPending}
+														onClick={() => {
+															trash.reset();
+															setConfirmTrash(true);
+														}}
+													>
+														<WikiIcon name="trash" />
+														{t("moveToTrash")}
+													</Menu.Item>
+												</>
+											) : null}
+										</div>
+									</Menu.Popup>
+								</Menu.Positioner>
+							</Menu.Portal>
+						</Menu.Root>
+						{canWrite ? (
+							<WikiConfirm
+								confirmLabel={t("moveToTrash")}
+								description={t("trashConfirm")}
+								destructive
+								error={trash.isError ? t("saveError") : undefined}
+								onConfirm={() => trash.mutate()}
+								onOpenChange={setConfirmTrash}
+								open={confirmTrash}
+								pending={trash.isPending}
+								returnFocus={actionsTrigger.current}
+								title={t("moveToTrash")}
+							/>
+						) : null}
+					</div>
+				</div>
+				<h1 className="wiki-title" tabIndex={-1}>
+					{page.title}
+				</h1>
+				<div className="wiki-meta">
+					<Badge size="sm" variant="outline">
+						{t("revision", { number: page.revision })}
+					</Badge>
+					<span className="wiki-updated">
+						<span
+							className="wiki-author-avatar"
+							role="img"
+							aria-label={author?.name}
+							aria-hidden={!author || undefined}
+							title={author?.name}
+						>
+							{author?.image && failedImage !== author.image ? (
+								<img
+									src={author.image}
+									alt=""
+									onError={() => setFailedImage(author.image)}
+								/>
+							) : (
+								initials || "?"
+							)}
+						</span>
+						<time dateTime={page.updatedAt}>
+							{t("updated", { date: updated })}
+						</time>
+					</span>
+					{!canWrite ? (
+						<Badge size="sm" variant="secondary">
+							{t("readOnly")}
+						</Badge>
+					) : null}
+				</div>
+			</header>
+			<WikiExportStatus mutation={pageExport} />
+			<Separator className="wiki-document-rule" />
+			<div className="wiki-document-columns" data-toc="true">
+				<nav aria-label={t("contents")} className="wiki-toc">
+					<h2>{t("contents")}</h2>
+					{contents}
+				</nav>
+				<nav aria-label={t("contents")} className="wiki-toc-mobile">
+					<WikiDisclosure label={t("contents")}>{contents}</WikiDisclosure>
+				</nav>
+				<article className="wiki-document-content">
+					{panel === "move" && canWrite ? (
+						<PageMove
+							onClose={() => setPanel(null)}
+							page={page}
+							pages={pages}
+							returnFocus={actionsTrigger}
+							scope={scope}
+						/>
+					) : null}
+					{panel === "history" ? (
+						<PageHistory
+							canWrite={canWrite}
+							onClose={closeHistory}
+							onAssetClick={assets.onAssetClick}
+							page={page}
+							scope={scope}
+						/>
+					) : null}
+					<div className="wiki-document-body" ref={body}>
+						{page.content ? (
+							<WikiEditor
+								editable={false}
+								key={page.revision}
+								onAssetClick={assets.onAssetClick}
+								value={page.content}
+							/>
+						) : (
+							<p className="wiki-muted">{t("pageEmpty")}</p>
+						)}
+					</div>
+					<section className="wiki-materials" aria-labelledby={materialsId}>
+						<h2 id={materialsId} ref={materialsHeading} tabIndex={-1}>
+							{t("materials")}
+						</h2>
+						<PageDocuments canWrite={canWrite} pageId={page.id} scope={scope} />
+						<Separator />
+						<PageRelations canWrite={canWrite} pageId={page.id} scope={scope} />
+						<Separator />
+						<PageAssets
+							embedded
+							downloading={assets.downloading}
+							onAssetClick={assets.onAssetClick}
+							pageId={page.id}
+							scope={scope}
+						/>
+						{assets.downloadStatus}
+					</section>
+				</article>
+			</div>
+		</>
+	);
+}

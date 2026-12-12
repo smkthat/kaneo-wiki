@@ -1,0 +1,245 @@
+import { z } from "zod";
+import { documentLinkInput } from "../../domain/document-links.js";
+import {
+	createInput,
+	historyQuery,
+	moveInput,
+	restoreInput,
+	restoreRevisionInput,
+	updateInput,
+} from "../../domain/input.js";
+import { type GetPool, requirePage } from "../store/db.js";
+import {
+	addDocumentLink,
+	listDocumentLinks,
+	removeDocumentLink,
+} from "../store/document-links.js";
+import {
+	createPage,
+	history,
+	listPages,
+	restoreRevision,
+	updatePage,
+} from "../store/pages.js";
+import { linkTask, listPageTasks, listTaskPages } from "../store/tasks.js";
+import { movePage, restorePage, trashPage } from "../store/tree.js";
+import {
+	createGuardProbe,
+	readProject,
+	readTask,
+	writeProject,
+	writeTask,
+} from "./guards.js";
+import {
+	database,
+	linkedTasksQuery,
+	pageQuery,
+	paging,
+	param,
+	parse,
+	readBody,
+	scopeOf,
+	type WikiContext,
+} from "./support.js";
+
+export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
+	const { routes, guard } = kaneo;
+	const read = guard.project("projectId", readProject);
+	const write = guard.project("projectId", writeProject);
+	const readLinked = guard.task("taskId", readTask, {
+		projectParam: "projectId",
+	});
+	const writeLinked = guard.task("taskId", writeTask, {
+		projectParam: "projectId",
+	});
+	const probe = createGuardProbe(guard);
+	const root = "/projects/:projectId";
+	const pages = `${root}/pages`;
+	const page = `${pages}/:pageId`;
+	const task = `${root}/tasks/:taskId/pages`;
+	const empty = z.strictObject({});
+
+	routes.get(`${root}/access`, read, async (c) =>
+		c.json({ canWrite: await probe(c, scopeOf(c).projectId) }),
+	);
+
+	routes.get(pages, read, async (c) => {
+		const { q, limit, offset } = parse(pageQuery, c.req.query());
+		return c.json(
+			await database(() =>
+				listPages(getPool(), scopeOf(c), q, false, limit, offset),
+			),
+		);
+	});
+	routes.get(`${root}/trash`, read, async (c) => {
+		const { limit, offset } = parse(paging, c.req.query());
+		return c.json(
+			await database(() =>
+				listPages(getPool(), scopeOf(c), "", true, limit, offset),
+			),
+		);
+	});
+	routes.post(pages, write, async (c) => {
+		const doc = await readBody(c, createInput);
+		const scope = scopeOf(c);
+		// Persist the host marker before the first external write: a crash can
+		// leave a harmless marker but cannot leave data undiscoverable by the bridge.
+		const pool = getPool();
+		await kaneo.storage(scope.workspaceId).set("externalWikiData", true);
+		return c.json(
+			await database(() => createPage(pool, scope, c.get("userId"), doc)),
+			201,
+		);
+	});
+	routes.get(page, read, async (c) =>
+		c.json(
+			await database(() =>
+				requirePage(getPool(), scopeOf(c), param(c, "pageId")),
+			),
+		),
+	);
+	routes.patch(page, write, async (c) => {
+		const doc = await readBody(c, updateInput);
+		return c.json(
+			await database(() =>
+				updatePage(
+					getPool(),
+					scopeOf(c),
+					param(c, "pageId"),
+					c.get("userId"),
+					doc,
+				),
+			),
+		);
+	});
+	routes.post(`${page}/move`, write, async (c) => {
+		const input = await readBody(c, moveInput);
+		return c.json(
+			await database(() =>
+				movePage(
+					getPool(),
+					scopeOf(c),
+					param(c, "pageId"),
+					input.parentId,
+					input.position,
+				),
+			),
+		);
+	});
+	routes.post(`${page}/trash`, write, async (c) => {
+		await readBody(c, empty, true);
+		return c.json(
+			await database(() =>
+				trashPage(getPool(), scopeOf(c), param(c, "pageId")),
+			),
+		);
+	});
+	routes.post(`${page}/restore`, write, async (c) => {
+		const input = await readBody(c, restoreInput, true);
+		return c.json(
+			await database(() =>
+				restorePage(getPool(), scopeOf(c), param(c, "pageId"), input.parentId),
+			),
+		);
+	});
+	routes.get(`${page}/revisions`, read, async (c) => {
+		const { before, limit } = parse(historyQuery, c.req.query());
+		return c.json(
+			await database(() =>
+				history(getPool(), scopeOf(c), param(c, "pageId"), before, limit),
+			),
+		);
+	});
+	routes.post(`${page}/revisions/:revision/restore`, write, async (c) => {
+		const { expectedRevision } = await readBody(c, restoreRevisionInput);
+		const revision = parse(
+			z.coerce.number().int().positive().max(2147483647),
+			c.req.param("revision"),
+		);
+		return c.json(
+			await database(() =>
+				restoreRevision(
+					getPool(),
+					scopeOf(c),
+					param(c, "pageId"),
+					c.get("userId"),
+					revision,
+					expectedRevision,
+				),
+			),
+		);
+	});
+	routes.get(`${page}/documents`, read, async (c) =>
+		c.json(
+			await database(() =>
+				listDocumentLinks(getPool(), scopeOf(c), param(c, "pageId")),
+			),
+		),
+	);
+	routes.post(`${page}/documents`, write, async (c) => {
+		const input = await readBody(c, documentLinkInput);
+		return c.json(
+			await database(() =>
+				addDocumentLink(getPool(), scopeOf(c), param(c, "pageId"), input),
+			),
+			201,
+		);
+	});
+	routes.delete(`${page}/documents/:linkId`, write, async (c) => {
+		await database(() =>
+			removeDocumentLink(
+				getPool(),
+				scopeOf(c),
+				param(c, "pageId"),
+				param(c, "linkId"),
+			),
+		);
+		return c.body(null, 204);
+	});
+
+	routes.get(`${page}/tasks`, read, async (c) => {
+		const { limit, offset, cursor } = parse(linkedTasksQuery, c.req.query());
+		const scope = scopeOf(c);
+		const candidates = await database(() =>
+			listPageTasks(getPool(), scope, param(c, "pageId"), limit, offset),
+		);
+		const visible: { taskId: string }[] = [];
+		// Bound the number of simultaneous queries against the host pool.
+		for (let i = 0; i < candidates.length; i += 4) {
+			const batch = candidates.slice(i, i + 4);
+			const access = await Promise.all(
+				batch.map((row) => probe(c, scope.projectId, row.taskId)),
+			);
+			visible.push(...batch.filter((_, n) => access[n]));
+		}
+		if (cursor)
+			return c.json({
+				items: visible,
+				nextOffset: candidates.length === limit ? offset + limit : null,
+			});
+		return c.json(visible);
+	});
+	routes.get(task, readLinked, async (c) => {
+		const { limit, offset } = parse(paging, c.req.query());
+		return c.json(
+			await database(() =>
+				listTaskPages(getPool(), scopeOf(c), param(c, "taskId"), limit, offset),
+			),
+		);
+	});
+	for (const method of ["put", "delete"] as const) {
+		routes[method](`${task}/:pageId`, writeLinked, async (c) => {
+			await readBody(c, empty, true);
+			await database(() =>
+				linkTask(
+					getPool(),
+					scopeOf(c),
+					param(c, "pageId"),
+					param(c, "taskId"),
+					method === "put",
+				),
+			);
+			return c.body(null, 204);
+		});
+	}
+}

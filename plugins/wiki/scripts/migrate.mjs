@@ -1,0 +1,37 @@
+import { createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import pg from "pg";
+
+const databaseUrl = process.env.WIKI_DATABASE_URL;
+if (!databaseUrl || databaseUrl === process.env.DATABASE_URL) {
+  throw new Error("Set WIKI_DATABASE_URL to a dedicated Wiki database URL");
+}
+const migrations = new URL("../migrations/", import.meta.url);
+const files = (await readdir(migrations)).filter((name) => /^\d+.*\.sql$/.test(name)).sort();
+const client = new pg.Client({ connectionString: databaseUrl });
+await client.connect();
+try {
+  await client.query("BEGIN");
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('local-kaneo-wiki-migrations'))");
+  const shared = await client.query("SELECT to_regclass('public.workspace') AS kaneo");
+  if (shared.rows[0].kaneo) throw new Error("Use a dedicated Wiki database without Kaneo tables");
+  await client.query("CREATE TABLE IF NOT EXISTS wiki_migration (name text PRIMARY KEY, checksum text NOT NULL)");
+  for (const file of files) {
+    const source = await readFile(new URL(file, migrations), "utf8");
+    const checksum = createHash("sha256").update(source).digest("hex");
+    const prior = await client.query("SELECT checksum FROM wiki_migration WHERE name = $1", [file]);
+    if (prior.rowCount) {
+      if (prior.rows[0].checksum !== checksum) throw new Error(`Applied migration ${file} has changed`);
+      continue;
+    }
+    await client.query(source);
+    await client.query("INSERT INTO wiki_migration (name, checksum) VALUES ($1, $2)", [file, checksum]);
+    process.stdout.write(`Applying ${file}\n`);
+  }
+  await client.query("COMMIT");
+} catch (error) {
+  await client.query("ROLLBACK");
+  throw error;
+} finally {
+  await client.end();
+}
