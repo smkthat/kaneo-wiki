@@ -169,7 +169,7 @@
 }
 
 .wiki-history-pair strong,
-.wiki-history-pane strong {
+.wiki-history-pane > header strong {
 	font-size: 0.8125rem;
 	font-weight: 500;
 	color: var(--foreground);

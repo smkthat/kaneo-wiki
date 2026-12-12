@@ -6,6 +6,22 @@ import { WikiSelect } from "../wiki-panel-controls.js";
 import { compareRevisions } from "./revision-diff.js";
 import { type PreviewContext, RevisionPreview } from "./revision-preview.js";
 
+// Use Tiptap's toggle so the disclosure controls and hidden content stay in sync.
+function revealDetails(item: HTMLElement, pane: Element) {
+	for (
+		let node: HTMLElement | null = item;
+		node && node !== pane;
+		node = node.parentElement
+	) {
+		if (
+			node.dataset.type === "details" &&
+			!node.classList.contains("is-open")
+		) {
+			node.querySelector<HTMLButtonElement>(":scope > button")?.click();
+		}
+	}
+}
+
 export function RevisionComparison({
 	selected,
 	baseline,
@@ -50,7 +66,10 @@ export function RevisionComparison({
 				const items = pane.querySelectorAll<HTMLElement>(
 					`[data-wiki-change="${current.index}"]`,
 				);
-				for (const item of items) item.dataset.historyActive = "";
+				for (const item of items) {
+					revealDetails(item, pane);
+					item.dataset.historyActive = "";
+				}
 				items[0]?.scrollIntoView?.({ block: "center", inline: "nearest" });
 			}
 		});

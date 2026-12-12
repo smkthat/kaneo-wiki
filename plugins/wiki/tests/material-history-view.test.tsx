@@ -13,6 +13,7 @@ import { PageForm } from "../src/web/page-form.js";
 import { PageHistory } from "../src/web/page-history.js";
 import { translations } from "../src/web/translations.js";
 import { wikiKey } from "../src/web/wiki-data.js";
+import { WikiDocument } from "../src/web/wiki-document.js";
 
 const scope = { workspaceId: "w", projectId: "p", userId: "u" };
 const key = [...wikiKey(scope), "page", "one"];
@@ -36,8 +37,10 @@ let root: ReturnType<typeof createRoot>;
 let client: QueryClient;
 let legacy = false;
 let canRestore = true;
+let authorImage: string | null = null;
 
 vi.mock("@kaneo/plugin-sdk/ui", () => ({
+	Badge: "span",
 	Button: ({
 		size,
 		variant,
@@ -53,7 +56,9 @@ vi.mock("@kaneo/plugin-sdk/ui", () => ({
 	Skeleton: "div",
 }));
 vi.mock("@kaneo/plugin-sdk/web", () => ({
-	useKaneoApi: () => ({ get: async () => [{ id: "u", name: "Robin" }] }),
+	useKaneoApi: () => ({
+		get: async () => [{ id: "u", name: "Robin", image: authorImage }],
+	}),
 	useTasks: () => ({
 		data: [{ id: "task", title: "Check changes", projectId: "p" }],
 	}),
@@ -72,6 +77,8 @@ vi.mock("@kaneo/plugin-sdk/web", () => ({
 				(_, name) => args?.[name] ?? "",
 			),
 }));
+vi.mock("../src/web/page-documents.js", () => ({ PageDocuments: () => null }));
+vi.mock("../src/web/page-relations.js", () => ({ PageRelations: () => null }));
 vi.mock("../src/web/editor/wiki-editor.js", () => ({
 	WikiEditor: ({
 		value,
@@ -205,6 +212,7 @@ beforeEach(() => {
 	files = [file];
 	legacy = false;
 	canRestore = true;
+	authorImage = null;
 	api.get.mockImplementation(async (path: string) => {
 		if (path.includes("/revisions"))
 			return [
@@ -234,6 +242,8 @@ beforeEach(() => {
 });
 afterEach(async () => {
 	await act(async () => root.unmount());
+	if (Element.prototype.getAnimations === animations)
+		Reflect.deleteProperty(Element.prototype, "getAnimations");
 	host.remove();
 	client.clear();
 	vi.unstubAllGlobals();
@@ -471,4 +481,104 @@ it("allows readers to inspect older batches without offering restore", async () 
 	await click("Compare");
 	expect(button("Restore this revision")).toBeUndefined();
 	expect(api.post).not.toHaveBeenCalled();
+});
+
+const animations = () => [];
+async function renderDocument() {
+	Element.prototype.getAnimations ??= animations;
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			unobserve() {}
+			disconnect() {}
+		},
+	);
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={client}>
+				<WikiDocument
+					page={page}
+					pages={[page]}
+					projectName="Team"
+					scope={scope}
+					canWrite={false}
+					canRestore={false}
+					onEdit={vi.fn()}
+					onNewChild={vi.fn()}
+					onTrash={vi.fn()}
+				/>
+			</QueryClientProvider>,
+		),
+	);
+	await until(
+		() => !!host.querySelector('.wiki-author-avatar[aria-label="Robin"]'),
+	);
+}
+
+it("keeps historical download fallback and errors inside the history dialog only", async () => {
+	files = [];
+	await renderDocument();
+	await click("History");
+	await click("Revision 1");
+	await click("note.txt");
+	const link = 'a[href="https://example.test/signed"]';
+	await until(() => !!document.querySelector(link));
+	expect(document.querySelector(`.wiki-history ${link}`)).toBeTruthy();
+	expect(host.querySelector(link)).toBeNull();
+	api.get.mockRejectedValueOnce(new Error("Removed"));
+	await click("note.txt");
+	await until(() => !!document.querySelector(".wiki-history [role=alert]"));
+	expect(
+		document.querySelector(".wiki-history [role=alert]")?.textContent,
+	).toBe(translations["en-US"].downloadFailed);
+	expect(host.querySelector("[role=alert]")).toBeNull();
+});
+
+it("only displays same-origin author images and falls back to initials", async () => {
+	authorImage = "//external.test/visitor.png";
+	await renderDocument();
+	expect(host.querySelector(".wiki-author-avatar img")).toBeNull();
+	expect(host.querySelector(".wiki-author-avatar")?.textContent).toBe("R");
+	authorImage = "/avatar/member.png";
+	await act(async () => {
+		await client.invalidateQueries({
+			queryKey: ["wiki", scope.userId, scope.workspaceId, "members"],
+		});
+	});
+	await until(() => !!host.querySelector(".wiki-author-avatar img"));
+	expect(
+		host.querySelector<HTMLImageElement>(".wiki-author-avatar img")?.src,
+	).toBe(location.origin + authorImage);
+});
+
+it("reveals nested collapsed details before scrolling to a change", async () => {
+	page = { ...initial, title: "New title", content: "New text" };
+	await render();
+	await click("Compare");
+	const pane = document.querySelector('[data-side="after"] .wiki-history-body');
+	const marker = document.createElement("span");
+	marker.dataset.wikiChange = "1";
+	const scroll = vi.fn(() => marker.closest("[hidden]"));
+	marker.scrollIntoView = scroll;
+	let child = marker;
+	for (let i = 0; i < 2; i++) {
+		const details = document.createElement("div"),
+			button = document.createElement("button"),
+			content = document.createElement("div");
+		details.dataset.type = "details";
+		content.dataset.type = "detailsContent";
+		content.hidden = true;
+		button.addEventListener("click", () => {
+			details.classList.toggle("is-open");
+			content.hidden = !content.hidden;
+		});
+		content.append(child);
+		details.append(button, content);
+		child = details;
+	}
+	pane?.append(child);
+	await click("Next change");
+	await until(() => scroll.mock.calls.length > 0);
+	expect(scroll.mock.results[0].value).toBeNull();
 });

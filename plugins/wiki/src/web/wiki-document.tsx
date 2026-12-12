@@ -19,6 +19,23 @@ import { type WikiScope, wikiKey } from "./wiki-data.js";
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
 import { WikiConfirm, WikiDisclosure } from "./wiki-panel-controls.js";
 
+function authorImageUrl(image: string | null | undefined) {
+	if (!image?.trim()) return null;
+	try {
+		const url = new URL(image, window.location.href);
+		if (
+			url.origin === window.location.origin &&
+			(url.protocol === "https:" || url.protocol === "http:") &&
+			!url.username &&
+			!url.password
+		)
+			return url.href;
+	} catch {
+		// Invalid or unavailable profile images use the author's initials.
+	}
+	return null;
+}
+
 export function WikiDocument({
 	page,
 	pages,
@@ -59,6 +76,7 @@ export function WikiDocument({
 		enabled: Boolean(page.authorId),
 	});
 	const author = members.data?.find((member) => member.id === page.authorId);
+	const authorImage = authorImageUrl(author?.image);
 	const [failedImage, setFailedImage] = useState<string | null>(null);
 	const initials = author?.name
 		.trim()
@@ -361,11 +379,11 @@ export function WikiDocument({
 							aria-hidden={!author || undefined}
 							title={author?.name}
 						>
-							{author?.image && failedImage !== author.image ? (
+							{authorImage && failedImage !== authorImage ? (
 								<img
-									src={author.image}
+									src={authorImage}
 									alt=""
-									onError={() => setFailedImage(author.image)}
+									onError={() => setFailedImage(authorImage)}
 								/>
 							) : (
 								initials || "?"
@@ -405,6 +423,7 @@ export function WikiDocument({
 					{panel === "history" ? (
 						<PageHistory
 							canRestore={canRestore}
+							downloadStatus={assets.downloadStatus}
 							onClose={closeHistory}
 							onAssetClick={assets.onAssetClick}
 							page={page}
@@ -438,7 +457,7 @@ export function WikiDocument({
 							pageId={page.id}
 							scope={scope}
 						/>
-						{assets.downloadStatus}
+						{panel !== "history" && assets.downloadStatus}
 					</section>
 				</article>
 			</div>
