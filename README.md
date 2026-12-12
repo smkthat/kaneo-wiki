@@ -2,9 +2,9 @@
 title: "Wiki for Kaneo"
 description: "Local development and installation of the standalone Wiki plugin."
 status: LOCAL_PILOT
-version: "0.1.5"
+version: "0.1.6"
 date: "2026-12-13"
-reason: "Translated the Wiki setup and operations guide and updated its section links."
+reason: "Link the collaborative editor specification and implementation plan."
 tags: [technical, wiki, plugins]
 ---
 
@@ -152,5 +152,7 @@ and settings held in core.
 
 ## Related documents
 
+- [Editor specification](docs/superpowers/specs/2026-12-13-wiki-editor.md) defines the approved collaborative editing experience.
+- [Implementation plan](docs/superpowers/plans/2026-12-13-wiki-editor.md) tracks work packages and checks.
 - [Wiki migration](ops/migration.md) covers inventory, dry runs, file copying, and rollback.
 - [Kaneo SDK](vendor/kaneo-sdk/UPSTREAM.md) and [editor](vendor/kaneo-editor/UPSTREAM.md) describe the source included in the bundle.
