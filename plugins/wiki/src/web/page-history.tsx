@@ -144,7 +144,9 @@ export function PageHistory({
 		]),
 	);
 	const author = (id: string | null) =>
-		id ? names.get(id) || "Unknown author" : "Imported";
+		id
+			? names.get(id) || t("comparisonUnknownAuthor")
+			: t("comparisonImported");
 	const context = { scope, pageId: page.id, author, date, onAssetClick };
 	const error = history.isError && !history.isFetchNextPageError;
 	const showStale =
@@ -175,7 +177,7 @@ export function PageHistory({
 								onClick={toggleCompare}
 							>
 								<Columns2 size={14} aria-hidden="true" />
-								Compare
+								{t("comparisonCompare")}
 							</Button>
 						)}
 						{!error &&
@@ -240,7 +242,10 @@ export function PageHistory({
 						</div>
 					) : revisions.length ? (
 						<div className="wiki-history-layout">
-							<nav className="wiki-history-list" aria-label="Page revisions">
+							<nav
+								className="wiki-history-list"
+								aria-label={t("comparisonList")}
+							>
 								{revisions.map(({ revision, title, createdAt, authorId }) => (
 									<Button
 										key={revision}
@@ -256,9 +261,9 @@ export function PageHistory({
 										<strong>
 											{t("revision", { number: revision })}
 											{revision === page.revision ? (
-												<small>Current</small>
+												<small>{t("comparisonCurrent")}</small>
 											) : baseline?.revision === revision ? (
-												<small>From</small>
+												<small>{t("comparisonFrom")}</small>
 											) : null}
 										</strong>
 										<time dateTime={createdAt}>
@@ -313,9 +318,7 @@ export function PageHistory({
 										/>
 									)
 								) : (
-									<p className="wiki-history-state">
-										Choose a revision to preview.
-									</p>
+									<p className="wiki-history-state">{t("comparisonChoose")}</p>
 								)}
 							</div>
 						</div>

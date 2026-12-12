@@ -1,4 +1,5 @@
 import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import { AtSign } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import {
@@ -15,13 +16,16 @@ export function Message({
 	body: string;
 	names: Map<string, string>;
 }) {
+	const t = useT();
 	return (
 		<p className="wiki-review-message">
 			{mentionParts(body, names).map((part, i) =>
 				typeof part === "string" ? (
 					part
 				) : (
-					<strong key={part.id + String(i)}>@{part.name}</strong>
+					<strong key={part.id + String(i)}>
+						@{part.name || t("reviewUnavailableMember")}
+					</strong>
 				),
 			)}
 		</p>
@@ -41,6 +45,7 @@ export function MessageField({
 	names: Map<string, string>;
 	onSubmit?: () => void;
 }) {
+	const t = useT();
 	const wrap = useRef<HTMLDivElement>(null);
 	const [caret, setCaret] = useState<number | null>(null);
 	const [hover, select] = useState(0);
@@ -120,7 +125,7 @@ export function MessageField({
 				onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
 			/>
 			{options.length > 0 && (
-				<div id={id} role="listbox" aria-label="Mention a member">
+				<div id={id} role="listbox" aria-label={t("reviewMention")}>
 					{options.map((user, i) => (
 						<button
 							key={user.id}
@@ -137,8 +142,8 @@ export function MessageField({
 				</div>
 			)}
 			<Button
-				aria-label="Mention a member"
-				title="Mention a member"
+				aria-label={t("reviewMention")}
+				title={t("reviewMention")}
 				type="button"
 				size="icon-xs"
 				variant="ghost"
@@ -158,12 +163,21 @@ export function MessageField({
 	);
 }
 
-const date = new Intl.DateTimeFormat("en", {
-	month: "short",
-	day: "numeric",
-	hour: "numeric",
-	minute: "2-digit",
-});
+const bylineFormats = new Map<string, Intl.DateTimeFormat>();
+function bylineFormat(locale: string) {
+	let format = bylineFormats.get(locale);
+	if (!format) {
+		format = new Intl.DateTimeFormat(locale, {
+			month: "short",
+			day: "numeric",
+			hour: "numeric",
+			minute: "2-digit",
+		});
+		bylineFormats.set(locale, format);
+	}
+	return format;
+}
+
 export function Byline({
 	authorId,
 	createdAt,
@@ -173,11 +187,14 @@ export function Byline({
 	createdAt: string;
 	names: Map<string, string>;
 }) {
+	const t = useT();
+	const locale = t("locale");
+	const date = new Date(createdAt);
 	return (
 		<span className="wiki-review-by">
-			<b>{names.get(authorId) || "Unknown author"}</b>{" "}
-			<time dateTime={createdAt} title={new Date(createdAt).toLocaleString()}>
-				{date.format(new Date(createdAt))}
+			<b>{names.get(authorId) || t("reviewUnknownAuthor")}</b>{" "}
+			<time dateTime={createdAt} title={date.toLocaleString(locale)}>
+				{bylineFormat(locale).format(date)}
 			</time>
 		</span>
 	);

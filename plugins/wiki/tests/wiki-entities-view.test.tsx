@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { JSONContent } from "@tiptap/core";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { act } from "react";
+import { act, createContext, useContext } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -14,6 +14,7 @@ import {
 	WikiEntityTrigger,
 } from "../src/web/editor/entities/index.js";
 import { entityNames } from "../src/web/editor/entities/schema.js";
+import { translate } from "./translate.js";
 
 const scope = {
 	userId: "viewer",
@@ -38,7 +39,7 @@ const project = {
 	statistics: { totalTasks: 5, completionPercentage: 40 },
 };
 const page = { id: "page-1", title: "Runbook" };
-const user = { id: "user-1", name: "Reviewer", role: "member" };
+const user = { id: "user-1", name: "Reviewer", role: "member,QA_Lead" };
 const content = {
 	type: "doc",
 	content: [
@@ -91,6 +92,7 @@ const ui = {
 };
 
 const extensions = [StarterKit, ...createEntityEditorExtensions()];
+const Locale = createContext<Parameters<typeof translate>[0]>("en-US");
 
 function Fixture({
 	editable,
@@ -134,12 +136,15 @@ beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	vi.stubGlobal("scrollBy", vi.fn());
 	vi.stubGlobal("__KANEO_PLUGIN_HOST__", {
+		useT: () => translate(useContext(Locale)),
 		useCurrentUser: () => ({ id: scope.userId }),
 		useOpenTask: () => openTask,
 		useKaneoApi: () => ({
 			get: async (path: string) => {
 				if (!allowed) throw new Error("Permission denied");
 				if (path === "/task/task-1?view=board") return task;
+				if (path === "/task/custom-task?view=board")
+					return { ...task, id: "custom-task", status: "QA_Approval" };
 				if (path === "/task/foreign-task?view=board")
 					return {
 						...task,
@@ -266,14 +271,94 @@ it("hides previously resolved names when the current viewer loses access", async
 	await vi.waitFor(() => expect(host.textContent).toContain(task.title));
 	allowed = false;
 	await act(async () => queryClient.invalidateQueries());
-	await vi.waitFor(() =>
-		expect(host.textContent).toContain("Unavailable project"),
-	);
-	expect(host.textContent).not.toContain(task.title);
-	expect(host.textContent).not.toContain(project.name);
-	expect(host.textContent).not.toContain(user.name);
+	await vi.waitFor(() => {
+		expect(host.textContent).toContain("Unavailable project");
+		expect(host.textContent).not.toContain(task.title);
+		expect(host.textContent).not.toContain(project.name);
+		expect(host.textContent).not.toContain(user.name);
+	});
 	expect(host.textContent).toContain("My page label");
 	expect(host.querySelector(".wiki-entity-card-link")).toBeNull();
+});
+
+it("updates node views, marks and the picker without changing author content on a language switch", async () => {
+	const render = (locale: Parameters<typeof translate>[0]) =>
+		root.render(
+			<Locale.Provider value={locale}>
+				<Fixture editable value={content} />
+			</Locale.Provider>,
+		);
+	await act(async () => render("en-US"));
+	await vi.waitFor(() => {
+		expect(host.textContent).toContain("High priority");
+		expect(host.textContent).toContain("Unavailable task");
+		expect(host.textContent).toContain("Open Runbook");
+	});
+	if (!editor) throw new Error("Editor was not mounted");
+	const before = editor.getJSON();
+	const ru = translate("ru-RU");
+	await act(async () => render("ru-RU"));
+	expect(host.textContent).toContain(ru("entityInProgress"));
+	expect(host.textContent).toContain(ru("entityHighPriority"));
+	expect(host.textContent).toContain(
+		new Intl.DateTimeFormat("ru-RU", {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+			timeZone: "UTC",
+		}).format(new Date(task.dueDate)),
+	);
+	expect(host.textContent).toContain(
+		ru("entityAssigned", { name: task.assigneeName }),
+	);
+	expect(host.textContent).toContain(ru("entityUnavailableTask"));
+	expect(host.textContent).toContain(ru("entityOpen", { title: page.title }));
+	expect(host.textContent).toContain("My page label");
+	expect(
+		host.querySelector(".wiki-entity-display-trigger")?.getAttribute("title"),
+	).toBe(ru("entityChangeDisplay"));
+	await act(async () =>
+		host
+			.querySelector<HTMLButtonElement>(`[aria-label="${ru("entityInsert")}"]`)
+			?.click(),
+	);
+	expect(
+		document.querySelector('[role="combobox"]')?.getAttribute("placeholder"),
+	).toBe(ru("entitySearchPlaceholder"));
+	expect(document.querySelector('option[value="user"]')?.textContent).toBe(
+		ru("entityUser"),
+	);
+	expect(document.querySelector('option[value="card"]')?.textContent).toBe(
+		ru("entityCard"),
+	);
+	expect(editor.getJSON()).toEqual(before);
+});
+
+it("localizes built-in roles and project counts and leaves custom roles and statuses intact", async () => {
+	const ru = translate("ru-RU");
+	const value = {
+		type: "doc",
+		content: [
+			{ type: entityNames.card, attrs: { kind: "task", id: "custom-task" } },
+			{ type: entityNames.card, attrs: { kind: "user", id: user.id } },
+			{ type: entityNames.card, attrs: { kind: "project", id: project.id } },
+		],
+	};
+	await act(async () =>
+		root.render(
+			<Locale.Provider value="ru-RU">
+				<Fixture editable={false} value={value} />
+			</Locale.Provider>,
+		),
+	);
+	await vi.waitFor(() => {
+		expect(host.textContent).toContain(project.name);
+		expect(host.textContent).toContain(user.name);
+		expect(host.textContent).toContain("QA_Approval");
+	});
+	expect(host.textContent).toContain(ru("entityTasks", { count: 5 }));
+	expect(host.textContent).toContain(ru("entityCompletion", { percent: 40 }));
+	expect(host.textContent).toContain(`${ru("entityMember")}, QA_Lead`);
 });
 
 it("inserts a mention with the editor keyboard and uses only the reference ID", async () => {

@@ -40,7 +40,7 @@
 	max-height: min(19rem, 44vh);
 	overflow-y: auto;
 }
-.wiki-tool-panel > [aria-label="Close tools"] {
+.wiki-tool-panel > .wiki-close-tools {
 	margin-inline-start: auto;
 }
 .wiki-tool-panel input {

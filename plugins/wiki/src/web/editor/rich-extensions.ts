@@ -14,6 +14,10 @@ import Superscript from "@tiptap/extension-superscript";
 import TextAlign from "@tiptap/extension-text-align";
 import { TextStyleKit } from "@tiptap/extension-text-style";
 import { common, createLowlight } from "lowlight";
+import {
+	type EditorTranslationKey,
+	editorTranslations,
+} from "./translations.js";
 
 const lowlight = createLowlight(common);
 export const languages = lowlight.listLanguages().sort();
@@ -21,20 +25,23 @@ export const localEmoji = emojis
 	.filter((item) => item.emoji)
 	.map(({ fallbackImage: _, ...item }) => item);
 
-const Callout = Node.create({
-	name: "wikiCallout",
-	group: "block",
-	content: "block+",
-	defining: true,
-	parseHTML: () => [{ tag: "aside[data-wiki-callout]" }],
-	renderHTML: () => [
-		"aside",
-		{ "data-wiki-callout": "", "aria-label": "Note" },
-		0,
-	],
-});
+export function richExtensions(
+	t: (key: EditorTranslationKey) => string = (key) =>
+		editorTranslations["en-US"][key],
+) {
+	const Callout = Node.create({
+		name: "wikiCallout",
+		group: "block",
+		content: "block+",
+		defining: true,
+		parseHTML: () => [{ tag: "aside[data-wiki-callout]" }],
+		renderHTML: () => [
+			"aside",
+			{ "data-wiki-callout": "", "aria-label": t("editorNote") },
+			0,
+		],
+	});
 
-export function richExtensions() {
 	return [
 		CodeBlockLowlight.configure({
 			lowlight,
@@ -46,7 +53,15 @@ export function richExtensions() {
 		Subscript,
 		Superscript,
 		RubyText,
-		Details.configure({ persist: false }),
+		Details.configure({
+			persist: false,
+			renderToggleButton({ element, isOpen }) {
+				element.setAttribute(
+					"aria-label",
+					t(isOpen ? "editorCollapseDetails" : "editorExpandDetails"),
+				);
+			},
+		}),
 		DetailsContent,
 		DetailsSummary,
 		Mathematics.configure({

@@ -15,6 +15,7 @@ import {
 } from "../src/web/editor/media/index.js";
 import { createMediaExtensions } from "../src/web/editor/media/schema.js";
 import { wikiKey } from "../src/web/wiki-data.js";
+import { translate } from "./translate.js";
 
 const scope = {
 	workspaceId: "workspace",
@@ -28,6 +29,7 @@ let client: QueryClient;
 let root: ReturnType<typeof createRoot>;
 let host: HTMLElement;
 let editor: Editor;
+let locale: Parameters<typeof translate>[0];
 
 vi.mock("@kaneo/plugin-sdk/ui", () => ({
 	Button: ({
@@ -43,11 +45,13 @@ vi.mock("@kaneo/plugin-sdk/ui", () => ({
 	Spinner: () => null,
 }));
 vi.mock("@kaneo/plugin-sdk/web", () => ({
+	useT: () => translate(locale),
 	usePluginApi: () => api,
 	isPluginApiError: () => false,
 }));
 
 beforeEach(() => {
+	locale = "en-US";
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	vi.stubGlobal("ClipboardEvent", Event);
 	vi.stubGlobal("scrollBy", vi.fn());
@@ -174,6 +178,47 @@ it("requests only current-page signed URLs and includes the revision for history
 	expect(host.querySelector("button,audio,video")).toBeNull();
 });
 
+it("localizes consent, captions and the picker without changing hosts, labels or document data", async () => {
+	locale = "ru-RU";
+	const ru = translate(locale);
+	const domain = "example.org";
+	await render(
+		[
+			{
+				type: "video",
+				attrs: {
+					src: `https://${domain}/sample.mp4`,
+					title: "Author video title",
+					captions: "WEBVTT\n\n00:00.000 --> 00:01.000\nHello",
+				},
+			},
+		],
+		undefined,
+		true,
+	);
+	const initial = editor.getJSON();
+	const consent = host.querySelector("button");
+	expect(consent?.textContent).toBe(ru("mediaLoadVideo", { host: domain }));
+	expect(host.querySelector("a")?.getAttribute("aria-label")).toBe(
+		ru("mediaOpen", { host: domain }),
+	);
+	expect(host.querySelector("video")).toBeNull();
+	await act(async () => consent?.click());
+	expect(host.querySelector("video")?.getAttribute("aria-label")).toBe(
+		"Author video title",
+	);
+	expect(host.querySelector("track")?.getAttribute("label")).toBe(
+		ru("mediaCaptions"),
+	);
+	expect(host.textContent).toContain(ru("mediaRemoveCaptions"));
+	await act(async () => openMediaPicker(editor, "image"));
+	const picker = document.querySelector('[role="dialog"]');
+	expect(picker?.textContent).toContain(ru("mediaImage"));
+	expect(picker?.textContent).toContain(ru("mediaAlt"));
+	expect(picker?.textContent).toContain(ru("mediaConsent"));
+	expect(editor.getJSON()).toEqual(initial);
+});
+
 it("inserts media from pasted files without replacing text entered while an upload is in flight", async () => {
 	await render(
 		[{ type: "paragraph", content: [{ type: "text", text: "Before" }] }],
@@ -201,6 +246,9 @@ it("inserts media from pasted files without replacing text entered while an uplo
 	});
 	expect(paste.defaultPrevented).toBe(true);
 	await vi.waitFor(() => expect(api.post).toHaveBeenCalledOnce());
+	expect(host.querySelector('[role="status"]')?.textContent).toContain(
+		"Uploading 1 file…",
+	);
 	expect(client.isMutating({ mutationKey: key })).toBe(1);
 	await act(async () => {
 		editor.commands.insertContentAt(1, "New ");

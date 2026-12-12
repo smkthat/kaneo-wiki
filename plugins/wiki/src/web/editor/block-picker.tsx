@@ -7,6 +7,7 @@ import {
 	size,
 } from "@floating-ui/dom";
 import { Button } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import type { Editor } from "@tiptap/core";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
@@ -57,8 +58,12 @@ import {
 import { openEntityPicker } from "./entities/index.js";
 import type { PanelName } from "./format-panel.js";
 import { openMediaPicker } from "./media/index.js";
+import {
+	type EditorTranslationKey,
+	editorTranslations,
+} from "./translations.js";
 
-type Choice = { title: string; icon: LucideIcon; run: () => void };
+type Choice = { key: EditorTranslationKey; icon: LucideIcon; run: () => void };
 type Menu = "insert" | "block";
 type Props = { editor: Editor; panel: (name: PanelName) => void };
 
@@ -75,72 +80,72 @@ function choices({ editor: e, panel }: Props, mode: Menu): Choice[] {
 	if (mode === "block")
 		return [
 			{
-				title: "Insert below",
+				key: "editorInsertBelow",
 				icon: Plus,
 				run: () => {
 					if (actOnBlock(e, block, "below")) showBlocks(e);
 				},
 			},
 			{
-				title: "Move up",
+				key: "editorMoveUp",
 				icon: ArrowUp,
 				run: () => actOnBlock(e, block, "up"),
 			},
 			{
-				title: "Move down",
+				key: "editorMoveDown",
 				icon: ArrowDown,
 				run: () => actOnBlock(e, block, "down"),
 			},
 			{
-				title: "Duplicate",
+				key: "editorDuplicate",
 				icon: Copy,
 				run: () => actOnBlock(e, block, "duplicate"),
 			},
 			{
-				title: "Delete block",
+				key: "editorDeleteBlock",
 				icon: Trash2,
 				run: () => actOnBlock(e, block, "delete"),
 			},
-			{ title: "Turn into…", icon: ChevronRight, run: () => showBlocks(e) },
+			{ key: "editorTurnInto", icon: ChevronRight, run: () => showBlocks(e) },
 		];
 	return [
 		{
-			title: "Text",
+			key: "editorText",
 			icon: Text,
 			run: () => chain().clearNodes().setParagraph().run(),
 		},
 		...([2, 3, 4, 5, 6] as const).map((level, i) => ({
-			title: `Heading ${level}`,
+			key: `editorBlockHeading${level}` as const,
 			icon: [Heading2, Heading3, Heading4, Heading5, Heading6][i],
 			run: () => chain().setHeading({ level }).run(),
 		})),
 		{
-			title: "Bulleted list",
+			key: "editorBulletList",
 			icon: List,
 			run: () => chain().toggleBulletList().run(),
 		},
 		{
-			title: "Numbered list",
+			key: "editorOrderedList",
 			icon: ListOrdered,
 			run: () => chain().toggleOrderedList().run(),
 		},
 		{
-			title: "Task list",
+			key: "editorTaskList",
 			icon: ListTodo,
 			run: () => chain().toggleTaskList().run(),
 		},
 		{
-			title: "Quote",
+			key: "editorQuote",
 			icon: Quote,
 			run: () => chain().toggleBlockquote().run(),
 		},
 		{
-			title: "Callout",
+			key: "editorCallout",
 			icon: Info,
 			run: () => chain().toggleWrap("wikiCallout").run(),
 		},
 		{
-			title: "Toggle section",
+			key: "editorToggleSection",
 			icon: ChevronRight,
 			run: () =>
 				e.isActive("details")
@@ -148,47 +153,62 @@ function choices({ editor: e, panel }: Props, mode: Menu): Choice[] {
 					: chain().setDetails().run(),
 		},
 		{
-			title: "Divider",
+			key: "editorDivider",
 			icon: Minus,
 			run: () => chain().setHorizontalRule().run(),
 		},
 		{
-			title: "Code block",
+			key: "editorCodeBlock",
 			icon: Braces,
 			run: () => chain().toggleCodeBlock().run(),
 		},
 		{
-			title: "Table",
+			key: "editorTable",
 			icon: Table2,
 			run: () =>
 				chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
 		},
-		...(["task", "page", "project", "user"] as const).map((kind, i) => ({
-			title: `${kind[0].toUpperCase() + kind.slice(1)} card`,
-			icon: [CircleCheck, FileText, Folder, User][i],
+		...(
+			[
+				["task", "editorTaskCard", CircleCheck],
+				["page", "editorPageCard", FileText],
+				["project", "editorProjectCard", Folder],
+				["user", "editorUserCard", User],
+			] as const
+		).map(([kind, key, icon]) => ({
+			key,
+			icon,
 			run: () => openEntityPicker(e, kind, "card"),
 		})),
 		{
-			title: "Mention",
+			key: "editorMention",
 			icon: AtSign,
 			run: () => openEntityPicker(e, undefined, "mention"),
 		},
-		{ title: "Emoji", icon: Smile, run: () => panel("Emoji") },
-		{ title: "Inline math", icon: Radical, run: () => panel("Inline math") },
-		{ title: "Math block", icon: Radical, run: () => panel("Math block") },
+		{ key: "editorEmoji", icon: Smile, run: () => panel("editorEmoji") },
+		{
+			key: "editorInlineMath",
+			icon: Radical,
+			run: () => panel("editorInlineMath"),
+		},
+		{
+			key: "editorMathBlock",
+			icon: Radical,
+			run: () => panel("editorMathBlock"),
+		},
 		...(
-			["image", "audio", "video", "youtube", "twitch", "embed", "file"] as const
-		).map((type, i) => ({
-			title: [
-				"Image",
-				"Audio",
-				"Video",
-				"YouTube",
-				"Twitch",
-				"Embed",
-				"Upload file",
-			][i],
-			icon: [Image, AudioLines, Video, Video, Video, File, Paperclip][i],
+			[
+				["image", "editorImage", Image],
+				["audio", "editorAudio", AudioLines],
+				["video", "editorVideo", Video],
+				["youtube", "editorYouTube", Video],
+				["twitch", "editorTwitch", Video],
+				["embed", "editorEmbed", File],
+				["file", "editorUploadFile", Paperclip],
+			] as const
+		).map(([type, key, icon]) => ({
+			key,
+			icon,
 			run: () => openMediaPicker(e, type),
 		})),
 	];
@@ -203,6 +223,7 @@ function caretRect(editor: Editor) {
 
 export function BlockPicker(props: Props) {
 	const { editor } = props;
+	const t = useT();
 	const id = useId();
 	const list = useRef<HTMLDivElement>(null);
 	const hover = useRef(-1);
@@ -217,9 +238,13 @@ export function BlockPicker(props: Props) {
 		manual !== undefined || (query !== null && query.from !== dismissed);
 	const filter = query?.query.trim().toLowerCase() ?? "";
 	const items = open
-		? choices(props, manual ?? "insert").filter((item) =>
-				item.title.toLowerCase().includes(filter),
-			)
+		? choices(props, manual ?? "insert")
+				.map((item) => ({ ...item, title: t(item.key) }))
+				.filter(
+					({ key, title }) =>
+						title.toLowerCase().includes(filter) ||
+						editorTranslations["en-US"][key].toLowerCase().includes(filter),
+				)
 		: [];
 	const current = Math.min(index, items.length - 1);
 	function close() {
@@ -330,8 +355,8 @@ export function BlockPicker(props: Props) {
 					type="button"
 					size="icon-xs"
 					variant="ghost"
-					title="Insert below"
-					aria-label="Insert below"
+					title={t("editorInsertBelow")}
+					aria-label={t("editorInsertBelow")}
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={() => {
 						if (actOnBlock(editor, hover.current, "below")) showBlocks(editor);
@@ -343,8 +368,8 @@ export function BlockPicker(props: Props) {
 					type="button"
 					size="icon-xs"
 					variant="ghost"
-					title="Drag or open block actions"
-					aria-label="Block actions"
+					title={t("editorDragOrOpen")}
+					aria-label={t("editorBlockActions")}
 					onClick={() => {
 						const pos = hover.current;
 						const { doc, tr } = editor.state;
@@ -368,19 +393,21 @@ export function BlockPicker(props: Props) {
 					<div
 						id={id}
 						role="listbox"
-						aria-label={manual === "block" ? "Block actions" : "Insert block"}
+						aria-label={t(
+							manual === "block" ? "editorBlockActions" : "editorInsertBlock",
+						)}
 						className="wiki-block-list"
 						ref={list}
 					>
-						{!items.length && <span>No matching blocks</span>}
-						{items.map(({ title, icon: Icon }, i) => (
+						{!items.length && <span>{t("editorNoMatchingBlocks")}</span>}
+						{items.map(({ key, title, icon: Icon }, i) => (
 							<button
 								type="button"
 								role="option"
 								tabIndex={-1}
 								aria-selected={current === i}
 								id={`${id}-${i}`}
-								key={title}
+								key={key}
 								onMouseDown={(event) => event.preventDefault()}
 								onPointerMove={() => select(i)}
 								onClick={() => choose(items[i])}

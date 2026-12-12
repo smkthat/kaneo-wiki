@@ -1,5 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { Button, Input } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import type { Editor } from "@tiptap/core";
 import { AtSign, Search } from "lucide-react";
 import {
@@ -16,25 +17,14 @@ import { applyEntity } from "./commands.js";
 import { useEntityContext, useEntitySearch } from "./context.js";
 import type { EntityRecord } from "./data.js";
 import { entityGlyphs } from "./glyphs.js";
+import { displayKeys, kindKeys } from "./labels.js";
 import {
 	closeEntityPicker,
 	type EntityPickerRequest,
 	entityPickerKey,
 	openEntityPicker,
 } from "./picker-state.js";
-import {
-	type EntityDisplay,
-	type EntityKind,
-	entityKindLabels,
-	entityKinds,
-} from "./schema.js";
-
-export const displayLabels: Record<EntityDisplay, string> = {
-	inline: "Inline reference",
-	mention: "Mention",
-	link: "Text link",
-	card: "Block card",
-};
+import { type EntityDisplay, type EntityKind, entityKinds } from "./schema.js";
 
 type EntityContext = NonNullable<ReturnType<typeof useEntityContext>>;
 
@@ -56,6 +46,7 @@ function usePickerRequest(editor: Editor) {
 }
 
 export function WikiEntityTrigger({ editor }: { editor: Editor }) {
+	const t = useT();
 	const context = useEntityContext();
 	const request = usePickerRequest(editor);
 	if (!context || !editor.isEditable) return null;
@@ -63,8 +54,8 @@ export function WikiEntityTrigger({ editor }: { editor: Editor }) {
 		<Button
 			aria-expanded={request?.mode === "insert"}
 			aria-haspopup="dialog"
-			aria-label="Insert reference"
-			title="Insert reference"
+			aria-label={t("entityInsert")}
+			title={t("entityInsert")}
 			onClick={() => openEntityPicker(editor)}
 			size="icon-xs"
 			type="button"
@@ -98,6 +89,7 @@ function EntityPicker({
 	context: EntityContext;
 	request: EntityPickerRequest;
 }) {
+	const t = useT();
 	const mention = request.mode === "mention";
 	const [input, setInput] = useState("");
 	const [kind, setKind] = useState<EntityKind | undefined>(
@@ -148,7 +140,10 @@ function EntityPicker({
 		const current = entityPickerKey.getState(editor.state)?.request;
 		if (!current || current.mode !== request.mode) return;
 		closeEntityPicker(editor);
-		applyEntity(editor, current.range, item, display, mention);
+		applyEntity(editor, current.range, item, display, {
+			mentionSpace: mention,
+			t,
+		});
 		editor.view.focus();
 	}
 
@@ -226,7 +221,7 @@ function EntityPicker({
 						finalFocus={false}
 					>
 						<Popover.Title className="wiki-entity-picker-title">
-							{mention ? "Mention a reference" : "Insert reference"}
+							{mention ? t("entityMentionPrompt") : t("entityInsert")}
 						</Popover.Title>
 						{!mention && (
 							<>
@@ -237,7 +232,7 @@ function EntityPicker({
 										aria-autocomplete="list"
 										aria-controls={listId}
 										aria-expanded="true"
-										aria-label="Search references"
+										aria-label={t("entitySearch")}
 										id={inputId}
 										role="combobox"
 										onChange={(event) => {
@@ -245,15 +240,15 @@ function EntityPicker({
 											setActive(0);
 										}}
 										onKeyDown={onKeyDown}
-										placeholder="Search references…"
+										placeholder={t("entitySearchPlaceholder")}
 										value={input}
 									/>
 								</div>
 								<div className="wiki-entity-picker-filters">
 									<label>
-										Kind
+										{t("entityKind")}
 										<select
-											aria-label="Reference kind"
+											aria-label={t("entityReferenceKind")}
 											value={kind ?? ""}
 											onChange={(event) => {
 												setKind(
@@ -265,30 +260,30 @@ function EntityPicker({
 												setActive(0);
 											}}
 										>
-											<option value="">All kinds</option>
+											<option value="">{t("entityAllKinds")}</option>
 											{entityKinds.map((value) => (
 												<option key={value} value={value}>
-													{entityKindLabels[value]}
+													{t(kindKeys[value].label)}
 												</option>
 											))}
 										</select>
 									</label>
 									<label>
-										Display
+										{t("entityDisplay")}
 										<select
-											aria-label="Reference display"
+											aria-label={t("entityReferenceDisplay")}
 											value={display}
 											onChange={(event) => {
-												const next = Object.keys(displayLabels).find(
+												const next = Object.keys(displayKeys).find(
 													(candidate) =>
 														candidate === event.currentTarget.value,
 												);
 												if (next) setDisplay(next as EntityDisplay);
 											}}
 										>
-											{Object.entries(displayLabels).map(([value, label]) => (
+											{Object.entries(displayKeys).map(([value, label]) => (
 												<option key={value} value={value}>
-													{label}
+													{t(label)}
 												</option>
 											))}
 										</select>
@@ -300,7 +295,7 @@ function EntityPicker({
 							className="wiki-entity-results"
 							id={listId}
 							role="listbox"
-							aria-label="Matching references"
+							aria-label={t("entityMatches")}
 						>
 							{readyItems.map((item, index) => {
 								const Icon = entityGlyphs[item.kind];
@@ -321,7 +316,7 @@ function EntityPicker({
 												{item.title}
 											</span>
 											<span className="wiki-entity-option-meta">
-												{item.key ?? entityKindLabels[item.kind]}
+												{item.key ?? t(kindKeys[item.kind].label)}
 											</span>
 										</button>
 									</div>
@@ -331,10 +326,10 @@ function EntityPicker({
 						{!readyItems.length && (
 							<p className="wiki-entity-empty" role="status">
 								{pending
-									? "Searching…"
+									? t("entitySearching")
 									: error
-										? "Search is unavailable."
-										: "No references found."}
+										? t("entitySearchFailed")
+										: t("entityNoMatches")}
 							</p>
 						)}
 					</Popover.Popup>

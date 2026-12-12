@@ -12,6 +12,7 @@ import {
 	entityNames,
 	readEntity,
 } from "../src/web/editor/entities/schema.js";
+import { translate } from "./translate.js";
 
 let editor: Editor | undefined;
 
@@ -103,6 +104,18 @@ describe("Wiki entity schema", () => {
 		expect(instance.getText()).toContain("Task reference");
 		expect(instance.getText()).toContain("before ");
 		expect(instance.getText()).toContain(" after");
+	});
+
+	it("localizes newly inserted placeholder links without rewriting authored text", () => {
+		const instance = open();
+		const ru = translate("ru-RU");
+		const reference = { kind: "project", id: "p1" } as const;
+		expect(
+			applyEntity(instance, { from: 1, to: 1 }, reference, "link", { t: ru }),
+		).toBe(true);
+		expect(instance.getText()).toBe(
+			`${ru("entityProjectReference")}before chosen after`,
+		);
 	});
 
 	it("rejects malformed or fabricated entity attributes", () => {

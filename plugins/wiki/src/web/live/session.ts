@@ -61,6 +61,7 @@ export class LiveSession {
 	private closed = false;
 	private failures = 0;
 	private names = new Map<string, string>();
+	private memberLabel = "";
 	private lastPresence = "";
 	private lastSeen = 0;
 	constructor(
@@ -181,7 +182,8 @@ export class LiveSession {
 		});
 		this.changed();
 	}
-	setNames(names: Map<string, string>) {
+	setNames(names: Map<string, string>, memberLabel: string) {
+		this.memberLabel = memberLabel;
 		this.names = names;
 		this.updatePresence(this.state.peers, true);
 	}
@@ -202,7 +204,8 @@ export class LiveSession {
 			states.set(peer.clientId, {
 				cursor: peer.cursor,
 				user: {
-					name: this.names.get(peer.userId) ?? "Member",
+					clientId: peer.clientId,
+					name: this.names.get(peer.userId) || this.memberLabel,
 					color: peer.color,
 				},
 			});

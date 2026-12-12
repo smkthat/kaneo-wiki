@@ -68,7 +68,7 @@ export function WikiDocument({
 	useEffect(() => {
 		if (!guard || !reviewBusy || !canWrite) return;
 		const review = {
-			message: "Discard your unsaved review?",
+			messageKey: "liveDiscardReview" as const,
 			discard: () => setReviewBusy(false),
 		};
 		guard.current = review;
@@ -101,7 +101,7 @@ export function WikiDocument({
 		.slice(0, 2)
 		.map((part) => Array.from(part)[0])
 		.join("")
-		.toLocaleUpperCase();
+		.toLocaleUpperCase(t("locale"));
 	const client = useQueryClient();
 	const [panel, setPanel] = useState<"history" | "move" | null>(null);
 	const [confirmTrash, setConfirmTrash] = useState(false);

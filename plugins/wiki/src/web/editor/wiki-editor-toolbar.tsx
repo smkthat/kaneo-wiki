@@ -62,9 +62,10 @@ import { BlockPicker, showBlocks } from "./block-picker.js";
 import { openEntityPicker, WikiEntityTrigger } from "./entities/index.js";
 import { FormatPanel, type PanelName } from "./format-panel.js";
 import { languages } from "./rich-extensions.js";
+import type { EditorTranslationKey } from "./translations.js";
 
 type FormatAction = {
-	title: string;
+	title: EditorTranslationKey;
 	icon: LucideIcon;
 	mark?: string;
 	attrs?: { level: number };
@@ -325,7 +326,7 @@ export function WikiEditorToolbar({
 				const key = event.key.toLowerCase();
 				if (key === "f" || key === "k") {
 					event.preventDefault();
-					setPanel(key === "f" ? "Find" : "Link");
+					setPanel(key === "f" ? "editorFind" : "editorLink");
 					return;
 				}
 				if (
@@ -365,8 +366,8 @@ export function WikiEditorToolbar({
 		const editMath = (event: Event) =>
 			setPanel(
 				(event as CustomEvent<string>).detail === "inlineMath"
-					? "Inline math"
-					: "Math block",
+					? "editorInlineMath"
+					: "editorMathBlock",
 			);
 		surface.addEventListener("wiki-math", editMath);
 		return () => {
@@ -393,41 +394,41 @@ export function WikiEditorToolbar({
 					aria-label={t("editorFormatting")}
 				>
 					<ToolButton
-						label="Insert block"
+						label={t("editorInsertBlock")}
 						icon={Plus}
 						onClick={() => showBlocks(editor)}
 					/>
 					<ToolButton
-						label="Current block actions"
+						label={t("editorCurrentBlockActions")}
 						icon={GripVertical}
 						onClick={() => showBlocks(editor, "block")}
 					/>
 					<WikiEntityTrigger editor={editor} />
 					<ToolButton
-						label="Style and color"
-						active={panel === "Style"}
+						label={t("editorStyleAndColor")}
+						active={panel === "editorStyle"}
 						icon={Palette}
-						onClick={() => toggle("Style")}
+						onClick={() => toggle("editorStyle")}
 					/>
 					<ToolButton
-						label="Link"
+						label={t("editorLink")}
 						active={context.link}
 						icon={Link}
-						onClick={() => toggle("Link")}
+						onClick={() => toggle("editorLink")}
 					/>
 					<ToolButton
-						label="Find and replace"
-						active={panel === "Find"}
+						label={t("editorFindAndReplace")}
+						active={panel === "editorFind"}
 						icon={Search}
-						onClick={() => toggle("Find")}
+						onClick={() => toggle("editorFind")}
 					/>
 					<ToolButton
-						label="Undo"
+						label={t("editorUndo")}
 						icon={Undo2}
 						onClick={() => editor.chain().focus().undo().run()}
 					/>
 					<ToolButton
-						label="Redo"
+						label={t("editorRedo")}
 						icon={Redo2}
 						onClick={() => editor.chain().focus().redo().run()}
 					/>
@@ -451,7 +452,7 @@ export function WikiEditorToolbar({
 				{context.code && (
 					<div className="wiki-tool-panel">
 						<select
-							aria-label="Code language"
+							aria-label={t("editorCodeLanguage")}
 							value={context.language}
 							onChange={(event) =>
 								editor
@@ -463,7 +464,7 @@ export function WikiEditorToolbar({
 									.run()
 							}
 						>
-							<option value="">Plain text</option>
+							<option value="">{t("editorPlainText")}</option>
 							{languages.map((language) => (
 								<option key={language}>{language}</option>
 							))}
@@ -500,7 +501,7 @@ export function WikiEditorToolbar({
 				}}
 			>
 				<Toolbar.Root
-					aria-label="Selection formatting"
+					aria-label={t("editorSelectionFormatting")}
 					className="wiki-editor-table-tools"
 					onKeyDownCapture={returnToEditor}
 				>
@@ -515,26 +516,26 @@ export function WikiEditorToolbar({
 					))}
 					{canReview && (
 						<ToolButton
-							label="Comment on selection"
+							label={t("editorCommentOnSelection")}
 							icon={MessageSquarePlus}
 							onClick={() => openComment(editor)}
 						/>
 					)}
 					<ToolButton
-						label="Edit link"
+						label={t("editorEditLink")}
 						icon={Link}
 						active={context.link}
-						onClick={() => toggle("Link")}
+						onClick={() => toggle("editorLink")}
 					/>
 					<ToolButton
-						label="Link to Kaneo"
+						label={t("editorLinkToKaneo")}
 						icon={AtSign}
 						onClick={() => openEntityPicker(editor, undefined, "link")}
 					/>
 					<ToolButton
-						label="Text style"
+						label={t("editorTextStyle")}
 						icon={Palette}
-						onClick={() => toggle("Style")}
+						onClick={() => toggle("editorStyle")}
 					/>
 				</Toolbar.Root>
 			</BubbleMenu>
@@ -574,7 +575,8 @@ export function WikiEditorToolbar({
 				)}
 			</BubbleMenu>
 			<div className="wiki-statistics">
-				{context.words} words · {context.characters} characters
+				{t("editorWords", { count: context.words })} ·{" "}
+				{t("editorCharacters", { count: context.characters })}
 			</div>
 		</Tooltip.Provider>
 	);

@@ -13,9 +13,11 @@ import {
 	mergeDocument,
 	seedDocument,
 } from "../src/server/collaboration/document.js";
-import { editorTranslations } from "../src/web/editor/translations.js";
+import type { SyncPeer } from "../src/sync.js";
 import { WikiEditor } from "../src/web/editor/wiki-editor.js";
+import { setCollaboratorNames } from "../src/web/live/extensions.js";
 import { decode, encode, LiveSession } from "../src/web/live/session.js";
+import { translate } from "./translate.js";
 
 const ui = {
 	Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -38,6 +40,7 @@ const ui = {
 	),
 };
 
+let locale: "en-US" | "ru-RU";
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
@@ -55,10 +58,10 @@ beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	vi.stubGlobal("ClipboardEvent", Event);
 	vi.stubGlobal("scrollBy", vi.fn());
+	locale = "en-US";
 	vi.stubGlobal("__KANEO_PLUGIN_HOST__", {
 		ui,
-		useT: () => (key: keyof (typeof editorTranslations)["en-US"]) =>
-			editorTranslations["en-US"][key],
+		useT: () => translate(locale),
 	});
 	host = document.createElement("div");
 	document.body.append(host);
@@ -115,40 +118,164 @@ it("filters blocks from the keyboard and converts the current paragraph", async 
 	expect(document.querySelector(".wiki-block-list")).toBeNull();
 });
 
-it("replaces matches with the latest replacement field value", async () => {
+it("switches the language of node controls without modifying the draft", async () => {
+	const original = [
+		"- [ ] Pending",
+		':::wiki {"type":"wikiCallout","content":[{"type":"paragraph"}]}',
+		':::wiki {"type":"details","content":[{"type":"detailsSummary","content":[{"type":"text","text":"Summary"}]},{"type":"detailsContent","content":[{"type":"paragraph"}]}]}',
+	].join("\n\n");
+	const onChange = vi.fn();
+	const render = () =>
+		act(async () =>
+			root.render(<Draft original={original} onChange={onChange} />),
+		);
+	await render();
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface) throw new Error("Editor is not open");
+	const { editor } = surface;
+	const originalDoc = editor.state.doc;
+	const toggle = surface.querySelector<HTMLButtonElement>(
+		'[data-type="details"] > button',
+	);
+	await act(async () => toggle?.click());
+	expect(toggle?.parentElement?.classList.contains("is-open")).toBe(true);
+	expect(surface.querySelector("aside")?.getAttribute("aria-label")).toBe(
+		"Note",
+	);
+	locale = "ru-RU";
+	const t = translate(locale);
+	await render();
+	expect(surface.editor).toBe(editor);
+	expect(editor.state.doc).toBe(originalDoc);
+	expect(surface.getAttribute("aria-label")).toBe(t("editorContent"));
+	expect(surface.querySelector("aside")?.getAttribute("aria-label")).toBe(
+		t("editorNote"),
+	);
+	expect(surface.querySelector("input")?.getAttribute("aria-label")).toBe(
+		t("editorTaskCheckboxTitle", { title: "Pending" }),
+	);
+	expect(surface.contains(toggle)).toBe(true);
+	expect(toggle?.getAttribute("aria-label")).toBe(t("editorCollapseDetails"));
+	await act(async () => toggle?.click());
+	expect(toggle?.getAttribute("aria-label")).toBe(t("editorExpandDetails"));
+	await act(async () => toggle?.click());
+	expect(toggle?.getAttribute("aria-label")).toBe(t("editorCollapseDetails"));
+	expect(host.textContent).toContain(t("editorToolbarShortcut"));
 	await act(async () =>
-		root.render(<Draft original="one plus one" onChange={vi.fn()} />),
+		host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click(),
+	);
+	expect(host.querySelector("textarea")?.value).toBe(original);
+	expect(onChange).not.toHaveBeenCalled();
+});
+
+it("uses Russian labels and English aliases for the same slash command", async () => {
+	const render = () =>
+		act(async () => root.render(<WikiEditor editable value="" />));
+	await render();
+	locale = "ru-RU";
+	const t = translate(locale);
+	await render();
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface) throw new Error("Editor is not open");
+	expect(
+		surface
+			.querySelector("[data-placeholder]")
+			?.getAttribute("data-placeholder"),
+	).toBe(t("editorPlaceholder"));
+	for (const query of ["heading 3", t("editorBlockHeading3").toLowerCase()]) {
+		await act(async () => {
+			surface.editor.view.focus();
+			surface.editor.commands.selectAll();
+			surface.editor.commands.insertContent(`/${query}`);
+		});
+		const choices = document.querySelectorAll(".wiki-block-list button");
+		expect(choices).toHaveLength(1);
+		expect(choices[0].textContent).toBe(t("editorBlockHeading3"));
+	}
+	await act(async () =>
+		document
+			.querySelector<HTMLButtonElement>(".wiki-block-list button")
+			?.click(),
+	);
+	expect(surface.querySelector("h3")?.textContent).toBe("");
+});
+
+it("localizes counters and formatting choices while keeping their CSS values", async () => {
+	locale = "ru-RU";
+	const t = translate(locale);
+	await act(async () => root.render(<WikiEditor editable value="one two" />));
+	expect(host.querySelector(".wiki-statistics")?.textContent).toBe(
+		`${t("editorWords_few", { count: 2 })} · ${t("editorCharacters_many", { count: 7 })}`,
 	);
 	await act(async () =>
 		host
-			.querySelector<HTMLButtonElement>('[aria-label="Find and replace"]')
+			.querySelector<HTMLButtonElement>(
+				`[aria-label="${t("editorStyleAndColor")}"]`,
+			)
 			?.click(),
 	);
-	for (const [label, value] of [
-		["Find text", "one"],
-		["Replacement", "two"],
-	]) {
-		const input = host.querySelector<HTMLInputElement>(
-			`input[aria-label="${label}"]`,
-		);
-		if (!input) throw new Error("Missing " + label);
-		await act(async () => {
-			Object.getOwnPropertyDescriptor(
-				HTMLInputElement.prototype,
-				"value",
-			)?.set?.call(input, value);
-			input.dispatchEvent(new Event("input", { bubbles: true }));
-		});
-	}
-	await act(async () =>
-		Array.from(host.querySelectorAll("button"))
-			.find((b) => b.textContent === "Replace all")
-			?.click(),
+	expect(host.querySelector('option[value="sans-serif"]')?.textContent).toBe(
+		t("editorSansSerif"),
 	);
-	expect(host.querySelector(".wiki-editor-content")?.textContent).toBe(
-		"two plus two",
-	);
+	expect(host.querySelector('option[value="1.5"]')?.textContent).toBe("1,5");
+	expect(
+		host.querySelector(".wiki-close-tools")?.getAttribute("aria-label"),
+	).toBe(t("editorCloseTools"));
 });
+
+it.each(["en-US", "ru-RU"] as const)(
+	"replaces matches with the latest replacement field value in %s",
+	async (language) => {
+		locale = language;
+		const t = translate(language);
+		await act(async () =>
+			root.render(<Draft original="one plus one" onChange={vi.fn()} />),
+		);
+		const click = async (label: string) =>
+			act(async () =>
+				host
+					.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)
+					?.click(),
+			);
+		const fill = async (label: string, value: string) => {
+			const input = host.querySelector<HTMLInputElement>(
+				`input[aria-label="${label}"]`,
+			);
+			if (!input) throw new Error(`Missing ${label}`);
+			await act(async () => {
+				Object.getOwnPropertyDescriptor(
+					HTMLInputElement.prototype,
+					"value",
+				)?.set?.call(input, value);
+				input.dispatchEvent(new Event("input", { bubbles: true }));
+			});
+		};
+		const replaceAll = () =>
+			act(async () =>
+				Array.from(host.querySelectorAll("button"))
+					.find((b) => b.textContent === t("editorReplaceAll"))
+					?.click(),
+			);
+		await click(t("editorFindAndReplace"));
+		await fill(t("editorFindText"), "one");
+		await fill(t("editorReplacement"), "two");
+		await replaceAll();
+		expect(host.querySelector(".wiki-editor-content")?.textContent).toBe(
+			"two plus two",
+		);
+		await click(t("editorCloseTools"));
+		await click(t("editorFindAndReplace"));
+		await fill(t("editorFindText"), "plus ");
+		await replaceAll();
+		expect(host.querySelector(".wiki-editor-content")?.textContent).toBe(
+			"two two",
+		);
+	},
+);
 
 it("preserves formatting when opening the editor and undoing an edit", async () => {
 	const original = "Résumé\n=========\n\nBody text\n";
@@ -487,6 +614,7 @@ it("binds two visual editors to the HTTP projection and isolates their undo hist
 		updatedAt: "",
 	};
 	let stored = seedDocument(initial);
+	const peers: SyncPeer[] = [];
 	function connect() {
 		const open = {
 			generation: "room",
@@ -513,7 +641,7 @@ it("binds two visual editors to the HTTP projection and isolates their undo hist
 				return {
 					generation: "room",
 					page,
-					peers: [],
+					peers: [...peers],
 					vector: encode(stored.vector),
 					update: encode(Y.diffUpdate(stored.state, decode(input.vector))),
 				};
@@ -559,6 +687,36 @@ it("binds two visual editors to the HTTP projection and isolates their undo hist
 		});
 		expect(two.textContent).toBe("SharedStart Right");
 		expect(page.content).toContain("Start Right");
+
+		const anchor = Y.createRelativePositionFromTypeIndex(
+			b.doc.getXmlFragment("default"),
+			0,
+		);
+		peers.push({
+			clientId: b.doc.clientID,
+			userId: "b",
+			color: "#2563eb",
+			cursor: { anchor, head: anchor },
+		});
+		const names = new Map<string, string>();
+		await act(async () => {
+			setCollaboratorNames(one.editor, a, names, "Member");
+			await a.sync();
+		});
+		await vi.waitFor(() => {
+			expect(
+				one.querySelector(".collaboration-carets__label")?.textContent,
+			).toBe("Member");
+		});
+		const label = one.querySelector(".collaboration-carets__label");
+		const fallback = translate("ru-RU")("liveMember");
+		await act(async () => setCollaboratorNames(one.editor, a, names, fallback));
+		expect(label?.textContent).toBe(fallback);
+		await act(async () =>
+			setCollaboratorNames(one.editor, a, new Map([["b", "Taylor"]]), fallback),
+		);
+		expect(label?.textContent).toBe("Taylor");
+		expect(a.getSnapshot().dirty).toBe(false);
 	} finally {
 		await act(async () => root.render(null));
 		a.destroy();

@@ -14,7 +14,9 @@ import { PageHistory } from "../src/web/page-history.js";
 import { translations } from "../src/web/translations.js";
 import { wikiKey } from "../src/web/wiki-data.js";
 import { WikiDocument } from "../src/web/wiki-document.js";
+import { translate } from "./translate.js";
 
+let locale: keyof typeof translations = "en-US";
 const scope = { workspaceId: "w", projectId: "p", userId: "u" };
 const key = [...wikiKey(scope), "page", "one"];
 const initial: WikiPage = {
@@ -66,16 +68,7 @@ vi.mock("@kaneo/plugin-sdk/web", () => ({
 	usePluginApi: () => api,
 	isPluginApiError: (error?: Error) =>
 		error instanceof Error && "status" in error,
-	useT:
-		() =>
-		(
-			key: keyof (typeof translations)["en-US"],
-			args?: Record<string, string>,
-		) =>
-			translations["en-US"][key].replace(
-				/{{(\w+)}}/g,
-				(_, name) => args?.[name] ?? "",
-			),
+	useT: () => translate(locale),
 }));
 vi.mock("../src/web/page-documents.js", () => ({ PageDocuments: () => null }));
 vi.mock("../src/web/page-relations.js", () => ({ PageRelations: () => null }));
@@ -200,6 +193,7 @@ async function click(text: string) {
 	});
 }
 beforeEach(() => {
+	locale = "en-US";
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	vi.stubGlobal("matchMedia", () => ({ matches: false }));
 	vi.stubGlobal("open", () => null);
@@ -327,6 +321,32 @@ it.each([{ title: "Other title" }, { content: "Concurrent text" }])(
 		});
 	},
 );
+it("changes the language of an open comparison without changing the selected version", async () => {
+	await render();
+	await click("Revision 1");
+	await click("Compare");
+	locale = "ru-RU";
+	await render();
+	const t = translate(locale);
+	expect(button(t("comparisonCompare"))?.getAttribute("aria-pressed")).toBe(
+		"true",
+	);
+	expect(button(t("comparisonSwap"))).toBeDefined();
+	expect(button(t("restoreRevision"))).toBeDefined();
+	expect(
+		document.querySelector(".wiki-history-entry[aria-current]")?.textContent,
+	).toContain(t("revision", { number: 1 }));
+	expect(document.querySelector(".wiki-history-entry time")?.textContent).toBe(
+		new Intl.DateTimeFormat(locale, {
+			dateStyle: "medium",
+			timeStyle: "short",
+		}).format(new Date(initial.updatedAt)),
+	);
+	expect(document.body.textContent).toContain(file.filename);
+	expect(document.body.textContent).toContain(initial.title);
+	expect(api.post).not.toHaveBeenCalled();
+});
+
 it("uses historical file membership and invalidates confirmation on refetch", async () => {
 	await render();
 	await click("Revision 1");

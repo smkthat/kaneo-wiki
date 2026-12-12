@@ -1,5 +1,5 @@
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { usePluginApi } from "@kaneo/plugin-sdk/web";
+import { usePluginApi, useT } from "@kaneo/plugin-sdk/web";
 import { useQuery } from "@tanstack/react-query";
 import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { ExternalLink, ImageOff, Play } from "lucide-react";
@@ -17,6 +17,7 @@ import {
 	remoteSource,
 	webURL,
 } from "./sources.js";
+import type { mediaTranslations } from "./translations.js";
 
 export const MediaContext = createContext<MediaScope>({});
 
@@ -30,9 +31,10 @@ export function MediaProvider({
 }
 
 function MissingMedia() {
+	const t = useT();
 	return (
 		<span className="wiki-media-missing">
-			<ImageOff aria-hidden="true" size={15} /> Media unavailable
+			<ImageOff aria-hidden="true" size={15} /> {t("mediaUnavailable")}
 		</span>
 	);
 }
@@ -53,6 +55,7 @@ function captionURL(value: unknown) {
 }
 
 function Player({ type, url, label, captions }: PlayerProps) {
+	const t = useT();
 	const [failed, setFailed] = useState(false);
 	const onError = () => setFailed(true);
 	if (failed) return <MissingMedia />;
@@ -71,12 +74,14 @@ function Player({ type, url, label, captions }: PlayerProps) {
 			<Element
 				controls
 				playsInline={type === "video"}
-				aria-label={label || type}
+				aria-label={label || t(type === "audio" ? "mediaAudio" : "mediaVideo")}
 				preload="metadata"
 				src={url.href}
 				onError={onError}
 			>
-				{captions && <track kind="captions" label="Captions" src={captions} />}
+				{captions && (
+					<track kind="captions" label={t("mediaCaptions")} src={captions} />
+				)}
 			</Element>
 		);
 	}
@@ -110,6 +115,7 @@ function LocalMedia({
 	scope: WikiScope;
 	path: string;
 }) {
+	const t = useT();
 	const api = usePluginApi();
 	const request = useQuery({
 		queryKey: [...wikiKey(scope), "preview", path],
@@ -120,13 +126,22 @@ function LocalMedia({
 	if (request.isPending)
 		return (
 			<span role="status" className="wiki-media-missing">
-				<Spinner /> Loading media…
+				<Spinner /> {t("mediaLoading")}
 			</span>
 		);
 	const url = webURL(request.data?.url);
 	if (request.isError || !url) return <MissingMedia />;
 	return <Player {...player} url={url} key={url.href} />;
 }
+
+const loadLabels: Record<string, keyof (typeof mediaTranslations)["en-US"]> = {
+	image: "mediaLoadImage",
+	audio: "mediaLoadAudio",
+	video: "mediaLoadVideo",
+	youtube: "mediaLoadYouTube",
+	twitch: "mediaLoadTwitch",
+	embedBlock: "mediaLoadEmbed",
+};
 
 function RemoteMedia({
 	type,
@@ -137,6 +152,7 @@ function RemoteMedia({
 }: PlayerProps & {
 	link: boolean;
 }) {
+	const t = useT();
 	const [loaded, setLoaded] = useState(false);
 	const player = link ? null : remoteSource(type, url);
 	return (
@@ -153,16 +169,14 @@ function RemoteMedia({
 						onClick={() => setLoaded(true)}
 					>
 						<Play aria-hidden="true" size={14} />
-						<span>
-							Load {type === "embedBlock" ? "embed" : type} from {player.host}
-						</span>
+						<span>{t(loadLabels[type], { host: player.host })}</span>
 					</Button>
 				)}
 				<a
 					href={url.href}
 					target="_blank"
 					rel="noopener noreferrer"
-					aria-label={`Open ${url.host} in a new tab`}
+					aria-label={t("mediaOpen", { host: url.host })}
 					title={url.href}
 				>
 					{label || url.host} <ExternalLink size={13} aria-hidden="true" />
@@ -178,6 +192,7 @@ export function MediaView({
 	updateAttributes,
 	selected,
 }: NodeViewProps) {
+	const t = useT();
 	const location = useContext(MediaContext);
 	const type = node.type.name;
 	const src = String(node.attrs.src ?? node.attrs.url ?? "");
@@ -223,7 +238,7 @@ export function MediaView({
 						{resizable && (
 							<>
 								<input
-									aria-label="Media width in pixels"
+									aria-label={t("mediaWidth")}
 									type="range"
 									min={120}
 									max={1200}
@@ -239,7 +254,7 @@ export function MediaView({
 									size="xs"
 									onClick={() => updateAttributes({ width: null })}
 								>
-									Reset size
+									{t("mediaReset")}
 								</Button>
 							</>
 						)}
@@ -248,7 +263,7 @@ export function MediaView({
 								<input
 									type="file"
 									ref={input}
-									aria-label="WebVTT captions"
+									aria-label={t("mediaCaptionsFile")}
 									accept=".vtt,text/vtt"
 									hidden
 									onChange={async (event) => {
@@ -282,10 +297,10 @@ export function MediaView({
 											: input.current?.click()
 									}
 								>
-									{captions ? "Remove captions" : "Add captions"}
+									{captions ? t("mediaRemoveCaptions") : t("mediaAddCaptions")}
 								</Button>
 								{invalid && (
-									<span role="alert">Use a WebVTT file up to 16 KB.</span>
+									<span role="alert">{t("mediaInvalidCaptions")}</span>
 								)}
 							</>
 						)}

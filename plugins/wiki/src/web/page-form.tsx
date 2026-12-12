@@ -131,7 +131,7 @@ export function PageForm({
 		if (!dirty) return;
 		retainedDraft = { key, base, value: draft };
 		const handler = {
-			message: t("leaveDraft"),
+			messageKey: "leaveDraft" as const,
 			discard: () => {
 				if (retainedDraft?.key === key) retainedDraft = undefined;
 				onLeave();
@@ -141,7 +141,7 @@ export function PageForm({
 		return () => {
 			if (guard.current === handler) guard.current = null;
 		};
-	}, [base, dirty, draft, guard, key, onLeave, t]);
+	}, [base, dirty, draft, guard, key, onLeave]);
 
 	const save = useMutation({
 		mutationFn: (title: string) =>

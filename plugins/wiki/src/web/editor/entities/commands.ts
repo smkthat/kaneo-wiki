@@ -3,9 +3,10 @@ import { Selection } from "@tiptap/pm/state";
 import {
 	type EntityDisplay,
 	type EntityReference,
-	entityKindLabels,
+	type EntityTranslator,
 	entityNames,
 	readEntity,
+	referenceLabel,
 } from "./schema.js";
 
 function replaceEntity(
@@ -13,7 +14,17 @@ function replaceEntity(
 	range: Range,
 	reference: EntityReference,
 	display: EntityDisplay,
-	{ replacing = false, mentionSpace = false, wasCard = false } = {},
+	{
+		replacing = false,
+		mentionSpace = false,
+		wasCard = false,
+		t,
+	}: {
+		replacing?: boolean;
+		mentionSpace?: boolean;
+		wasCard?: boolean;
+		t?: EntityTranslator;
+	},
 ) {
 	const entity = readEntity(reference);
 	if (!editor.isEditable || !entity) return false;
@@ -32,9 +43,7 @@ function replaceEntity(
 	if (display === "link") {
 		const mark = schema.marks[entityNames.link].create(entity);
 		if (from === to || replacing) {
-			const label = schema.text(`${entityKindLabels[entity.kind]} reference`, [
-				mark,
-			]);
+			const label = schema.text(referenceLabel(entity.kind, t), [mark]);
 			const node = wasCard ? schema.nodes.paragraph.create(null, label) : label;
 			tr.replaceRangeWith(from, to, node);
 		} else {
@@ -82,9 +91,9 @@ export function applyEntity(
 	range: Range,
 	reference: EntityReference,
 	display: EntityDisplay,
-	mentionSpace = false,
+	options: { mentionSpace?: boolean; t?: EntityTranslator } = {},
 ) {
-	return replaceEntity(editor, range, reference, display, { mentionSpace });
+	return replaceEntity(editor, range, reference, display, options);
 }
 
 export function entityMarkRange(
@@ -107,6 +116,7 @@ export function switchEntityDisplay(
 	reference: EntityReference,
 	fromDisplay: EntityDisplay,
 	toDisplay: EntityDisplay,
+	t?: EntityTranslator,
 ) {
 	if (fromDisplay === toDisplay) return false;
 	if (fromDisplay === "link") {
@@ -125,6 +135,7 @@ export function switchEntityDisplay(
 	}
 	return replaceEntity(editor, range, reference, toDisplay, {
 		replacing: true,
+		t,
 		wasCard: fromDisplay === "card",
 	});
 }

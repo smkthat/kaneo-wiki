@@ -2,9 +2,9 @@
 title: "Collaborative Wiki editor"
 description: "Owner decisions and acceptance criteria for the Wiki plugin."
 status: APPROVED_SCOPE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-13"
-reason: "Clarify the language of board updates and the native task view on the pilot."
+reason: "Record the WIKI-14 request for English and Russian interface translations."
 tags: [concept, wiki, plugins]
 ---
 
@@ -73,7 +73,10 @@ preserve current materials. Preserve discussions across restores.
 
 ## Delivery
 
-Use English for all repository content, commits, PRs and interface copy.
+Use English for code, documentation, commits and PRs. Localize the
+[interface](../../wiki-editor.md#interface-language) in English and Russian
+through the host. A language change must preserve unsaved edits and must
+never create a revision.
 Use Russian for project tasks and progress notes in Kaneo. Preserve the
 original language of user-authored data. Review milestone branches
 and merge substantial changes through PRs into develop. Verify on the local
