@@ -346,3 +346,42 @@ it("offers H2 through H6 in the toolbar and omits H1", async () => {
 		);
 	}
 });
+
+it("edits Wiki directives as source and never automatically loads embedded media", async () => {
+	const original =
+		':::wiki {"type":"embedBlock","attrs":{"url":"https://www.youtube.com/watch?v=abc123","mode":"embed"}}';
+	const onChange = vi.fn<(markdown: string) => void>();
+	await act(async () =>
+		root.render(<Draft original={original} onChange={onChange} />),
+	);
+	expect(host.querySelector("iframe,img")).toBeNull();
+	expect(host.querySelector("a")?.href).toBe(
+		"https://www.youtube.com/watch?v=abc123",
+	);
+	const [visual, source] =
+		host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+	await act(async () => source.click());
+	const textarea = host.querySelector("textarea");
+	if (!textarea) throw new Error("Missing source");
+	expect(textarea.value).toBe(original);
+	const setSource = (text: string) =>
+		act(async () => {
+			Object.getOwnPropertyDescriptor(
+				HTMLTextAreaElement.prototype,
+				"value",
+			)?.set?.call(textarea, text);
+			textarea.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	await setSource(":::wiki {");
+	expect(onChange).toHaveBeenLastCalledWith(":::wiki {");
+	await act(async () => visual.click());
+	expect(host.querySelector(".wiki-editor-content")).toBeNull();
+	expect(textarea.value).toBe(":::wiki {");
+	await setSource(`## Changed\n\n${original.replace("abc123", "xyz789")}`);
+	await act(async () => visual.click());
+	expect(host.querySelector("h2")?.textContent).toBe("Changed");
+	expect(host.querySelector("a")?.href).toBe(
+		"https://www.youtube.com/watch?v=xyz789",
+	);
+	expect(host.querySelector("iframe,img")).toBeNull();
+});
