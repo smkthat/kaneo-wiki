@@ -232,6 +232,11 @@ function ProjectView({
 				suppressedDraft !== formKey &&
 				(hasDraft(scope.userId, formKey) ||
 					hasPendingSession(JSON.stringify([scope.userId, formKey])))));
+	// Keep the recovered editor mounted after the pending entry is consumed.
+	useLayoutEffect(() => {
+		if (editing && !mode && pageId)
+			setView({ pageId: requestedPageId, mode: { kind: "edit", id: pageId } });
+	}, [editing, mode, pageId, requestedPageId]);
 	const searchTerm = search.trim();
 	const searching = Boolean(searchTerm);
 	const subtree = searching ? results : pages;

@@ -169,3 +169,29 @@ it("never resubmits a revoked session and isolates pending recovery by user and 
 		remote.destroy();
 	}
 });
+
+it("keeps a local title revert across a remount after the server accepted a previous title", async () => {
+	const { client, remote, post, open } = fixture();
+	client.setTitle("Temporary");
+	const write = client.sync();
+	client.setTitle("Start");
+	client.retain("alice/rename");
+	client.leave();
+	await write;
+	const session = LiveSession.resume(
+		"alice/rename",
+		{ ...open, page: { ...open.page, title: "Temporary", revision: 2 } },
+		post,
+		() => {},
+	);
+	try {
+		expect(session.getSnapshot()).toMatchObject({
+			title: "Start",
+			titleConflict: true,
+			dirty: true,
+		});
+	} finally {
+		session.destroy();
+		remote.destroy();
+	}
+});

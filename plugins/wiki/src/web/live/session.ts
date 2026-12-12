@@ -35,7 +35,12 @@ const remote = Symbol("remote");
 export const validTitle = (title: string) =>
 	!!title.trim() && Array.from(title.trim()).length <= MAX_TITLE_LENGTH;
 
-type Recovery = { open: SyncOpen; title: string; conflict: boolean };
+type Recovery = {
+	open: SyncOpen;
+	title: string;
+	conflict: boolean;
+	titleInFlight: boolean;
+};
 const pending = new Map<string, Recovery>();
 export const hasPendingSession = (key: string) => pending.has(key);
 
@@ -96,6 +101,7 @@ export class LiveSession {
 			},
 			title: this.state.title,
 			conflict: this.state.titleConflict,
+			titleInFlight: this.titleInFlight,
 		});
 	}
 	discard() {
@@ -115,7 +121,8 @@ export class LiveSession {
 		session.changes++;
 		const stale = open.generation !== draft.open.generation;
 		if (!stale) Y.applyUpdate(session.doc, decode(open.update), remote);
-		const edited = draft.title.trim() !== draft.open.page.title;
+		const edited =
+			draft.titleInFlight || draft.title.trim() !== draft.open.page.title;
 		session.notify({
 			page: stale ? draft.open.page : open.page,
 			status: stale ? "stale" : "pending",
