@@ -1,4 +1,5 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import {
 	ArrowDown,
 	ArrowUp,
@@ -15,6 +16,7 @@ import {
 } from "../../contracts.js";
 import type { ReviewSuggestion } from "../../review.js";
 import { compareRevisions } from "../comparison/revision-diff.js";
+import { translateChange } from "../comparison/translations.js";
 import { inspectWikiSource } from "../editor/markdown-codec.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import type { ReviewData } from "./data.js";
@@ -25,6 +27,25 @@ import {
 	splitProposals,
 	suggestionsWithin,
 } from "./model.js";
+
+const leafLabels: Record<string, string> = {
+	horizontalRule: "editorDivider",
+	hardBreak: "reviewLineBreak",
+	emoji: "editorEmoji",
+	inlineMath: "editorInlineMath",
+	blockMath: "editorMathBlock",
+	image: "editorImage",
+	audio: "editorAudio",
+	video: "editorVideo",
+	youtube: "editorYouTube",
+	twitch: "editorTwitch",
+	embedBlock: "editorEmbed",
+	attachmentCard: "mediaFile",
+	kaneoIssueLink: "comparisonTask",
+	wikiEntityInline: "entityInline",
+	wikiEntityMention: "entityMention",
+	wikiEntityCard: "entityCard",
+};
 
 function ProposalDiff({
 	review,
@@ -39,6 +60,7 @@ function ProposalDiff({
 	content: string;
 	published?: boolean;
 }) {
+	const t = useT();
 	const ref = useRef<HTMLDivElement>(null);
 	const [position, setPosition] = useState(0);
 	const diff = useMemo(() => {
@@ -77,14 +99,18 @@ function ProposalDiff({
 			<div className="wiki-review-row">
 				<span aria-live="polite">
 					{count
-						? `${diff.changes[position]} · ${position + 1} of ${count}`
-						: "No content changes"}
+						? t("comparisonProgress", {
+								kind: translateChange(t, diff.changes[position]),
+								current: position + 1,
+								total: count,
+							})
+						: t("comparisonNoContent")}
 				</span>
 				{count > 1 && (
 					<>
 						<Button
 							type="button"
-							aria-label="Previous change"
+							aria-label={t("comparisonPrevious")}
 							size="icon-xs"
 							variant="ghost"
 							onClick={() => setPosition((position + count - 1) % count)}
@@ -93,7 +119,7 @@ function ProposalDiff({
 						</Button>
 						<Button
 							type="button"
-							aria-label="Next change"
+							aria-label={t("comparisonNext")}
 							size="icon-xs"
 							variant="ghost"
 							onClick={() => setPosition((position + 1) % count)}
@@ -108,10 +134,10 @@ function ProposalDiff({
 					<div key={side} className="wiki-review-version" data-side={side}>
 						<h4>
 							{side === "before"
-								? `Original · ${baseRevision}`
+								? t("reviewOriginal", { revision: baseRevision })
 								: published
-									? "Published"
-									: "Proposed"}
+									? t("reviewPublished")
+									: t("reviewProposed")}
 						</h4>
 						{diff[side].source ? (
 							<pre>
@@ -159,6 +185,7 @@ export function Propose({
 	setDirty: (dirty: boolean) => void;
 	onSent: (id: string) => void;
 }) {
+	const t = useT();
 	const [content, change] = useState(initial?.content ?? base.content);
 	const [note, setNote] = useState("");
 	const [preview, setPreview] = useState(false);
@@ -181,8 +208,13 @@ export function Propose({
 		}
 	}, [content, original, codec, base.content]);
 	const decorations = useMemo(
-		() => (original && draft ? proposalMarks(original, draft) : undefined),
-		[original, draft],
+		() =>
+			original && draft
+				? proposalMarks(original, draft, (type) =>
+						t(leafLabels[type] ?? "reviewObject"),
+					)
+				: undefined,
+		[original, draft, t],
 	);
 
 	const invalid =
@@ -215,12 +247,9 @@ export function Propose({
 	return (
 		<>
 			<div className="wiki-review-notice">
-				<span>
-					Suggesting on revision {base.revision}. Only reviewers see your
-					proposed edits.
-				</span>
+				<span>{t("reviewSuggesting", { revision: base.revision })}</span>
 				{review.page.revision !== base.revision && (
-					<strong>The published page has changed.</strong>
+					<strong>{t("reviewPublishedChanged")}</strong>
 				)}
 				<Button
 					type="button"
@@ -230,7 +259,7 @@ export function Propose({
 					disabled={!preview && invalid}
 					onClick={() => setPreview(!preview)}
 				>
-					{preview ? "Edit proposal" : "Preview changes"}
+					{preview ? t("reviewEditProposal") : t("reviewPreview")}
 				</Button>
 			</div>
 			{preview ? (
@@ -258,7 +287,7 @@ export function Propose({
 			)}
 			<footer className="wiki-review-note" inert={review.pending}>
 				<MessageField
-					label="Note for reviewers (optional)"
+					label={t("reviewNote")}
 					names={review.names}
 					value={note}
 					onChange={(value) => {
@@ -274,15 +303,15 @@ export function Propose({
 							checked={atomic}
 							onChange={(event) => setAtomic(event.target.checked)}
 						/>{" "}
-						Keep all edits in one suggestion
+						{t("reviewKeepTogether")}
 					</label>
 					{invalid && content !== base.content && (
 						<small>
 							{!draft
-								? "Use supported Wiki Markdown for proposals."
+								? t("reviewUnsupportedMarkdown")
 								: original?.eq(draft)
-									? "No content changes."
-									: "Proposal exceeds the page size limit."}
+									? t("reviewNoChanges")
+									: t("reviewTooLarge")}
 						</small>
 					)}
 					<Button
@@ -291,7 +320,7 @@ export function Propose({
 						onClick={submit}
 						disabled={invalid || review.pending}
 					>
-						Send suggestions
+						{t("reviewSendSuggestions")}
 					</Button>
 				</div>
 			</footer>
@@ -312,6 +341,12 @@ export function Proposals({
 	onDiscuss: (id: string) => void;
 	onRevise: (row: ReviewSuggestion) => void;
 }) {
+	const t = useT();
+	const statuses = {
+		pending: t("reviewPending"),
+		accepted: t("reviewAccepted"),
+		rejected: t("reviewRejected"),
+	};
 	const { suggestions, names, page, pending } = review;
 	const [status, filter] = useState(initialId ? "all" : "pending");
 	const [author, by] = useState("");
@@ -373,10 +408,13 @@ export function Proposals({
 	}
 	return (
 		<div className="wiki-review-layout wiki-review-proposals">
-			<section className="wiki-review-sidebar" aria-label="Suggested changes">
+			<section
+				className="wiki-review-sidebar"
+				aria-label={t("reviewSuggestedChanges")}
+			>
 				<div className="wiki-review-row">
 					<select
-						aria-label="Suggestion status"
+						aria-label={t("reviewSuggestionStatus")}
 						disabled={pending}
 						value={status}
 						onChange={(event) => {
@@ -384,13 +422,13 @@ export function Proposals({
 							reset();
 						}}
 					>
-						<option value="pending">Pending</option>
-						<option value="accepted">Accepted</option>
-						<option value="rejected">Rejected</option>
-						<option value="all">All</option>
+						<option value="pending">{statuses.pending}</option>
+						<option value="accepted">{statuses.accepted}</option>
+						<option value="rejected">{statuses.rejected}</option>
+						<option value="all">{t("reviewAll")}</option>
 					</select>
 					<select
-						aria-label="Author"
+						aria-label={t("reviewAuthor")}
 						disabled={pending}
 						value={author}
 						onChange={(event) => {
@@ -398,10 +436,10 @@ export function Proposals({
 							reset();
 						}}
 					>
-						<option value="">All authors</option>
+						<option value="">{t("reviewAllAuthors")}</option>
 						{[...new Set(suggestions.map((row) => row.authorId))].map((id) => (
 							<option key={id} value={id}>
-								{names.get(id) || "Unknown author"}
+								{names.get(id) || t("reviewUnknownAuthor")}
 							</option>
 						))}
 					</select>
@@ -417,7 +455,7 @@ export function Proposals({
 								reset();
 							}}
 						>
-							In selection
+							{t("reviewInSelection")}
 						</Button>
 					)}
 					{actionable.length > 0 && (
@@ -436,16 +474,16 @@ export function Proposals({
 							}}
 						>
 							{ids.length
-								? "Clear selection"
+								? t("reviewClearSelection")
 								: actionable.length > 100
-									? "Select first 100"
-									: "Select all"}
+									? t("reviewSelectFirst")
+									: t("reviewSelectAll")}
 						</Button>
 					)}
 				</div>
 				{ids.length > 0 && (
 					<div className="wiki-review-row">
-						<small>{ids.length} selected</small>
+						<small>{t("reviewSelectedCount", { total: ids.length })}</small>
 						<Button
 							size="xs"
 							variant="secondary"
@@ -457,7 +495,7 @@ export function Proposals({
 							}
 							onClick={() => act("accept", ids)}
 						>
-							Accept selected
+							{t("reviewAcceptSelected")}
 						</Button>
 						<Button
 							size="xs"
@@ -470,7 +508,7 @@ export function Proposals({
 							}
 							onClick={() => act("reject", ids)}
 						>
-							Reject selected
+							{t("reviewRejectSelected")}
 						</Button>
 					</div>
 				)}
@@ -483,7 +521,7 @@ export function Proposals({
 						{row.status === "pending" && (
 							<input
 								type="checkbox"
-								aria-label={`Select suggestion ${index + 1}`}
+								aria-label={t("reviewSelectSuggestion", { number: index + 1 })}
 								checked={ids.includes(row.id)}
 								disabled={
 									pending || (ids.length >= 100 && !ids.includes(row.id))
@@ -512,26 +550,28 @@ export function Proposals({
 								<Message body={row.note} names={names} />
 							) : (
 								<span>
-									Revision {row.baseRevision} · {row.status}
+									{t("reviewRevisionStatus", {
+										revision: row.baseRevision,
+										status: statuses[row.status],
+									})}
 								</span>
 							)}
 						</button>
 					</div>
 				))}
-				{!visible.length && <p>No suggestions in this view.</p>}
+				{!visible.length && <p>{t("reviewNoSuggestions")}</p>}
 			</section>
 			{!current && visible.length > 0 && (
-				<p role="status">Choose a suggestion to review.</p>
+				<p role="status">{t("reviewChooseSuggestion")}</p>
 			)}
 			{current && (
 				<section
 					className="wiki-review-active"
-					aria-label="Selected suggestion"
+					aria-label={t("reviewSelectedSuggestion")}
 				>
 					{stale && (
 						<div className="wiki-review-notice">
-							The published page changed. Check the current version before
-							deciding.
+							{t("reviewStale")}
 							<Button
 								type="button"
 								size="xs"
@@ -543,7 +583,7 @@ export function Proposals({
 									pick([]);
 								}}
 							>
-								Review on revision {page.revision}
+								{t("reviewOnRevision", { revision: page.revision })}
 							</Button>
 						</div>
 					)}
@@ -557,7 +597,7 @@ export function Proposals({
 								disabled={pending || group.length > 100}
 								onClick={() => pick(group.map((row) => row.id))}
 							>
-								Select group
+								{t("reviewSelectGroup")}
 							</Button>
 						)}
 						<Button
@@ -567,9 +607,10 @@ export function Proposals({
 							onClick={() => onDiscuss(current.id)}
 						>
 							<MessageSquare size={14} />
-							Discuss{" "}
-							{review.threads.filter((t) => t.suggestionId === current.id)
-								.length || ""}
+							{t("reviewDiscuss")}{" "}
+							{review.threads.filter(
+								(thread) => thread.suggestionId === current.id,
+							).length || ""}
 						</Button>
 						{current.status === "pending" ? (
 							<>
@@ -577,8 +618,8 @@ export function Proposals({
 									size="xs"
 									type="button"
 									variant="ghost"
-									title="Suggest an alternative"
-									aria-label="Suggest an alternative"
+									title={t("reviewAlternative")}
+									aria-label={t("reviewAlternative")}
 									onClick={() => onRevise(current)}
 								>
 									<Undo2 size={14} />
@@ -595,7 +636,7 @@ export function Proposals({
 									onClick={() => act("reject", [current.id])}
 								>
 									<X size={14} />
-									Reject
+									{t("reviewReject")}
 								</Button>
 								<Button
 									size="xs"
@@ -608,14 +649,18 @@ export function Proposals({
 									onClick={() => act("accept", [current.id])}
 								>
 									<Check size={14} />
-									Accept
+									{t("reviewAccept")}
 								</Button>
 							</>
 						) : (
 							<span>
-								{current.status} by{" "}
-								{names.get(current.decidedBy ?? "") || "Unknown author"} ·
-								Revision {current.decisionRevision}
+								{t("reviewDecision", {
+									status: statuses[current.status],
+									author:
+										names.get(current.decidedBy ?? "") ||
+										t("reviewUnknownAuthor"),
+									revision: current.decisionRevision,
+								})}
 							</span>
 						)}
 						{current.note && <Message body={current.note} names={names} />}
@@ -623,8 +668,10 @@ export function Proposals({
 					{current.baseRevision !== page.revision && (
 						<div className="wiki-review-notice">
 							<span>
-								Based on revision {current.baseRevision}. Current revision{" "}
-								{page.revision}.
+								{t("reviewBasedOn", {
+									base: current.baseRevision,
+									current: page.revision,
+								})}
 							</span>
 							<Button
 								type="button"
@@ -634,8 +681,8 @@ export function Proposals({
 								onClick={() => showHead((value) => !value)}
 							>
 								{compareHead
-									? "Review proposed changes"
-									: "Check published changes"}
+									? t("reviewProposedChanges")
+									: t("reviewPublishedChanges")}
 							</Button>
 						</div>
 					)}

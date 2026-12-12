@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { WikiPage } from "../src/contracts.js";
 import { ReviewTools } from "../src/web/review/index.js";
 import { wikiKey } from "../src/web/wiki-data.js";
+import { translate } from "./translate.js";
 
 const scope = { workspaceId: "workspace", projectId: "project", userId: "me" };
 const page: WikiPage = {
@@ -66,9 +67,10 @@ vi.mock("@kaneo/plugin-sdk/ui", () => ({
 	Input: "input",
 	Label: "label",
 }));
+let t = translate("en-US");
 vi.mock("@kaneo/plugin-sdk/web", () => ({
 	usePluginApi: () => api,
-	useT: () => (key: string) => key,
+	useT: () => t,
 	useKaneoApi: () => ({
 		get: async () => [
 			{ id: "other", name: "Jordan" },
@@ -79,6 +81,7 @@ vi.mock("@kaneo/plugin-sdk/web", () => ({
 }));
 let root: ReturnType<typeof createRoot>, client: QueryClient, host: HTMLElement;
 beforeEach(async () => {
+	t = translate("en-US");
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	const rect = new DOMRect(8, 8, 10, 18);
 	Object.defineProperty(Range.prototype, "getClientRects", {
@@ -115,15 +118,18 @@ beforeEach(async () => {
 				: [suggestion, { ...suggestion, id: "b", content: "First\n\nTwo" }],
 	);
 	api.post.mockResolvedValue({ ...page, revision: 5 });
+	await renderReview();
+});
+async function renderReview(current = page) {
 	await act(async () =>
 		root.render(
 			<QueryClientProvider client={client}>
-				<ReviewTools scope={scope} page={page} />
+				<ReviewTools scope={scope} page={current} />
 			</QueryClientProvider>,
 		),
 	);
 	await settle();
-});
+}
 afterEach(async () => {
 	await act(async () => root.unmount());
 	client.clear();
@@ -160,6 +166,73 @@ it("requests only positions and a count until the review opens", async () => {
 	);
 	expect(api.get).toHaveBeenCalledWith(expect.stringContaining("/threads?"));
 });
+it("switches the review locale without replacing the comment draft or author content", async () => {
+	await click("Review");
+	await click("Comments");
+	await click("Reply");
+	const field = await enter("Reply", "Follow-up @Alex");
+	t = translate("ru-RU");
+	await renderReview();
+	expect(button(t("reviewClose"))).toBeDefined();
+	expect(field.getAttribute("aria-label")).toBe(t("reviewReply"));
+	expect(field.value).toBe("Follow-up @Alex");
+	expect(document.querySelector(".wiki-review-message")?.textContent).toBe(
+		"Look at @Alex",
+	);
+	expect(document.querySelector(".wiki-review-quote")?.textContent).toContain(
+		"Removed",
+	);
+	const date = document.querySelector(".wiki-review-by time");
+	expect(date?.getAttribute("title")).toBe(
+		new Date(author.createdAt).toLocaleString("ru-RU"),
+	);
+	await click(t("reviewSendReply"));
+	expect(api.post).toHaveBeenCalledWith(
+		expect.stringMatching(/thread\/comments$/),
+		{ body: "Follow-up @Alex" },
+	);
+});
+it("keeps translated filter labels separate from discussion states", async () => {
+	t = translate("ru-RU");
+	await renderReview();
+	await click(t("reviewTitle"));
+	await click(t("reviewComments"));
+	const filter = document.querySelector<HTMLSelectElement>(
+		".wiki-review-sidebar select",
+	);
+	if (!filter) throw new Error("Missing status filter");
+	expect(filter.selectedOptions[0].textContent).toBe(t("reviewOpen"));
+	await act(async () => {
+		filter.value = "resolved";
+		filter.dispatchEvent(new Event("change", { bubbles: true }));
+	});
+	expect(document.body.textContent).toContain(t("reviewNoResolvedComments"));
+	expect(document.querySelector(".wiki-review-comment")).toBeNull();
+});
+it("translates proposal status and comparison progress without changing the decision", async () => {
+	t = translate("ru-RU");
+	await renderReview();
+	await click(t("reviewTitle"));
+	await refresh([{ ...suggestion, note: "" }]);
+	expect(document.querySelector(".wiki-review-item")?.textContent).toContain(
+		t("reviewPending"),
+	);
+	expect(
+		document.querySelector(".wiki-review-diff [aria-live]")?.textContent,
+	).toBe(
+		t("comparisonProgress", {
+			kind: t("comparisonText"),
+			current: 1,
+			total: 1,
+		}),
+	);
+	await click(t("reviewReject"));
+	expect(api.post).toHaveBeenCalledWith(expect.stringMatching(/decisions$/), {
+		expectedRevision: 4,
+		ids: ["a"],
+		decision: "reject",
+	});
+});
 it("sends a grouped proposal without editing the live document", async () => {
 	await click("Suggest changes");
 	await edit();
@@ -175,6 +248,26 @@ it("sends a grouped proposal without editing the live document", async () => {
 	expect(
 		client.getQueryData([...wikiKey(scope), "page", "page"]),
 	).toBeUndefined();
+});
+it("translates removed block labels only in the draft preview", async () => {
+	t = translate("ru-RU");
+	await renderReview({ ...page, content: "First\n\n---\n\nLast" });
+	await click(t("reviewSuggest"));
+	const surface = document.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-review-draft .wiki-editor-content",
+	);
+	if (!surface) throw new Error("Missing proposal editor");
+	await act(async () => {
+		surface.editor.commands.deleteRange({ from: 7, to: 8 });
+	});
+	expect(surface.querySelector(".wiki-review-removed")?.textContent).toBe(
+		t("editorDivider"),
+	);
+	await click(t("reviewSendSuggestions"));
+	expect(api.post).toHaveBeenCalledWith(
+		expect.stringMatching(/review\/suggestions$/),
+		expect.objectContaining({ content: page.content }),
+	);
 });
 it("requires confirmation to discard a draft", async () => {
 	await click("Suggest changes");

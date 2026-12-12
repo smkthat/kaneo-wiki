@@ -1,5 +1,5 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
-
+import { useT } from "@kaneo/plugin-sdk/web";
 import {
 	Check,
 	MessageSquarePlus,
@@ -34,6 +34,7 @@ function Context({
 	active?: string;
 	select: (id: string) => void;
 }) {
+	const t = useT();
 	const { page, scope, threads } = review;
 	const root = useRef<HTMLDivElement>(null);
 	const decorations = useMemo(() => {
@@ -60,7 +61,7 @@ function Context({
 		<section
 			className="wiki-review-context"
 			ref={root}
-			aria-label="Published page"
+			aria-label={t("reviewPublishedPage")}
 			onClickCapture={(event) => {
 				if (!(event.target instanceof Element)) return;
 				const mark = event.target.closest<HTMLElement>("[data-wiki-thread]");
@@ -92,13 +93,14 @@ export function Discussions({
 	setDirty: (dirty: boolean) => void;
 	onExplore: (id: string) => void;
 }) {
+	const t = useT();
 	const { threads, names, scope, pending } = review;
 	const [active, setActive] = useState(initial.threadId);
 	const [draft, setDraft] = useState<Draft | undefined>(
 		initial.compose ? { body: "" } : undefined,
 	);
 	const [removing, remove] = useState<Delete>();
-	const [filter, setFilter] = useState("Open");
+	const [filter, setFilter] = useState("open");
 	const [attached, setAttached] = useState(Boolean(initial.suggestionId));
 	const list = useRef<HTMLDivElement>(null);
 	const [anchor, setAnchor] = useState(initial.anchor);
@@ -114,8 +116,8 @@ export function Discussions({
 	const items = threads.filter(
 		(thread) =>
 			(!attached || thread.suggestionId === initial.suggestionId) &&
-			(filter === "All" ||
-				(filter === "Resolved" ? !!thread.resolvedAt : !thread.resolvedAt)),
+			(filter === "all" ||
+				(filter === "resolved" ? !!thread.resolvedAt : !thread.resolvedAt)),
 	);
 	const detached =
 		!!draft?.threadId &&
@@ -128,7 +130,7 @@ export function Discussions({
 		);
 	function highlight(id: string) {
 		if (typing) return;
-		setFilter("All");
+		setFilter("all");
 		setAttached(false);
 		setActive(id);
 		requestAnimationFrame(() =>
@@ -166,7 +168,7 @@ export function Discussions({
 				() => {
 					update();
 					setAnchor(undefined);
-					if (!threadId) setFilter("Open");
+					if (!threadId) setFilter("open");
 				},
 				() => {},
 			);
@@ -174,26 +176,25 @@ export function Discussions({
 	function composer() {
 		if (!draft) return null;
 		const title = draft.edit
-			? "Edit comment"
+			? t("reviewEditComment")
 			: draft.threadId
-				? "Reply"
-				: "Add comment";
+				? t("reviewReply")
+				: t("reviewAddComment");
 		return (
 			<div className="wiki-review-compose" inert={pending}>
 				{!draft.threadId && (
 					<small>
 						{anchor?.quote ||
 							(anchor
-								? "Selected block"
+								? t("reviewSelectedBlock")
 								: attached
-									? "On this suggestion"
-									: "On the entire page")}
+									? t("reviewThisSuggestion")
+									: t("reviewWholePage"))}
 					</small>
 				)}
 				{staleAnchor && (
 					<div role="status">
-						The page changed. Remove the selection to keep your comment on the
-						page.
+						{t("reviewAnchorChanged")}
 						<Button
 							type="button"
 							size="xs"
@@ -204,7 +205,7 @@ export function Discussions({
 								review.reset();
 							}}
 						>
-							Comment on entire page
+							{t("reviewCommentOnPage")}
 						</Button>
 					</div>
 				)}
@@ -223,10 +224,10 @@ export function Discussions({
 						onClick={submit}
 					>
 						{draft.edit
-							? "Save changes"
+							? t("reviewSaveChanges")
 							: draft.threadId
-								? "Send reply"
-								: "Post comment"}
+								? t("reviewSendReply")
+								: t("reviewPostComment")}
 					</Button>
 					<Button
 						size="xs"
@@ -238,7 +239,7 @@ export function Discussions({
 							setAnchor(undefined);
 						}}
 					>
-						Cancel
+						{t("reviewCancel")}
 					</Button>
 				</div>
 			</div>
@@ -250,11 +251,11 @@ export function Discussions({
 			<section
 				ref={list}
 				className="wiki-review-sidebar"
-				aria-label="Discussions"
+				aria-label={t("reviewDiscussions")}
 			>
 				<div className="wiki-review-row">
 					<select
-						aria-label="Comment status"
+						aria-label={t("reviewCommentStatus")}
 						value={filter}
 						disabled={typing}
 						onChange={(e) => {
@@ -262,9 +263,9 @@ export function Discussions({
 							update();
 						}}
 					>
-						<option>Open</option>
-						<option>Resolved</option>
-						<option>All</option>
+						<option value="open">{t("reviewOpen")}</option>
+						<option value="resolved">{t("reviewResolved")}</option>
+						<option value="all">{t("reviewAll")}</option>
 					</select>
 					{initial.suggestionId && (
 						<Button
@@ -274,12 +275,12 @@ export function Discussions({
 							disabled={typing}
 							onClick={() => setAttached(!attached)}
 						>
-							{attached ? "Show all threads" : "Show related"}
+							{attached ? t("reviewShowAllThreads") : t("reviewShowRelated")}
 						</Button>
 					)}
 					<Button
-						aria-label="New comment"
-						title="New comment"
+						aria-label={t("reviewNewComment")}
+						title={t("reviewNewComment")}
 						type="button"
 						size="icon-sm"
 						variant="ghost"
@@ -294,8 +295,7 @@ export function Discussions({
 				</div>
 				{detached && draft && (
 					<div role="status">
-						This discussion changed. Keep your draft as a new page comment or
-						copy it before canceling.
+						{t("reviewDiscussionChanged")}
 						<Button
 							type="button"
 							size="xs"
@@ -307,18 +307,27 @@ export function Discussions({
 								update({ body: draft.body });
 							}}
 						>
-							Start a new discussion
+							{t("reviewStartDiscussion")}
 						</Button>
 					</div>
 				)}
 				{draft && (!draft.threadId || detached) && composer()}
 				{!items.length && !draft && (
-					<p>No {filter === "All" ? "" : filter.toLowerCase()} comments.</p>
+					<p>
+						{filter === "all"
+							? t("reviewNoComments")
+							: filter === "resolved"
+								? t("reviewNoResolvedComments")
+								: t("reviewNoOpenComments")}
+					</p>
 				)}
 				{items.map((thread) => {
 					const url = `/threads/${thread.id}`;
 					const selected = thread.id === active;
 					const linked = thread.suggestionId;
+					const action = thread.resolvedAt
+						? t("reviewReopen")
+						: t("reviewResolve");
 					return (
 						<article
 							key={thread.id}
@@ -333,20 +342,20 @@ export function Discussions({
 									disabled={!thread.mappedAnchor || !!thread.resolvedAt}
 									onClick={() => setActive(thread.id)}
 								>
-									{thread.anchor && !thread.mappedAnchor
-										? "Text removed · "
-										: ""}
+									{thread.anchor && !thread.mappedAnchor && (
+										<>{t("reviewTextRemoved")} · </>
+									)}
 									{thread.anchor?.quote ||
 										(thread.anchor
-											? "Selected block"
+											? t("reviewSelectedBlock")
 											: linked
-												? "On a suggestion"
-												: "Entire page")}
+												? t("reviewOnSuggestion")
+												: t("reviewEntirePage"))}
 								</button>
 								<Button
 									type="button"
-									aria-label={thread.resolvedAt ? "Reopen" : "Resolve"}
-									title={thread.resolvedAt ? "Reopen" : "Resolve"}
+									aria-label={action}
+									title={action}
 									variant="ghost"
 									size="icon-xs"
 									disabled={pending || typing}
@@ -367,8 +376,8 @@ export function Discussions({
 								{thread.authorId === scope.userId && (
 									<Button
 										type="button"
-										aria-label="Delete thread"
-										title="Delete thread"
+										aria-label={t("reviewDeleteThread")}
+										title={t("reviewDeleteThread")}
 										variant="ghost"
 										size="icon-xs"
 										disabled={pending || typing}
@@ -386,7 +395,7 @@ export function Discussions({
 									disabled={typing || pending}
 									onClick={() => onExplore(linked)}
 								>
-									View suggestion
+									{t("reviewViewSuggestion")}
 								</Button>
 							)}
 							{thread.comments.map((comment) => (
@@ -394,14 +403,14 @@ export function Discussions({
 									<div className="wiki-review-row">
 										<Byline {...comment} names={names} />
 										{comment.updatedAt !== comment.createdAt && (
-											<small>Edited</small>
+											<small>{t("reviewEdited")}</small>
 										)}
 										{comment.authorId === scope.userId && (
 											<>
 												<Button
 													type="button"
-													aria-label="Edit comment"
-													title="Edit comment"
+													aria-label={t("reviewEditComment")}
+													title={t("reviewEditComment")}
 													variant="ghost"
 													size="icon-xs"
 													disabled={pending || typing}
@@ -417,8 +426,8 @@ export function Discussions({
 												</Button>
 												<Button
 													type="button"
-													aria-label="Delete comment"
-													title="Delete comment"
+													aria-label={t("reviewDeleteComment")}
+													title={t("reviewDeleteComment")}
 													variant="ghost"
 													size="icon-xs"
 													disabled={pending || typing}
@@ -440,8 +449,11 @@ export function Discussions({
 							))}
 							{thread.resolvedAt ? (
 								<small>
-									Resolved by{" "}
-									{names.get(thread.resolvedBy ?? "") || "Unknown author"}
+									{t("reviewResolvedBy", {
+										author:
+											names.get(thread.resolvedBy ?? "") ||
+											t("reviewUnknownAuthor"),
+									})}
 								</small>
 							) : draft?.threadId === thread.id && !draft.edit ? (
 								composer()
@@ -456,7 +468,7 @@ export function Discussions({
 										update({ threadId: thread.id, body: "" });
 									}}
 								>
-									Reply
+									{t("reviewReply")}
 								</Button>
 							)}
 						</article>
@@ -469,11 +481,11 @@ export function Discussions({
 					}}
 					title={
 						removing?.comment
-							? "Delete comment?"
-							: "Delete discussion and all replies?"
+							? t("reviewDeleteCommentTitle")
+							: t("reviewDeleteThreadTitle")
 					}
 					destructive
-					confirmLabel="Delete"
+					confirmLabel={t("reviewDelete")}
 					pending={pending}
 					error={review.trouble ?? undefined}
 					onConfirm={() => {

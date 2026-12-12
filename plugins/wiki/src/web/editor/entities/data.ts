@@ -89,7 +89,7 @@ function projectRecord(
 				id: project.id,
 				title: project.name,
 				key: project.slug || undefined,
-				status: project.archivedAt ? "Archived" : undefined,
+				status: project.archivedAt ? "archived" : undefined,
 				taskCount: project.statistics.totalTasks,
 				completion: project.statistics.completionPercentage,
 			}
@@ -100,7 +100,7 @@ function memberRecord(user: Member): EntityRecord {
 	return {
 		kind: "user",
 		id: user.id,
-		title: user.name || "Unnamed member",
+		title: user.name,
 		role: user.role,
 	};
 }

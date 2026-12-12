@@ -1,4 +1,5 @@
 import { Mark, Node } from "@tiptap/core";
+import { entityTranslations } from "./translations.js";
 
 export const entityKinds = ["page", "task", "project", "user"] as const;
 export type EntityKind = (typeof entityKinds)[number];
@@ -13,12 +14,21 @@ export const entityNames = {
 export type EntityDisplay = keyof typeof entityNames;
 export type EntityReference = { kind: EntityKind; id: string };
 
-export const entityKindLabels: Record<EntityKind, string> = {
-	page: "Page",
-	task: "Task",
-	project: "Project",
-	user: "User",
-};
+export type EntityTranslator = (
+	key: keyof (typeof entityTranslations)["en-US"],
+) => string;
+const english: EntityTranslator = (key) => entityTranslations["en-US"][key];
+
+const referenceKeys = {
+	page: "entityPageReference",
+	task: "entityTaskReference",
+	project: "entityProjectReference",
+	user: "entityUserReference",
+} as const;
+
+export function referenceLabel(kind: EntityKind, t = english) {
+	return t(referenceKeys[kind]);
+}
 
 export function readEntity(
 	value: Record<string, unknown>,
@@ -56,7 +66,10 @@ function htmlAttributes(name: string, attrs: Record<string, unknown>) {
 		: {};
 }
 
-function referenceNode(display: Exclude<EntityDisplay, "link">) {
+function referenceNode(
+	display: Exclude<EntityDisplay, "link">,
+	t: EntityTranslator,
+) {
 	const name = entityNames[display];
 	const inline = display !== "card";
 	const tag = inline ? "span" : "div";
@@ -74,22 +87,18 @@ function referenceNode(display: Exclude<EntityDisplay, "link">) {
 		renderHTML: ({ node }) => [
 			tag,
 			htmlAttributes(name, node.attrs),
-			"Unavailable reference",
+			t("entityUnavailable"),
 		],
 		renderText: ({ node }) => {
 			const reference = readEntity(node.attrs);
 			return reference
-				? `${entityKindLabels[reference.kind]} reference`
-				: "Unavailable reference";
+				? referenceLabel(reference.kind, t)
+				: t("entityUnavailable");
 		},
 	});
 }
 
-export const EntityInline = referenceNode("inline");
-export const EntityMention = referenceNode("mention");
-export const EntityCard = referenceNode("card");
-
-export const EntityLink = Mark.create({
+const EntityLink = Mark.create({
 	name: entityNames.link,
 	inclusive: false,
 	excludes: `${entityNames.link} link`,
@@ -107,6 +116,11 @@ export const EntityLink = Mark.create({
 	],
 });
 
-export function createEntitySchema() {
-	return [EntityInline, EntityMention, EntityCard, EntityLink];
+export function createEntitySchema(t = english) {
+	return [
+		referenceNode("inline", t),
+		referenceNode("mention", t),
+		referenceNode("card", t),
+		EntityLink,
+	] as const;
 }

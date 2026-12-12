@@ -13,6 +13,8 @@
 	display: inline-flex;
 	gap: 0.125rem;
 	flex: none;
+	flex-wrap: wrap;
+	max-inline-size: 100%;
 }
 .wiki-review-tools button {
 	flex: none;

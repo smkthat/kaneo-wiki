@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Button, Input, Label, Spinner } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { Paperclip, X } from "lucide-react";
 import { useContext, useEffect, useId, useRef, useState } from "react";
@@ -12,17 +13,20 @@ import {
 import type { WikiScope } from "../../wiki-data.js";
 import { WikiSelect } from "../../wiki-panel-controls.js";
 import { remoteSource, webURL } from "./sources.js";
+import type { mediaTranslations } from "./translations.js";
 import { MediaContext } from "./views.js";
 
+type MediaKey = keyof (typeof mediaTranslations)["en-US"];
+
 const types = [
-	{ value: "image", label: "Image" },
-	{ value: "audio", label: "Audio" },
-	{ value: "video", label: "Video" },
-	{ value: "youtube", label: "YouTube" },
-	{ value: "twitch", label: "Twitch" },
-	{ value: "embedBlock", label: "Website embed" },
-	{ value: "file", label: "File attachment" },
-];
+	{ value: "image", label: "mediaImage" },
+	{ value: "audio", label: "mediaAudio" },
+	{ value: "video", label: "mediaVideo" },
+	{ value: "youtube", label: "mediaYouTube" },
+	{ value: "twitch", label: "mediaTwitch" },
+	{ value: "embedBlock", label: "mediaEmbed" },
+	{ value: "file", label: "mediaFile" },
+] satisfies { value: string; label: MediaKey }[];
 const pickerEvent = "wiki-media-picker";
 const filesEvent = "wiki-media-files";
 
@@ -78,12 +82,13 @@ function MediaPicker({
 	canUpload: boolean;
 	close: () => void;
 }) {
+	const t = useT();
 	const [type, setType] = useState(
 		types.some((item) => item.value === initial) ? initial : "image",
 	);
 	const [address, setAddress] = useState("");
 	const [label, setLabel] = useState("");
-	const [problem, setProblem] = useState("");
+	const [problem, setProblem] = useState<MediaKey | "">("");
 	const urlId = useId();
 	const labelId = useId();
 	const url = webURL(address.trim());
@@ -106,7 +111,7 @@ function MediaPicker({
 					>
 						<div className="wiki-panel-dialog-header">
 							<Dialog.Title className="wiki-panel-dialog-title">
-								Insert media
+								{t("mediaPicker")}
 							</Dialog.Title>
 						</div>
 						<form
@@ -116,7 +121,7 @@ function MediaPicker({
 								event.stopPropagation();
 								if (type === "file") return;
 								if (!url || !source) {
-									setProblem("Enter a valid address for this media type.");
+									setProblem("mediaInvalidUrl");
 									return;
 								}
 								if (
@@ -129,26 +134,26 @@ function MediaPicker({
 										.run()
 								)
 									close();
-								else
-									setProblem(
-										"Move the cursor to a text block to insert media.",
-									);
+								else setProblem("mediaInvalidPosition");
 							}}
 						>
 							<div className="wiki-panel-dialog-body">
 								<WikiSelect
-									label="Media type"
+									label={t("mediaType")}
 									value={type}
 									onChange={(value) => {
 										if (value) setType(value);
 										setProblem("");
 									}}
-									options={types}
+									options={types.map(({ value, label }) => ({
+										value,
+										label: t(label),
+									}))}
 								/>
 								{type !== "file" && (
 									<>
 										<div className="wiki-panel-field">
-											<Label htmlFor={urlId}>URL</Label>
+											<Label htmlFor={urlId}>{t("mediaUrl")}</Label>
 											<Input
 												id={urlId}
 												type="url"
@@ -164,7 +169,7 @@ function MediaPicker({
 										{type !== "embedBlock" && (
 											<div className="wiki-panel-field">
 												<Label htmlFor={labelId}>
-													{type === "image" ? "Alternative text" : "Title"}
+													{type === "image" ? t("mediaAlt") : t("mediaTitle")}
 												</Label>
 												<Input
 													id={labelId}
@@ -176,10 +181,8 @@ function MediaPicker({
 										)}
 										<Dialog.Description className="wiki-panel-dialog-description">
 											{source
-												? "Readers choose whether to load content from " +
-													source.host +
-													"."
-												: "Readers choose whether to load external content."}
+												? t("mediaConsentHost", { host: source.host })
+												: t("mediaConsent")}
 										</Dialog.Description>
 									</>
 								)}
@@ -188,7 +191,7 @@ function MediaPicker({
 										<>
 											<input
 												type="file"
-												aria-label="Upload files"
+												aria-label={t("mediaChooseFiles")}
 												multiple
 												hidden
 												ref={uploadRef}
@@ -207,23 +210,24 @@ function MediaPicker({
 												}}
 											/>
 											<Button
+												className="wiki-media-upload"
 												type="button"
 												size="sm"
 												variant="outline"
 												onClick={() => uploadRef.current?.click()}
 											>
-												<Paperclip size={14} aria-hidden="true" /> Upload from
-												device · 5 MB per file
+												<Paperclip size={14} aria-hidden="true" />{" "}
+												{t("mediaUpload")}
 											</Button>
 										</>
 									) : (
 										<p className="wiki-panel-dialog-description">
-											Save the page before uploading files.
+											{t("mediaSaveFirst")}
 										</p>
 									))}
 								{problem && (
 									<div role="alert" className="wiki-panel-error">
-										{problem}
+										{t(problem)}
 									</div>
 								)}
 							</div>
@@ -234,11 +238,11 @@ function MediaPicker({
 									variant="outline"
 									onClick={close}
 								>
-									Cancel
+									{t("mediaCancel")}
 								</Button>
 								{type !== "file" && (
 									<Button type="submit" size="sm">
-										Insert
+										{t("mediaInsert")}
 									</Button>
 								)}
 							</div>
@@ -273,8 +277,9 @@ function ConnectedTools({
 }
 
 function Tools({ editor, upload }: { editor: Editor; upload?: Upload }) {
+	const t = useT();
 	const [open, setOpen] = useState("");
-	const [error, setError] = useState("");
+	const [error, setError] = useState<MediaKey | "">("");
 	const [pending, setPending] = useState(0);
 	const uploadRef = useRef(upload);
 	uploadRef.current = upload;
@@ -287,14 +292,14 @@ function Tools({ editor, upload }: { editor: Editor; upload?: Upload }) {
 		async function onFiles(event: Event) {
 			const send = uploadRef.current;
 			if (!send) {
-				setError("Save the page before uploading files.");
+				setError("mediaSaveFirst");
 				return;
 			}
 			const { files, pos } = (
 				event as CustomEvent<{ files: File[]; pos: number }>
 			).detail;
 			if (files.some((file) => !file.size || file.size > MAX_FILE_BYTES)) {
-				setError("Choose non-empty files up to 5 MB each.");
+				setError("mediaInvalidFile");
 				return;
 			}
 			setError("");
@@ -323,14 +328,12 @@ function Tools({ editor, upload }: { editor: Editor; upload?: Upload }) {
 							updateSelection: false,
 						})
 					) {
-						setError(
-							"The insertion point changed. Insert the uploaded file from Attachments.",
-						);
+						setError("mediaPositionChanged");
 						break;
 					}
 				}
 			} catch {
-				if (!stopped) setError("Upload failed. Check the file and try again.");
+				if (!stopped) setError("mediaUploadFailed");
 			} finally {
 				editor.off("transaction", map);
 				if (!stopped && remaining) setPending((count) => count - remaining);
@@ -357,17 +360,17 @@ function Tools({ editor, upload }: { editor: Editor; upload?: Upload }) {
 			)}
 			{pending > 0 && (
 				<div role="status" className="wiki-media-missing">
-					<Spinner /> Uploading {pending} {pending === 1 ? "file" : "files"}…
+					<Spinner /> {t("mediaUploading", { count: pending })}
 				</div>
 			)}
 			{error && (
 				<div role="alert" className="wiki-media-missing wiki-panel-error">
-					{error}
+					{t(error)}
 					<Button
 						type="button"
 						size="icon-xs"
 						variant="ghost"
-						aria-label="Dismiss upload error"
+						aria-label={t("mediaDismissError")}
 						onClick={() => setError("")}
 					>
 						<X size={14} aria-hidden="true" />

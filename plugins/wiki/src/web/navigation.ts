@@ -19,10 +19,11 @@ export function wikiSelection(hash: string) {
 	return { projectId, pageId: projectId ? params.get("page") || null : null };
 }
 
-export type LeaveGuard = { message: string; discard: () => void };
+type LeaveMessage = "leaveDraft" | "liveLeave" | "liveDiscardReview";
+export type LeaveGuard = { messageKey: LeaveMessage; discard: () => void };
 type PendingNavigation = {
 	action: () => void;
-	message: string;
+	messageKey: LeaveMessage;
 	trigger: HTMLElement | null;
 };
 
@@ -36,12 +37,12 @@ export function useWikiNavigation(workspaceId: string) {
 	const confirmLeave = useCallback(
 		(action: () => void, trigger = document.activeElement) => {
 			if (guard.current) {
-				const message = guard.current.message;
+				const { messageKey } = guard.current;
 				setPending(
 					(current) =>
 						current ?? {
 							action,
-							message,
+							messageKey,
 							trigger: trigger instanceof HTMLElement ? trigger : null,
 						},
 				);

@@ -11,6 +11,7 @@ import {
 	type MouseEvent,
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -26,6 +27,7 @@ import {
 import {
 	createWikiExtensions,
 	parseWikiMarkdown,
+	refreshNodeLabels,
 	requiresMarkdownSource,
 	serializeWikiMarkdown,
 	wikiAssetPath,
@@ -66,23 +68,28 @@ function VisualEditor({
 	const toolsHintId = useId();
 	const emitted = useRef(value);
 	const t = useT();
-	const placeholder = t("editorPlaceholder");
+	const locale = t("locale");
+	const localName = t("liveYou");
+	const labels = useRef({ t, locale });
 	const extensions = useMemo(
 		() =>
 			mediaViews([
-				...createWikiExtensions(placeholder, {
-					entities: createEntityEditorExtensions(),
+				...createWikiExtensions(undefined, {
+					translate: (key, options) => labels.current.t(key, options),
+					entities: createEntityEditorExtensions((key) =>
+						labels.current.t(key),
+					),
 					interactive: editable,
 					collaborative: !!session,
 				}),
-				...(session ? collaborativeExtensions(session) : []),
+				...(session ? collaborativeExtensions(session, localName) : []),
 				...(editable
 					? editingExtensions
 					: decorations
 						? []
 						: [TableOfContents]),
 			]),
-		[placeholder, editable, decorations, session],
+		[localName, editable, decorations, session],
 	);
 	const editor = useEditor({
 		extensions,
@@ -148,6 +155,14 @@ function VisualEditor({
 			onChange?.(markdown);
 		},
 	});
+
+	useLayoutEffect(() => {
+		// Tiptap retains its extension callbacks. Refresh their DOM without
+		// replacing the editor, its undo history or the collaborative document.
+		const changed = labels.current.locale !== locale;
+		labels.current = { t, locale };
+		if (changed && editor && !editor.isDestroyed) refreshNodeLabels(editor, t);
+	}, [editor, locale, t]);
 
 	useEffect(() => {
 		editor?.setEditable(editable, false);

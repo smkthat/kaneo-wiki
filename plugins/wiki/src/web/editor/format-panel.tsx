@@ -1,4 +1,5 @@
 import { Button, Input } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import type { Editor } from "@tiptap/core";
 import { FindAndReplacePluginKey } from "@tiptap/extension-find-and-replace";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -24,13 +25,13 @@ import { localEmoji } from "./rich-extensions.js";
 import { isSafeWikiHref } from "./wiki-href.js";
 
 export type PanelName =
-	| "Link"
-	| "Style"
-	| "Emoji"
-	| "Find"
-	| "Inline math"
-	| "Math block"
-	| "Ruby text";
+	| "editorLink"
+	| "editorStyle"
+	| "editorEmoji"
+	| "editorFind"
+	| "editorInlineMath"
+	| "editorMathBlock"
+	| "editorRubyText";
 type Props = {
 	editor: Editor;
 	name: PanelName;
@@ -39,11 +40,13 @@ type Props = {
 type Tools = { editor: Editor; close: () => void };
 
 function Toggle({
+	className,
 	active,
 	label,
 	run,
 	children,
 }: {
+	className?: string;
 	active?: boolean;
 	label: string;
 	run: () => void;
@@ -51,6 +54,7 @@ function Toggle({
 }) {
 	return (
 		<Button
+			className={className}
 			size="icon-xs"
 			type="button"
 			aria-label={label}
@@ -75,6 +79,7 @@ const tones = [
 	"#db2777",
 ];
 function StyleTools({ editor: e, panel }: Props) {
+	const t = useT();
 	useEditorState({
 		editor: e,
 		selector: ({ transactionNumber }) => transactionNumber,
@@ -83,21 +88,25 @@ function StyleTools({ editor: e, panel }: Props) {
 	const chain = () => e.chain().focus();
 	return (
 		<>
-			{(["left", "center", "right", "justify"] as const).map((value, index) => {
-				const Icon = [AlignLeft, AlignCenter, AlignRight, AlignJustify][index];
-				return (
-					<Toggle
-						key={value}
-						label={`Align ${value}`}
-						active={e.isActive({ textAlign: value })}
-						run={() => chain().setTextAlign(value).run()}
-					>
-						<Icon size={15} />
-					</Toggle>
-				);
-			})}
+			{(
+				[
+					["left", "editorAlignLeft", AlignLeft],
+					["center", "editorAlignCenter", AlignCenter],
+					["right", "editorAlignRight", AlignRight],
+					["justify", "editorAlignJustify", AlignJustify],
+				] as const
+			).map(([value, label, Icon]) => (
+				<Toggle
+					key={value}
+					label={t(label)}
+					active={e.isActive({ textAlign: value })}
+					run={() => chain().setTextAlign(value).run()}
+				>
+					<Icon size={15} />
+				</Toggle>
+			))}
 			<select
-				aria-label="Font"
+				aria-label={t("editorFont")}
 				value={style.fontFamily ?? ""}
 				onChange={(event) =>
 					event.target.value
@@ -105,15 +114,15 @@ function StyleTools({ editor: e, panel }: Props) {
 						: chain().unsetFontFamily().run()
 				}
 			>
-				<option value="">Default font</option>
-				{["sans-serif", "serif", "monospace", "Georgia", "Verdana"].map(
-					(font) => (
-						<option key={font}>{font}</option>
-					),
-				)}
+				<option value="">{t("editorDefaultFont")}</option>
+				<option value="sans-serif">{t("editorSansSerif")}</option>
+				<option value="serif">{t("editorSerif")}</option>
+				<option value="monospace">{t("editorMonospace")}</option>
+				<option>Georgia</option>
+				<option>Verdana</option>
 			</select>
 			<select
-				aria-label="Font size"
+				aria-label={t("editorFontSize")}
 				value={style.fontSize ?? ""}
 				onChange={(event) =>
 					event.target.value
@@ -121,13 +130,13 @@ function StyleTools({ editor: e, panel }: Props) {
 						: chain().unsetFontSize().run()
 				}
 			>
-				<option value="">Size</option>
+				<option value="">{t("editorSize")}</option>
 				{[10, 12, 14, 16, 18, 20, 24, 30, 36, 48, 64].map((size) => (
 					<option key={size}>{`${size}px`}</option>
 				))}
 			</select>
 			<select
-				aria-label="Line height"
+				aria-label={t("editorLineHeight")}
 				value={style.lineHeight ?? ""}
 				onChange={(event) =>
 					event.target.value
@@ -135,20 +144,22 @@ function StyleTools({ editor: e, panel }: Props) {
 						: chain().unsetLineHeight().run()
 				}
 			>
-				<option value="">Spacing</option>
+				<option value="">{t("editorSpacing")}</option>
 				{[1, 1.25, 1.5, 1.75, 2, 2.5].map((height) => (
-					<option key={height}>{height}</option>
+					<option key={height} value={height}>
+						{height.toLocaleString(t("locale"))}
+					</option>
 				))}
 			</select>
 			<Toggle
-				label="Subscript"
+				label={t("editorSubscript")}
 				active={e.isActive("subscript")}
 				run={() => chain().toggleSubscript().run()}
 			>
 				<Subscript size={15} />
 			</Toggle>
 			<Toggle
-				label="Superscript"
+				label={t("editorSuperscript")}
 				active={e.isActive("superscript")}
 				run={() => chain().toggleSuperscript().run()}
 			>
@@ -158,63 +169,70 @@ function StyleTools({ editor: e, panel }: Props) {
 				type="button"
 				size="xs"
 				variant="ghost"
-				onClick={() => panel("Ruby text")}
+				onClick={() => panel("editorRubyText")}
 			>
-				Ruby text
+				{t("editorRubyText")}
 			</Button>
 			<Toggle
-				label="Show invisible characters"
+				label={t("editorShowInvisible")}
 				active={e.storage.invisibleCharacters.visibility()}
 				run={() => chain().toggleInvisibleCharacters().run()}
 			>
 				<Pilcrow size={15} />
 			</Toggle>
 			<Toggle
-				label="Clear formatting"
+				label={t("editorClearFormatting")}
 				run={() => chain().unsetAllMarks().clearNodes().unsetTextAlign().run()}
 			>
 				<RemoveFormatting size={15} />
 			</Toggle>
-			{(["Text", "Highlight", "Background"] as const).map((kind) => (
-				<div key={kind} className="wiki-colors">
-					{kind}
-					{[null, ...tones].map((tone) => {
-						const color = tone && (kind === "Text" ? tone : `${tone}40`);
-						const label = `${kind} ${color ?? "default"}`;
-						return (
-							<button
-								key={label}
-								type="button"
-								aria-label={label}
-								title={label}
-								style={{ backgroundColor: color ?? "transparent" }}
-								onMouseDown={(event) => event.preventDefault()}
-								onClick={() => {
-									if (kind === "Text")
-										color
-											? chain().setColor(color).run()
-											: chain().unsetColor().run();
-									if (kind === "Highlight")
-										color
-											? chain().setHighlight({ color }).run()
-											: chain().unsetHighlight().run();
-									if (kind === "Background")
-										color
-											? chain().setBackgroundColor(color).run()
-											: chain().unsetBackgroundColor().run();
-								}}
-							>
-								{!color && <X size={12} />}
-							</button>
-						);
-					})}
-				</div>
-			))}
+			{(["editorText", "editorHighlight", "editorBackground"] as const).map(
+				(kind) => (
+					<div key={kind} className="wiki-colors">
+						{t(kind)}
+						{[null, ...tones].map((tone) => {
+							const color =
+								tone && (kind === "editorText" ? tone : `${tone}40`);
+							const label = t("editorColor", {
+								kind: t(kind),
+								color: color ?? t("editorDefaultColor"),
+							});
+							return (
+								<button
+									key={tone ?? "default"}
+									type="button"
+									aria-label={label}
+									title={label}
+									style={{ backgroundColor: color ?? "transparent" }}
+									onMouseDown={(event) => event.preventDefault()}
+									onClick={() => {
+										if (kind === "editorText")
+											color
+												? chain().setColor(color).run()
+												: chain().unsetColor().run();
+										if (kind === "editorHighlight")
+											color
+												? chain().setHighlight({ color }).run()
+												: chain().unsetHighlight().run();
+										if (kind === "editorBackground")
+											color
+												? chain().setBackgroundColor(color).run()
+												: chain().unsetBackgroundColor().run();
+									}}
+								>
+									{!color && <X size={12} />}
+								</button>
+							);
+						})}
+					</div>
+				),
+			)}
 		</>
 	);
 }
 
 function FindTools({ editor }: Tools) {
+	const t = useT();
 	const state = useEditorState({
 		editor,
 		selector: ({ editor }) => {
@@ -233,7 +251,8 @@ function FindTools({ editor }: Tools) {
 	});
 	useEffect(
 		() => () => {
-			if (!editor.isDestroyed) editor.commands.clearSearch();
+			if (!editor.isDestroyed)
+				editor.chain().clearSearch().setReplaceTerm("").run();
 		},
 		[editor],
 	);
@@ -242,8 +261,8 @@ function FindTools({ editor }: Tools) {
 		<>
 			<Input
 				type="search"
-				aria-label="Find text"
-				placeholder="Find"
+				aria-label={t("editorFindText")}
+				placeholder={t("editorFind")}
 				onChange={(event) => editor.commands.setSearchTerm(event.target.value)}
 				onKeyDown={(event) => {
 					if (event.key !== "Enter") return;
@@ -256,38 +275,41 @@ function FindTools({ editor }: Tools) {
 				{state.index} / {state.count}
 			</output>
 			<Toggle
-				label="Previous match"
+				label={t("editorPreviousMatch")}
 				run={() => editor.commands.goToPreviousResult()}
 			>
 				<ArrowUp size={15} />
 			</Toggle>
-			<Toggle label="Next match" run={() => editor.commands.goToNextResult()}>
+			<Toggle
+				label={t("editorNextMatch")}
+				run={() => editor.commands.goToNextResult()}
+			>
 				<ArrowDown size={15} />
 			</Toggle>
 			<Toggle
-				label="Match case"
+				label={t("editorMatchCase")}
 				active={state.caseSensitive}
 				run={() => editor.commands.setCaseSensitive(!state.caseSensitive)}
 			>
 				<CaseSensitive size={16} />
 			</Toggle>
 			<Toggle
-				label="Whole words"
+				label={t("editorWholeWords")}
 				active={state.wholeWord}
 				run={() => editor.commands.setWholeWord(!state.wholeWord)}
 			>
 				<WholeWord size={16} />
 			</Toggle>
 			<Toggle
-				label="Regular expression"
+				label={t("editorRegex")}
 				active={state.useRegex}
 				run={() => editor.commands.setUseRegex(!state.useRegex)}
 			>
 				<Regex size={15} />
 			</Toggle>
 			<Input
-				aria-label="Replacement"
-				placeholder="Replace with"
+				aria-label={t("editorReplacement")}
+				placeholder={t("editorReplaceWith")}
 				onChange={(event) => editor.commands.setReplaceTerm(event.target.value)}
 			/>
 			<Button
@@ -297,7 +319,7 @@ function FindTools({ editor }: Tools) {
 				disabled={!state.count}
 				onClick={() => editor.commands.replace()}
 			>
-				Replace
+				{t("editorReplace")}
 			</Button>
 			<Button
 				size="xs"
@@ -306,13 +328,14 @@ function FindTools({ editor }: Tools) {
 				disabled={!state.count}
 				onClick={() => editor.commands.replaceAll()}
 			>
-				Replace all
+				{t("editorReplaceAll")}
 			</Button>
 		</>
 	);
 }
 
 function EmojiTools({ editor, close }: Tools) {
+	const t = useT();
 	const [query, filter] = useState("");
 	const items = localEmoji.filter(
 		(item) =>
@@ -323,18 +346,18 @@ function EmojiTools({ editor, close }: Tools) {
 		<>
 			<Input
 				type="search"
-				aria-label="Search emoji"
-				placeholder="Search emoji"
+				aria-label={t("editorSearchEmoji")}
+				placeholder={t("editorSearchEmoji")}
 				onChange={(event) => filter(event.target.value)}
 			/>
 			<div className="wiki-emoji">
-				{!items.length && <span>No matches</span>}
+				{!items.length && <span>{t("editorNoMatches")}</span>}
 				{items.slice(0, 120).map((item) => (
 					<button
 						type="button"
 						key={item.name}
-						title={item.name}
-						aria-label={item.name}
+						title={t("editorEmojiName", { name: item.name })}
+						aria-label={t("editorEmojiName", { name: item.name })}
 						onClick={() => {
 							editor
 								.chain()
@@ -353,9 +376,10 @@ function EmojiTools({ editor, close }: Tools) {
 }
 
 function EditField({ editor: e, name, close }: { name: PanelName } & Tools) {
-	const link = name === "Link";
-	const ruby = name === "Ruby text";
-	const inline = name === "Inline math";
+	const t = useT();
+	const link = name === "editorLink";
+	const ruby = name === "editorRubyText";
+	const inline = name === "editorInlineMath";
 	const kind = link
 		? "link"
 		: ruby
@@ -397,13 +421,13 @@ function EditField({ editor: e, name, close }: { name: PanelName } & Tools) {
 	return (
 		<>
 			<Input
-				aria-label={name}
+				aria-label={t(name)}
 				placeholder={
 					link
-						? "Paste URL"
+						? t("editorPasteUrl")
 						: ruby
-							? "Reading for selected text"
-							: "LaTeX expression"
+							? t("editorReading")
+							: t("editorLatex")
 				}
 				value={value}
 				onChange={(event) => setValue(event.target.value)}
@@ -415,13 +439,13 @@ function EditField({ editor: e, name, close }: { name: PanelName } & Tools) {
 				}}
 			/>
 			{ruby && selection.empty && !e.isActive(kind) && (
-				<span>Select text to annotate.</span>
+				<span>{t("editorSelectText")}</span>
 			)}
 			{link && raw && !valid && (
-				<span role="alert">Use a web, email or relative URL.</span>
+				<span role="alert">{t("editorInvalidUrl")}</span>
 			)}
 			<Button size="xs" type="button" disabled={!valid} onClick={apply}>
-				Apply
+				{t("editorApply")}
 			</Button>
 			{(link || ruby) && e.isActive(kind) && (
 				<Button
@@ -433,7 +457,7 @@ function EditField({ editor: e, name, close }: { name: PanelName } & Tools) {
 						close();
 					}}
 				>
-					Remove
+					{t("editorRemove")}
 				</Button>
 			)}
 		</>
@@ -441,6 +465,7 @@ function EditField({ editor: e, name, close }: { name: PanelName } & Tools) {
 }
 
 export function FormatPanel(props: Props) {
+	const t = useT();
 	const { name, editor, panel } = props;
 	const row = useRef<HTMLFieldSetElement>(null);
 	useEffect(() => {
@@ -453,7 +478,7 @@ export function FormatPanel(props: Props) {
 	return (
 		<fieldset
 			ref={row}
-			aria-label={name}
+			aria-label={t(name)}
 			className="wiki-tool-panel"
 			onKeyDown={(event) => {
 				if (event.key === "Escape") {
@@ -465,16 +490,20 @@ export function FormatPanel(props: Props) {
 					event.preventDefault();
 			}}
 		>
-			{name === "Style" ? (
+			{name === "editorStyle" ? (
 				<StyleTools {...props} />
-			) : name === "Find" ? (
+			) : name === "editorFind" ? (
 				<FindTools editor={editor} close={close} />
-			) : name === "Emoji" ? (
+			) : name === "editorEmoji" ? (
 				<EmojiTools editor={editor} close={close} />
 			) : (
 				<EditField name={name} editor={editor} close={close} />
 			)}
-			<Toggle label="Close tools" run={close}>
+			<Toggle
+				className="wiki-close-tools"
+				label={t("editorCloseTools")}
+				run={close}
+			>
 				<X size={15} />
 			</Toggle>
 		</fieldset>

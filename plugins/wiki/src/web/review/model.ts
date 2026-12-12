@@ -170,14 +170,14 @@ export function insertMention(
 	return { body: prefix + after, caret: prefix.length };
 }
 export function mentionParts(body: string, members: Map<string, string>) {
-	const parts: (string | Member)[] = [];
+	const parts: (string | { id: string; name?: string })[] = [];
 	let last = 0;
 	for (const match of body.matchAll(
 		/@\[[^\]\n]*\]\(user:([A-Za-z0-9_-]{1,256})\)/g,
 	)) {
 		if (last < match.index) parts.push(body.slice(last, match.index));
 		const id = match[1];
-		parts.push({ id, name: members.get(id) || "Unavailable member" });
+		parts.push({ id, name: members.get(id) });
 		last = match.index + match[0].length;
 	}
 	if (last < body.length) parts.push(body.slice(last));
@@ -186,7 +186,11 @@ export function mentionParts(body: string, members: Map<string, string>) {
 
 // All review markup is view-only. A draft can be copied or serialized without
 // committing deleted text, and undo only affects content the user typed.
-export function proposalMarks(before: Node, after: Node) {
+export function proposalMarks(
+	before: Node,
+	after: Node,
+	leafLabel: (type: string) => string,
+) {
 	const changes = ChangeSet.create(before, undefined, tokens).addSteps(
 		after,
 		[changedBlocks(before, after)],
@@ -218,7 +222,11 @@ export function proposalMarks(before: Node, after: Node) {
 						const marker = view.dom.ownerDocument.createElement("del");
 						marker.className = "wiki-review-removed";
 						marker.contentEditable = "false";
-						marker.textContent = removed || "¶";
+						// Only the visual marker uses localized names. Diffing compares node types.
+						marker.textContent =
+							before.textBetween(fromA, toA, "\n", (node) =>
+								leafLabel(node.type.name),
+							) || "¶";
 						return marker;
 					},
 					{ kind: "removed", side: -1, ignoreSelection: true },

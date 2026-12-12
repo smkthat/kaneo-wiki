@@ -1,6 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { Button } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import type { Editor, MarkViewProps, Range } from "@tiptap/core";
 import {
 	MarkViewContent,
@@ -21,16 +22,19 @@ import { entityMarkRange, switchEntityDisplay } from "./commands.js";
 import { useEntityContext, useEntityRecord } from "./context.js";
 import type { EntityRecord } from "./data.js";
 import { entityGlyphs } from "./glyphs.js";
-import { displayLabels } from "./picker.js";
+import {
+	displayKeys,
+	kindKeys,
+	priorityLabel,
+	roleLabel,
+	statusLabel,
+} from "./labels.js";
 import { EntityPickerExtension } from "./picker-state.js";
 import {
-	EntityCard,
+	createEntitySchema,
 	type EntityDisplay,
-	EntityInline,
-	EntityLink,
-	EntityMention,
 	type EntityReference,
-	entityKindLabels,
+	type EntityTranslator,
 	entityNames,
 	readEntity,
 } from "./schema.js";
@@ -82,13 +86,14 @@ function DisplayMenu({
 	reference: EntityReference;
 	range: () => Range | undefined;
 }) {
+	const t = useT();
 	return (
 		<Menu.Root>
 			<Menu.Trigger
-				aria-label="Change reference display"
+				aria-label={t("entityChangeDisplay")}
 				className="wiki-entity-display-trigger"
 				render={<Button size="icon-xs" type="button" variant="ghost" />}
-				title="Change reference display"
+				title={t("entityChangeDisplay")}
 			>
 				<Ellipsis aria-hidden="true" size={14} />
 			</Menu.Trigger>
@@ -99,7 +104,7 @@ function DisplayMenu({
 					sideOffset={4}
 				>
 					<Menu.Popup className="wiki-entity-menu">
-						{Object.entries(displayLabels).map(([key, label]) => {
+						{Object.entries(displayKeys).map(([key, label]) => {
 							const mode = key as EntityDisplay;
 							return (
 								<Menu.Item
@@ -116,12 +121,13 @@ function DisplayMenu({
 												reference,
 												display,
 												mode,
+												t,
 											)
 										)
 											editor.view.focus();
 									}}
 								>
-									{label}
+									{t(label)}
 								</Menu.Item>
 							);
 						})}
@@ -132,16 +138,11 @@ function DisplayMenu({
 	);
 }
 
-function formatLabel(label: string) {
-	const words = label.replaceAll(/[-_]+/g, " ");
-	return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-function formatDate(value: string) {
+function formatDate(value: string, locale: string) {
 	const date = new Date(value);
 	return Number.isNaN(date.getTime())
 		? null
-		: new Intl.DateTimeFormat("en", {
+		: new Intl.DateTimeFormat(locale, {
 				month: "short",
 				day: "numeric",
 				year: "numeric",
@@ -174,6 +175,7 @@ function UserDetails({
 	className: string;
 	children: ReactNode;
 }) {
+	const t = useT();
 	return (
 		<Popover.Root>
 			<Popover.Trigger className={className} type="button">
@@ -192,7 +194,7 @@ function UserDetails({
 								<Popover.Title>{item.title}</Popover.Title>
 								{item.role && (
 									<Popover.Description>
-										{formatLabel(item.role)}
+										{roleLabel(item.role, t)}
 									</Popover.Description>
 								)}
 							</div>
@@ -200,7 +202,7 @@ function UserDetails({
 						<a
 							href={`/dashboard/workspace/${encodeURIComponent(workspaceId)}/members`}
 						>
-							Workspace members <ArrowUpRight aria-hidden="true" size={14} />
+							{t("entityMembers")} <ArrowUpRight aria-hidden="true" size={14} />
 						</a>
 					</Popover.Popup>
 				</Popover.Positioner>
@@ -266,7 +268,8 @@ function ReferenceAction({
 }
 
 function CardFields({ item }: { item: EntityRecord }) {
-	const dueDate = item.due ? formatDate(item.due) : null;
+	const t = useT();
+	const dueDate = item.due ? formatDate(item.due, t("locale")) : null;
 	const hasFields =
 		item.status ||
 		item.priority ||
@@ -283,23 +286,25 @@ function CardFields({ item }: { item: EntityRecord }) {
 					<Icon aria-hidden="true" size={14} />
 				)}
 				<span className="wiki-entity-card-id">
-					{item.key ?? entityKindLabels[item.kind]}
+					{item.key ?? t(kindKeys[item.kind].label)}
 				</span>
 				{item.assignee && (
 					<span className="wiki-entity-assignee" title={item.assignee}>
 						<Initials name={item.assignee} />
-						<span className="sr-only">Assigned to {item.assignee}</span>
+						<span className="sr-only">
+							{t("entityAssigned", { name: item.assignee })}
+						</span>
 					</span>
 				)}
 			</span>
 			<span className="wiki-entity-card-title">{item.title}</span>
 			{hasFields && (
 				<span className="wiki-entity-card-fields">
-					{item.status && <span>{formatLabel(item.status)}</span>}
+					{item.status && <span>{statusLabel(item.status, t)}</span>}
 					{item.priority && (
 						<span>
 							<CircleAlert aria-hidden="true" size={12} />
-							{formatLabel(item.priority)} priority
+							{priorityLabel(item.priority, t)}
 						</span>
 					)}
 					{dueDate && (
@@ -309,14 +314,12 @@ function CardFields({ item }: { item: EntityRecord }) {
 						</span>
 					)}
 					{typeof item.taskCount === "number" && (
-						<span>
-							{item.taskCount} {item.taskCount === 1 ? "task" : "tasks"}
-						</span>
+						<span>{t("entityTasks", { count: item.taskCount })}</span>
 					)}
 					{typeof item.completion === "number" && (
-						<span>{item.completion}% complete</span>
+						<span>{t("entityCompletion", { percent: item.completion })}</span>
 					)}
-					{item.role && <span>{formatLabel(item.role)}</span>}
+					{item.role && <span>{roleLabel(item.role, t)}</span>}
 				</span>
 			)}
 		</>
@@ -330,19 +333,21 @@ function Unavailable({
 	reference: EntityReference | null;
 	loading: boolean;
 }) {
+	const t = useT();
 	const Icon = reference ? entityGlyphs[reference.kind] : CircleAlert;
-	const label = reference
-		? entityKindLabels[reference.kind].toLowerCase()
-		: "reference";
+	const keys = reference
+		? kindKeys[reference.kind]
+		: { loading: "entityLoading", unavailable: "entityUnavailable" };
 	return (
 		<span className="wiki-entity-unavailable">
 			<Icon aria-hidden="true" size={14} />
-			{loading ? `Loading ${label}…` : `Unavailable ${label}`}
+			{t(loading ? keys.loading : keys.unavailable)}
 		</span>
 	);
 }
 
 function EntityNodeView({ node, getPos, editor }: NodeViewProps) {
+	const t = useT();
 	const display =
 		node.type.name === entityNames.card
 			? "card"
@@ -379,7 +384,7 @@ function EntityNodeView({ node, getPos, editor }: NodeViewProps) {
 									)}
 									<span className="wiki-entity-inline-title">
 										{display === "mention" && (
-											<span className="sr-only">Mention </span>
+											<span className="sr-only">{t("entityMention")} </span>
 										)}
 										{item.title}
 									</span>
@@ -409,6 +414,7 @@ function EntityNodeView({ node, getPos, editor }: NodeViewProps) {
 }
 
 function EntityLinkView({ editor, mark }: MarkViewProps) {
+	const t = useT();
 	const reference = readEntity(mark.attrs);
 	const field = useRef<HTMLSpanElement>(null);
 	return (
@@ -419,7 +425,7 @@ function EntityLinkView({ editor, mark }: MarkViewProps) {
 						return (
 							<span
 								className="wiki-entity-mark-unavailable"
-								title={loading ? "Loading reference…" : "Unavailable reference"}
+								title={loading ? t("entityLoading") : t("entityUnavailable")}
 							>
 								<MarkViewContent />
 							</span>
@@ -448,7 +454,9 @@ function EntityLinkView({ editor, mark }: MarkViewProps) {
 									item={item}
 								>
 									<ArrowUpRight aria-hidden="true" size={12} />
-									<span className="sr-only">Open {item.title}</span>
+									<span className="sr-only">
+										{t("entityOpen", { title: item.title })}
+									</span>
 								</ReferenceAction>
 							</span>
 						</>
@@ -485,7 +493,9 @@ class EntityReactMarkView extends ReactMarkView {
 	}
 }
 
-export function createEntityEditorExtensions() {
+export function createEntityEditorExtensions(t?: EntityTranslator) {
+	const [EntityInline, EntityMention, EntityCard, EntityLink] =
+		createEntitySchema(t);
 	return [
 		EntityInline.extend({
 			addNodeView: () => ReactNodeViewRenderer(EntityNodeView, { as: "span" }),

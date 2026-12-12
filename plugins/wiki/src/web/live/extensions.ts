@@ -1,4 +1,4 @@
-import { Extension } from "@tiptap/core";
+import { type Editor, Extension } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { Plugin } from "@tiptap/pm/state";
@@ -25,12 +25,39 @@ const TextMarks = Extension.create({
 	},
 });
 
-export function collaborativeExtensions(session: LiveSession) {
+export function setCollaboratorNames(
+	editor: Editor | null,
+	session: LiveSession,
+	names: Map<string, string>,
+	fallback: string,
+) {
+	session.setNames(names, fallback);
+	if (!editor || editor.isDestroyed) return;
+	// y-tiptap reuses the same cursor DOM while its client ID stays the same.
+	const states = session.awareness.getStates();
+	for (const cursor of editor.view.dom.querySelectorAll<HTMLElement>(
+		"[data-wiki-caret]",
+	)) {
+		const label = cursor.querySelector(".collaboration-carets__label");
+		const user = states.get(Number(cursor.dataset.wikiCaret))?.user;
+		if (label && user) label.textContent = user.name;
+	}
+}
+
+export function collaborativeExtensions(
+	session: LiveSession,
+	localName: string,
+) {
 	return [
 		Collaboration.configure({ document: session.doc, field: "default" }),
 		CollaborationCaret.configure({
 			provider: session,
-			user: { name: "You", color: "#2563eb" },
+			render(user) {
+				const cursor = CollaborationCaret.options.render(user);
+				cursor.dataset.wikiCaret = String(user.clientId);
+				return cursor;
+			},
+			user: { name: localName, color: "#2563eb" },
 		}),
 		TextMarks,
 	];

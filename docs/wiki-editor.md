@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Write, review and restore a Wiki page, recover a draft and verify the local pilot."
 status: LOCAL_PILOT
-version: "0.2.0"
+version: "0.2.1"
 date: "2026-12-13"
-reason: "Document live editing, reversible source, independent review and versioned materials."
+reason: "Explain how the Wiki interface follows each user’s Kaneo language."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,18 @@ Project readers can read pages and browse history. Members who can update
 tasks in the project can also write, comment and decide suggestions.
 Administrators manage access in Kaneo and can restore a version in projects
 they can read. See the [permission checks](../README.md#operations).
+
+## Interface language
+
+Choose **Settings → Preferences → Language** in Kaneo. Wiki uses your
+account preference for navigation, editing tools, review, history, dates
+and counters. Russian and English are available. Other languages fall
+back to English. The block menu also accepts English command names in
+the Russian interface.
+
+Each collaborator can use a different language on the same page. Changing
+the language preserves titles, Markdown, comments, file names and revision
+history. Project names and custom status values stay as supplied by Kaneo.
 
 ## Write and arrange blocks
 

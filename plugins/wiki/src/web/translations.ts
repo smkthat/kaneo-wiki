@@ -1,4 +1,9 @@
+import { comparisonTranslations } from "./comparison/translations.js";
+import { entityTranslations } from "./editor/entities/translations.js";
+import { mediaTranslations } from "./editor/media/translations.js";
 import { editorTranslations } from "./editor/translations.js";
+import { liveTranslations } from "./live/translations.js";
+import { reviewTranslations } from "./review/translations.js";
 
 const english = {
 	materials: "Materials",
@@ -17,7 +22,6 @@ const english = {
 	collapseAllPages: "Collapse all pages",
 	expandAllPages: "Expand all pages",
 
-	...editorTranslations["en-US"],
 	attachments: "Attachments",
 	attachmentsEmpty: "No attachments.",
 	attach: "Attach a file",
@@ -122,4 +126,142 @@ const english = {
 	locale: "en-US",
 };
 
-export const translations = { "en-US": english };
+const russian = {
+	materials: "Материалы",
+	exportAttachments: "Скачать вложения в ZIP",
+	attachmentsExportReady: "Архив с вложениями готов. Браузер начнёт загрузку.",
+	linkedDocuments: "Связанные документы",
+	linkedDocumentsEmpty: "Нет связанных документов.",
+	addDocument: "Связать с документом",
+	documentName: "Название документа",
+	documentUrl: "Ссылка на документ",
+	unlinkDocument: "Убрать связь с документом «{{title}}»",
+	documentLinkInvalid:
+		"Введите название и корректную внутреннюю ссылку или адрес HTTP(S).",
+	documentLinkConflict:
+		"Эта ссылка уже добавлена или достигнут лимит в 100 документов.",
+	collapseAllPages: "Свернуть все страницы",
+	expandAllPages: "Развернуть все страницы",
+
+	attachments: "Вложения",
+	attachmentsEmpty: "Нет вложений.",
+	attach: "Прикрепить файл",
+	unlinkAttachment: "Открепить файл «{{filename}}»",
+	unlinkAttachmentConfirm:
+		"Открепить файл от текущей страницы? Ссылки на него в тексте перестанут работать. В предыдущих версиях файл сохранится.",
+	uploading: "Загрузка…",
+	insertAttachment: "Вставить ссылку",
+	attachmentSize: "Выберите файл размером до 5 МБ.",
+	attachmentUnavailable: "Хранилище файлов недоступно.",
+	download: "Скачать",
+	downloadFailed: "Не удалось подготовить файл для скачивания.",
+	exportZip: "Экспорт в ZIP",
+	exporting: "Подготовка ZIP-архива…",
+	exportReady: "ZIP-архив готов. Браузер начнёт загрузку.",
+	exportUnavailable: "Экспорт в ZIP недоступен.",
+	exportSkipped: "Пропущено файлов ({{count}})",
+	wiki: "Вики",
+	openWiki: "Открыть Вики проекта",
+	linkedPages: "Связанные страницы Вики",
+	linkedPagesEmpty: "Нет связанных страниц Вики.",
+	pages: "Страницы",
+	expandPage: "Развернуть «{{title}}»",
+	collapsePage: "Свернуть «{{title}}»",
+	resizePages: "Изменить ширину панели страниц",
+	resizePagesHint:
+		"Перетащите границу или используйте стрелки. Двойной щелчок вернёт исходную ширину.",
+	showPages: "Показать страницы",
+	hidePages: "Скрыть страницы",
+	project: "Проект Вики",
+	chooseProject: "Выберите проект",
+	chooseProjectDescription: "Выберите проект, чтобы открыть его документацию.",
+	noProjects: "В этой рабочей области у вас нет доступных проектов.",
+	projectUnavailable:
+		"Проект недоступен в этой рабочей области. Выберите другой проект, чтобы открыть его Вики.",
+	documentation: "Документация проекта",
+	loading: "Загрузка…",
+	loadError: "Не удалось загрузить данные Вики.",
+	saveError: "Не удалось выполнить действие в Вики.",
+	retry: "Повторить",
+	search: "Поиск по страницам",
+	searchResults: "Результаты поиска",
+	searchEmpty: "По вашему запросу страниц не найдено.",
+	empty: "В этом проекте пока нет страниц Вики.",
+	unavailable: "Страница недоступна или перемещена в корзину.",
+	readOnly: "Только чтение",
+	pageEmpty: "На этой странице пока ничего нет.",
+	updated: "Обновлено {{date}}",
+	revision: "Версия {{number}}",
+	contents: "На этой странице",
+	newPage: "Новая страница",
+	newChild: "Новая вложенная страница",
+	editPage: "Редактировать",
+	editing: "Редактирование страницы",
+	title: "Заголовок",
+	content: "Содержимое",
+	titleRequired: "Введите заголовок страницы.",
+	titleTooLong: "Длина заголовка превышает {{limit}} символов.",
+	contentTooLong: "Длина текста страницы превышает {{limit}} символов.",
+	save: "Сохранить",
+	saving: "Сохранение…",
+	cancel: "Отмена",
+	close: "Закрыть",
+	more: "Действия со страницей",
+	leaveDraft: "Отменить несохранённые изменения на этой странице?",
+	discardDraft: "Отменить изменения",
+	conflict: "Кто-то сохранил новую версию. Ваш черновик по-прежнему доступен.",
+	latestRevision: "Показать последнюю сохранённую версию",
+	keepDraft: "Сверить черновик с версией {{number}}",
+	draftReviewed:
+		"Черновик основан на версии {{number}}. Проверьте и сохраните изменения.",
+	history: "История",
+	historyEmpty: "Версий пока нет.",
+	olderRevisions: "Загрузить предыдущие версии",
+	restoreConflict:
+		"Во время восстановления страница изменилась. Проверьте текущую версию и повторите попытку.",
+	restoreRevision: "Восстановить эту версию",
+	restoreRevisionConfirm:
+		"Восстановить версию {{source}} как новую версию после {{head}}?",
+	legacyMaterials:
+		"Для этой версии состав материалов неизвестен. При восстановлении сохранятся текущие файлы, связи с задачами и документами.",
+	move: "Переместить страницу",
+	parent: "Родительская страница",
+	root: "Корень проекта",
+	position: "Положение",
+	first: "В начало",
+	after: "После «{{title}}»",
+	trash: "Корзина",
+	moveToTrash: "В корзину",
+	trashConfirm: "Переместить страницу и все вложенные страницы в корзину?",
+	trashEmpty: "Корзина пуста.",
+	restorePage: "Восстановить",
+	restoreToRoot: "Восстановить в корне проекта",
+	restoreFromParent:
+		"Сначала восстановите родительскую страницу, чтобы вернуть эту на прежнее место.",
+	linkedTasks: "Связанные задачи",
+	linkedTasksEmpty: "Нет связанных задач.",
+	taskUnavailable: "Задача недоступна",
+	tasksUnavailable: "Не удалось загрузить задачи проекта.",
+	addTask: "Связать с задачей",
+	chooseTask: "Выберите задачу",
+	link: "Связать",
+	unlink: "Убрать связь",
+	locale: "ru-RU",
+} satisfies Record<keyof typeof english, string>;
+
+function messages(locale: "en-US" | "ru-RU") {
+	return {
+		...(locale === "ru-RU" ? russian : english),
+		...editorTranslations[locale],
+		...entityTranslations[locale],
+		...mediaTranslations[locale],
+		...liveTranslations[locale],
+		...comparisonTranslations[locale],
+		...reviewTranslations[locale],
+	};
+}
+
+export const translations = {
+	"en-US": messages("en-US"),
+	"ru-RU": messages("ru-RU"),
+};

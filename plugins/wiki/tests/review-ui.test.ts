@@ -68,7 +68,7 @@ it("offers mentions at the caret and resolves identity without trusting the save
 		", Robin",
 	]);
 	expect(mentionParts("@[Secret](user:gone)", new Map())).toEqual([
-		{ name: "Unavailable member", id: "gone" },
+		{ name: undefined, id: "gone" },
 	]);
 });
 
@@ -81,7 +81,7 @@ it("marks additions, deletion widgets and pure styling without mutating the prop
 	});
 	const before = parseWikiMarkdown(editor, "Old word\n\nText");
 	const after = parseWikiMarkdown(editor, "New word\n\n**Text**");
-	const marks = proposalMarks(before, after).find();
+	const marks = proposalMarks(before, after, (type) => type).find();
 	expect(marks.map((d) => d.spec.kind)).toEqual(
 		expect.arrayContaining(["removed", "inserted", "format"]),
 	);

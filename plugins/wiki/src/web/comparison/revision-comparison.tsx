@@ -1,10 +1,12 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import { ArrowLeftRight, ChevronDown, ChevronUp, CodeXml } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Revision } from "../../contracts.js";
 import { WikiSelect } from "../wiki-panel-controls.js";
 import { compareRevisions } from "./revision-diff.js";
 import { type PreviewContext, RevisionPreview } from "./revision-preview.js";
+import { translateChange } from "./translations.js";
 
 // Use Tiptap's toggle so the disclosure controls and hidden content stay in sync.
 function revealDetails(item: HTMLElement, pane: Element) {
@@ -36,6 +38,7 @@ export function RevisionComparison({
 	onBaseline: (id: number) => void;
 	onSwap: () => void;
 }) {
+	const t = useT();
 	const [asSource, setAsSource] = useState(false);
 	const diff = useMemo(
 		() => compareRevisions(baseline, selected, asSource),
@@ -80,9 +83,9 @@ export function RevisionComparison({
 			<div className="wiki-history-controls">
 				<div className="wiki-history-pair">
 					<WikiSelect
-						label="Compare from"
+						label={t("comparisonBaseline")}
 						hideLabel
-						placeholder="Revision"
+						placeholder={t("comparisonRevision")}
 						options={options}
 						value={String(baseline.revision)}
 						onChange={(value) => {
@@ -90,8 +93,8 @@ export function RevisionComparison({
 						}}
 					/>
 					<Button
-						aria-label="Swap revisions"
-						title="Swap revisions"
+						aria-label={t("comparisonSwap")}
+						title={t("comparisonSwap")}
 						onClick={onSwap}
 						type="button"
 						variant="ghost"
@@ -99,11 +102,11 @@ export function RevisionComparison({
 					>
 						<ArrowLeftRight size={14} />
 					</Button>
-					<strong>Revision {selected.revision}</strong>
+					<strong>{t("revision", { number: selected.revision })}</strong>
 					<Button
 						type="button"
-						aria-label="Compare Markdown source"
-						title="Compare Markdown source"
+						aria-label={t("comparisonSource")}
+						title={t("comparisonSource")}
 						aria-pressed={asSource}
 						variant={asSource ? "secondary" : "ghost"}
 						size="icon-sm"
@@ -115,11 +118,15 @@ export function RevisionComparison({
 				{total ? (
 					<div className="wiki-history-navigation">
 						<span aria-live="polite" aria-atomic="true">
-							{diff.changes[current.index]} · {current.index + 1} of {total}
+							{t("comparisonProgress", {
+								kind: translateChange(t, diff.changes[current.index]),
+								current: current.index + 1,
+								total,
+							})}
 						</span>
 						<Button
-							aria-label="Previous change"
-							title="Previous change"
+							aria-label={t("comparisonPrevious")}
+							title={t("comparisonPrevious")}
 							type="button"
 							variant="ghost"
 							size="icon-sm"
@@ -128,8 +135,8 @@ export function RevisionComparison({
 							<ChevronUp size={15} />
 						</Button>
 						<Button
-							aria-label="Next change"
-							title="Next change"
+							aria-label={t("comparisonNext")}
+							title={t("comparisonNext")}
 							type="button"
 							variant="ghost"
 							size="icon-sm"
@@ -141,8 +148,8 @@ export function RevisionComparison({
 				) : (
 					<span className="wiki-panel-meta" role="status">
 						{baseline.materials && selected.materials
-							? "No changes"
-							: "No content changes"}
+							? t("comparisonNoChanges")
+							: t("comparisonNoContent")}
 					</span>
 				)}
 			</div>

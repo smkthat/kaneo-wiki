@@ -1,7 +1,9 @@
+import type { TranslateFunction } from "@kaneo/plugin-sdk/web";
 import {
 	createBaseExtensions,
 	EmbedBlock,
 	KaneoImage,
+	KaneoTaskItem,
 } from "@local/kaneo-editor";
 import { Editor, type Extension, type Mark } from "@tiptap/core";
 import UniqueID from "@tiptap/extension-unique-id";
@@ -72,23 +74,71 @@ const WikiImage = KaneoImage.extend({
 	},
 });
 
+function checkboxLabel(t: TranslateFunction, title: string) {
+	return title
+		? t("editorTaskCheckboxTitle", { title })
+		: t("editorTaskCheckbox");
+}
+
+// Tiptap builds these controls outside React. Keep the existing DOM so expanded
+// sections, loaded media and marked changes survive an interface language change.
+export function refreshNodeLabels(editor: Editor, t: TranslateFunction) {
+	editor.state.doc.descendants((node, pos) => {
+		const kind = node.type.name;
+		if (kind !== "taskItem" && kind !== "details" && kind !== "wikiCallout")
+			return;
+		const dom = editor.view.nodeDOM(pos);
+		if (!(dom instanceof HTMLElement)) return;
+		if (kind === "taskItem") {
+			dom
+				.querySelector("input")
+				?.setAttribute("aria-label", checkboxLabel(t, node.textContent));
+		} else if (kind === "details") {
+			dom
+				.querySelector(":scope > button")
+				?.setAttribute(
+					"aria-label",
+					t(
+						dom.classList.contains("is-open")
+							? "editorCollapseDetails"
+							: "editorExpandDetails",
+					),
+				);
+		} else {
+			dom.setAttribute("aria-label", t("editorNote"));
+		}
+	});
+}
+
 export function createWikiExtensions(
 	placeholder = editorTranslations["en-US"].editorPlaceholder,
 	{
 		entities,
+		translate,
 		interactive = false,
 		collaborative = false,
 	}: {
 		entities?: ReturnType<typeof createBaseExtensions>;
+		translate?: TranslateFunction;
 		interactive?: boolean;
 		collaborative?: boolean;
 	} = {},
 ) {
 	return createBaseExtensions({
 		placeholder,
-		nodes: { image: WikiImage, embedBlock: WikiEmbed },
+		nodes: {
+			image: WikiImage,
+			embedBlock: WikiEmbed,
+			taskItem:
+				translate &&
+				KaneoTaskItem.configure({
+					a11y: {
+						checkboxLabel: (node) => checkboxLabel(translate, node.textContent),
+					},
+				}),
+		},
 		extra: [
-			...richExtensions(),
+			...richExtensions(translate),
 			...createMediaExtensions(),
 			...(entities ?? createEntitySchema()),
 			UniqueID.extend({
@@ -124,6 +174,10 @@ export function createWikiExtensions(
 					})
 			: extension.name === "markdown"
 				? extension.configure({ marked: new Marked() })
-				: extension,
+				: extension.name === "placeholder" && translate
+					? extension.configure({
+							placeholder: () => translate("editorPlaceholder"),
+						})
+					: extension,
 	);
 }

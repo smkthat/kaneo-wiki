@@ -3,6 +3,7 @@ import {
 	isPluginApiError,
 	useKaneoApi,
 	usePluginApi,
+	useT,
 } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
@@ -55,6 +56,7 @@ export function useReview(
 	{ scope, page, flush, onAccepted }: ReviewProps,
 	open: boolean,
 ) {
+	const t = useT();
 	const api = usePluginApi(),
 		kaneo = useKaneoApi(),
 		client = useQueryClient();
@@ -137,8 +139,8 @@ export function useReview(
 	const conflict = isPluginApiError(error) && error.status === 409;
 	const trouble = error
 		? conflict
-			? "The page or review changed, or these edits overlap. Check the latest version and review the changes separately."
-			: "Could not save your review. Check your access and try again."
+			? t("reviewConflict")
+			: t("reviewSaveFailed")
 		: null;
 	const denied = open
 		? threads.data === null || suggestions.data === null

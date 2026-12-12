@@ -88,7 +88,9 @@ function WikiWorkspace({
 		<div className="wiki-root">
 			<WikiConfirm
 				confirmLabel={t("discardDraft")}
-				description={navigation.pending?.message}
+				description={
+					navigation.pending ? t(navigation.pending.messageKey) : undefined
+				}
 				destructive
 				onConfirm={navigation.discardAndLeave}
 				onOpenChange={(open) => {
@@ -341,7 +343,7 @@ function ProjectView({
 					<div className="wiki-document">
 						{allowed && !mode && selected.isError && document && (
 							<p role="status" className="wiki-editor-notice">
-								Showing the last saved copy. Reconnecting…
+								{t("liveLastSaved")}
 							</p>
 						)}
 						{!allowed ? (

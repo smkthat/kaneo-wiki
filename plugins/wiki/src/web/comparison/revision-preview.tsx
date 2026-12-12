@@ -105,7 +105,7 @@ function Materials({
 						data-wiki-change={diff?.materials.get("Unavailable tasks")}
 						className="wiki-panel-meta"
 					>
-						Unavailable task links ({unavailableTasks})
+						{t("comparisonUnavailable", { count: unavailableTasks })}
 					</li>
 				)}
 				{documents.map(({ id, title, url }) => (
@@ -166,7 +166,7 @@ export function RevisionPreview({
 			<header>
 				{diff && (
 					<span className="wiki-history-key">
-						{side === "before" ? "Removed" : "Added"}
+						{t(side === "before" ? "comparisonRemoved" : "comparisonAdded")}
 					</span>
 				)}
 				<strong>{label}</strong>
@@ -175,13 +175,13 @@ export function RevisionPreview({
 					{date.format(new Date(value.createdAt))}
 				</time>
 				{value.restoredFrom && (
-					<span>Restored from revision {value.restoredFrom}</span>
+					<span>{t("comparisonRestored", { number: value.restoredFrom })}</span>
 				)}
 			</header>
 			<ScrollArea.Root className="wiki-history-scroll">
 				<ScrollArea.Viewport
 					className="wiki-history-body"
-					aria-label={`${label} content`}
+					aria-label={t("comparisonContent", { number: value.revision })}
 				>
 					<h3>{diff ? <HighlightedText parts={diff.title} /> : value.title}</h3>
 					{diff?.source ? (

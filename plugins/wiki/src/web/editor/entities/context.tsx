@@ -3,11 +3,13 @@ import {
 	useKaneoApi,
 	useOpenTask,
 	usePluginApi,
+	useT,
 } from "@kaneo/plugin-sdk/web";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext } from "react";
 import { type WikiScope, wikiFreshness, wikiKey } from "../../wiki-data.js";
 import {
+	type EntityRecord,
 	fetchEntityDirectory,
 	isDirectoryKind,
 	resolveEntity,
@@ -87,11 +89,18 @@ export function useEntityContext() {
 function directoryQuery(
 	context: EntityContext,
 	kind: Extract<EntityKind, "project" | "user">,
+	t: ReturnType<typeof useT>,
 ) {
 	return {
 		...queryOptions,
 		queryKey: [...wikiKey(context.scope), "entity-directory", kind],
 		queryFn: () => fetchEntityDirectory(context.apis, context.scope, kind),
+		select: (items: EntityRecord[]) =>
+			kind === "user"
+				? items.map((item) =>
+						item.title ? item : { ...item, title: t("entityUnnamedMember") },
+					)
+				: items,
 	};
 }
 
@@ -99,10 +108,11 @@ export function useEntityRecord(
 	context: EntityContext,
 	reference: EntityReference,
 ) {
+	const t = useT();
 	const { apis, scope } = context;
 	const query = useQuery(
 		isDirectoryKind(reference.kind)
-			? directoryQuery(context, reference.kind)
+			? directoryQuery(context, reference.kind, t)
 			: {
 					...queryOptions,
 					queryKey: [
@@ -128,11 +138,12 @@ export function useEntitySearch(
 	kinds: readonly EntityKind[],
 	term: string,
 ) {
+	const t = useT();
 	const { apis, scope } = context;
 	const queries = useQueries({
 		queries: kinds.map((kind) =>
 			isDirectoryKind(kind)
-				? directoryQuery(context, kind)
+				? directoryQuery(context, kind, t)
 				: {
 						...queryOptions,
 						queryKey: [...wikiKey(scope), "entity-search", kind, term],

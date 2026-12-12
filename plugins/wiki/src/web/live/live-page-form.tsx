@@ -3,6 +3,7 @@ import {
 	isPluginApiError,
 	useKaneoApi,
 	usePluginApi,
+	useT,
 } from "@kaneo/plugin-sdk/web";
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
@@ -24,6 +25,7 @@ import { hasDraft, PageForm } from "../page-form.js";
 import { ReviewTools } from "../review/index.js";
 import { wikiKey } from "../wiki-data.js";
 import { WikiConfirm } from "../wiki-panel-controls.js";
+import { setCollaboratorNames } from "./extensions.js";
 import { LiveSession, validTitle } from "./session.js";
 import "./live.css";
 
@@ -44,6 +46,7 @@ export function LivePageForm(props: Props) {
 function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 	const { scope, page, formKey } = props;
 	const api = usePluginApi();
+	const t = useT();
 	const client = useQueryClient();
 	const [connection, connect] = useState<Connection>("loading");
 
@@ -100,16 +103,13 @@ function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 	if (connection === "loading")
 		return (
 			<div className="wiki-sync" role="status">
-				<Spinner /> Opening page…
+				<Spinner /> {t("liveOpening")}
 			</div>
 		);
 	if (connection === "source")
 		return (
 			<>
-				<p className="wiki-editor-notice">
-					Markdown edits are saved manually. Saving restarts the live session
-					for this page.
-				</p>
+				<p className="wiki-editor-notice">{t("liveManual")}</p>
 				<PageForm {...props} initialSource />
 			</>
 		);
@@ -117,15 +117,13 @@ function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 		return (
 			<div className="wiki-panel-notice">
 				<p role="alert">
-					{connection === "denied"
-						? "Editing access is unavailable."
-						: "Could not connect to this page."}
+					{connection === "denied" ? t("liveNoAccess") : t("liveNoConnection")}
 				</p>
 				<Button size="sm" onClick={reload}>
-					Try again
+					{t("retry")}
 				</Button>
 				<Button size="sm" variant="ghost" onClick={props.onCancel}>
-					Back to page
+					{t("liveBack")}
 				</Button>
 			</div>
 		);
@@ -142,14 +140,14 @@ function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 	);
 }
 
-const labels = {
-	saved: "Saved",
-	pending: "Unsaved changes",
-	saving: "Saving…",
-	offline: "Offline · retrying",
-	denied: "Access changed",
-	stale: "Page replaced",
-	invalid: "Save rejected",
+const statusKeys = {
+	saved: "liveSaved",
+	pending: "livePending",
+	saving: "saving",
+	offline: "liveOffline",
+	denied: "liveDenied",
+	stale: "liveStale",
+	invalid: "liveInvalid",
 };
 
 function LiveDocument({
@@ -163,13 +161,14 @@ function LiveDocument({
 	reload,
 	source,
 }: Props & { session: LiveSession; reload: () => void; source: () => void }) {
+	const t = useT();
 	const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
 	const { dirty, status, title, titleConflict, peers } = state;
 	const assets = useAssetDownload(scope.projectId, page.id);
 	const [editor, setEditor] = useState<Editor | null>(null);
 	const [reviewBusy, setReviewBusy] = useState(false);
 	const [busy, setBusy] = useState(false);
-	const [message, setMessage] = useState("");
+	const [saveFailed, setSaveFailed] = useState(false);
 	const [discard, setDiscard] = useState<HTMLButtonElement | null>(null);
 	const client = useQueryClient();
 	const host = useKaneoApi();
@@ -194,11 +193,15 @@ function LiveDocument({
 		validTitle(title) &&
 		!titleConflict;
 	const guarded = dirty || uploading || reviewBusy;
+	const memberLabel = t("liveMember");
 	useEffect(() => {
-		session.setNames(
+		setCollaboratorNames(
+			editor,
+			session,
 			new Map(members.data?.map((member) => [member.id, member.name])),
+			memberLabel,
 		);
-	}, [session, members.data]);
+	}, [editor, session, members.data, memberLabel]);
 	useEffect(() => {
 		session.start();
 		const reconnect = () => {
@@ -215,7 +218,7 @@ function LiveDocument({
 	useEffect(() => {
 		if (!guarded) return;
 		const handler = {
-			message: "This page has unsaved changes. Discard them and leave?",
+			messageKey: "liveLeave" as const,
 			discard: () => {
 				session.discard();
 				onLeave();
@@ -230,7 +233,7 @@ function LiveDocument({
 		if (status === "stale" && !guarded) reload();
 	}, [status, guarded, reload]);
 	useEffect(() => {
-		if (status === "saved") setMessage("");
+		if (status === "saved") setSaveFailed(false);
 	}, [status]);
 	async function finish(markdown = false) {
 		if (!canFinish) return;
@@ -243,7 +246,7 @@ function LiveDocument({
 			if (markdown) source();
 			else onSave(saved);
 		} catch {
-			setMessage("Save pending changes before leaving the editor.");
+			setSaveFailed(true);
 		} finally {
 			setBusy(false);
 		}
@@ -256,7 +259,7 @@ function LiveDocument({
 		);
 		const a = document.createElement("a");
 		a.href = url;
-		a.download = `${(title || "Draft").replace(/[^\p{L}\p{N} _-]/gu, "_").slice(0, 90)}.md`;
+		a.download = `${(title || t("liveDraft")).replace(/[^\p{L}\p{N} _-]/gu, "_").slice(0, 90)}.md`;
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(url), 2000);
 	}
@@ -276,13 +279,13 @@ function LiveDocument({
 					) : status === "offline" ? (
 						<CloudOff size={15} />
 					) : null}
-					<span role="status">{labels[status]}</span>
+					<span role="status">{t(statusKeys[status])}</span>
 					{peers.length > 0 && (
-						<ul className="wiki-peers" aria-label="Editing now">
+						<ul className="wiki-peers" aria-label={t("liveEditing")}>
 							{peers.map((p) => {
 								const name =
 									members.data?.find((m) => m.id === p.userId)?.name ||
-									"Member";
+									memberLabel;
 								return (
 									<li
 										key={p.clientId}
@@ -312,12 +315,12 @@ function LiveDocument({
 						type="button"
 						variant="ghost"
 						disabled={!canFinish}
-						aria-label="Markdown"
-						title="Markdown"
+						aria-label={t("editorSource")}
+						title={t("editorSource")}
 						onClick={() => void finish(true)}
 					>
 						<CodeXml size={14} />{" "}
-						<span className="wiki-source-label">Markdown</span>
+						<span className="wiki-source-label">{t("liveMarkdown")}</span>
 					</Button>
 					<Button
 						size="sm"
@@ -325,21 +328,19 @@ function LiveDocument({
 						disabled={!canFinish}
 						onClick={() => void finish()}
 					>
-						Done
+						{t("liveDone")}
 					</Button>
 				</div>
 			</div>
 			{titleConflict && (
 				<div className="wiki-panel-notice">
-					<p role="alert">
-						Another editor changed the title to “{state.page.title}”.
-					</p>
+					<p role="alert">{t("liveRenamed", { title: state.page.title })}</p>
 					<Button
 						type="button"
 						size="sm"
 						onClick={() => session.resolveTitle(false)}
 					>
-						Use saved title
+						{t("liveUseSaved")}
 					</Button>
 					<Button
 						type="button"
@@ -347,7 +348,7 @@ function LiveDocument({
 						variant="outline"
 						onClick={() => session.resolveTitle(true)}
 					>
-						Keep my title
+						{t("liveKeepMine")}
 					</Button>
 				</div>
 			)}
@@ -355,20 +356,20 @@ function LiveDocument({
 				<div className="wiki-panel-notice">
 					<p role="alert">
 						{status === "stale"
-							? "The page was restored or replaced. Your edits have not overwritten it."
+							? t("liveReplaced")
 							: status === "denied"
-								? "You no longer have permission to save this page."
+								? t("liveRevoked")
 								: status === "invalid"
-									? "These edits could not be saved. Check the size and formatting or download your draft."
-									: "Reconnecting automatically. Keep this tab open to preserve your edits."}
+									? t("liveRejected")
+									: t("liveReconnecting")}
 					</p>
 					{(status === "offline" || status === "invalid") && (
 						<Button type="button" size="sm" onClick={session.retry}>
-							Retry
+							{t("liveRetry")}
 						</Button>
 					)}
 					<Button type="button" size="sm" variant="outline" onClick={download}>
-						<Download size={14} /> Download draft
+						<Download size={14} /> {t("liveDownload")}
 					</Button>
 					<Button
 						type="button"
@@ -378,20 +379,20 @@ function LiveDocument({
 							guarded ? setDiscard(event.currentTarget) : onCancel()
 						}
 					>
-						Leave editor
+						{t("liveExit")}
 					</Button>
 				</div>
 			)}
-			{message && (
+			{saveFailed && (
 				<p role="alert" className="wiki-panel-error">
-					{message}
+					{t("liveSaveFirst")}
 				</p>
 			)}
 			<textarea
 				rows={1}
-				aria-label="Page title"
+				aria-label={t("liveTitle")}
 				className="wiki-title wiki-live-title"
-				placeholder="Untitled"
+				placeholder={t("liveUntitled")}
 				aria-invalid={!validTitle(title)}
 				value={title}
 				onKeyDown={(event) => {
@@ -406,7 +407,7 @@ function LiveDocument({
 			/>
 			{!validTitle(title) && (
 				<p role="alert" className="wiki-panel-error">
-					Enter a title of 1–300 characters.
+					{t("liveTitleLength")}
 				</p>
 			)}
 			<WikiEditor
@@ -429,8 +430,8 @@ function LiveDocument({
 			{assets.downloadStatus}
 			<WikiConfirm
 				open={!!discard}
-				title="Discard unsaved edits?"
-				confirmLabel="Discard and leave"
+				title={t("liveDiscard")}
+				confirmLabel={t("liveDiscardLeave")}
 				destructive
 				onConfirm={() => {
 					session.discard();

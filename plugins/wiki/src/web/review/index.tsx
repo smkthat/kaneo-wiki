@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
+import { useT } from "@kaneo/plugin-sdk/web";
 import { ListChecks, MessageSquarePlus, PenLine, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { WikiPage } from "../../contracts.js";
@@ -23,6 +24,7 @@ type View =
 	  };
 
 export function ReviewTools(props: ReviewProps) {
+	const t = useT();
 	const { editor, page, flush } = props;
 	const [view, setView] = useState<View>();
 	const [dirty, setDirty] = useState(false);
@@ -119,9 +121,9 @@ export function ReviewTools(props: ReviewProps) {
 					size="icon-sm"
 					variant="ghost"
 					type="button"
-					aria-label="Comment"
+					aria-label={t("reviewComment")}
 					aria-keyshortcuts="Control+Alt+m Meta+Alt+m"
-					title="Comment (Mod + Alt + M)"
+					title={t("reviewCommentShortcut")}
 					disabled={busy || review.denied}
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={() => void compose("comments")}
@@ -132,8 +134,8 @@ export function ReviewTools(props: ReviewProps) {
 					size="icon-sm"
 					variant="ghost"
 					type="button"
-					aria-label="Suggest changes"
-					title="Suggest changes"
+					aria-label={t("reviewSuggest")}
+					title={t("reviewSuggest")}
 					disabled={busy || review.denied}
 					onClick={() => void compose("suggest")}
 				>
@@ -143,8 +145,8 @@ export function ReviewTools(props: ReviewProps) {
 					size="sm"
 					variant="ghost"
 					type="button"
-					aria-label="Review"
-					title="Review"
+					aria-label={t("reviewTitle")}
+					title={t("reviewTitle")}
 					disabled={busy}
 					onMouseDown={(event) => event.preventDefault()}
 					onClick={() => {
@@ -163,10 +165,11 @@ export function ReviewTools(props: ReviewProps) {
 						});
 					}}
 				>
-					{starting ? <Spinner /> : <ListChecks size={15} />}Review
+					{starting ? <Spinner /> : <ListChecks size={15} />}
+					{t("reviewTitle")}
 					{count > 0 && <span>{count}</span>}
 				</Button>
-				{error && <span role="alert">Save or reconnect before reviewing.</span>}
+				{error && <span role="alert">{t("reviewSaveFirst")}</span>}
 			</div>
 			<Dialog.Root
 				open={!!view}
@@ -180,10 +183,12 @@ export function ReviewTools(props: ReviewProps) {
 						<Dialog.Popup className="wiki-review">
 							<header className="wiki-review-header">
 								<Dialog.Title>
-									{view.kind === "suggest" ? "Suggest changes" : "Review"}
+									{view.kind === "suggest"
+										? t("reviewSuggest")
+										: t("reviewTitle")}
 								</Dialog.Title>
 								<Dialog.Description>
-									{review.denied ? "Access unavailable" : page.title}
+									{review.denied ? t("reviewAccessUnavailable") : page.title}
 								</Dialog.Description>
 								<Button
 									size="sm"
@@ -196,7 +201,7 @@ export function ReviewTools(props: ReviewProps) {
 											show({ kind: "comments", discussion: {} });
 									}}
 								>
-									Comments
+									{t("reviewComments")}
 								</Button>
 								<Button
 									size="sm"
@@ -208,14 +213,14 @@ export function ReviewTools(props: ReviewProps) {
 										if (view.kind !== "changes") show({ kind: "changes" });
 									}}
 								>
-									Suggestions
+									{t("reviewSuggestions")}
 								</Button>
 								{view.kind !== "suggest" && !review.denied && (
 									<Button
 										type="button"
 										variant="outline"
-										aria-label="New suggestion"
-										title="New suggestion"
+										aria-label={t("reviewNewSuggestion")}
+										title={t("reviewNewSuggestion")}
 										size="icon-sm"
 										disabled={busy}
 										onClick={() => void compose("suggest")}
@@ -227,7 +232,7 @@ export function ReviewTools(props: ReviewProps) {
 									render={
 										<Button type="button" variant="ghost" size="icon-sm" />
 									}
-									aria-label="Close review"
+									aria-label={t("reviewClose")}
 									disabled={busy}
 								>
 									<X size={15} />
@@ -236,22 +241,22 @@ export function ReviewTools(props: ReviewProps) {
 							{review.trouble && !review.denied && (
 								<p role="alert" className="wiki-panel-error">
 									{review.conflict && view.kind === "comments"
-										? "The selection or discussion changed. Check it before resubmitting."
+										? t("reviewCommentConflict")
 										: review.trouble}
 								</p>
 							)}
 							{error && (
 								<p role="alert" className="wiki-panel-error">
-									Save or reconnect before suggesting changes.
+									{t("reviewSaveBeforeSuggestion")}
 								</p>
 							)}
 							{(review.failed || review.refreshFailed) && (
 								<p className="wiki-panel-error" role="alert">
 									{review.denied
-										? "Review access is no longer available."
+										? t("reviewAccessRevoked")
 										: review.ready
-											? "Could not refresh the review. Showing the last loaded data."
-											: "Review could not load."}
+											? t("reviewRefreshFailed")
+											: t("reviewLoadFailed")}
 									<Button
 										size="sm"
 										type="button"
@@ -261,7 +266,7 @@ export function ReviewTools(props: ReviewProps) {
 											void review.reload();
 										}}
 									>
-										Retry
+										{t("reviewRetry")}
 									</Button>
 								</p>
 							)}
@@ -311,10 +316,10 @@ export function ReviewTools(props: ReviewProps) {
 								onOpenChange={(open) => {
 									if (!open) leave(undefined);
 								}}
-								title="Discard draft?"
-								description="Your unsent edits will be lost."
+								title={t("reviewDiscardTitle")}
+								description={t("reviewDiscardDescription")}
 								destructive
-								confirmLabel="Discard"
+								confirmLabel={t("reviewDiscard")}
 								onConfirm={() => display(leaving?.target)}
 							/>
 						</Dialog.Popup>

@@ -2,6 +2,11 @@
 	margin-block: 0.75rem;
 	min-inline-size: 0;
 }
+.wiki-panel-dialog-body .wiki-media-upload {
+	height: auto;
+	min-height: 2rem;
+	white-space: normal;
+}
 .wiki-media-box {
 	position: relative;
 	max-width: 100%;
