@@ -107,6 +107,10 @@ export function Discussions({
 		setDraft(value);
 	}
 	const typing = !!draft?.body.trim();
+	const staleAnchor =
+		!!anchor &&
+		!draft?.threadId &&
+		(review.page.revision > anchor.revision || review.conflict);
 	const items = threads.filter(
 		(thread) =>
 			(!attached || thread.suggestionId === initial.suggestionId) &&
@@ -143,7 +147,7 @@ export function Discussions({
 		return () => cancelAnimationFrame(frame);
 	}, [active]);
 	function submit() {
-		if (!draft?.body.trim() || pending || detached) return;
+		if (!draft?.body.trim() || pending || detached || staleAnchor) return;
 		const { body, threadId, edit } = draft;
 		review
 			.save((api, path) => {
@@ -186,6 +190,24 @@ export function Discussions({
 									: "On the entire page")}
 					</small>
 				)}
+				{staleAnchor && (
+					<div role="status">
+						The page changed. Remove the selection to keep your comment on the
+						page.
+						<Button
+							type="button"
+							size="xs"
+							variant="outline"
+							disabled={pending}
+							onClick={() => {
+								setAnchor(undefined);
+								review.reset();
+							}}
+						>
+							Comment on entire page
+						</Button>
+					</div>
+				)}
 				<MessageField
 					label={title}
 					names={names}
@@ -197,7 +219,7 @@ export function Discussions({
 					<Button
 						size="xs"
 						type="button"
-						disabled={pending || !typing || detached}
+						disabled={pending || !typing || detached || staleAnchor}
 						onClick={submit}
 					>
 						{draft.edit
