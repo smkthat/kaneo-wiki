@@ -107,7 +107,7 @@ const operations: Operation[] = [
 		path: `${project}/access`,
 		method: "get",
 		id: "getWikiProjectAccess",
-		result: z.object({ canWrite: z.boolean() }),
+		result: z.object({ canWrite: z.boolean(), canRestore: z.boolean() }),
 	},
 	{
 		path: pages,

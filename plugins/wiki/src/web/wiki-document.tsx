@@ -25,6 +25,7 @@ export function WikiDocument({
 	projectName,
 	scope,
 	canWrite,
+	canRestore,
 	onEdit,
 	onNewChild,
 	onTrash,
@@ -34,6 +35,7 @@ export function WikiDocument({
 	projectName: string;
 	scope: WikiScope;
 	canWrite: boolean;
+	canRestore: boolean;
 	onEdit: () => void;
 	onNewChild: () => void;
 	onTrash: () => void;
@@ -402,7 +404,7 @@ export function WikiDocument({
 					) : null}
 					{panel === "history" ? (
 						<PageHistory
-							canWrite={canWrite}
+							canRestore={canRestore}
 							onClose={closeHistory}
 							onAssetClick={assets.onAssetClick}
 							page={page}

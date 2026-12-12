@@ -7,12 +7,13 @@ import { type Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 
 export const readProject = { project: ["read"] };
-export const writeProject = {
-	project: ["read"],
+export const writeProject = { ...readProject, task: ["update"] };
+export const restoreProject = {
+	...readProject,
 	workspace: ["manage_settings"],
 };
 export const readTask = { ...readProject, task: ["read"] };
-export const writeTask = { ...writeProject, task: ["read"] };
+export const writeTask = { ...readProject, task: ["read", "update"] };
 
 type ProbeEnv = PluginEnv & { Bindings: { source: Context<PluginEnv> } };
 

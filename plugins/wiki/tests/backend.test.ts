@@ -61,9 +61,11 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 			) {
 				throw new HTTPException(404);
 			}
+			const user = c.get("userId");
 			if (
-				permissions?.workspace?.includes("manage_settings") &&
-				c.get("userId") === "reader"
+				(permissions?.workspace?.includes("manage_settings") &&
+					["reader", "editor"].includes(user)) ||
+				(permissions?.task?.includes("update") && user === "reader")
 			) {
 				throw new HTTPException(403);
 			}
@@ -122,9 +124,10 @@ it("checks workspace permissions before touching the plugin database", async () 
 		await (
 			await call("/projects/p1/access", "GET", undefined, "reader")
 		).json(),
-	).toEqual({ canWrite: false });
+	).toEqual({ canWrite: false, canRestore: false });
 	expect(await (await call("/projects/p1/access")).json()).toEqual({
 		canWrite: true,
+		canRestore: true,
 	});
 	expect(
 		(await call("/projects/p1/access", "GET", undefined, "broken")).status,
@@ -152,6 +155,27 @@ it("checks workspace permissions before touching the plugin database", async () 
 			})
 		).status,
 	).toBe(400);
+});
+
+it("lets task editors change content but reserves revision restore for administrators", async () => {
+	const { call } = fixture(createPoolProvider());
+	const root = "/projects/p1";
+	const page = `${root}/pages/doc`;
+	expect(
+		await (await call(`${root}/access`, "GET", undefined, "editor")).json(),
+	).toEqual({ canWrite: true, canRestore: false });
+	// With no pool configured, authorized requests reach the database and return 503.
+	const edit = { title: "Edit", content: "", expectedRevision: 1 };
+	expect((await call(page, "PATCH", edit, "editor")).status).toBe(503);
+	expect((await call(page, "PATCH", edit, "reader")).status).toBe(403);
+	const link = `${root}/tasks/t1/pages/doc`;
+	expect((await call(link, "PUT", {}, "editor")).status).toBe(503);
+	expect((await call(link, "PUT", {}, "reader")).status).toBe(403);
+	const restore = `${page}/revisions/1/restore`;
+	const input = { expectedRevision: 2 };
+	expect((await call(restore, "POST", input, "editor")).status).toBe(403);
+	expect((await call(restore, "POST", input, "reader")).status).toBe(403);
+	expect((await call(restore, "POST", input, "writer")).status).toBe(503);
 });
 
 it("checks access and the related document URL before querying the database", async () => {
@@ -238,6 +262,36 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 		await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
 		await admin.end();
 	});
+	it("allows an editor to save and an administrator to restore the previous revision", async () => {
+		const { id } = await make("Access");
+		const path = `${root}/${id}`;
+		const edit = await call(
+			path,
+			"PATCH",
+			{
+				title: "Edited",
+				content: "Published by an editor",
+				expectedRevision: 1,
+			},
+			"editor",
+		);
+		expect(edit.status).toBe(200);
+		expect(await edit.json()).toMatchObject({
+			authorId: "editor",
+			revision: 2,
+		});
+		const restore = `${path}/revisions/1/restore`;
+		const input = { expectedRevision: 2 };
+		expect((await call(restore, "POST", input, "editor")).status).toBe(403);
+		expect(
+			await (await call(path, "GET", undefined, "reader")).json(),
+		).toMatchObject({ title: "Edited", revision: 2 });
+		expect(await (await call(restore, "POST", input)).json()).toMatchObject({
+			title: "Access",
+			revision: 3,
+		});
+	});
+
 	it("scopes links to their page and preserves them until cascade deletion", async () => {
 		const { id } = await make("Document links");
 		const path = `${root}/${id}/documents`;
