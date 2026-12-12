@@ -434,6 +434,8 @@ export function WikiDocument({
 						{page.content ? (
 							<WikiEditor
 								editable={false}
+								scope={scope}
+								pageId={page.id}
 								key={page.revision}
 								onAssetClick={assets.onAssetClick}
 								value={page.content}
