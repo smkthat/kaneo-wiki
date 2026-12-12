@@ -332,7 +332,10 @@ export function WikiEditorToolbar({ editor }: { editor: Editor }) {
 			}
 			if (!event.altKey || event.key !== "F10") return;
 			event.preventDefault();
-			const inTable = editor.isActive("table") && editor.state.selection.empty;
+			const inTable =
+				editor.isActive("table") &&
+				(editor.state.selection.empty ||
+					editor.state.selection instanceof CellSelection);
 			if (
 				inTable &&
 				!tableMenuRef.current?.querySelector("button")?.isConnected

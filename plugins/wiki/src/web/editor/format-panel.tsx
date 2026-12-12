@@ -238,62 +238,64 @@ function FindTools({ editor }: Tools) {
 		[editor],
 	);
 	if (!state) return null;
-	const cmd = editor.commands;
 	return (
 		<>
 			<Input
 				type="search"
 				aria-label="Find text"
 				placeholder="Find"
-				onChange={(event) => cmd.setSearchTerm(event.target.value)}
+				onChange={(event) => editor.commands.setSearchTerm(event.target.value)}
 				onKeyDown={(event) => {
 					if (event.key !== "Enter") return;
 					event.preventDefault();
-					if (event.shiftKey) cmd.goToPreviousResult();
-					else cmd.goToNextResult();
+					if (event.shiftKey) editor.commands.goToPreviousResult();
+					else editor.commands.goToNextResult();
 				}}
 			/>
 			<output>
 				{state.index} / {state.count}
 			</output>
-			<Toggle label="Previous match" run={() => cmd.goToPreviousResult()}>
+			<Toggle
+				label="Previous match"
+				run={() => editor.commands.goToPreviousResult()}
+			>
 				<ArrowUp size={15} />
 			</Toggle>
-			<Toggle label="Next match" run={() => cmd.goToNextResult()}>
+			<Toggle label="Next match" run={() => editor.commands.goToNextResult()}>
 				<ArrowDown size={15} />
 			</Toggle>
 			<Toggle
 				label="Match case"
 				active={state.caseSensitive}
-				run={() => cmd.setCaseSensitive(!state.caseSensitive)}
+				run={() => editor.commands.setCaseSensitive(!state.caseSensitive)}
 			>
 				<CaseSensitive size={16} />
 			</Toggle>
 			<Toggle
 				label="Whole words"
 				active={state.wholeWord}
-				run={() => cmd.setWholeWord(!state.wholeWord)}
+				run={() => editor.commands.setWholeWord(!state.wholeWord)}
 			>
 				<WholeWord size={16} />
 			</Toggle>
 			<Toggle
 				label="Regular expression"
 				active={state.useRegex}
-				run={() => cmd.setUseRegex(!state.useRegex)}
+				run={() => editor.commands.setUseRegex(!state.useRegex)}
 			>
 				<Regex size={15} />
 			</Toggle>
 			<Input
 				aria-label="Replacement"
 				placeholder="Replace with"
-				onChange={(event) => cmd.setReplaceTerm(event.target.value)}
+				onChange={(event) => editor.commands.setReplaceTerm(event.target.value)}
 			/>
 			<Button
 				size="xs"
 				type="button"
 				variant="outline"
 				disabled={!state.count}
-				onClick={() => cmd.replace()}
+				onClick={() => editor.commands.replace()}
 			>
 				Replace
 			</Button>
@@ -302,7 +304,7 @@ function FindTools({ editor }: Tools) {
 				type="button"
 				variant="outline"
 				disabled={!state.count}
-				onClick={() => cmd.replaceAll()}
+				onClick={() => editor.commands.replaceAll()}
 			>
 				Replace all
 			</Button>
