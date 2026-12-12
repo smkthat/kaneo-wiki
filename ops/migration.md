@@ -2,9 +2,9 @@
 title: "Migrating an existing Wiki"
 description: "Move project pages from the legacy Kaneo fork to the separate Wiki plugin database."
 status: DRAFT
-version: "0.1.1"
+version: "0.2.0"
 date: "2026-12-13"
-reason: "Translated the migration guide and updated its link to the local pilot setup."
+reason: "Clarify importer prerequisites and the limits of material history for old revisions."
 tags: [technical, wiki, migration]
 ---
 
@@ -13,6 +13,8 @@ tags: [technical, wiki, migration]
 This guide applies to Wiki data from the old Kaneo branch with migrations
 `0046_parched_marvel_boy` and `0047_wiki_search`. For a new installation,
 follow the migrations in the [local pilot setup](../README.md#local-pilot).
+To update a running plugin, use the
+[pilot upgrade](../README.md#upgrade-an-existing-pilot) instead.
 
 Use authorized copies of PostgreSQL and object storage. The snapshot contains
 private content and identifiers. Keep it out of Git. Before migrating, schedule
@@ -42,7 +44,8 @@ and tasks in the new installation. Use the following structure for the map.
 ```
 
 ```bash
-node scripts/import-legacy.mjs /tmp/wiki-approved-snapshot.json /tmp/target-map.json
+node scripts/import-legacy.mjs /tmp/wiki-approved-snapshot.json \
+  /tmp/target-map.json
 ```
 
 The dry run reports counts and skipped records. It skips shared Wiki pages,
@@ -53,9 +56,9 @@ into the project root because their original parent is unavailable.
 
 ## Import and retry
 
-Before running with `--apply`, apply the plugin migrations to the separate
-Wiki database. If the snapshot contains attachments, configure both
-`LEGACY_WIKI_S3_*` and `WIKI_S3_*`. Both sets support `BUCKET`, `ENDPOINT`,
+Before running with `--apply`, apply plugin migrations 001 through 006 to
+the separate Wiki database. If the snapshot contains attachments, configure
+both `LEGACY_WIKI_S3_*` and `WIKI_S3_*`. These support `BUCKET`, `ENDPOINT`,
 `REGION`, `ACCESS_KEY_ID`, and `SECRET_ACCESS_KEY`. The source configuration
 requires read-only access to the copy. The destination requires read and
 write access to a separate bucket. The importer checks the copied object’s
@@ -65,7 +68,8 @@ are preserved. Each object has its own key and a pending cleanup record
 in case the import is interrupted.
 
 ```bash
-node scripts/import-legacy.mjs /tmp/wiki-approved-snapshot.json /tmp/target-map.json --apply
+node scripts/import-legacy.mjs /tmp/wiki-approved-snapshot.json \
+  /tmp/target-map.json --apply
 ```
 
 The metadata write is atomic. Rerunning the import with the same snapshot
@@ -74,6 +78,13 @@ stops before overwriting it. After importing, check the tree, Markdown,
 revisions, trash, and task links, and download a sample of attachments
 and ZIP exports. Old direct page URLs move to the plugin route. Page
 IDs are preserved.
+
+The importer snapshots the materials of each imported page's current revision.
+If that revision is missing, it creates one from the page. It cannot infer
+what files and manual links belonged to earlier revisions. A retry that
+would change existing revision materials fails. See
+[history and restore](../docs/wiki-editor.md#history-and-restore) before
+testing a restore.
 
 ## Rollback
 
@@ -84,4 +95,5 @@ from the current schema.
 
 ## Related documents
 
-- [Installation and operations](../README.md) covers migrations, packaging, the local pilot, and disabling Wiki.
+- [Installation and operations](../README.md) covers migrations, packaging,
+  the local pilot and disabling Wiki.

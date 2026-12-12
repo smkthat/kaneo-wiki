@@ -2,9 +2,9 @@
 title: "Wiki editor implementation plan"
 description: "Delivery order, integration contracts and review checks for the collaborative editor."
 status: IN_PROGRESS
-version: "1.0.0"
+version: "1.1.0"
 date: "2026-12-13"
-reason: "Map approved editor workflows to the WIKI board and isolated feature branches."
+reason: "Record merged editor milestones and the remaining review and pilot checks."
 tags: [technical, wiki, plugins]
 ---
 
@@ -31,28 +31,28 @@ are relative to `plugins/wiki` unless noted.
 
 - [x] WIKI-13 — Translate tracked files, verify the clean English root and
   preserve a local recovery bundle. Check the private remote and default branch.
-- [ ] WIKI-5 — Separate edit and restore permissions in `src/server/routes/guards.ts`,
+- [x] WIKI-5 — Separate edit and restore permissions in `src/server/routes/guards.ts`,
   access responses, OpenAPI and the page controls. Verify reader, editor,
   administrator and inaccessible-project requests in `tests/backend.test.ts`.
-- [ ] WIKI-3 — Add a schema-aware Markdown codec under `src/web/editor`.
+- [x] WIKI-3 — Add a schema-aware Markdown codec under `src/web/editor`.
   Preserve native Markdown where reversible, fall back to validated Wiki
   directives for unsupported structures. Test empty, legacy and hostile input,
   code inside links, changes to adjacent text and every pilot revision.
-- [ ] WIKI-6 — Add migration 004 and material snapshots under `src/server/store`.
+- [x] WIKI-6 — Add migration 004 and material snapshots under `src/server/store`.
   Version every membership change with its author and make restore atomic.
   Test history retention, removal, stale restores and database rollback.
-- [ ] WIKI-8 — Add entity nodes, marks, suggestions and cards under
+- [x] WIKI-8 — Add entity nodes, marks, suggestions and cards under
   `src/web/editor/entities`. Resolve IDs with the current viewer's scope.
   Test all four kinds, visibility, role changes and navigation.
-- [ ] WIKI-7 — Extend `src/web/editor` with toolbar, menus, block operations,
+- [x] WIKI-7 — Extend `src/web/editor` with toolbar, menus, block operations,
   media and open extensions. Register one schema shared by view, edit, source
   and review. Verify keyboard interaction, paste, drop and mobile alternatives.
-- [ ] WIKI-9 and WIKI-4 — Use Yjs updates and state vectors over guarded HTTP.
+- [x] WIKI-9 and WIKI-4 — Use Yjs updates and state vectors over guarded HTTP.
   Store binary state in the plugin database, protect restores by generation
   and publish readable Markdown with autosaves. Replace blind draft resubmission
   in `src/web/page-form.tsx`. Test two writers, read-only refresh, reconnect,
   duplicate delivery, revocation and concurrent title changes.
-- [ ] WIKI-10 — Replace `src/web/page-history.tsx` with a two-revision preview,
+- [x] WIKI-10 — Replace `src/web/page-history.tsx` with a two-revision preview,
   structural differences, material changes and explicit restore confirmation.
   Verify arbitrary pairs, stale head handling and navigation without mutation.
 - [ ] WIKI-11 — Persist anchored threads and proposals in dedicated review
@@ -62,6 +62,9 @@ are relative to `plugins/wiki` unless noted.
   local pilot, exercise two independent sessions and inspect screenshots
   on desktop and mobile. Verify prior data and compare the deployed package
   against the reviewed commit.
+
+Checked items have merged into develop. WIKI-11 and WIKI-12 remain open
+until review and final pilot verification are complete.
 
 ## Verification
 
@@ -82,5 +85,6 @@ whitespace errors. Check the actual test counts and report skipped environments.
 
 ## Related documents
 
+- [Editor guide](../../wiki-editor.md) lists user workflows and pilot checks.
 - [Specification](../specs/2026-12-13-wiki-editor.md) defines acceptance.
 - [Project guide](../../../README.md) covers the host, packaging and local pilot.
