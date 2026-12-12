@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Write, review and restore a Wiki page, recover a draft and verify the local pilot."
 status: LOCAL_PILOT
-version: "0.2.1"
+version: "0.2.2"
 date: "2026-12-13"
-reason: "Explain how the Wiki interface follows each user’s Kaneo language."
+reason: "Explain the full-screen page controls and compact review indicator."
 tags: [technical, wiki, plugins]
 ---
 
@@ -48,6 +48,10 @@ below apply while focus is in the editor.
   toolbar. Use **Move up** and **Move down** with a keyboard or touch.
   The menu also offers **Turn into…**, **Duplicate** and **Delete block**.
   Moving a top-level list or table moves the whole block.
+- Choose **Enter full screen** at the right edge of the formatting toolbar
+  to hide workspace navigation and use the whole window for the page.
+  Choose **Exit full screen** or press Escape in the article to return.
+  Open menus handle Escape first. Your selection and undo history stay intact.
 - Select text for the floating toolbar. Press `Alt+F10` for the sticky toolbar
   or table controls and Escape to return. Use **Style and color** to change
   alignment, font, sizing, spacing and colors, add superscript, subscript or
@@ -138,6 +142,8 @@ manual saving. Preserve the original before converting legacy content.
 
 The review tools are independent Wiki features. Ordinary typing in a live
 page publishes directly. Reviewers can see proposals and discussions.
+Use the checklist icon on the right of the page details to open **Review**.
+A dot indicates open comments or pending suggestions. Hover for the count.
 Read-only users see the published page.
 
 1. Select text or a block and choose **Comment** or press `Mod+Alt+M`.

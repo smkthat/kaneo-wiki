@@ -19,6 +19,7 @@ import { compareRevisions } from "../comparison/revision-diff.js";
 import { translateChange } from "../comparison/translations.js";
 import { inspectWikiSource } from "../editor/markdown-codec.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
+import { WikiSelect } from "../wiki-panel-controls.js";
 import type { ReviewData } from "./data.js";
 import { Byline, Message, MessageField } from "./message.js";
 import {
@@ -348,7 +349,9 @@ export function Proposals({
 		rejected: t("reviewRejected"),
 	};
 	const { suggestions, names, page, pending } = review;
-	const [status, filter] = useState(initialId ? "all" : "pending");
+	const [status, filter] = useState<ReviewSuggestion["status"] | "all">(
+		initialId ? "all" : "pending",
+	);
 	const [author, by] = useState("");
 	const [selected, select] = useState(
 		() => initialId ?? suggestions.find((row) => row.status === "pending")?.id,
@@ -413,36 +416,45 @@ export function Proposals({
 				aria-label={t("reviewSuggestedChanges")}
 			>
 				<div className="wiki-review-row">
-					<select
-						aria-label={t("reviewSuggestionStatus")}
+					<WikiSelect
+						compact
+						hideLabel
+						label={t("reviewSuggestionStatus")}
 						disabled={pending}
 						value={status}
-						onChange={(event) => {
-							filter(event.target.value);
+						onChange={(value) => {
+							if (!value) return;
+							filter(value);
 							reset();
 						}}
-					>
-						<option value="pending">{statuses.pending}</option>
-						<option value="accepted">{statuses.accepted}</option>
-						<option value="rejected">{statuses.rejected}</option>
-						<option value="all">{t("reviewAll")}</option>
-					</select>
-					<select
-						aria-label={t("reviewAuthor")}
+						options={[
+							{ value: "pending", label: statuses.pending },
+							{ value: "accepted", label: statuses.accepted },
+							{ value: "rejected", label: statuses.rejected },
+							{ value: "all", label: t("reviewAll") },
+						]}
+					/>
+					<WikiSelect
+						compact
+						hideLabel
+						label={t("reviewAuthor")}
 						disabled={pending}
 						value={author}
-						onChange={(event) => {
-							by(event.target.value);
+						onChange={(value) => {
+							by(value ?? "");
 							reset();
 						}}
-					>
-						<option value="">{t("reviewAllAuthors")}</option>
-						{[...new Set(suggestions.map((row) => row.authorId))].map((id) => (
-							<option key={id} value={id}>
-								{names.get(id) || t("reviewUnknownAuthor")}
-							</option>
-						))}
-					</select>
+						options={[
+							{ value: "", label: t("reviewAllAuthors") },
+							...Array.from(
+								new Set(suggestions.map((row) => row.authorId)),
+								(value) => ({
+									value,
+									label: names.get(value) || t("reviewUnknownAuthor"),
+								}),
+							),
+						]}
+					/>
 					{selection?.revision === page.revision && (
 						<Button
 							type="button"

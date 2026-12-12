@@ -20,6 +20,7 @@ import { decode, encode, LiveSession } from "../src/web/live/session.js";
 import { translate } from "./translate.js";
 
 const ui = {
+	Label: "label",
 	Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => (
 		<input {...props} />
 	),
@@ -118,6 +119,71 @@ it("filters blocks from the keyboard and converts the current paragraph", async 
 	expect(document.querySelector(".wiki-block-list")).toBeNull();
 });
 
+it("expands the same page editor, respects nested Escape and restores navigation on exit", async () => {
+	const changed = vi.fn();
+	await act(async () =>
+		root.render(
+			<>
+				<nav>Workspace</nav>
+				<section className="wiki-main">
+					<Draft original="Keep this draft" onChange={changed} />
+				</section>
+			</>,
+		),
+	);
+	const page = host.querySelector("section");
+	const nav = host.querySelector("nav");
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface || !page || !nav) throw new Error("Missing editor");
+	const { editor } = surface;
+	const toggle = async (label: string) => {
+		const button = page.querySelector<HTMLButtonElement>(
+			`.wiki-editor-toolbar [aria-label="${label}"]`,
+		);
+		if (!button) throw new Error(`Missing ${label}`);
+		await act(async () => button.click());
+	};
+	await act(async () => {
+		editor.commands.insertContentAt(1, "New ");
+		editor.commands.setTextSelection({ from: 1, to: 4 });
+	});
+	const { doc, selection } = editor.state;
+	changed.mockClear();
+	await toggle("Enter full screen");
+	expect(page.hasAttribute("data-fullscreen")).toBe(true);
+	expect(nav.inert).toBe(true);
+	const escapeKey = () =>
+		new KeyboardEvent("keydown", {
+			key: "Escape",
+			bubbles: true,
+			cancelable: true,
+		});
+	const nested = escapeKey();
+	nested.preventDefault();
+	await act(async () => {
+		page.dispatchEvent(nested);
+	});
+	expect(page.hasAttribute("data-fullscreen")).toBe(true);
+	await act(async () => {
+		const editorEscape = escapeKey();
+		editorEscape.preventDefault();
+		surface.dispatchEvent(editorEscape);
+	});
+	expect(page.hasAttribute("data-fullscreen")).toBe(false);
+	expect(nav.inert).toBe(false);
+	await toggle("Enter full screen");
+	await toggle("Exit full screen");
+	expect(surface.editor).toBe(editor);
+	expect(editor.state.doc).toBe(doc);
+	expect(editor.state.selection.eq(selection)).toBe(true);
+	expect(changed).not.toHaveBeenCalled();
+	await toggle("Enter full screen");
+	await act(async () => root.render(null));
+	expect(nav.inert).toBe(false);
+});
+
 it("switches the language of node controls without modifying the draft", async () => {
 	const original = [
 		"- [ ] Pending",
@@ -204,6 +270,22 @@ it("uses Russian labels and English aliases for the same slash command", async (
 	expect(surface.querySelector("h3")?.textContent).toBe("");
 });
 
+async function selectOption(label: string, option: string) {
+	const trigger = host.querySelector<HTMLButtonElement>(
+		`button[role="combobox"][aria-label="${label}"]`,
+	);
+	if (!trigger) throw new Error(`Missing select: ${label}`);
+	await act(async () => trigger.click());
+	const item = [
+		...document.querySelectorAll<HTMLElement>(
+			'.wiki-panel-select-list [role="option"]',
+		),
+	].find((item) => item.textContent === option);
+	if (!item) throw new Error(`Missing option: ${option}`);
+	await act(async () => item.click());
+	expect(trigger.textContent).toBe(option);
+}
+
 it("localizes counters and formatting choices while keeping their CSS values", async () => {
 	locale = "ru-RU";
 	const t = translate(locale);
@@ -211,6 +293,15 @@ it("localizes counters and formatting choices while keeping their CSS values", a
 	expect(host.querySelector(".wiki-statistics")?.textContent).toBe(
 		`${t("editorWords_few", { count: 2 })} · ${t("editorCharacters_many", { count: 7 })}`,
 	);
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface) throw new Error("Editor is not open");
+	const { editor } = surface;
+	await act(async () => {
+		editor.view.focus();
+		editor.commands.setTextSelection({ from: 1, to: 4 });
+	});
 	await act(async () =>
 		host
 			.querySelector<HTMLButtonElement>(
@@ -218,13 +309,67 @@ it("localizes counters and formatting choices while keeping their CSS values", a
 			)
 			?.click(),
 	);
-	expect(host.querySelector('option[value="sans-serif"]')?.textContent).toBe(
-		t("editorSansSerif"),
-	);
-	expect(host.querySelector('option[value="1.5"]')?.textContent).toBe("1,5");
+	await selectOption(t("editorFont"), t("editorSansSerif"));
+	await selectOption(t("editorFontSize"), "18px");
+	await selectOption(t("editorLineHeight"), "1,5");
+	expect(editor.getAttributes("textStyle")).toMatchObject({
+		fontFamily: "sans-serif",
+		fontSize: "18px",
+		lineHeight: "1.5",
+	});
+	expect(editor.state.selection).toMatchObject({ from: 1, to: 4 });
+	await selectOption(t("editorLineHeight"), t("editorSpacing"));
+	expect(editor.getAttributes("textStyle").lineHeight).toBeNull();
 	expect(
 		host.querySelector(".wiki-close-tools")?.getAttribute("aria-label"),
 	).toBe(t("editorCloseTools"));
+});
+
+it("changes the code language and resets to plain text without modifying the code", async () => {
+	await act(async () =>
+		root.render(<WikiEditor editable value={"```js\nhello\n```"} />),
+	);
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface) throw new Error("Editor is not open");
+	await selectOption("Code language", "python");
+	expect(surface.editor.getAttributes("codeBlock").language).toBe("python");
+	await selectOption("Code language", "Plain text");
+	expect(surface.editor.getAttributes("codeBlock").language).toBeNull();
+	expect(surface.querySelector("code")?.textContent).toBe("hello");
+});
+
+it("dismisses a formatting list with Escape before closing the tools", async () => {
+	await act(async () => root.render(<WikiEditor editable value="one two" />));
+	await act(async () =>
+		host
+			.querySelector<HTMLButtonElement>('[aria-label="Style and color"]')
+			?.click(),
+	);
+	const trigger = host.querySelector<HTMLButtonElement>(
+		'button[role="combobox"][aria-label="Font"]',
+	);
+	if (!trigger) throw new Error("Missing font filter");
+	const key = (element: Element, key: string) => {
+		element.dispatchEvent(
+			new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+		);
+	};
+	await act(async () => {
+		trigger.focus();
+		key(trigger, "ArrowDown");
+	});
+	expect(trigger.getAttribute("aria-expanded")).toBe("true");
+	const choice = document.querySelector(
+		'.wiki-panel-select-list [role="option"]',
+	);
+	if (!choice) throw new Error("Missing font choices");
+	await act(async () => key(choice, "Escape"));
+	expect(trigger.getAttribute("aria-expanded")).toBe("false");
+	expect(trigger.isConnected).toBe(true);
+	await act(async () => key(trigger, "Escape"));
+	expect(trigger.isConnected).toBe(false);
 });
 
 it.each(["en-US", "ru-RU"] as const)(

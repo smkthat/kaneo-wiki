@@ -30,8 +30,10 @@ import {
 	ListOrdered,
 	ListTodo,
 	type LucideIcon,
+	Maximize,
 	Merge,
 	MessageSquarePlus,
+	Minimize,
 	Palette,
 	PanelLeft,
 	PanelTop,
@@ -58,9 +60,11 @@ import {
 	useState,
 } from "react";
 import { openComment } from "../review/highlights.js";
+import { WikiSelect } from "../wiki-panel-controls.js";
 import { BlockPicker, showBlocks } from "./block-picker.js";
 import { openEntityPicker, WikiEntityTrigger } from "./entities/index.js";
 import { FormatPanel, type PanelName } from "./format-panel.js";
+import { usePageFullscreen } from "./page-fullscreen.js";
 import { languages } from "./rich-extensions.js";
 import type { EditorTranslationKey } from "./translations.js";
 
@@ -284,6 +288,7 @@ export function WikiEditorToolbar({
 	});
 
 	const toolbarRef = useRef<HTMLDivElement>(null);
+	const screen = usePageFullscreen(editor, toolbarRef);
 	const tableMenuRef = useRef<HTMLDivElement>(null);
 	const [tableVisible, setTableVisible] = useState(false);
 	const focusTableOnShow = useRef(false);
@@ -298,15 +303,29 @@ export function WikiEditorToolbar({
 		const element = node instanceof Element ? node : node.parentElement;
 		return element?.closest<HTMLElement>("td, th") ?? null;
 	}, [editor]);
+	// Leave room for the sticky tools when the selection is near the top.
+	const flipBelowToolbar = useCallback(
+		() => ({
+			boundary: [],
+			crossAxis: false,
+			padding: {
+				top:
+					(toolbarRef.current?.parentElement?.getBoundingClientRect().bottom ??
+						0) + 8,
+			},
+		}),
+		[],
+	);
 	const tableOptions = useMemo(
 		() => ({
 			placement: "top-start" as const,
+			flip: flipBelowToolbar,
 			shift: { boundary: menuParent(), padding: 2 },
 			offset: 4,
 			onShow: () => setTableVisible(true),
 			onHide: () => setTableVisible(false),
 		}),
-		[menuParent],
+		[menuParent, flipBelowToolbar],
 	);
 	useLayoutEffect(() => {
 		if (!tableVisible) return;
@@ -448,27 +467,41 @@ export function WikiEditorToolbar({
 							/>
 						</Fragment>
 					))}
+					{screen && (
+						<div className="wiki-fullscreen-toggle">
+							<ToolButton
+								icon={screen.expanded ? Minimize : Maximize}
+								label={t(
+									screen.expanded
+										? "editorExitFullScreen"
+										: "editorEnterFullScreen",
+								)}
+								onClick={screen.toggle}
+							/>
+						</div>
+					)}
 				</Toolbar.Root>
 				{context.code && (
 					<div className="wiki-tool-panel">
-						<select
-							aria-label={t("editorCodeLanguage")}
+						<WikiSelect
+							compact
+							hideLabel
+							label={t("editorCodeLanguage")}
 							value={context.language}
-							onChange={(event) =>
+							onChange={(value) =>
 								editor
 									.chain()
 									.focus()
 									.updateAttributes("codeBlock", {
-										language: event.target.value || null,
+										language: value || null,
 									})
 									.run()
 							}
-						>
-							<option value="">{t("editorPlainText")}</option>
-							{languages.map((language) => (
-								<option key={language}>{language}</option>
-							))}
-						</select>
+							options={[
+								{ value: "", label: t("editorPlainText") },
+								...languages.map((value) => ({ value, label: value })),
+							]}
+						/>
 					</div>
 				)}
 				{panel && (
@@ -486,6 +519,7 @@ export function WikiEditorToolbar({
 				appendTo={menuParent}
 				pluginKey="wiki-selection-bubble"
 				shouldShow={({ editor: e, state }) =>
+					!e.isDestroyed &&
 					e.isEditable &&
 					e.isFocused &&
 					!state.selection.empty &&
@@ -496,7 +530,7 @@ export function WikiEditorToolbar({
 				options={{
 					placement: "top",
 					shift: { padding: 8 },
-					flip: true,
+					flip: flipBelowToolbar,
 					offset: 6,
 				}}
 			>

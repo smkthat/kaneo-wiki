@@ -159,7 +159,8 @@ it("requests only positions and a count until the review opens", async () => {
 	expect(api.get.mock.calls.map(([path]) => path)).toEqual([
 		expect.stringMatching(/review\/summary$/),
 	]);
-	expect(button("Review")?.textContent).toContain("3");
+	expect(button("Review")?.textContent).toBe("");
+	expect(button("Review")?.title).toBe("Review · Pending: 3");
 	await click("Review");
 	expect(api.get).toHaveBeenCalledWith(
 		expect.stringContaining("/suggestions?"),
@@ -176,6 +177,7 @@ it("switches the review locale without replacing the comment draft or author con
 	expect(button(t("reviewClose"))).toBeDefined();
 	expect(field.getAttribute("aria-label")).toBe(t("reviewReply"));
 	expect(field.value).toBe("Follow-up @Alex");
+	expect(button(t("reviewCommentStatus"))?.disabled).toBe(true);
 	expect(document.querySelector(".wiki-review-message")?.textContent).toBe(
 		"Look at @Alex",
 	);
@@ -192,22 +194,57 @@ it("switches the review locale without replacing the comment draft or author con
 		{ body: "Follow-up @Alex" },
 	);
 });
+async function chooseFilter(label: string, value: string) {
+	const trigger = button(label);
+	expect(trigger?.getAttribute("role")).toBe("combobox");
+	await click(label);
+	const option = [
+		...document.querySelectorAll<HTMLElement>(
+			'.wiki-panel-select-list [role="option"]',
+		),
+	].find((item) => item.textContent === value);
+	if (!option) throw new Error(`Missing filter option: ${value}`);
+	await act(async () => option.click());
+	expect(trigger?.textContent).toBe(value);
+}
 it("keeps translated filter labels separate from discussion states", async () => {
 	t = translate("ru-RU");
 	await renderReview();
 	await click(t("reviewTitle"));
 	await click(t("reviewComments"));
-	const filter = document.querySelector<HTMLSelectElement>(
-		".wiki-review-sidebar select",
-	);
-	if (!filter) throw new Error("Missing status filter");
-	expect(filter.selectedOptions[0].textContent).toBe(t("reviewOpen"));
-	await act(async () => {
-		filter.value = "resolved";
-		filter.dispatchEvent(new Event("change", { bubbles: true }));
-	});
+	expect(button(t("reviewCommentStatus"))?.textContent).toBe(t("reviewOpen"));
+	await chooseFilter(t("reviewCommentStatus"), t("reviewResolved"));
 	expect(document.body.textContent).toContain(t("reviewNoResolvedComments"));
 	expect(document.querySelector(".wiki-review-comment")).toBeNull();
+});
+it("filters proposals by status and author and clears the previous selection", async () => {
+	await click("Review");
+	await refresh([
+		suggestion,
+		{
+			...suggestion,
+			id: "b",
+			authorId: "me",
+			status: "accepted",
+			note: "Mine",
+		},
+	]);
+	await click("Select all");
+	await chooseFilter("Suggestion status", "All");
+	expect(button("Accept selected")).toBeUndefined();
+	expect(document.querySelectorAll(".wiki-review-item")).toHaveLength(2);
+	await chooseFilter("Author", "Alex");
+	expect(document.querySelectorAll(".wiki-review-item")).toHaveLength(1);
+	expect(document.querySelector(".wiki-review-item")?.textContent).toContain(
+		"Mine",
+	);
+	await chooseFilter("Suggestion status", "Pending");
+	expect(document.querySelector(".wiki-review-item")).toBeNull();
+	await chooseFilter("Author", "All authors");
+	expect(document.querySelector(".wiki-review-item")?.textContent).toContain(
+		suggestion.note,
+	);
+	expect(api.post).not.toHaveBeenCalled();
 });
 it("translates proposal status and comparison progress without changing the decision", async () => {
 	t = translate("ru-RU");
@@ -706,12 +743,10 @@ it("prevents filtering from clearing a pending decision", async () => {
 	await click("Review");
 	await click("Reject");
 	try {
-		for (const label of ["Suggestion status", "Author"])
-			expect(
-				document.querySelector<HTMLSelectElement>(
-					`select[aria-label="${label}"]`,
-				)?.disabled,
-			).toBe(true);
+		for (const label of ["Suggestion status", "Author"]) {
+			expect(button(label)?.getAttribute("role")).toBe("combobox");
+			expect(button(label)?.disabled).toBe(true);
+		}
 	} finally {
 		await act(async () => finish());
 		await settle();

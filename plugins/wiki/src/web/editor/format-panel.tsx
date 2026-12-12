@@ -21,6 +21,7 @@ import {
 	X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { WikiSelect } from "../wiki-panel-controls.js";
 import { localEmoji } from "./rich-extensions.js";
 import { isSafeWikiHref } from "./wiki-href.js";
 
@@ -105,52 +106,61 @@ function StyleTools({ editor: e, panel }: Props) {
 					<Icon size={15} />
 				</Toggle>
 			))}
-			<select
-				aria-label={t("editorFont")}
+			<WikiSelect
+				compact
+				hideLabel
+				label={t("editorFont")}
 				value={style.fontFamily ?? ""}
-				onChange={(event) =>
-					event.target.value
-						? chain().setFontFamily(event.target.value).run()
+				onChange={(value) =>
+					value
+						? chain().setFontFamily(value).run()
 						: chain().unsetFontFamily().run()
 				}
-			>
-				<option value="">{t("editorDefaultFont")}</option>
-				<option value="sans-serif">{t("editorSansSerif")}</option>
-				<option value="serif">{t("editorSerif")}</option>
-				<option value="monospace">{t("editorMonospace")}</option>
-				<option>Georgia</option>
-				<option>Verdana</option>
-			</select>
-			<select
-				aria-label={t("editorFontSize")}
+				options={[
+					{ value: "", label: t("editorDefaultFont") },
+					{ value: "sans-serif", label: t("editorSansSerif") },
+					{ value: "serif", label: t("editorSerif") },
+					{ value: "monospace", label: t("editorMonospace") },
+					{ value: "Georgia", label: "Georgia" },
+					{ value: "Verdana", label: "Verdana" },
+				]}
+			/>
+			<WikiSelect
+				compact
+				hideLabel
+				label={t("editorFontSize")}
 				value={style.fontSize ?? ""}
-				onChange={(event) =>
-					event.target.value
-						? chain().setFontSize(event.target.value).run()
+				onChange={(value) =>
+					value
+						? chain().setFontSize(value).run()
 						: chain().unsetFontSize().run()
 				}
-			>
-				<option value="">{t("editorSize")}</option>
-				{[10, 12, 14, 16, 18, 20, 24, 30, 36, 48, 64].map((size) => (
-					<option key={size}>{`${size}px`}</option>
-				))}
-			</select>
-			<select
-				aria-label={t("editorLineHeight")}
+				options={[
+					{ value: "", label: t("editorSize") },
+					...[10, 12, 14, 16, 18, 20, 24, 30, 36, 48, 64].map((size) => ({
+						value: `${size}px`,
+						label: `${size}px`,
+					})),
+				]}
+			/>
+			<WikiSelect
+				compact
+				hideLabel
+				label={t("editorLineHeight")}
 				value={style.lineHeight ?? ""}
-				onChange={(event) =>
-					event.target.value
-						? chain().setLineHeight(event.target.value).run()
+				onChange={(value) =>
+					value
+						? chain().setLineHeight(value).run()
 						: chain().unsetLineHeight().run()
 				}
-			>
-				<option value="">{t("editorSpacing")}</option>
-				{[1, 1.25, 1.5, 1.75, 2, 2.5].map((height) => (
-					<option key={height} value={height}>
-						{height.toLocaleString(t("locale"))}
-					</option>
-				))}
-			</select>
+				options={[
+					{ value: "", label: t("editorSpacing") },
+					...[1, 1.25, 1.5, 1.75, 2, 2.5].map((height) => ({
+						value: String(height),
+						label: height.toLocaleString(t("locale")),
+					})),
+				]}
+			/>
 			<Toggle
 				label={t("editorSubscript")}
 				active={e.isActive("subscript")}
@@ -469,7 +479,9 @@ export function FormatPanel(props: Props) {
 	const { name, editor, panel } = props;
 	const row = useRef<HTMLFieldSetElement>(null);
 	useEffect(() => {
-		row.current?.querySelector("input")?.focus();
+		row.current
+			?.querySelector<HTMLInputElement>('input:not([aria-hidden="true"])')
+			?.focus();
 	}, []);
 	function close() {
 		panel();
@@ -481,6 +493,12 @@ export function FormatPanel(props: Props) {
 			aria-label={t(name)}
 			className="wiki-tool-panel"
 			onKeyDown={(event) => {
+				// Escape in a portaled select should dismiss just its listbox.
+				if (
+					event.target instanceof Node &&
+					!event.currentTarget.contains(event.target)
+				)
+					return;
 				if (event.key === "Escape") {
 					event.preventDefault();
 					event.stopPropagation();

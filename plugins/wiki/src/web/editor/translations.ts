@@ -31,6 +31,8 @@ const english = {
 	deleteTable: "Delete table",
 
 	editorMode: "Editor mode",
+	editorEnterFullScreen: "Enter full screen",
+	editorExitFullScreen: "Exit full screen",
 	editorToolbarShortcut:
 		"Alt+F10 opens the toolbar for the current text or table. Escape returns to the editor.",
 	editorVisual: "Visual editor",
@@ -183,6 +185,8 @@ const russian = {
 	deleteTable: "Удалить таблицу",
 
 	editorMode: "Режим редактора",
+	editorEnterFullScreen: "На весь экран",
+	editorExitFullScreen: "Выйти из полноэкранного режима",
 	editorToolbarShortcut:
 		"Alt+F10 открывает панель инструментов для текущего текста или таблицы. Escape возвращает в редактор.",
 	editorVisual: "Визуальный редактор",

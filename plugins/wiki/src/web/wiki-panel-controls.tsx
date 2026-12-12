@@ -7,11 +7,11 @@ import { Check, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import "./wiki-panel.css";
 
-type SelectOption = { value: string; label: string };
-
-export function WikiSelect({
+export function WikiSelect<Value extends string>({
 	label,
+	ariaLabel,
 	hideLabel,
+	compact,
 	placeholder,
 	options,
 	value,
@@ -19,27 +19,29 @@ export function WikiSelect({
 	onChange,
 }: {
 	label: string;
+	ariaLabel?: string;
 	hideLabel?: boolean;
+	compact?: boolean;
 	placeholder?: string;
-	options: SelectOption[];
-	value: string | null;
+	options: readonly { value: Value; label: string }[];
+	value: Value | null;
 	disabled?: boolean;
-	onChange: (value: string | null) => void;
+	onChange: (value: Value | null) => void;
 }) {
 	const id = useId();
 	return (
 		<div className="wiki-panel-field">
-			<Label className={hideLabel ? "wiki-sr-only" : undefined} htmlFor={id}>
-				{label}
-			</Label>
-			<Select.Root
+			{!hideLabel && <Label htmlFor={id}>{label}</Label>}
+			<Select.Root<Value>
 				disabled={disabled}
 				items={options}
 				onValueChange={onChange}
 				value={value}
 			>
 				<Select.Trigger
+					aria-label={ariaLabel ?? (hideLabel ? label : undefined)}
 					className="wiki-panel-select-trigger"
+					data-compact={compact || undefined}
 					id={id}
 					type="button"
 				>
@@ -59,7 +61,10 @@ export function WikiSelect({
 						className="wiki-panel-select-positioner"
 						sideOffset={4}
 					>
-						<Select.Popup className="wiki-panel-select-popup">
+						<Select.Popup
+							className="wiki-panel-select-popup"
+							data-compact={compact || undefined}
+						>
 							<Select.List className="wiki-panel-select-list">
 								{options.map(({ value, label }) => (
 									<Select.Item

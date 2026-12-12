@@ -299,9 +299,14 @@ export function WikiDocument({
 							{t("history")}
 						</WikiButton>
 						{canWrite ? (
-							<WikiButton onClick={onEdit} primary>
+							<WikiButton
+								aria-label={t("editPage")}
+								title={t("editPage")}
+								onClick={onEdit}
+								primary
+							>
 								<WikiIcon name="pencil" />
-								{t("editPage")}
+								{t("editPageShort")}
 							</WikiButton>
 						) : null}
 						<Menu.Root>
