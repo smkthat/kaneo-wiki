@@ -21,6 +21,7 @@ import {
 	WikiEmptyState,
 	WikiIcon,
 } from "./components.js";
+import { WikiEntityProvider } from "./editor/entities/index.js";
 import { useWikiNavigation } from "./navigation.js";
 import { hasDraft, PageForm } from "./page-form.js";
 import { pageForest } from "./page-tree.js";
@@ -109,7 +110,12 @@ function WikiWorkspace({
 					navigation={navigation}
 					project={project}
 					projects={projects}
-					scope={{ userId, workspaceId, projectId: project.id }}
+					scope={{
+						userId,
+						workspaceId,
+						projectId: project.id,
+						projectSlug: project.slug,
+					}}
 				/>
 			) : (
 				<WikiLayout
@@ -259,151 +265,156 @@ function ProjectView({
 	}
 
 	return (
-		<WikiLayout
-			storageKey={`wiki-sidebar-width:${scope.userId}:${scope.workspaceId}`}
-			sidebar={(closeSidebar) => (
-				<WikiSidebar
-					onNavigate={closeSidebar}
-					onProject={navigation.navigate}
-					projectId={project.id}
-					projects={projects}
-					tree={
-						allowed
-							? {
-									nodes: tree,
-									currentId: mode?.kind === "trash" ? null : pageId,
-									search,
-									onSearch: setSearch,
-									results: results.data,
-									loading:
-										(searching && searchTerm !== query) || subtree.isPending,
-									error:
-										(!searching || searchTerm === query) && subtree.isError,
-									retry: () => void subtree.refetch(),
-									onNew: canWrite
-										? () => show({ kind: "new", parentId: null })
-										: undefined,
-									trashOpen: mode?.kind === "trash",
-									trashTrigger,
-									onTrash: () =>
-										mode?.kind === "trash"
-											? closeTrash()
-											: show({ kind: "trash" }),
-									onPage: () => navigation.confirmLeave(close),
-								}
-							: undefined
-					}
-					workspaceId={scope.workspaceId}
-				/>
-			)}
-		>
-			<section
-				aria-label={t("documentation")}
-				className="wiki-main"
-				key={pageId}
-				ref={main}
-				tabIndex={-1}
+		<WikiEntityProvider scope={scope} confirmNavigate={navigation.confirmLeave}>
+			<WikiLayout
+				storageKey={`wiki-sidebar-width:${scope.userId}:${scope.workspaceId}`}
+				sidebar={(closeSidebar) => (
+					<WikiSidebar
+						onNavigate={closeSidebar}
+						onProject={navigation.navigate}
+						projectId={project.id}
+						projects={projects}
+						tree={
+							allowed
+								? {
+										nodes: tree,
+										currentId: mode?.kind === "trash" ? null : pageId,
+										search,
+										onSearch: setSearch,
+										results: results.data,
+										loading:
+											(searching && searchTerm !== query) || subtree.isPending,
+										error:
+											(!searching || searchTerm === query) && subtree.isError,
+										retry: () => void subtree.refetch(),
+										onNew: canWrite
+											? () => show({ kind: "new", parentId: null })
+											: undefined,
+										trashOpen: mode?.kind === "trash",
+										trashTrigger,
+										onTrash: () =>
+											mode?.kind === "trash"
+												? closeTrash()
+												: show({ kind: "trash" }),
+										onPage: () => navigation.confirmLeave(close),
+									}
+								: undefined
+						}
+						workspaceId={scope.workspaceId}
+					/>
+				)}
 			>
-				<div className="wiki-document">
-					{!allowed ? (
-						isUnavailable(access.error) ? (
-							<p className="wiki-feedback" role="alert">
-								{t("projectUnavailable")}
-							</p>
-						) : (
+				<section
+					aria-label={t("documentation")}
+					className="wiki-main"
+					key={pageId}
+					ref={main}
+					tabIndex={-1}
+				>
+					<div className="wiki-document">
+						{!allowed ? (
+							isUnavailable(access.error) ? (
+								<p className="wiki-feedback" role="alert">
+									{t("projectUnavailable")}
+								</p>
+							) : (
+								<LoadState
+									error={access.isError}
+									retry={() => void access.refetch()}
+									skeleton="document"
+								/>
+							)
+						) : mode?.kind === "trash" ? (
+							<WikiTrash
+								canWrite={canWrite}
+								onClose={closeTrash}
+								onRestore={(id) => {
+									close();
+									navigation.navigate(project.id, id);
+								}}
+								pages={pages.data ?? []}
+								scope={scope}
+							/>
+						) : mode?.kind === "new" && canWrite ? (
+							<PageForm
+								formKey={JSON.stringify([
+									scope.workspaceId,
+									scope.projectId,
+									"new",
+									mode.parentId,
+								])}
+								guard={navigation.guard}
+								key={`new:${mode.parentId ?? ""}`}
+								onCancel={closeForm}
+								onLeave={close}
+								onSave={(page) => {
+									close();
+									navigation.navigate(project.id, page.id);
+								}}
+								parentId={mode.parentId}
+								scope={scope}
+							/>
+						) : !requestedPageId && (pages.isPending || pages.isError) ? (
 							<LoadState
-								error={access.isError}
-								retry={() => void access.refetch()}
+								error={pages.isError}
+								retry={() => void pages.refetch()}
 								skeleton="document"
 							/>
-						)
-					) : mode?.kind === "trash" ? (
-						<WikiTrash
-							canWrite={canWrite}
-							onClose={closeTrash}
-							onRestore={(id) => {
-								close();
-								navigation.navigate(project.id, id);
-							}}
-							pages={pages.data ?? []}
-							scope={scope}
-						/>
-					) : mode?.kind === "new" && canWrite ? (
-						<PageForm
-							formKey={JSON.stringify([
-								scope.workspaceId,
-								scope.projectId,
-								"new",
-								mode.parentId,
-							])}
-							guard={navigation.guard}
-							key={`new:${mode.parentId ?? ""}`}
-							onCancel={closeForm}
-							onLeave={close}
-							onSave={(page) => {
-								close();
-								navigation.navigate(project.id, page.id);
-							}}
-							parentId={mode.parentId}
-							scope={scope}
-						/>
-					) : !requestedPageId && (pages.isPending || pages.isError) ? (
-						<LoadState
-							error={pages.isError}
-							retry={() => void pages.refetch()}
-							skeleton="document"
-						/>
-					) : !pageId ? (
-						<WikiEmptyState description={t("empty")} title={t("documentation")}>
-							{canWrite ? (
-								<WikiButton
-									onClick={() => show({ kind: "new", parentId: null })}
-									primary
-								>
-									<WikiIcon name="plus" />
-									{t("newPage")}
-								</WikiButton>
-							) : null}
-						</WikiEmptyState>
-					) : selected.isError &&
-						(isUnavailable(selected.error) || !editing) ? (
-						isUnavailable(selected.error) ? (
-							<p className="wiki-feedback" role="alert">
-								{t("unavailable")}
-							</p>
+						) : !pageId ? (
+							<WikiEmptyState
+								description={t("empty")}
+								title={t("documentation")}
+							>
+								{canWrite ? (
+									<WikiButton
+										onClick={() => show({ kind: "new", parentId: null })}
+										primary
+									>
+										<WikiIcon name="plus" />
+										{t("newPage")}
+									</WikiButton>
+								) : null}
+							</WikiEmptyState>
+						) : selected.isError &&
+							(isUnavailable(selected.error) || !editing) ? (
+							isUnavailable(selected.error) ? (
+								<p className="wiki-feedback" role="alert">
+									{t("unavailable")}
+								</p>
+							) : (
+								<LoadState error retry={() => void selected.refetch()} />
+							)
+						) : selected.isPending || !document ? (
+							<LoadState skeleton="document" />
+						) : editing ? (
+							<PageForm
+								formKey={formKey}
+								guard={navigation.guard}
+								key={pageId}
+								onCancel={closeForm}
+								onLeave={close}
+								onSave={close}
+								page={document}
+								parentId={document.parentId}
+								scope={scope}
+							/>
 						) : (
-							<LoadState error retry={() => void selected.refetch()} />
-						)
-					) : selected.isPending || !document ? (
-						<LoadState skeleton="document" />
-					) : editing ? (
-						<PageForm
-							formKey={formKey}
-							guard={navigation.guard}
-							key={pageId}
-							onCancel={closeForm}
-							onLeave={close}
-							onSave={close}
-							page={document}
-							parentId={document.parentId}
-							scope={scope}
-						/>
-					) : (
-						<WikiDocument
-							canRestore={allowed && access.data.canRestore}
-							canWrite={canWrite}
-							key={pageId}
-							onEdit={() => show({ kind: "edit" })}
-							onNewChild={() => show({ kind: "new", parentId: pageId })}
-							onTrash={() => navigation.navigate(project.id)}
-							page={document}
-							pages={pages.isSuccess ? pages.data : []}
-							projectName={project.name}
-							scope={scope}
-						/>
-					)}
-				</div>
-			</section>
-		</WikiLayout>
+							<WikiDocument
+								canRestore={allowed && access.data.canRestore}
+								canWrite={canWrite}
+								key={pageId}
+								onEdit={() => show({ kind: "edit" })}
+								onNewChild={() => show({ kind: "new", parentId: pageId })}
+								onTrash={() => navigation.navigate(project.id)}
+								page={document}
+								pages={pages.isSuccess ? pages.data : []}
+								projectName={project.name}
+								scope={scope}
+							/>
+						)}
+					</div>
+				</section>
+			</WikiLayout>
+		</WikiEntityProvider>
 	);
 }

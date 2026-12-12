@@ -3,9 +3,11 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import { Button, Separator } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
 import type { Editor } from "@tiptap/core";
+import { CellSelection } from "@tiptap/pm/tables";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import {
+	AtSign,
 	BetweenHorizontalEnd,
 	BetweenHorizontalStart,
 	BetweenVerticalEnd,
@@ -15,19 +17,34 @@ import {
 	Code,
 	Columns3,
 	Grid2x2X,
+	GripVertical,
 	Heading2,
 	Heading3,
 	Heading4,
 	Heading5,
 	Heading6,
+	Highlighter,
 	Italic,
+	Link,
 	List,
 	ListOrdered,
 	ListTodo,
 	type LucideIcon,
+	Merge,
+	Palette,
+	PanelLeft,
+	PanelTop,
+	Plus,
 	Quote,
+	Redo2,
 	Rows3,
+	Search,
+	Split,
+	Square,
+	Strikethrough,
 	Table2,
+	Underline,
+	Undo2,
 } from "lucide-react";
 import {
 	Fragment,
@@ -39,6 +56,10 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { BlockPicker, showBlocks } from "./block-picker.js";
+import { openEntityPicker, WikiEntityTrigger } from "./entities/index.js";
+import { FormatPanel, type PanelName } from "./format-panel.js";
+import { languages } from "./rich-extensions.js";
 
 type FormatAction = {
 	title: string;
@@ -126,6 +147,24 @@ const marks: FormatAction[] = [
 		mark: "code",
 		run: (editor) => editor.chain().focus().toggleCode().run(),
 	},
+	{
+		title: "editorUnderline",
+		icon: Underline,
+		mark: "underline",
+		run: (e) => e.chain().focus().toggleUnderline().run(),
+	},
+	{
+		title: "editorStrike",
+		icon: Strikethrough,
+		mark: "strike",
+		run: (e) => e.chain().focus().toggleStrike().run(),
+	},
+	{
+		title: "editorHighlight",
+		icon: Highlighter,
+		mark: "highlight",
+		run: (e) => e.chain().focus().toggleHighlight({ color: "#facc1555" }).run(),
+	},
 ];
 
 const tableActions = [
@@ -140,10 +179,15 @@ const tableActions = [
 	{ command: "addRowBefore", icon: BetweenHorizontalStart },
 	{ command: "addRowAfter", icon: BetweenHorizontalEnd },
 	{ command: "deleteRow", icon: Rows3, destructive: true, separator: true },
+	{ command: "toggleHeaderRow", icon: PanelTop },
+	{ command: "toggleHeaderColumn", icon: PanelLeft },
+	{ command: "toggleHeaderCell", icon: Square },
+	{ command: "mergeCells", icon: Merge },
+	{ command: "splitCell", icon: Split, separator: true },
 	{ command: "deleteTable", icon: Grid2x2X, destructive: true },
 ] as const;
 
-const formatActions = [...blocks, ...marks];
+const formatActions = [...marks, ...blocks];
 
 const showTableTools = ({
 	editor,
@@ -160,7 +204,7 @@ const showTableTools = ({
 	editor.isEditable &&
 	(editor.view.hasFocus() ||
 		element.contains(element.ownerDocument.activeElement)) &&
-	from === to &&
+	(from === to || editor.state.selection instanceof CellSelection) &&
 	editor.isActive("table");
 
 function ToolButton({
@@ -208,6 +252,20 @@ function ToolButton({
 
 export function WikiEditorToolbar({ editor }: { editor: Editor }) {
 	const t = useT();
+	const [panel, setPanel] = useState<PanelName>();
+	const context = useEditorState({
+		editor,
+		selector: ({ editor: e }) => ({
+			code: e.isActive("codeBlock"),
+			language: e.getAttributes("codeBlock").language ?? "",
+			link: e.isActive("link"),
+			words: e.storage.characterCount.words(),
+			characters: e.storage.characterCount.characters(),
+		}),
+	});
+	function toggle(name: PanelName) {
+		setPanel((current) => (current === name ? undefined : name));
+	}
 	const active = useEditorState({
 		editor,
 		selector: ({ editor }) =>
@@ -255,6 +313,23 @@ export function WikiEditorToolbar({ editor }: { editor: Editor }) {
 	useEffect(() => {
 		const surface = editor.view.dom;
 		function focusTools(event: KeyboardEvent) {
+			if ((event.ctrlKey || event.metaKey) && !event.isComposing) {
+				const key = event.key.toLowerCase();
+				if (key === "f" || key === "k") {
+					event.preventDefault();
+					setPanel(key === "f" ? "Find" : "Link");
+					return;
+				}
+				if (
+					event.shiftKey &&
+					(key === "arrowup" || key === "arrowdown") &&
+					event.altKey
+				) {
+					event.preventDefault();
+					showBlocks(editor, "block");
+					return;
+				}
+			}
 			if (!event.altKey || event.key !== "F10") return;
 			event.preventDefault();
 			const inTable = editor.isActive("table") && editor.state.selection.empty;
@@ -275,8 +350,18 @@ export function WikiEditorToolbar({ editor }: { editor: Editor }) {
 				)?.focus();
 			});
 		}
-		surface.addEventListener("keydown", focusTools);
-		return () => surface.removeEventListener("keydown", focusTools);
+		surface.addEventListener("keydown", focusTools, true);
+		const editMath = (event: Event) =>
+			setPanel(
+				(event as CustomEvent<string>).detail === "inlineMath"
+					? "Inline math"
+					: "Math block",
+			);
+		surface.addEventListener("wiki-math", editMath);
+		return () => {
+			surface.removeEventListener("wiki-math", editMath);
+			surface.removeEventListener("keydown", focusTools, true);
+		};
 	}, [editor]);
 
 	function returnToEditor(event: ReactKeyboardEvent) {
@@ -289,29 +374,152 @@ export function WikiEditorToolbar({ editor }: { editor: Editor }) {
 
 	return (
 		<Tooltip.Provider>
-			<Toolbar.Root
-				ref={toolbarRef}
-				onKeyDownCapture={returnToEditor}
-				className="wiki-editor-toolbar"
-				aria-label={t("editorFormatting")}
-			>
-				{formatActions.map((action, index) => (
-					<Fragment key={action.title}>
-						{index === blocks.length && (
-							<Separator
-								orientation="vertical"
-								className="kaneo-tiptap-bubble-separator"
+			<div className="wiki-toolbar-wrap">
+				<Toolbar.Root
+					ref={toolbarRef}
+					onKeyDownCapture={returnToEditor}
+					className="wiki-editor-toolbar"
+					aria-label={t("editorFormatting")}
+				>
+					<ToolButton
+						label="Insert block"
+						icon={Plus}
+						onClick={() => showBlocks(editor)}
+					/>
+					<ToolButton
+						label="Current block actions"
+						icon={GripVertical}
+						onClick={() => showBlocks(editor, "block")}
+					/>
+					<WikiEntityTrigger editor={editor} />
+					<ToolButton
+						label="Style and color"
+						active={panel === "Style"}
+						icon={Palette}
+						onClick={() => toggle("Style")}
+					/>
+					<ToolButton
+						label="Link"
+						active={context.link}
+						icon={Link}
+						onClick={() => toggle("Link")}
+					/>
+					<ToolButton
+						label="Find and replace"
+						active={panel === "Find"}
+						icon={Search}
+						onClick={() => toggle("Find")}
+					/>
+					<ToolButton
+						label="Undo"
+						icon={Undo2}
+						onClick={() => editor.chain().focus().undo().run()}
+					/>
+					<ToolButton
+						label="Redo"
+						icon={Redo2}
+						onClick={() => editor.chain().focus().redo().run()}
+					/>
+					{formatActions.map((action, index) => (
+						<Fragment key={action.title}>
+							{(index === marks.length || index === 0) && (
+								<Separator
+									orientation="vertical"
+									className="kaneo-tiptap-bubble-separator"
+								/>
+							)}
+							<ToolButton
+								icon={action.icon}
+								label={t(action.title)}
+								active={active[index]}
+								onClick={() => action.run(editor)}
 							/>
-						)}
+						</Fragment>
+					))}
+				</Toolbar.Root>
+				{context.code && (
+					<div className="wiki-tool-panel">
+						<select
+							aria-label="Code language"
+							value={context.language}
+							onChange={(event) =>
+								editor
+									.chain()
+									.focus()
+									.updateAttributes("codeBlock", {
+										language: event.target.value || null,
+									})
+									.run()
+							}
+						>
+							<option value="">Plain text</option>
+							{languages.map((language) => (
+								<option key={language}>{language}</option>
+							))}
+						</select>
+					</div>
+				)}
+				{panel && (
+					<FormatPanel
+						key={panel}
+						editor={editor}
+						panel={setPanel}
+						name={panel}
+					/>
+				)}
+			</div>
+			<BlockPicker editor={editor} panel={setPanel} />
+			<BubbleMenu
+				editor={editor}
+				appendTo={menuParent}
+				pluginKey="wiki-selection-bubble"
+				shouldShow={({ editor: e, state }) =>
+					e.isEditable &&
+					e.isFocused &&
+					!state.selection.empty &&
+					!(state.selection instanceof CellSelection) &&
+					!!state.doc.textBetween(state.selection.from, state.selection.to)
+				}
+				className="kaneo-tiptap-bubble wiki-table-bubble"
+				options={{
+					placement: "top",
+					shift: { padding: 8 },
+					flip: true,
+					offset: 6,
+				}}
+			>
+				<Toolbar.Root
+					aria-label="Selection formatting"
+					className="wiki-editor-table-tools"
+					onKeyDownCapture={returnToEditor}
+				>
+					{marks.map((action, i) => (
 						<ToolButton
+							key={action.title}
 							icon={action.icon}
 							label={t(action.title)}
-							active={active[index]}
+							active={active[i]}
 							onClick={() => action.run(editor)}
 						/>
-					</Fragment>
-				))}
-			</Toolbar.Root>
+					))}
+					<ToolButton
+						label="Edit link"
+						icon={Link}
+						active={context.link}
+						onClick={() => toggle("Link")}
+					/>
+					<ToolButton
+						label="Link to Kaneo"
+						icon={AtSign}
+						onClick={() => openEntityPicker(editor, undefined, "link")}
+					/>
+					<ToolButton
+						label="Text style"
+						icon={Palette}
+						onClick={() => toggle("Style")}
+					/>
+				</Toolbar.Root>
+			</BubbleMenu>
 			<BubbleMenu
 				ref={tableMenuRef}
 				appendTo={menuParent}
@@ -347,6 +555,9 @@ export function WikiEditorToolbar({ editor }: { editor: Editor }) {
 					</Toolbar.Root>
 				)}
 			</BubbleMenu>
+			<div className="wiki-statistics">
+				{context.words} words · {context.characters} characters
+			</div>
 		</Tooltip.Provider>
 	);
 }

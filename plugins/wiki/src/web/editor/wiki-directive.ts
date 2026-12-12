@@ -73,9 +73,24 @@ function validAttribute(
 	if (value === null) return defaultValue === null;
 	switch (key) {
 		case "alt":
+		case "blockId":
+		case "captions":
 		case "title":
+		case "latex":
+		case "rt":
+		case "name":
 		case "language":
 			return typeof value === "string";
+		case "fontFamily":
+			return typeof value === "string" && /^[a-z][a-z -]{0,60}$/i.test(value);
+		case "fontSize":
+			return (
+				typeof value === "string" && /^(?:[89]|[1-8]\d|9[0-6])px$/.test(value)
+			);
+		case "lineHeight":
+			return (
+				typeof value === "string" && /^(?:[12](?:\.\d{1,2})?|3)$/.test(value)
+			);
 		case "target":
 			return value === "_blank" || value === "_self";
 		case "rel":

@@ -84,6 +84,28 @@ function Draft({
 	);
 }
 
+it("filters blocks from the keyboard and converts the current paragraph", async () => {
+	await act(async () => root.render(<Draft original="" onChange={vi.fn()} />));
+	const surface = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	);
+	if (!surface) throw new Error("Editor is not open");
+	await act(async () => {
+		surface.editor.view.focus();
+		surface.editor.commands.insertContent("\\heading");
+	});
+	expect(document.querySelectorAll(".wiki-block-list button")).toHaveLength(5);
+	for (const key of ["ArrowDown", "Enter"]) {
+		await act(async () => {
+			surface.dispatchEvent(
+				new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+			);
+		});
+	}
+	expect(surface.querySelector("h3")?.textContent).toBe("");
+	expect(document.querySelector(".wiki-block-list")).toBeNull();
+});
+
 it("preserves formatting when opening the editor and undoing an edit", async () => {
 	const original = "Résumé\n=========\n\nBody text\n";
 	const onChange = vi.fn<(markdown: string) => void>();
