@@ -315,7 +315,9 @@ export function Proposals({
 	const { suggestions, names, page, pending } = review;
 	const [status, filter] = useState(initialId ? "all" : "pending");
 	const [author, by] = useState("");
-	const [selected, select] = useState(initialId);
+	const [selected, select] = useState(
+		() => initialId ?? suggestions.find((row) => row.status === "pending")?.id,
+	);
 	const [picked, pick] = useState<string[]>([]);
 	const [inRange, localize] = useState(false);
 	const inside = useMemo(
@@ -332,14 +334,22 @@ export function Proposals({
 			(!inside || inside.has(item.id)) &&
 			(!author || item.authorId === author),
 	);
-	const current = visible.find((row) => row.id === selected) ?? visible[0];
+	const current = visible.find((row) => row.id === selected);
 	const actionable = visible.filter((row) => row.status === "pending");
-	const ids = actionable
-		.filter((row) => picked.includes(row.id))
-		.map((row) => row.id);
+	const validSelection =
+		!!current && picked.every((id) => actionable.some((row) => row.id === id));
+	const ids = validSelection ? picked : [];
+	useEffect(() => {
+		if (!current && selected) select(undefined);
+		if (!validSelection && picked.length) pick([]);
+	}, [current, selected, validSelection, picked.length]);
 	const group = current?.groupId
 		? visible.filter(
-				(row) => row.groupId === current.groupId && row.status === "pending",
+				(row) =>
+					row.groupId === current.groupId &&
+					row.authorId === current.authorId &&
+					row.baseRevision === current.baseRevision &&
+					row.status === "pending",
 			)
 		: [];
 	const [expectedRevision, rebase] = useState(page.revision);
@@ -352,7 +362,8 @@ export function Proposals({
 		review.reset();
 	}
 	function act(decision: "accept" | "reject", items: string[]) {
-		if (pending || !items.length || items.length > 100 || stale) return;
+		if (!current || pending || !items.length || items.length > 100 || stale)
+			return;
 		review.decide({ expectedRevision, decision, ids: items }).then(
 			() => {
 				reset();
@@ -411,13 +422,14 @@ export function Proposals({
 							type="button"
 							size="xs"
 							variant="ghost"
-							onClick={() =>
+							onClick={() => {
+								if (!current) select(actionable[0].id);
 								pick(
 									ids.length
 										? []
 										: actionable.slice(0, 100).map((row) => row.id),
-								)
-							}
+								);
+							}}
 						>
 							{ids.length
 								? "Clear selection"
@@ -472,13 +484,14 @@ export function Proposals({
 								disabled={
 									pending || (ids.length >= 100 && !ids.includes(row.id))
 								}
-								onChange={(event) =>
+								onChange={(event) => {
+									if (!current) select(row.id);
 									pick(
 										event.target.checked
 											? [...ids, row.id]
 											: ids.filter((id) => id !== row.id),
-									)
-								}
+									);
+								}}
 							/>
 						)}
 						<button
@@ -502,6 +515,9 @@ export function Proposals({
 				))}
 				{!visible.length && <p>No suggestions in this view.</p>}
 			</section>
+			{!current && visible.length > 0 && (
+				<p role="status">Choose a suggestion to review.</p>
+			)}
 			{current && (
 				<section
 					className="wiki-review-active"

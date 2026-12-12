@@ -113,6 +113,15 @@ export function Discussions({
 			(filter === "All" ||
 				(filter === "Resolved" ? !!thread.resolvedAt : !thread.resolvedAt)),
 	);
+	const detached =
+		!!draft?.threadId &&
+		!items.some(
+			(thread) =>
+				thread.id === draft.threadId &&
+				(draft.edit
+					? thread.comments.some((comment) => comment.id === draft.edit)
+					: !thread.resolvedAt),
+		);
 	function highlight(id: string) {
 		if (typing) return;
 		setFilter("All");
@@ -134,7 +143,7 @@ export function Discussions({
 		return () => cancelAnimationFrame(frame);
 	}, [active]);
 	function submit() {
-		if (!draft?.body.trim() || pending) return;
+		if (!draft?.body.trim() || pending || detached) return;
 		const { body, threadId, edit } = draft;
 		review
 			.save((api, path) => {
@@ -188,7 +197,7 @@ export function Discussions({
 					<Button
 						size="xs"
 						type="button"
-						disabled={pending || !typing}
+						disabled={pending || !typing || detached}
 						onClick={submit}
 					>
 						{draft.edit
@@ -261,7 +270,26 @@ export function Discussions({
 						<MessageSquarePlus size={16} />
 					</Button>
 				</div>
-				{draft && !draft.threadId && composer()}
+				{detached && draft && (
+					<div role="status">
+						This discussion changed. Keep your draft as a new page comment or
+						copy it before canceling.
+						<Button
+							type="button"
+							size="xs"
+							variant="outline"
+							disabled={pending}
+							onClick={() => {
+								setAttached(false);
+								setAnchor(undefined);
+								update({ body: draft.body });
+							}}
+						>
+							Start a new discussion
+						</Button>
+					</div>
+				)}
+				{draft && (!draft.threadId || detached) && composer()}
 				{!items.length && !draft && (
 					<p>No {filter === "All" ? "" : filter.toLowerCase()} comments.</p>
 				)}

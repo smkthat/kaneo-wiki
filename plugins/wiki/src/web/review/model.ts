@@ -12,6 +12,57 @@ import {
 
 export type Member = { id: string; name: string };
 
+// Do not split a potential move. A shared character between removed and
+// inserted spans in different blocks is enough to keep the draft atomic.
+function independentEdits(before: Node, after: Node, indices: number[]) {
+	const removed = new Set<string>();
+	const inserted = new Set<string>();
+	for (const index of indices) {
+		const left = before.child(index),
+			right = after.child(index);
+		if (
+			!left.isTextblock ||
+			left.type !== right.type ||
+			[left, right].some(
+				(node) =>
+					!node.textContent.trim() ||
+					node.content.content.some((child) => !child.isText),
+			)
+		)
+			return false;
+		// Moving a whole block can look like two insertions when the old
+		// and new neighbors share a prefix.
+		if (
+			indices.some(
+				(other) =>
+					other !== index &&
+					before.child(other).textContent === right.textContent,
+			)
+		)
+			return false;
+		const old = Array.from(left.textContent);
+		const next = Array.from(right.textContent);
+		let start = 0,
+			endA = old.length,
+			endB = next.length;
+		while (start < endA && old[start] === next[start]) start++;
+		while (endA > start && endB > start && old[endA - 1] === next[endB - 1]) {
+			endA--;
+			endB--;
+		}
+		const cut = old.slice(start, endA),
+			added = next.slice(start, endB);
+		if (
+			cut.some((char) => inserted.has(char)) ||
+			added.some((char) => removed.has(char))
+		)
+			return false;
+		for (const char of cut) removed.add(char);
+		for (const char of added) inserted.add(char);
+	}
+	return true;
+}
+
 export function splitProposals(source: string, content: string) {
 	const whole = [content];
 	if (source.length + content.length > 190_000) return whole;
@@ -24,7 +75,12 @@ export function splitProposals(source: string, content: string) {
 		const changed = blocks.flatMap((block, index) =>
 			block.eq(after.child(index)) ? [] : [index],
 		);
-		if (changed.length < 2 || changed.length > 20) return whole;
+		if (
+			changed.length < 2 ||
+			changed.length > 20 ||
+			!independentEdits(before, after, changed)
+		)
+			return whole;
 		// Isolate independent top-level changes. Splitting a list, table or section
 		// internally can make a proposal invalid when accepted on its own.
 		const proposals = changed.map((index) =>

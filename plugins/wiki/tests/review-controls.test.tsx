@@ -278,3 +278,170 @@ it("waits for autosave and sends the selected text and revision", async () => {
 	editor.destroy();
 	element.remove();
 });
+async function refresh(
+	rows: (typeof suggestion)[],
+	discussions: unknown[] = [thread],
+) {
+	api.get.mockImplementation(async (path: string) =>
+		path.includes("/threads") ? discussions : rows,
+	);
+	await act(async () => {
+		await client.invalidateQueries({
+			queryKey: [...wikiKey(scope), "review", page.id],
+		});
+	});
+	await settle();
+}
+it("keeps decisions pinned to the suggestion under review during refresh", async () => {
+	await click("Review");
+	await refresh([{ ...suggestion, id: "new", note: "Updated" }, suggestion]);
+	await click("Accept");
+	expect(api.post).toHaveBeenCalledWith(
+		expect.stringMatching(/decisions$/),
+		expect.objectContaining({ ids: ["a"] }),
+	);
+});
+it("requires a fresh selection if another reviewer rejected the current suggestion", async () => {
+	await click("Review");
+	await click("Select group");
+	await refresh([
+		{ ...suggestion, status: "rejected" },
+		{ ...suggestion, id: "b" },
+	]);
+	expect(button("Accept")).toBeUndefined();
+	expect(button("Accept selected")?.disabled ?? true).toBe(true);
+	const second = document.querySelector<HTMLButtonElement>(
+		".wiki-review-item button",
+	);
+	if (!second) throw new Error("Missing row");
+	await act(async () => second.click());
+	await click("Reject");
+	expect(api.post).toHaveBeenCalledWith(
+		expect.stringMatching(/decisions$/),
+		expect.objectContaining({ ids: ["b"] }),
+	);
+});
+it("never groups proposals from different users or source revisions", async () => {
+	await click("Review");
+	await refresh([
+		suggestion,
+		{ ...suggestion, id: "b" },
+		{ ...suggestion, id: "other", authorId: "me" },
+		{ ...suggestion, id: "past", baseRevision: 1 },
+	]);
+	await click("Select group");
+	await click("Accept selected");
+	expect(api.post).toHaveBeenCalledWith(
+		expect.stringMatching(/decisions$/),
+		expect.objectContaining({ ids: ["a", "b"] }),
+	);
+});
+it("keeps an unsent reply visible after resolution and notifies the host about the draft", async () => {
+	const onBusyChange = vi.fn();
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={client}>
+				<ReviewTools scope={scope} page={page} onBusyChange={onBusyChange} />
+			</QueryClientProvider>,
+		),
+	);
+	await click("Review");
+	await click("Comments");
+	await click("Reply");
+	const field = document.querySelector<HTMLTextAreaElement>(
+		'textarea[aria-label="Reply"]',
+	);
+	if (!field) throw new Error("Missing reply field");
+	await act(async () => {
+		Object.getOwnPropertyDescriptor(
+			HTMLTextAreaElement.prototype,
+			"value",
+		)?.set?.call(field, "Unsent text");
+		field.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	await refresh([], [{ ...thread, resolvedAt: "today" }]);
+	expect(
+		document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Reply"]')
+			?.value,
+	).toBe("Unsent text");
+	expect(onBusyChange).toHaveBeenLastCalledWith(true);
+	await refresh([], []);
+	expect(
+		document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Reply"]')
+			?.value,
+	).toBe("Unsent text");
+	await click("Cancel");
+	expect(onBusyChange).toHaveBeenLastCalledWith(false);
+});
+it("retains mapped highlights during autosave and ignores stale coordinates", async () => {
+	const { Editor } = await import("@tiptap/core");
+	const { createWikiExtensions } = await import(
+		"../src/web/editor/markdown.js"
+	);
+	const element = document.createElement("div");
+	document.body.append(element);
+	const editor = new Editor({
+		element,
+		extensions: createWikiExtensions(),
+		content: {
+			type: "doc",
+			content: [
+				{ type: "paragraph", content: [{ type: "text", text: "First" }] },
+			],
+		},
+	});
+	async function render(revision: number, unsaved = false) {
+		await act(async () =>
+			root.render(
+				<QueryClientProvider client={client}>
+					<ReviewTools
+						scope={scope}
+						page={{ ...page, revision }}
+						editor={editor}
+						unsaved={unsaved}
+					/>
+				</QueryClientProvider>,
+			),
+		);
+	}
+	await render(4);
+	const old = {
+		...thread,
+		mappedAnchor: { from: 1, to: 6, revision: 4, quote: "First" },
+	};
+	await refresh([], [old]);
+	expect(element.querySelector(".wiki-comment-mark")?.textContent).toBe(
+		"First",
+	);
+	await act(async () => {
+		editor.commands.insertContentAt(1, "New ");
+	});
+	await render(4, true);
+	await refresh([], [old]);
+	expect(element.querySelector(".wiki-comment-mark")?.textContent).toBe(
+		"First",
+	);
+	await render(5);
+	expect(element.querySelector(".wiki-comment-mark")?.textContent).toBe(
+		"First",
+	);
+	await refresh(
+		[],
+		[
+			{
+				...old,
+				mappedAnchor: {
+					...old.mappedAnchor,
+					from: 1,
+					to: 4,
+					revision: 5,
+					quote: "New",
+				},
+			},
+		],
+	);
+	expect(element.querySelector(".wiki-comment-mark")?.textContent).toBe("New");
+	await act(async () => root.render(null));
+	editor.destroy();
+	element.remove();
+});

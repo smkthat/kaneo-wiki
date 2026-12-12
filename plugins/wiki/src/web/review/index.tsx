@@ -94,11 +94,20 @@ export function ReviewTools(props: ReviewProps) {
 			if (alive.current) start(false);
 		}
 	}
-	useHighlights(editor, review.threads, page.revision, (id) => {
-		if (id) show({ kind: "comments", discussion: { threadId: id } });
-		else void compose("comments");
-	});
+	useHighlights(
+		editor,
+		review.threads,
+		page.revision,
+		(id) => {
+			if (id) show({ kind: "comments", discussion: { threadId: id } });
+			else void compose("comments");
+		},
+		review.anchorsPending || (!!props.unsaved && !review.failed),
+	);
 	const busy = starting || review.pending;
+	useEffect(() => {
+		props.onBusyChange?.(dirty || busy);
+	}, [dirty, busy, props.onBusyChange]);
 	return (
 		<>
 			<div className="wiki-review-tools">
