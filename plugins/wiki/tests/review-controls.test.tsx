@@ -108,9 +108,11 @@ beforeEach(async () => {
 	root = createRoot(host);
 	client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	api.get.mockImplementation(async (path: string) =>
-		path.includes("/threads")
-			? [thread]
-			: [suggestion, { ...suggestion, id: "b", content: "First\n\nTwo" }],
+		path.endsWith("/summary")
+			? { revision: 4, pending: 3, anchors: [] }
+			: path.includes("/threads")
+				? [thread]
+				: [suggestion, { ...suggestion, id: "b", content: "First\n\nTwo" }],
 	);
 	api.post.mockResolvedValue({ ...page, revision: 5 });
 	await act(async () =>
@@ -147,6 +149,17 @@ async function click(name: string) {
 	await act(async () => b.click());
 	await settle();
 }
+it("requests only positions and a count until the review opens", async () => {
+	expect(api.get.mock.calls.map(([path]) => path)).toEqual([
+		expect.stringMatching(/review\/summary$/),
+	]);
+	expect(button("Review")?.textContent).toContain("3");
+	await click("Review");
+	expect(api.get).toHaveBeenCalledWith(
+		expect.stringContaining("/suggestions?"),
+	);
+	expect(api.get).toHaveBeenCalledWith(expect.stringContaining("/threads?"));
+});
 it("sends a grouped proposal without editing the live document", async () => {
 	await click("Suggest changes");
 	await edit();
@@ -301,10 +314,26 @@ it("offers an explicit page comment after an anchor conflict without dropping th
 });
 async function refresh(
 	rows: (typeof suggestion)[],
-	discussions: unknown[] = [thread],
+	discussions: {
+		mappedAnchor?: {
+			revision: number;
+			from: number;
+			to: number;
+			quote: string;
+		} | null;
+		[key: string]: unknown;
+	}[] = [thread],
 ) {
 	api.get.mockImplementation(async (path: string) =>
-		path.includes("/threads") ? discussions : rows,
+		path.endsWith("/summary")
+			? {
+					revision: discussions[0]?.mappedAnchor?.revision ?? 4,
+					pending: rows.length + discussions.length,
+					anchors: discussions,
+				}
+			: path.includes("/threads")
+				? discussions
+				: rows,
 	);
 	await act(async () => {
 		await client.invalidateQueries({
@@ -523,6 +552,25 @@ it("keeps suggested edits intact through a failed refresh and explicit retry", a
 			note: "Check these changes",
 		}),
 	);
+});
+it("purges hidden discussion and proposal data after a denied summary", async () => {
+	await click("Review");
+	await click("Comments");
+	expect(document.body.textContent).toContain("@Alex");
+	await click("Close review");
+	await pollFailure(403);
+	api.get.mockRejectedValue(
+		Object.assign(new Error("Offline"), { status: 503 }),
+	);
+	await click("Review");
+	expect(button("Comments")?.disabled).toBe(true);
+	expect(document.body.textContent).not.toContain("Change title");
+	expect(
+		client.getQueryData([...wikiKey(scope), "review", page.id, "threads"]),
+	).toBeNull();
+	expect(
+		client.getQueryData([...wikiKey(scope), "review", page.id, "suggestions"]),
+	).toBeNull();
 });
 it("hides review data on revoked access even when the next refresh fails", async () => {
 	await click("Review");

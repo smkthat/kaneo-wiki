@@ -14,7 +14,7 @@ import type {
 	ReviewThread,
 } from "../../review.js";
 import {
-	isUnavailable,
+	authorizedRead,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
@@ -37,23 +37,19 @@ async function all<T extends { id: string }>(
 	path: string,
 	limit: number,
 ) {
-	try {
-		const result = new Map<string, T>();
-		for (let offset = 0; ; offset += limit) {
-			const list = await api.get<T[]>(
-				`${path}?limit=${limit}&offset=${offset}`,
-			);
-			for (const item of list) result.set(item.id, item);
-			if (list.length < limit) return [...result.values()];
-		}
-	} catch (error) {
-		// Replace cached data on denial so a later network failure cannot
-		// expose review content from before access was revoked.
-		if (isUnavailable(error)) return null;
-		throw error;
+	const result = new Map<string, T>();
+	for (let offset = 0; ; offset += limit) {
+		const list = await api.get<T[]>(`${path}?limit=${limit}&offset=${offset}`);
+		for (const item of list) result.set(item.id, item);
+		if (list.length < limit) return [...result.values()];
 	}
 }
 
+type Summary = {
+	revision: number;
+	pending: number;
+	anchors: Pick<ReviewThread, "id" | "mappedAnchor">[];
+};
 const noThreads: ReviewThread[] = [];
 export function useReview(
 	{ scope, page, flush, onAccepted }: ReviewProps,
@@ -81,16 +77,33 @@ export function useReview(
 			),
 		retry: false,
 	});
+	function revoke() {
+		// Inactive sibling queries stay mounted when the dialog is closed.
+		void client.cancelQueries({ queryKey: key });
+		client.setQueriesData({ queryKey: key }, () => null);
+	}
+	const summary = useQuery({
+		...settings,
+		enabled: !open,
+		queryKey: [...key, "summary"],
+		queryFn: () => authorizedRead(api.get<Summary>(`${path}/summary`), revoke),
+	});
 	const threads = useQuery({
 		...settings,
+		enabled: open,
 		queryKey: [...key, "threads"],
 		queryFn: async () => {
-			const rows = await all<ReviewThread>(api, `${path}/threads`, 100);
+			const rows = await authorizedRead(
+				all<ReviewThread>(api, `${path}/threads`, 100),
+				revoke,
+			);
 			return rows && { requestedRevision: page.revision, rows };
 		},
 	});
-	const { refetch } = threads;
-	const requestedRevision = threads.data?.requestedRevision;
+	const refetch = open ? threads.refetch : summary.refetch;
+	const requestedRevision = open
+		? threads.data?.requestedRevision
+		: summary.data?.revision;
 	useEffect(() => {
 		if (requestedRevision === undefined || requestedRevision === page.revision)
 			return;
@@ -99,8 +112,13 @@ export function useReview(
 	}, [page.revision, requestedRevision, refetch]);
 	const suggestions = useQuery({
 		...settings,
+		enabled: open,
 		queryKey: [...key, "suggestions"],
-		queryFn: () => all<ReviewSuggestion>(api, `${path}/suggestions`, 50),
+		queryFn: () =>
+			authorizedRead(
+				all<ReviewSuggestion>(api, `${path}/suggestions`, 50),
+				revoke,
+			),
 	});
 	const reload = () => client.invalidateQueries({ queryKey: key });
 	const mutation = useMutation({
@@ -110,10 +128,7 @@ export function useReview(
 		onSuccess: reload,
 		onError: (error) => {
 			if (!isPluginApiError(error)) return;
-			if (error.status === 401 || error.status === 403) {
-				void client.cancelQueries({ queryKey: key });
-				client.setQueriesData({ queryKey: key }, () => null);
-			}
+			if (error.status === 401 || error.status === 403) revoke();
 			if (error.status === 409)
 				void client.invalidateQueries({ queryKey: root });
 		},
@@ -125,14 +140,21 @@ export function useReview(
 			? "The page or review changed, or these edits overlap. Check the latest version and review the changes separately."
 			: "Could not save your review. Check your access and try again."
 		: null;
-	const denied = threads.data === null || suggestions.data === null;
+	const denied = open
+		? threads.data === null || suggestions.data === null
+		: summary.data === null;
 	const ready =
+		open &&
 		!!threads.data &&
 		!!suggestions.data &&
 		threads.isFetchedAfterMount &&
 		suggestions.isFetchedAfterMount;
-	const refreshFailed = threads.isError || suggestions.isError;
+	const refreshFailed = open
+		? threads.isError || suggestions.isError
+		: summary.isError;
 	const failed = denied || (refreshFailed && !ready);
+	const discussions = ready ? (threads.data?.rows ?? noThreads) : noThreads;
+	const proposals = ready ? (suggestions.data ?? []) : [];
 	async function decide(input: ReviewDecision) {
 		await mutation.mutateAsync(async (api, path) => {
 			if (flush && (await flush()).revision !== input.expectedRevision) {
@@ -159,9 +181,14 @@ export function useReview(
 		refreshFailed,
 		reload,
 		decide,
-		threads: ready ? (threads.data?.rows ?? noThreads) : noThreads,
-		anchorsPending: !failed && (!ready || requestedRevision !== page.revision),
-		suggestions: ready ? (suggestions.data ?? []) : [],
+		threads: discussions,
+		anchors: open ? discussions : (summary.data?.anchors ?? noThreads),
+		count: open
+			? discussions.filter((t) => !t.resolvedAt).length +
+				proposals.filter((s) => s.status === "pending").length
+			: (summary.data?.pending ?? 0),
+		anchorsPending: !denied && requestedRevision !== page.revision,
+		suggestions: proposals,
 		names: new Map(
 			(members.isError ? [] : (members.data ?? [])).map((row) => [
 				row.id,

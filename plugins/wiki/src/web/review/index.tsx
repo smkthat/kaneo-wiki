@@ -37,9 +37,7 @@ export function ReviewTools(props: ReviewProps) {
 		leave(undefined);
 		setView((current) => (current ? { kind: "changes" } : undefined));
 	}, [review.denied]);
-	const count =
-		review.threads.filter((t) => !t.resolvedAt).length +
-		review.suggestions.filter((s) => s.status === "pending").length;
+	const count = review.count;
 	useEffect(() => {
 		alive.current = true;
 		return () => {
@@ -102,7 +100,7 @@ export function ReviewTools(props: ReviewProps) {
 	}
 	useHighlights(
 		editor,
-		review.threads,
+		review.anchors,
 		page.revision,
 		(id) => {
 			if (id) show({ kind: "comments", discussion: { threadId: id } });

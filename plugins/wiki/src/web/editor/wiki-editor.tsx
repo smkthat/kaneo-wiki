@@ -183,7 +183,7 @@ function VisualEditor({
 			)}
 			{editable && editor && (
 				<>
-					<WikiEditorToolbar editor={editor} />
+					<WikiEditorToolbar editor={editor} canReview={!!session} />
 					<WikiEntityPicker editor={editor} />
 					<MediaTools editor={editor} />
 				</>

@@ -104,7 +104,9 @@ export function splitProposals(source: string, content: string) {
 
 export function anchorHighlights(
 	doc: Node,
-	threads: Pick<ReviewThread, "id" | "resolvedAt" | "mappedAnchor">[],
+	threads: (Pick<ReviewThread, "id" | "mappedAnchor"> & {
+		resolvedAt?: string | null;
+	})[],
 	revision: number,
 	active?: string,
 ) {

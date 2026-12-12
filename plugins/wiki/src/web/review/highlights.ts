@@ -2,7 +2,6 @@ import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { DecorationSet } from "@tiptap/pm/view";
 import { useEffect, useRef } from "react";
-import type { ReviewThread } from "../../review.js";
 import { anchorHighlights, commentAt } from "./model.js";
 
 const key = new PluginKey<DecorationSet>("wiki-discussions");
@@ -13,7 +12,7 @@ export function openComment(editor: Editor) {
 }
 export function useHighlights(
 	editor: Editor | null | undefined,
-	threads: ReviewThread[],
+	threads: Parameters<typeof anchorHighlights>[1],
 	revision: number,
 	onOpen: (id?: string) => void,
 	defer: boolean,
