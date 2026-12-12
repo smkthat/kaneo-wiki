@@ -1,5 +1,6 @@
 const english = {
 	reviewTitle: "Review",
+	reviewPendingCount: "Pending: {{count}}",
 	reviewComment: "Comment",
 	reviewCommentShortcut: "Comment (Mod + Alt + M)",
 	reviewSuggest: "Suggest changes",
@@ -121,6 +122,7 @@ const english = {
 
 const russian = {
 	reviewTitle: "Рецензирование",
+	reviewPendingCount: "На рассмотрении: {{count}}",
 	reviewComment: "Оставить комментарий",
 	reviewCommentShortcut: "Оставить комментарий (Ctrl/⌘ + Alt + M)",
 	reviewSuggest: "Предложить изменения",

@@ -13,6 +13,7 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import { WikiSelect } from "../../wiki-panel-controls.js";
 import { applyEntity } from "./commands.js";
 import { useEntityContext, useEntitySearch } from "./context.js";
 import type { EntityRecord } from "./data.js";
@@ -245,49 +246,38 @@ function EntityPicker({
 									/>
 								</div>
 								<div className="wiki-entity-picker-filters">
-									<label>
-										{t("entityKind")}
-										<select
-											aria-label={t("entityReferenceKind")}
-											value={kind ?? ""}
-											onChange={(event) => {
-												setKind(
-													entityKinds.find(
-														(candidate) =>
-															candidate === event.currentTarget.value,
-													),
-												);
-												setActive(0);
-											}}
-										>
-											<option value="">{t("entityAllKinds")}</option>
-											{entityKinds.map((value) => (
-												<option key={value} value={value}>
-													{t(kindKeys[value].label)}
-												</option>
-											))}
-										</select>
-									</label>
-									<label>
-										{t("entityDisplay")}
-										<select
-											aria-label={t("entityReferenceDisplay")}
-											value={display}
-											onChange={(event) => {
-												const next = Object.keys(displayKeys).find(
-													(candidate) =>
-														candidate === event.currentTarget.value,
-												);
-												if (next) setDisplay(next as EntityDisplay);
-											}}
-										>
-											{Object.entries(displayKeys).map(([value, label]) => (
-												<option key={value} value={value}>
-													{t(label)}
-												</option>
-											))}
-										</select>
-									</label>
+									<WikiSelect<EntityKind | "">
+										compact
+										label={t("entityKind")}
+										ariaLabel={t("entityReferenceKind")}
+										value={kind ?? ""}
+										onChange={(value) => {
+											setKind(value || undefined);
+											setActive(0);
+										}}
+										options={[
+											{ value: "", label: t("entityAllKinds") },
+											...entityKinds.map((value) => ({
+												value,
+												label: t(kindKeys[value].label),
+											})),
+										]}
+									/>
+									<WikiSelect
+										compact
+										label={t("entityDisplay")}
+										ariaLabel={t("entityReferenceDisplay")}
+										value={display}
+										onChange={(value) => {
+											if (value) setDisplay(value);
+										}}
+										options={(Object.keys(displayKeys) as EntityDisplay[]).map(
+											(value) => ({
+												value,
+												label: t(displayKeys[value]),
+											}),
+										)}
+									/>
 								</div>
 							</>
 						)}

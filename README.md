@@ -2,9 +2,9 @@
 title: "Wiki for Kaneo"
 description: "Local development and installation of the standalone Wiki plugin."
 status: LOCAL_PILOT
-version: "0.2.1"
+version: "0.2.2"
 date: "2026-12-13"
-reason: "Describe per-user interface languages and the 0.2.1 package."
+reason: "Update pilot installation instructions for the full-screen editor in 0.2.2."
 tags: [technical, wiki, plugins]
 ---
 
@@ -82,7 +82,7 @@ mkdir -p output
 pnpm --filter @local/kaneo-wiki pack --pack-destination "$PWD/output"
 ```
 
-The pack step produces `output/local-kaneo-wiki-0.2.1.tgz`. The build writes
+The pack step produces `output/local-kaneo-wiki-0.2.2.tgz`. The build writes
 the API contract to `plugins/wiki/dist/openapi.json`. It uses
 the [vendored SDK](vendor/kaneo-sdk/UPSTREAM.md) because npm did not carry
 the SDK for the target revision. The bundle includes the
@@ -106,7 +106,7 @@ with the tag `kaneo-wiki-host:91e5d74f`. Run
 with a clean checkout of the target commit as the build context.
 
 ```bash
-bash ops/install-packed.sh output/local-kaneo-wiki-0.2.1.tgz
+bash ops/install-packed.sh output/local-kaneo-wiki-0.2.2.tgz
 docker compose -f ops/compose.yml up -d --wait postgres minio
 bash ops/provision-storage.sh
 WIKI_DATABASE_URL=postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki \
@@ -143,7 +143,7 @@ first. Keep the previous archive, host configuration and storage credentials.
    any pilot-specific changes to that configuration before starting the host.
 
 ```bash
-bash ops/install-packed.sh output/local-kaneo-wiki-0.2.1.tgz
+bash ops/install-packed.sh output/local-kaneo-wiki-0.2.2.tgz
 WIKI_DATABASE_URL=postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki \
   pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs
 docker compose -f ops/compose.yml up -d --wait --no-deps --force-recreate kaneo

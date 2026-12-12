@@ -43,17 +43,13 @@
 .wiki-tool-panel > .wiki-close-tools {
 	margin-inline-start: auto;
 }
-.wiki-tool-panel input {
+.wiki-tool-panel input:not([aria-hidden="true"]) {
 	height: 1.875rem;
 	flex: 1;
 	min-width: 7rem;
 }
-.wiki-tool-panel select {
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	min-height: 1.75rem;
-	background: var(--background);
-	padding-inline: 0.325rem;
+.wiki-tool-panel > .wiki-panel-field {
+	max-inline-size: min(100%, 14rem);
 }
 .wiki-colors {
 	font-size: 0.75rem;

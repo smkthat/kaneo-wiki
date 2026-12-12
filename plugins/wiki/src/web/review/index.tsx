@@ -40,6 +40,7 @@ export function ReviewTools(props: ReviewProps) {
 		setView((current) => (current ? { kind: "changes" } : undefined));
 	}, [review.denied]);
 	const count = review.count;
+	const reviewHint = count ? t("reviewPendingCount", { count }) : undefined;
 	useEffect(() => {
 		alive.current = true;
 		return () => {
@@ -142,11 +143,16 @@ export function ReviewTools(props: ReviewProps) {
 					<PenLine size={15} />
 				</Button>
 				<Button
-					size="sm"
+					size="icon-sm"
 					variant="ghost"
 					type="button"
 					aria-label={t("reviewTitle")}
-					title={t("reviewTitle")}
+					aria-description={reviewHint}
+					title={
+						reviewHint
+							? `${t("reviewTitle")} · ${reviewHint}`
+							: t("reviewTitle")
+					}
 					disabled={busy}
 					onMouseDown={(event) => event.preventDefault()}
 					onClick={() => {
@@ -166,8 +172,7 @@ export function ReviewTools(props: ReviewProps) {
 					}}
 				>
 					{starting ? <Spinner /> : <ListChecks size={15} />}
-					{t("reviewTitle")}
-					{count > 0 && <span>{count}</span>}
+					{count > 0 && <span aria-hidden="true" className="wiki-review-dot" />}
 				</Button>
 				{error && <span role="alert">{t("reviewSaveFirst")}</span>}
 			</div>

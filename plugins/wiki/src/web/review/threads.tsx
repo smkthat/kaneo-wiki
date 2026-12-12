@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReviewAnchor, ReviewThread } from "../../review.js";
 import { parseWikiMarkdown } from "../editor/markdown.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
-import { WikiConfirm } from "../wiki-panel-controls.js";
+import { WikiConfirm, WikiSelect } from "../wiki-panel-controls.js";
 import type { ReviewData } from "./data.js";
 import { Byline, Message, MessageField } from "./message.js";
 import { anchorHighlights, reviewCodec } from "./model.js";
@@ -100,7 +100,7 @@ export function Discussions({
 		initial.compose ? { body: "" } : undefined,
 	);
 	const [removing, remove] = useState<Delete>();
-	const [filter, setFilter] = useState("open");
+	const [filter, setFilter] = useState<"open" | "resolved" | "all">("open");
 	const [attached, setAttached] = useState(Boolean(initial.suggestionId));
 	const list = useRef<HTMLDivElement>(null);
 	const [anchor, setAnchor] = useState(initial.anchor);
@@ -254,19 +254,23 @@ export function Discussions({
 				aria-label={t("reviewDiscussions")}
 			>
 				<div className="wiki-review-row">
-					<select
-						aria-label={t("reviewCommentStatus")}
+					<WikiSelect
+						compact
+						hideLabel
+						label={t("reviewCommentStatus")}
 						value={filter}
 						disabled={typing}
-						onChange={(e) => {
-							setFilter(e.target.value);
+						onChange={(value) => {
+							if (!value) return;
+							setFilter(value);
 							update();
 						}}
-					>
-						<option value="open">{t("reviewOpen")}</option>
-						<option value="resolved">{t("reviewResolved")}</option>
-						<option value="all">{t("reviewAll")}</option>
-					</select>
+						options={[
+							{ value: "open", label: t("reviewOpen") },
+							{ value: "resolved", label: t("reviewResolved") },
+							{ value: "all", label: t("reviewAll") },
+						]}
+					/>
 					{initial.suggestionId && (
 						<Button
 							variant="outline"

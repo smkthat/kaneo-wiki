@@ -16,18 +16,21 @@
 	flex-wrap: wrap;
 	max-inline-size: 100%;
 }
+.wiki-meta .wiki-review-tools {
+	margin-inline-start: auto;
+}
 .wiki-review-tools button {
+	position: relative;
 	flex: none;
 }
-.wiki-review-tools button > span {
-	display: inline-grid;
-	place-items: center;
-	min-width: 1.15rem;
-	padding-inline: 0.25rem;
-	font-size: 0.6875rem;
-	line-height: 1.15rem;
-	background: var(--muted);
-	border-radius: 1rem;
+.wiki-review-dot {
+	position: absolute;
+	inset-block-start: 0.125rem;
+	inset-inline-end: 0.125rem;
+	inline-size: 0.375rem;
+	block-size: 0.375rem;
+	background: var(--primary);
+	border-radius: 50%;
 }
 .wiki-review-backdrop.wiki-panel-dialog-backdrop {
 	z-index: 48;
@@ -62,13 +65,11 @@
 	accent-color: var(--primary);
 	cursor: pointer;
 }
-.wiki-review select {
-	font-size: 0.8rem;
-	border: 1px solid var(--border);
-	background: var(--background);
-	border-radius: var(--radius-md);
-	padding: 0.3rem 0.4rem;
-	max-width: 100%;
+.wiki-review-sidebar .wiki-review-row > .wiki-panel-field {
+	max-inline-size: 100%;
+}
+.wiki-review-proposals .wiki-review-row > .wiki-panel-field {
+	flex: 1 1 7.5rem;
 }
 .wiki-review-header,
 .wiki-review-notice {
@@ -427,11 +428,11 @@
 	.wiki-review-notice .wiki-review-message {
 		max-height: 2.5rem;
 	}
-	.wiki-review :where(button, select) {
+	.wiki-review :where(button) {
 		min-height: 2rem;
 	}
 }
-.wiki-review-sidebar > .wiki-review-row:first-child button:last-child {
+.wiki-review-sidebar > .wiki-review-row:first-child > button:last-child {
 	margin-left: auto;
 }
 .wiki-review-removed {

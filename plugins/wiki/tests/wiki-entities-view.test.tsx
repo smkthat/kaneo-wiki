@@ -85,6 +85,7 @@ let editor: Editor | null;
 let allowed: boolean;
 
 const ui = {
+	Label: "label",
 	Button: ({ size: _size, variant: _variant, ...props }: ButtonProps) => (
 		<button {...props} />
 	),
@@ -325,12 +326,30 @@ it("updates node views, marks and the picker without changing author content on 
 	expect(
 		document.querySelector('[role="combobox"]')?.getAttribute("placeholder"),
 	).toBe(ru("entitySearchPlaceholder"));
-	expect(document.querySelector('option[value="user"]')?.textContent).toBe(
-		ru("entityUser"),
-	);
-	expect(document.querySelector('option[value="card"]')?.textContent).toBe(
-		ru("entityCard"),
-	);
+	for (const [label, option] of [
+		[ru("entityReferenceKind"), ru("entityUser")],
+		[ru("entityReferenceDisplay"), ru("entityCard")],
+	]) {
+		const trigger = document.querySelector<HTMLButtonElement>(
+			`.wiki-entity-picker button[role="combobox"][aria-label="${label}"]`,
+		);
+		if (!trigger) throw new Error(`Missing reference filter: ${label}`);
+		await act(async () => trigger.click());
+		const choice = [
+			...document.querySelectorAll<HTMLElement>(
+				'.wiki-panel-select-list [role="option"]',
+			),
+		].find((item) => item.textContent === option);
+		if (!choice) throw new Error(`Missing reference choice: ${option}`);
+		await act(async () => choice.click());
+		expect(trigger.textContent).toBe(option);
+		expect(trigger.isConnected).toBe(true);
+	}
+	await vi.waitFor(() => {
+		const matches = document.querySelectorAll(".wiki-entity-option");
+		expect(matches).toHaveLength(1);
+		expect(matches[0].textContent).toContain(user.name);
+	});
 	expect(editor.getJSON()).toEqual(before);
 });
 
