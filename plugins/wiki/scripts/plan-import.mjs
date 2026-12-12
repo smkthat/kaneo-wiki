@@ -69,7 +69,13 @@ export function planImport(rawSnapshot, rawManifest) {
   const scope = (p) => ({ workspace_id: p.workspace_id, project_id: p.project_id });
   const revisions = snapshot.revisions.flatMap((revision) => {
     const page = pages.get(revision.page_id);
-    return page ? [{ ...scope(page), ...revision }] : [];
+    if (!page) return [];
+    if (revision.revision > page.revision ||
+        (revision.revision === page.revision &&
+         (revision.title !== page.title || revision.content !== page.content))) {
+      throw new Error(`Inconsistent revision history for page ${page.id}`);
+    }
+    return [{ ...scope(page), ...revision }];
   });
   const links = snapshot.links.flatMap((link) => {
     const page = pages.get(link.page_id);
