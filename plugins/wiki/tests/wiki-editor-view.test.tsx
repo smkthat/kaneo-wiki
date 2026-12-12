@@ -8,8 +8,14 @@ import type { Editor } from "@tiptap/core";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as Y from "yjs";
+import {
+	mergeDocument,
+	seedDocument,
+} from "../src/server/collaboration/document.js";
 import { editorTranslations } from "../src/web/editor/translations.js";
 import { WikiEditor } from "../src/web/editor/wiki-editor.js";
+import { decode, encode, LiveSession } from "../src/web/live/session.js";
 
 const ui = {
 	Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -444,4 +450,97 @@ it("edits Wiki directives as source and never automatically loads embedded media
 		"https://www.youtube.com/watch?v=xyz789",
 	);
 	expect(host.querySelector("iframe,img")).toBeNull();
+});
+
+it("binds two visual editors to the HTTP projection and isolates their undo histories", async () => {
+	const initial = "## Shared\n\nStart";
+	let page = {
+		id: "p",
+		revision: 1,
+		content: initial,
+		title: "Page",
+		parentId: null,
+		authorId: null,
+		position: 0,
+		deletedAt: null,
+		updatedAt: "",
+	};
+	let stored = seedDocument(initial);
+	function connect() {
+		const open = {
+			generation: "room",
+			page,
+			update: encode(stored.state),
+			vector: encode(stored.vector),
+		};
+		return new LiveSession(
+			open,
+			async (input) => {
+				if (input.update) {
+					const merged = mergeDocument(
+						page.content,
+						stored.state,
+						input.update,
+					);
+					stored = merged;
+					page = {
+						...page,
+						revision: page.revision + 1,
+						content: merged.content,
+					};
+				}
+				return {
+					generation: "room",
+					page,
+					peers: [],
+					vector: encode(stored.vector),
+					update: encode(Y.diffUpdate(stored.state, decode(input.vector))),
+				};
+			},
+			() => {},
+		);
+	}
+	const a = connect(),
+		b = connect();
+	try {
+		await act(async () =>
+			root.render(
+				<>
+					<WikiEditor editable value={initial} session={a} />
+					<WikiEditor editable value={initial} session={b} />
+				</>,
+			),
+		);
+		const [one, two] = Array.from(
+			host.querySelectorAll<HTMLElement & { editor: Editor }>(
+				".wiki-editor-content",
+			),
+		);
+		expect(one.textContent).toBe("SharedStart");
+		expect(a.getSnapshot().dirty).toBe(false);
+		await act(async () => {
+			one.editor.commands.insertContentAt(1, "Left ");
+			two.editor.commands.insertContentAt(
+				two.editor.state.doc.content.size - 1,
+				" Right",
+			);
+			await a.sync();
+			await b.sync();
+			await a.sync();
+		});
+		expect(page.content).toContain("## Left Shared");
+		expect(one.textContent).toBe("Left SharedStart Right");
+		expect(two.textContent).toBe(one.textContent);
+		await act(async () => {
+			one.editor.commands.undo();
+			await a.sync();
+			await b.sync();
+		});
+		expect(two.textContent).toBe("SharedStart Right");
+		expect(page.content).toContain("Start Right");
+	} finally {
+		await act(async () => root.render(null));
+		a.destroy();
+		b.destroy();
+	}
 });
