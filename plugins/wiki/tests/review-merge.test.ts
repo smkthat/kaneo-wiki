@@ -65,6 +65,39 @@ it("keeps overlapping threads attached across unrelated edits, orphans deleted o
 	).toMatchObject({ from: 6, to: 7 });
 });
 
+it.each([
+	["A\n\nB", "B\n\nA", "A\n\nBx"],
+	["The dog", "The cat", "The dog barks"],
+	["The dog", "The hotdog", "The dog barks"],
+	["Shop apples", "Shop pineapples", "Shop grapes"],
+	["A\n\nA", "A", "X\n\nA"],
+	["A\n\nA", "A", "Ax\n\nA"],
+	["A A", "A", "X A"],
+	["Cats eat\n\nDogs eat", "Dogs eat\n\nCats eat", "Cats sleep\n\nDogs eat"],
+	["A\n\nB", "B\n\nA", "A\n\nB\n\nC"],
+	["A\n\nA", "A", "## A\n\nA"],
+])(
+	"conflicts when a stale target changed, moved or became ambiguous (%s, %s, %s)",
+	(baseContent, head, content) => {
+		expect(() => mergeSuggestions(head, [{ baseContent, content }])).toThrow(
+			expect.objectContaining({ status: 409 }),
+		);
+	},
+);
+
+it("preserves independent edits to the same paragraph or earlier blocks", () => {
+	expect(
+		mergeSuggestions("A dog", [
+			{ baseContent: "The dog", content: "The dog barks" },
+		]),
+	).toBe("A dog barks");
+	expect(
+		mergeSuggestions("New\n\nA\n\nB", [
+			{ baseContent: "A\n\nB", content: "A\n\nBx" },
+		]),
+	).toBe("New\n\nA\n\nBx");
+});
+
 it("uses paragraph context for repeated quotes without reattaching a removed target to another occurrence", () => {
 	const base = "First book\n\nLast book";
 	const anchor = { revision: 1, from: 7, to: 11, quote: "book" };

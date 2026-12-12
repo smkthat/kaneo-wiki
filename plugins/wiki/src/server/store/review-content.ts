@@ -1,6 +1,6 @@
 import { Editor } from "@tiptap/core";
 import { type Change, ChangeSet } from "@tiptap/pm/changeset";
-import type { Node } from "@tiptap/pm/model";
+import type { Node, ResolvedPos } from "@tiptap/pm/model";
 import type { WikiPage } from "../../contracts.js";
 import { changedBlocks, tokens } from "../../domain/comparison.js";
 import type { ReviewAnchor, ReviewSuggestion } from "../../review.js";
@@ -54,6 +54,68 @@ function shiftFor(changes: readonly Change[], from: number, to: number) {
 	return shift;
 }
 
+function uniqueBlock(doc: Node, block: Node) {
+	let matches = 0;
+	doc.forEach((child) => {
+		if (child.eq(block)) matches++;
+	});
+	return matches === 1;
+}
+
+function wordsAt(pos: ResolvedPos, to: number) {
+	const start = pos.start();
+	const text = pos.parent.textBetween(0, pos.parent.content.size, "", "\uFFFC");
+	let left = pos.pos;
+	let right = to;
+	if (left === right) {
+		while (left > start && /\s/.test(text[left - start - 1])) left--;
+		while (right < pos.end() && /\s/.test(text[right - start])) right++;
+	}
+	while (left > start && !/\s/.test(text[left - start - 1])) left--;
+	while (right < pos.end() && !/\s/.test(text[right - start])) right++;
+	return { left, right };
+}
+
+// Empty slices compare equal at any cursor. Verify the surrounding words or
+// the structural neighbours before applying a mapped edit to a newer head.
+function sameTarget(
+	base: Node,
+	head: Node,
+	from: number,
+	to: number,
+	delta: number,
+) {
+	const before = base.resolve(from);
+	const after = head.resolve(from + delta);
+	if (before.depth !== after.depth) return false;
+	for (let depth = 1; depth <= before.depth; depth++) {
+		if (!before.node(depth).sameMarkup(after.node(depth))) return false;
+	}
+	if (before.parent.isTextblock && to <= before.end()) {
+		if (to + delta > after.end()) return false;
+		const { left, right } = wordsAt(before, to);
+		const mapped = wordsAt(after, to + delta);
+		if (left + delta !== mapped.left || right + delta !== mapped.right)
+			return false;
+		const value = base.textBetween(left, right, "", "\uFFFC");
+		if (value) {
+			return (
+				findQuote(base, head, { from: left, to: right, quote: value }) ===
+					left + delta &&
+				base.slice(left, right).eq(head.slice(left + delta, right + delta))
+			);
+		}
+	}
+	const neighbours = [base.childAfter(from), base.childBefore(to)];
+	return neighbours.every(
+		({ node, offset }) =>
+			!node ||
+			(head.nodeAt(offset + delta)?.eq(node) &&
+				uniqueBlock(base, node) &&
+				uniqueBlock(head, node)),
+	);
+}
+
 type Proposal = Pick<ReviewSuggestion, "content" | "baseContent">;
 export function mergeSuggestions(content: string, proposals: Proposal[]) {
 	try {
@@ -71,7 +133,8 @@ export function mergeSuggestions(content: string, proposals: Proposal[]) {
 				const delta = shiftFor(differences(base, head), start, to);
 				if (
 					delta === null ||
-					!base.slice(start, to).eq(head.slice(start + delta, to + delta))
+					!base.slice(start, to).eq(head.slice(start + delta, to + delta)) ||
+					!sameTarget(base, head, start, to, delta)
 				)
 					throw new Error();
 				const change = next.slice(start, end.b + overlap);
@@ -124,7 +187,7 @@ function uniqueMatch(doc: Node, value: string) {
 function findQuote(
 	before: Node,
 	head: Node,
-	{ from, to, quote: value }: ReviewAnchor,
+	{ from, to, quote: value }: Omit<ReviewAnchor, "revision">,
 ) {
 	const match = uniqueMatch(head, value);
 	if (match !== null && uniqueMatch(before, value) === from) return match;
