@@ -1,3 +1,4 @@
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { documentLinkInput } from "../../domain/document-links.js";
 import {
@@ -22,6 +23,9 @@ import {
 	updatePage,
 } from "../store/pages.js";
 import { visibleTaskIds } from "../store/materials.js";
+import { createPresence } from "../collaboration/presence.js";
+import { syncInput } from "../collaboration/protocol.js";
+import { openSync, syncPage } from "../store/sync.js";
 import { linkTask, listPageTasks, listTaskPages } from "../store/tasks.js";
 import { movePage, restorePage, trashPage } from "../store/tree.js";
 import {
@@ -62,6 +66,38 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 	const page = `${pages}/:pageId`;
 	const task = `${root}/tasks/:taskId/pages`;
 	const empty = z.strictObject({});
+	const presence = createPresence();
+
+	routes.post(
+		`${page}/sync/open`,
+		write,
+		bodyLimit({ maxSize: 1024 }),
+		async (c) => {
+			await readBody(c, empty);
+			return c.json(
+				await database(() =>
+					openSync(getPool(), scopeOf(c), param(c, "pageId")),
+				),
+			);
+		},
+	);
+
+	routes.post(
+		`${page}/sync`,
+		write,
+		bodyLimit({ maxSize: 1_600_000 }),
+		async (c) => {
+			const input = await readBody(c, syncInput);
+			const user = c.get("userId");
+			const result = await database(() =>
+				syncPage(getPool(), scopeOf(c), param(c, "pageId"), user, input),
+			);
+			return c.json({
+				...result,
+				peers: presence(result.generation, user, input.presence),
+			});
+		},
+	);
 
 	routes.get(`${root}/access`, read, async (c) => {
 		const { projectId } = scopeOf(c);
