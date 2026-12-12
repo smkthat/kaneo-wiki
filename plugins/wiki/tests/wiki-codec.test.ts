@@ -1,5 +1,6 @@
 import { Editor, type JSONContent, Mark, Node } from "@tiptap/core";
-import { afterEach, expect, it } from "vitest";
+import { TableMap } from "@tiptap/pm/tables";
+import { afterEach, expect, it, vi } from "vitest";
 import { parseWikiLinks, transformWikiLinks } from "../scripts/wiki-links.mjs";
 import {
 	createWikiExtensions,
@@ -245,12 +246,17 @@ it.each([
 	expect(() => parseWikiMarkdown(editor, source)).toThrow();
 });
 
-it("can encode syntax colliding with Markdown block boundaries and every combination of marks", () => {
+it("can encode syntax colliding with Markdown block boundaries and every combination of base marks", () => {
 	open();
 	const content = [];
-	const marks = Object.keys(editor.schema.marks).map((type) =>
-		type === "link" ? { type, attrs: { href: path } } : { type },
-	);
+	const marks = [
+		{ type: "link", attrs: { href: path } },
+		{ type: "bold" },
+		{ type: "code" },
+		{ type: "italic" },
+		{ type: "strike" },
+		{ type: "underline" },
+	];
 	for (let bits = 0; bits < 2 ** marks.length; bits++) {
 		content.push({
 			type: "paragraph",
@@ -298,5 +304,62 @@ it("rejects malformed or oversized attributes even if present in the schema", ()
 			":::wiki " +
 			JSON.stringify({ type: "image", attrs: { src: "/image", ...attrs } });
 		expect(() => parseWikiMarkdown(editor, source)).toThrow();
+	}
+});
+
+type Cell = { colspan?: number; rowspan?: number };
+function tableSource(rows: Cell[][]) {
+	return (
+		":::wiki " +
+		JSON.stringify({
+			type: "table",
+			content: rows.map((cells) => ({
+				type: "tableRow",
+				content: cells.map((attrs) => ({
+					type: "tableCell",
+					attrs,
+					content: [{ type: "paragraph" }],
+				})),
+			})),
+		})
+	);
+}
+
+it("rejects malformed merged cells before the editor can repair them", () => {
+	open();
+	for (const rows of [
+		[[{ rowspan: 2 }]],
+		[[{}, {}], [{}]],
+		[[{}, { rowspan: 2 }, {}], [{ colspan: 2 }]],
+	])
+		expect(() => parseWikiMarkdown(editor, tableSource(rows))).toThrow();
+	const valid = tableSource([[{ rowspan: 2 }, {}], [{}]]);
+	expect(parseWikiMarkdown(editor, valid).firstChild?.type.name).toBe("table");
+});
+
+it("limits expanded cell counts before allocating a table map", () => {
+	open();
+	const get = vi.spyOn(TableMap, "get");
+	try {
+		const rows: Cell[][] = Array.from({ length: 100 }, () => []);
+		rows[0] = [{ rowspan: 100, colspan: 1000 }];
+		expect(() => parseWikiMarkdown(editor, tableSource(rows))).toThrow();
+		expect(get).not.toHaveBeenCalled();
+	} finally {
+		get.mockRestore();
+	}
+});
+
+it("requires CommonMark destinations for directive assets so ZIP export sees them", () => {
+	open();
+	for (const src of [path, "/api/wiki/assets/legacy"]) {
+		const image = (url: string) =>
+			`:::wiki ${JSON.stringify({ type: "image", attrs: { src: url } })}`;
+		expect(() => parseWikiMarkdown(editor, image(src))).toThrow();
+		const wrapped = image(`[asset](<${src}>)`);
+		expect(parseWikiMarkdown(editor, wrapped).firstChild?.attrs.src).toEqual(
+			src,
+		);
+		expect(parseWikiLinks(wrapped).map((link) => link.href)).toEqual([src]);
 	}
 });

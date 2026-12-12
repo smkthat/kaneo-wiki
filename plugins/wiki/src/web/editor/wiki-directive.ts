@@ -1,4 +1,5 @@
 import type { Attrs, Mark, Node, Schema } from "@tiptap/pm/model";
+import { TableMap } from "@tiptap/pm/tables";
 import { isSafeWikiHref } from "./wiki-href.js";
 
 export function requireValid(condition: unknown): asserts condition {
@@ -6,6 +7,7 @@ export function requireValid(condition: unknown): asserts condition {
 }
 
 const urlKey = /(?:href|url|src|poster)$/i;
+const assetRoute = /\/api\/(?:plugins\/wiki\/projects\/|wiki\/assets\/)/;
 const asset = /^\[asset\]\(<([^<>]+)>\)$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -34,6 +36,8 @@ function checkShape(schema: Schema, value: unknown, depth = 0, mark = false) {
 			requireValid(Object.hasOwn(type.spec.attrs ?? {}, key));
 			if (urlKey.test(key) && typeof attr === "string") {
 				const destination = asset.exec(attr);
+				// ZIP import/export only recognizes CommonMark destinations.
+				requireValid(destination || !assetRoute.test(attr));
 				if (destination) value.attrs[key] = destination[1];
 			}
 		}
@@ -148,13 +152,35 @@ function checkAttrs(item: Node | Mark) {
 	}
 }
 
+// Bound the expanded grid before TableMap allocates width × height entries.
+// Physical cell counts alone miss long spans and cells carried from prior rows.
+function checkTable(table: Node) {
+	const height = table.childCount;
+	requireValid(height <= 1000);
+	const widths = new Array<number>(height).fill(0);
+	table.forEach((row, _, index) => {
+		row.forEach((cell) => {
+			const { colspan, rowspan } = cell.attrs;
+			requireValid(index + rowspan <= height);
+			for (let y = index; y < index + rowspan; y++) {
+				widths[y] += colspan;
+				requireValid(widths[y] <= 1000 && widths[y] * height <= 20_000);
+			}
+		});
+	});
+	requireValid(!TableMap.get(table).problems);
+}
+
 export function checkWikiDocument(doc: Node) {
 	doc.check();
 	checkAttrs(doc);
+	const tables: Node[] = [];
 	doc.descendants((node) => {
 		checkAttrs(node);
+		if (node.type.spec.tableRole === "table") tables.push(node);
 		for (const mark of node.marks) checkAttrs(mark);
 	});
+	for (const table of tables) checkTable(table);
 }
 
 export function readDirective(schema: Schema, source: string) {
@@ -174,7 +200,7 @@ export function writeDirective(node: Node) {
 			if (
 				key &&
 				urlKey.test(key) &&
-				/\/api\/(?:plugins\/wiki\/projects\/|wiki\/assets\/)/.test(value) &&
+				assetRoute.test(value) &&
 				!/[<>"\\\s]/.test(value)
 			) {
 				return `"${key}":"[asset](<${value}>)"`;
