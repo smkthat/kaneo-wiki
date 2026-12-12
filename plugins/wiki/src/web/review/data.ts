@@ -13,7 +13,12 @@ import type {
 	ReviewSuggestion,
 	ReviewThread,
 } from "../../review.js";
-import { type WikiScope, wikiFreshness, wikiKey } from "../wiki-data.js";
+import {
+	isUnavailable,
+	type WikiScope,
+	wikiFreshness,
+	wikiKey,
+} from "../wiki-data.js";
 import type { Member } from "./model.js";
 
 export type ReviewProps = {
@@ -32,11 +37,20 @@ async function all<T extends { id: string }>(
 	path: string,
 	limit: number,
 ) {
-	const result = new Map<string, T>();
-	for (let offset = 0; ; offset += limit) {
-		const list = await api.get<T[]>(`${path}?limit=${limit}&offset=${offset}`);
-		for (const item of list) result.set(item.id, item);
-		if (list.length < limit) return [...result.values()];
+	try {
+		const result = new Map<string, T>();
+		for (let offset = 0; ; offset += limit) {
+			const list = await api.get<T[]>(
+				`${path}?limit=${limit}&offset=${offset}`,
+			);
+			for (const item of list) result.set(item.id, item);
+			if (list.length < limit) return [...result.values()];
+		}
+	} catch (error) {
+		// Replace cached data on denial so a later network failure cannot
+		// expose review content from before access was revoked.
+		if (isUnavailable(error)) return null;
+		throw error;
 	}
 }
 
@@ -70,10 +84,10 @@ export function useReview(
 	const threads = useQuery({
 		...settings,
 		queryKey: [...key, "threads"],
-		queryFn: async () => ({
-			requestedRevision: page.revision,
-			rows: await all<ReviewThread>(api, `${path}/threads`, 100),
-		}),
+		queryFn: async () => {
+			const rows = await all<ReviewThread>(api, `${path}/threads`, 100);
+			return rows && { requestedRevision: page.revision, rows };
+		},
 	});
 	const { refetch } = threads;
 	const requestedRevision = threads.data?.requestedRevision;
@@ -90,22 +104,35 @@ export function useReview(
 	});
 	const reload = () => client.invalidateQueries({ queryKey: key });
 	const mutation = useMutation({
+		networkMode: "always",
+		retry: false,
 		mutationFn: (run: Request) => run(api, path),
 		onSuccess: reload,
 		onError: (error) => {
-			if (isPluginApiError(error) && error.status === 409)
+			if (!isPluginApiError(error)) return;
+			if (error.status === 401 || error.status === 403) {
+				void client.cancelQueries({ queryKey: key });
+				client.setQueriesData({ queryKey: key }, () => null);
+			}
+			if (error.status === 409)
 				void client.invalidateQueries({ queryKey: root });
 		},
 	});
 	const error = mutation.error;
+	const conflict = isPluginApiError(error) && error.status === 409;
 	const trouble = error
-		? isPluginApiError(error) && error.status === 409
+		? conflict
 			? "The page or review changed, or these edits overlap. Check the latest version and review the changes separately."
 			: "Could not save your review. Check your access and try again."
 		: null;
-	const failed = threads.isError || suggestions.isError;
+	const denied = threads.data === null || suggestions.data === null;
 	const ready =
-		!failed && threads.isFetchedAfterMount && suggestions.isFetchedAfterMount;
+		!!threads.data &&
+		!!suggestions.data &&
+		threads.isFetchedAfterMount &&
+		suggestions.isFetchedAfterMount;
+	const refreshFailed = threads.isError || suggestions.isError;
+	const failed = denied || (refreshFailed && !ready);
 	async function decide(input: ReviewDecision) {
 		await mutation.mutateAsync(async (api, path) => {
 			if (flush && (await flush()).revision !== input.expectedRevision) {
@@ -127,6 +154,9 @@ export function useReview(
 		page,
 		ready,
 		failed,
+		denied,
+		conflict,
+		refreshFailed,
 		reload,
 		decide,
 		threads: ready ? (threads.data?.rows ?? noThreads) : noThreads,

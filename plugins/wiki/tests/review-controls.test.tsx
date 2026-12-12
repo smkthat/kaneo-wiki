@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	onlineManager,
+	QueryClient,
+	QueryClientProvider,
+} from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import { act, type ButtonHTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
@@ -225,7 +229,7 @@ async function edit() {
 	});
 	expect(surface.editor.state.doc.textContent).toBe("OneTwo");
 }
-it("waits for autosave and sends the selected text and revision", async () => {
+async function anchoredComment() {
 	const { Editor } = await import("@tiptap/core");
 	const { createWikiExtensions } = await import(
 		"../src/web/editor/markdown.js"
@@ -254,17 +258,18 @@ it("waits for autosave and sends the selected text and revision", async () => {
 	editor.commands.setTextSelection({ from: 1, to: 6 });
 	await act(async () => openComment(editor));
 	await settle();
-	const field = document.querySelector<HTMLTextAreaElement>(
-		'textarea[aria-label="Add comment"]',
-	);
-	if (!field) throw new Error("Missing comment composer");
-	await act(async () => {
-		Object.getOwnPropertyDescriptor(
-			HTMLTextAreaElement.prototype,
-			"value",
-		)?.set?.call(field, "Check this");
-		field.dispatchEvent(new Event("input", { bubbles: true }));
-	});
+	await enter("Add comment", "Check this");
+	return {
+		flush,
+		close: async () => {
+			await act(async () => root.render(null));
+			editor.destroy();
+			element.remove();
+		},
+	};
+}
+it("waits for autosave and sends the selected text and revision", async () => {
+	const { flush, close } = await anchoredComment();
 	await click("Post comment");
 	expect(flush).toHaveBeenCalledOnce();
 	expect(api.post).toHaveBeenCalledWith(
@@ -274,9 +279,25 @@ it("waits for autosave and sends the selected text and revision", async () => {
 			anchor: { revision: 7, from: 1, to: 6, quote: "First" },
 		}),
 	);
-	await act(async () => root.render(null));
-	editor.destroy();
-	element.remove();
+	await close();
+});
+it("offers an explicit page comment after an anchor conflict without dropping the draft", async () => {
+	const { close } = await anchoredComment();
+	try {
+		api.post.mockRejectedValueOnce(
+			Object.assign(new Error("conflict"), { status: 409 }),
+		);
+		await click("Post comment");
+		expect(button("Post comment")?.disabled).toBe(true);
+		await click("Comment on entire page");
+		await click("Post comment");
+		expect(api.post).toHaveBeenLastCalledWith(
+			expect.stringMatching(/threads$/),
+			{ body: "Check this", anchor: undefined, suggestionId: undefined },
+		);
+	} finally {
+		await close();
+	}
 });
 async function refresh(
 	rows: (typeof suggestion)[],
@@ -348,17 +369,7 @@ it("keeps an unsent reply visible after resolution and notifies the host about t
 	await click("Review");
 	await click("Comments");
 	await click("Reply");
-	const field = document.querySelector<HTMLTextAreaElement>(
-		'textarea[aria-label="Reply"]',
-	);
-	if (!field) throw new Error("Missing reply field");
-	await act(async () => {
-		Object.getOwnPropertyDescriptor(
-			HTMLTextAreaElement.prototype,
-			"value",
-		)?.set?.call(field, "Unsent text");
-		field.dispatchEvent(new Event("input", { bubbles: true }));
-	});
+	await enter("Reply", "Unsent text");
 	await refresh([], [{ ...thread, resolvedAt: "today" }]);
 	expect(
 		document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Reply"]')
@@ -444,4 +455,138 @@ it("retains mapped highlights during autosave and ignores stale coordinates", as
 	await act(async () => root.render(null));
 	editor.destroy();
 	element.remove();
+});
+
+async function pollFailure(status: number) {
+	api.get.mockRejectedValue(
+		Object.assign(new Error("Request failed"), { status }),
+	);
+	await act(async () => {
+		await client.invalidateQueries({
+			queryKey: [...wikiKey(scope), "review", page.id],
+		});
+	});
+	await settle();
+}
+async function enter(label: string, body: string) {
+	const field = document.querySelector<HTMLTextAreaElement>(
+		`textarea[aria-label="${label}"]`,
+	);
+	if (!field) throw new Error(`Missing ${label}`);
+	await act(async () => {
+		Object.getOwnPropertyDescriptor(
+			HTMLTextAreaElement.prototype,
+			"value",
+		)?.set?.call(field, body);
+		field.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	return field;
+}
+it("keeps a reply and the original discussion usable on a failed refresh", async () => {
+	await click("Review");
+	await click("Comments");
+	await click("Reply");
+	const field = await enter("Reply", "Follow-up");
+	await pollFailure(503);
+	expect(document.body.textContent).toContain("@Alex");
+	expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+		"last loaded",
+	);
+	expect(field.isConnected).toBe(true);
+	expect(field.value).toBe("Follow-up");
+	await click("Send reply");
+	expect(api.post).toHaveBeenCalledWith(
+		expect.stringMatching(/thread\/comments$/),
+		{ body: "Follow-up" },
+	);
+});
+it("keeps suggested edits intact through a failed refresh and explicit retry", async () => {
+	await click("Suggest changes");
+	await edit();
+	const field = await enter(
+		"Note for reviewers (optional)",
+		"Check these changes",
+	);
+	await pollFailure(502);
+	expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+		"last loaded",
+	);
+	api.get.mockResolvedValue([]);
+	await click("Retry");
+	expect(button("Retry")).toBeUndefined();
+	expect(field.isConnected).toBe(true);
+	await click("Send suggestions");
+	expect(api.post).toHaveBeenCalledWith(
+		expect.stringMatching(/batch$/),
+		expect.objectContaining({
+			contents: ["One\n\nLast", "First\n\nTwo"],
+			note: "Check these changes",
+		}),
+	);
+});
+it("hides review data on revoked access even when the next refresh fails", async () => {
+	await click("Review");
+	await click("Comments");
+	await click("Reply");
+	await enter("Reply", "Hidden");
+	await pollFailure(403);
+	expect(document.body.textContent).not.toContain("@Alex");
+	expect(document.querySelector("textarea")).toBeNull();
+	expect(button("New comment")).toBeUndefined();
+	await pollFailure(503);
+	expect(document.body.textContent).not.toContain("@Alex");
+	expect(button("Accept")).toBeUndefined();
+});
+it("fails an offline comment promptly and allows retry", async () => {
+	await click("Comment");
+	const field = await enter("Add comment", "Offline draft");
+	onlineManager.setOnline(false);
+	try {
+		api.post.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+		await click("Post comment");
+		expect(api.post).toHaveBeenCalledOnce();
+		expect(button("Post comment")?.disabled).toBe(false);
+		expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+			"Could not save",
+		);
+		expect(field.value).toBe("Offline draft");
+	} finally {
+		await act(async () => onlineManager.setOnline(true));
+	}
+});
+it("prevents filtering from clearing a pending decision", async () => {
+	let finish: () => void = () => {};
+	api.post.mockImplementationOnce(
+		() =>
+			new Promise<void>((resolve) => {
+				finish = resolve;
+			}),
+	);
+	await click("Review");
+	await click("Reject");
+	try {
+		for (const label of ["Suggestion status", "Author"])
+			expect(
+				document.querySelector<HTMLSelectElement>(
+					`select[aria-label="${label}"]`,
+				)?.disabled,
+			).toBe(true);
+	} finally {
+		await act(async () => finish());
+		await settle();
+	}
+});
+
+it("removes the cached proposal after access is revoked during submission", async () => {
+	await click("Suggest changes");
+	await edit();
+	api.post.mockRejectedValueOnce(
+		Object.assign(new Error("Revoked"), { status: 403 }),
+	);
+	await click("Send suggestions");
+	expect(document.querySelector(".wiki-review-draft")).toBeNull();
+	expect(button("Accept")).toBeUndefined();
+	expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+		"no longer available",
+	);
 });

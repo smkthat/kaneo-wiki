@@ -31,6 +31,12 @@ export function ReviewTools(props: ReviewProps) {
 	const [error, setError] = useState(false);
 	const alive = useRef(false);
 	const review = useReview(props, !!view);
+	useEffect(() => {
+		if (!review.denied) return;
+		setDirty(false);
+		leave(undefined);
+		setView((current) => (current ? { kind: "changes" } : undefined));
+	}, [review.denied]);
 	const count =
 		review.threads.filter((t) => !t.resolvedAt).length +
 		review.suggestions.filter((s) => s.status === "pending").length;
@@ -62,7 +68,7 @@ export function ReviewTools(props: ReviewProps) {
 		else display(target);
 	}
 	async function compose(kind: "suggest" | "comments") {
-		if (starting || review.pending) return;
+		if (starting || review.pending || review.denied) return;
 		start(true);
 		setError(false);
 		try {
@@ -118,7 +124,7 @@ export function ReviewTools(props: ReviewProps) {
 					aria-label="Comment"
 					aria-keyshortcuts="Control+Alt+m Meta+Alt+m"
 					title="Comment (Mod + Alt + M)"
-					disabled={busy}
+					disabled={busy || review.denied}
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={() => void compose("comments")}
 				>
@@ -130,7 +136,7 @@ export function ReviewTools(props: ReviewProps) {
 					type="button"
 					aria-label="Suggest changes"
 					title="Suggest changes"
-					disabled={busy}
+					disabled={busy || review.denied}
 					onClick={() => void compose("suggest")}
 				>
 					<PenLine size={15} />
@@ -178,12 +184,14 @@ export function ReviewTools(props: ReviewProps) {
 								<Dialog.Title>
 									{view.kind === "suggest" ? "Suggest changes" : "Review"}
 								</Dialog.Title>
-								<Dialog.Description>{page.title}</Dialog.Description>
+								<Dialog.Description>
+									{review.denied ? "Access unavailable" : page.title}
+								</Dialog.Description>
 								<Button
 									size="sm"
 									type="button"
 									variant={view.kind === "comments" ? "secondary" : "ghost"}
-									disabled={busy}
+									disabled={busy || review.denied}
 									aria-pressed={view.kind === "comments"}
 									onClick={() => {
 										if (view.kind !== "comments")
@@ -196,7 +204,7 @@ export function ReviewTools(props: ReviewProps) {
 									size="sm"
 									type="button"
 									variant={view.kind === "changes" ? "secondary" : "ghost"}
-									disabled={busy}
+									disabled={busy || review.denied}
 									aria-pressed={view.kind === "changes"}
 									onClick={() => {
 										if (view.kind !== "changes") show({ kind: "changes" });
@@ -204,7 +212,7 @@ export function ReviewTools(props: ReviewProps) {
 								>
 									Suggestions
 								</Button>
-								{view.kind !== "suggest" && (
+								{view.kind !== "suggest" && !review.denied && (
 									<Button
 										type="button"
 										variant="outline"
@@ -227,9 +235,11 @@ export function ReviewTools(props: ReviewProps) {
 									<X size={15} />
 								</Dialog.Close>
 							</header>
-							{review.trouble && (
+							{review.trouble && !review.denied && (
 								<p role="alert" className="wiki-panel-error">
-									{review.trouble}
+									{review.conflict && view.kind === "comments"
+										? "The selection or discussion changed. Check it before resubmitting."
+										: review.trouble}
 								</p>
 							)}
 							{error && (
@@ -237,20 +247,29 @@ export function ReviewTools(props: ReviewProps) {
 									Save or reconnect before suggesting changes.
 								</p>
 							)}
-							{review.failed && (
+							{(review.failed || review.refreshFailed) && (
 								<p className="wiki-panel-error" role="alert">
-									Review could not load.
+									{review.denied
+										? "Review access is no longer available."
+										: review.ready
+											? "Could not refresh the review. Showing the last loaded data."
+											: "Review could not load."}
 									<Button
 										size="sm"
 										type="button"
 										variant="ghost"
-										onClick={() => void review.reload()}
+										onClick={() => {
+											if (review.denied) review.reset();
+											void review.reload();
+										}}
 									>
 										Retry
 									</Button>
 								</p>
 							)}
-							{view.kind === "suggest" ? (
+							{review.failed ? null : !review.ready ? (
+								<Spinner />
+							) : view.kind === "suggest" ? (
 								<Propose
 									review={review}
 									base={view.base}
@@ -258,8 +277,6 @@ export function ReviewTools(props: ReviewProps) {
 									setDirty={setDirty}
 									onSent={(id) => display({ kind: "changes", id })}
 								/>
-							) : !review.ready && !review.failed ? (
-								<Spinner />
 							) : view.kind === "comments" ? (
 								<Discussions
 									review={review}

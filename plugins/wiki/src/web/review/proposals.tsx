@@ -377,6 +377,7 @@ export function Proposals({
 				<div className="wiki-review-row">
 					<select
 						aria-label="Suggestion status"
+						disabled={pending}
 						value={status}
 						onChange={(event) => {
 							filter(event.target.value);
@@ -390,6 +391,7 @@ export function Proposals({
 					</select>
 					<select
 						aria-label="Author"
+						disabled={pending}
 						value={author}
 						onChange={(event) => {
 							by(event.target.value);
@@ -409,6 +411,7 @@ export function Proposals({
 							size="xs"
 							variant={inRange ? "secondary" : "ghost"}
 							aria-pressed={inRange}
+							disabled={pending}
 							onClick={() => {
 								localize(!inRange);
 								reset();
@@ -422,6 +425,7 @@ export function Proposals({
 							type="button"
 							size="xs"
 							variant="ghost"
+							disabled={pending}
 							onClick={() => {
 								if (!current) select(actionable[0].id);
 								pick(
@@ -497,6 +501,7 @@ export function Proposals({
 						<button
 							type="button"
 							aria-current={row.id === current?.id}
+							disabled={pending}
 							onClick={() => {
 								select(row.id);
 								showHead(false);
@@ -531,6 +536,7 @@ export function Proposals({
 								type="button"
 								size="xs"
 								variant="outline"
+								disabled={pending}
 								onClick={() => {
 									rebase(page.revision);
 									review.reset();
