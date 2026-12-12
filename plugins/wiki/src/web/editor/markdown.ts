@@ -1,68 +1,50 @@
-import { createBaseExtensions, KaneoImage } from "@local/kaneo-editor";
+import {
+	createBaseExtensions,
+	EmbedBlock,
+	KaneoImage,
+} from "@local/kaneo-editor";
+import { Editor, type Extension, type Mark } from "@tiptap/core";
 import { Marked } from "marked";
+import { inspectWikiSource } from "./markdown-codec.js";
 import { editorTranslations } from "./translations.js";
+import { isSafeWikiHref } from "./wiki-href.js";
 
-const sourceLexer = new Marked({ breaks: true, gfm: true });
+export { parseWikiMarkdown, serializeWikiMarkdown } from "./markdown-codec.js";
+export { isSafeWikiHref, wikiAssetPath } from "./wiki-href.js";
 
-export function isSafeWikiHref(href: unknown): href is string {
-	if (typeof href !== "string" || !href || /[\p{Cc}\\]/u.test(href))
-		return false;
-
-	try {
-		const url = new URL(href, "https://wiki.invalid/");
-		return (
-			(url.protocol === "http:" ||
-				url.protocol === "https:" ||
-				url.protocol === "mailto:") &&
-			!url.username &&
-			!url.password
-		);
-	} catch {
-		return false;
-	}
-}
+let inspector: Editor | undefined;
 
 export function requiresMarkdownSource(source: string): boolean {
 	try {
-		const tokens = sourceLexer.lexer(source);
-		// The visual editor cannot preserve separate link definitions.
-		let sourceOnly = Object.keys(tokens.links).length > 0;
-		sourceLexer.walkTokens(tokens, (token) => {
-			if (
-				token.type === "html" ||
-				((token.type === "link" || token.type === "image") &&
-					!isSafeWikiHref(token.href))
-			) {
-				sourceOnly = true;
-			}
+		inspector ??= new Editor({
+			element: null,
+			extensions: createWikiExtensions(),
+			content: { type: "doc", content: [{ type: "paragraph" }] },
 		});
-		return sourceOnly;
+		inspectWikiSource(inspector, source);
+		return false;
 	} catch {
 		return true;
 	}
 }
 
-const assetDownloadRoute =
-	/^\/api\/plugins\/wiki\/projects\/([^/?#]+)\/pages\/([^/?#]+)\/assets\/([^/?#]+)\/download$/;
-
-export function wikiAssetPath(href: string): string | null {
-	const match = assetDownloadRoute.exec(href);
-	if (!match) return null;
-
-	try {
-		const segments = match
-			.slice(1)
-			.map((segment) => decodeURIComponent(segment));
-		return segments.every(
-			(segment) =>
-				segment !== "." && segment !== ".." && !/[\p{Cc}/\\?#]/u.test(segment),
-		)
-			? href
-			: null;
-	} catch {
-		return null;
-	}
-}
+// Never instantiate the upstream iframe until a viewer opts into external media.
+const WikiEmbed = EmbedBlock.extend({
+	renderHTML({ node }) {
+		const url = node.attrs.url;
+		return isSafeWikiHref(url)
+			? [
+					"div",
+					{},
+					[
+						"a",
+						{ href: url, rel: "noopener noreferrer", target: "_blank" },
+						url,
+					],
+				]
+			: ["div", {}];
+	},
+});
 
 // Keep Kaneo image nodes but defer external requests until the reader opens the link.
 const WikiImage = KaneoImage.extend({
@@ -91,14 +73,25 @@ export function createWikiExtensions(
 ) {
 	return createBaseExtensions({
 		placeholder,
-		nodes: { image: WikiImage },
+		nodes: { image: WikiImage, embedBlock: WikiEmbed },
 		tableResizable: false,
 	}).map((extension) =>
 		extension.name === "starterKit"
-			? extension.configure({
-					link: { openOnClick: false, isAllowedUri: isSafeWikiHref },
-					heading: { levels: [1, 2, 3, 4, 5, 6] },
-				})
+			? (extension as Extension)
+					.extend({
+						addExtensions() {
+							// Markdown allows code inside links and other marks. StarterKit excludes them all by default.
+							return (this.parent?.() ?? []).map((item) =>
+								item.name === "code"
+									? (item as Mark).extend({ excludes: "code" })
+									: item,
+							);
+						},
+					})
+					.configure({
+						link: { openOnClick: false, isAllowedUri: isSafeWikiHref },
+						heading: { levels: [1, 2, 3, 4, 5, 6] },
+					})
 			: extension.name === "markdown"
 				? extension.configure({ marked: new Marked() })
 				: extension,
