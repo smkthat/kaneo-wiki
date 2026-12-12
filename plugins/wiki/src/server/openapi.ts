@@ -22,6 +22,7 @@ import {
 	commentInput,
 	decisionInput,
 	resolveInput,
+	reviewAnchor,
 	reviewId,
 	suggestion,
 	suggestionInput,
@@ -94,6 +95,20 @@ type Operation = {
 };
 
 const operations: Operation[] = [
+	{
+		path: `${review}/summary`,
+		method: "get",
+		id: "getWikiReviewSummary",
+		result: z.object({
+			revision: z.int().positive(),
+			pending: z.int().nonnegative(),
+			anchors: z.array(
+				reviewId.extend({
+					mappedAnchor: reviewAnchor.extend({ quote: z.literal("") }),
+				}),
+			),
+		}),
+	},
 	{
 		path: threads,
 		method: "get",

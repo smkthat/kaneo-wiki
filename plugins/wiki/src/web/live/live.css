@@ -8,10 +8,16 @@
 	gap: 0.5rem;
 	flex-wrap: wrap;
 }
-.wiki-live-title {
+.wiki-live-page .wiki-panel-form-actions {
+	gap: 0.375rem;
+}
+.wiki-live-page .wiki-live-title {
+	field-sizing: content;
+	resize: none;
+	padding: 0;
 	display: block;
 	width: 100%;
-	margin-block: 1.75rem 0.875rem;
+	margin-block: 1rem 0.875rem;
 	background: none;
 	outline: none;
 	border: none;
@@ -70,4 +76,16 @@
 	white-space: nowrap;
 	user-select: none;
 	z-index: 5;
+}
+
+@media (width < 40rem) {
+	.wiki-live-page .wiki-panel-form-actions {
+		width: 100%;
+	}
+	.wiki-live-page .wiki-source-label {
+		display: none;
+	}
+	.wiki-live-page .wiki-review-tools {
+		margin-inline-end: auto;
+	}
 }

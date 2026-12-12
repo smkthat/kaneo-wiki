@@ -6,6 +6,7 @@ import type {
 	NewBatch,
 	NewSuggestion,
 	NewThread,
+	ReviewAnchor,
 	ReviewComment,
 	ReviewDecision,
 	ReviewSuggestion,
@@ -42,11 +43,23 @@ export function withReview<T>(
 	pageId: string,
 	user: string,
 	run: (review: ReviewSession) => Promise<T>,
+	mode: "project" | "snapshot",
 ) {
-	return transaction(pool, scope, async (db) => {
-		const page = await requirePage(db, scope, pageId);
-		return run({ db, scope, page, user, args: [...scopeArgs(scope), pageId] });
-	});
+	return transaction(
+		pool,
+		scope,
+		async (db) => {
+			const page = await requirePage(db, scope, pageId);
+			return run({
+				db,
+				scope,
+				page,
+				user,
+				args: [...scopeArgs(scope), pageId],
+			});
+		},
+		mode,
+	);
 }
 
 const scoped = "workspace_id=$1 AND project_id=$2 AND page_id=$3";
@@ -62,6 +75,49 @@ async function contentAt({ db, args }: ReviewSession, revision: number) {
 function checkAuthor(row: { author_id: string } | undefined, user: string) {
 	if (!row) throw missing();
 	if (row.author_id !== user) throw new HTTPException(403);
+}
+
+export async function reviewSummary({ db, args, page }: ReviewSession) {
+	const {
+		rows: [{ pending }],
+	} = await db.query<{ pending: number }>(
+		`SELECT (
+      (SELECT count(*) FROM wiki_thread WHERE ${scoped} AND resolved_at IS NULL) +
+      (SELECT count(*) FROM wiki_suggestion WHERE ${scoped} AND status='pending')
+    )::int AS pending`,
+		args,
+	);
+	const anchors: { id: string; mappedAnchor: ReviewAnchor }[] = [];
+	if (pending) {
+		// Fetch each historical source once, even for many comments on one revision.
+		const { rows } = await db.query<{
+			revision: number;
+			targets: (Omit<ReviewAnchor, "revision"> & { id: string })[];
+			source: string | null;
+		}>(
+			`SELECT a.revision, a.targets, r.content AS source FROM (
+      SELECT anchor_revision AS revision, json_agg(json_build_object(
+        'id', id, 'from', anchor_from, 'to', anchor_to, 'quote', quote
+      ) ORDER BY id) AS targets
+      FROM wiki_thread WHERE ${scoped} AND resolved_at IS NULL AND anchor_revision IS NOT NULL
+      GROUP BY anchor_revision
+    ) a LEFT JOIN wiki_revision r ON r.workspace_id=$1 AND r.project_id=$2 AND r.page_id=$3
+      AND r.revision=a.revision AND r.revision<>$4 ORDER BY a.revision`,
+			[...args, page.revision],
+		);
+		const map = resolveAnchors(page);
+		for (const { revision, targets, source } of rows) {
+			for (const { id, ...target } of targets) {
+				const mapped = map(
+					{ ...target, revision },
+					revision === page.revision ? page.content : source,
+				);
+				if (mapped)
+					anchors.push({ id, mappedAnchor: { ...mapped, quote: "" } });
+			}
+		}
+	}
+	return { revision: page.revision, pending, anchors };
 }
 
 export async function listThreads(

@@ -4,7 +4,7 @@
 	z-index: 20;
 	background: var(--background);
 	border-block: 1px solid var(--border);
-	margin-bottom: 0.75rem;
+	margin-bottom: 0.25rem;
 }
 .wiki-editor-toolbar {
 	padding: 0.25rem 0;
@@ -23,7 +23,7 @@
 	height: 1.75rem;
 	min-width: 1.75rem;
 	padding-inline: 0.35rem;
-	color: var(--muted-foreground);
+	color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
 }
 .wiki-tool-panel,
 .wiki-colors,
@@ -143,7 +143,12 @@
 	background: var(--accent);
 	color: var(--accent-foreground);
 }
+.wiki-editor-panel:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+}
 .wiki-statistics {
+	order: 1;
 	font-size: 0.75rem;
 	color: var(--muted-foreground);
 	text-align: end;
@@ -277,6 +282,11 @@
 	.wiki-editor-table-tools {
 		max-width: calc(100vw - 2rem);
 	}
+}
+.wiki-editor-toolbar button[aria-pressed="true"],
+.wiki-editor-toolbar button:hover {
+	background: var(--accent);
+	color: var(--accent-foreground);
 }
 .wiki-editor-toolbar button:focus-visible {
 	outline-offset: -2px;

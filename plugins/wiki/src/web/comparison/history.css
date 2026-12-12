@@ -407,6 +407,9 @@
 }
 
 @media (width < 29rem) {
+	.wiki-history-pair {
+		flex-basis: 100%;
+	}
 	.wiki-history-header h2 {
 		flex-basis: calc(100% - 3rem);
 	}

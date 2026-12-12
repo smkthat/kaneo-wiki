@@ -91,7 +91,12 @@ export function createWikiExtensions(
 			...richExtensions(),
 			...createMediaExtensions(),
 			...(entities ?? createEntitySchema()),
-			UniqueID.configure({
+			UniqueID.extend({
+				onCreate() {
+					// Opening a visual preview must not backfill IDs or alter the saved source.
+					// Keep the extension's normal transaction handling for newly edited blocks.
+				},
+			}).configure({
 				types: ["wikiEntityCard", "wikiCallout"],
 				attributeName: "blockId",
 				updateDocument: interactive && !collaborative,

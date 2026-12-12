@@ -1,0 +1,657 @@
+import { Button } from "@kaneo/plugin-sdk/ui";
+import {
+	ArrowDown,
+	ArrowUp,
+	Check,
+	MessageSquare,
+	Undo2,
+	X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+	MAX_CONTENT_LENGTH,
+	type Revision,
+	type WikiPage,
+} from "../../contracts.js";
+import type { ReviewSuggestion } from "../../review.js";
+import { compareRevisions } from "../comparison/revision-diff.js";
+import { inspectWikiSource } from "../editor/markdown-codec.js";
+import { WikiEditor } from "../editor/wiki-editor.js";
+import type { ReviewData } from "./data.js";
+import { Byline, Message, MessageField } from "./message.js";
+import {
+	proposalMarks,
+	reviewCodec,
+	splitProposals,
+	suggestionsWithin,
+} from "./model.js";
+
+function ProposalDiff({
+	review,
+	baseRevision,
+	baseContent,
+	content,
+	published,
+}: {
+	review: ReviewData;
+	baseRevision: number;
+	baseContent: string;
+	content: string;
+	published?: boolean;
+}) {
+	const ref = useRef<HTMLDivElement>(null);
+	const [position, setPosition] = useState(0);
+	const diff = useMemo(() => {
+		const snapshot: Revision = {
+			title: "",
+			content: baseContent,
+			revision: baseRevision,
+			authorId: null,
+			createdAt: "",
+			materials: null,
+			restoredFrom: null,
+		};
+		return compareRevisions(snapshot, { ...snapshot, content });
+	}, [baseRevision, baseContent, content]);
+	const count = diff.changes.length;
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => {
+			for (const body of ref.current?.querySelectorAll(
+				".wiki-review-version",
+			) ?? []) {
+				for (const previous of body.querySelectorAll("[data-history-active]"))
+					previous.removeAttribute("data-history-active");
+				const item = body.querySelector<HTMLElement>(
+					`[data-wiki-change="${position}"]`,
+				);
+				if (item) {
+					item.setAttribute("data-history-active", "");
+					item.scrollIntoView?.({ block: "center", inline: "nearest" });
+				}
+			}
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [position]);
+	return (
+		<section className="wiki-review-diff" ref={ref}>
+			<div className="wiki-review-row">
+				<span aria-live="polite">
+					{count
+						? `${diff.changes[position]} · ${position + 1} of ${count}`
+						: "No content changes"}
+				</span>
+				{count > 1 && (
+					<>
+						<Button
+							type="button"
+							aria-label="Previous change"
+							size="icon-xs"
+							variant="ghost"
+							onClick={() => setPosition((position + count - 1) % count)}
+						>
+							<ArrowUp size={14} />
+						</Button>
+						<Button
+							type="button"
+							aria-label="Next change"
+							size="icon-xs"
+							variant="ghost"
+							onClick={() => setPosition((position + 1) % count)}
+						>
+							<ArrowDown size={14} />
+						</Button>
+					</>
+				)}
+			</div>
+			<div className="wiki-review-versions">
+				{(["before", "after"] as const).map((side) => (
+					<div key={side} className="wiki-review-version" data-side={side}>
+						<h4>
+							{side === "before"
+								? `Original · ${baseRevision}`
+								: published
+									? "Published"
+									: "Proposed"}
+						</h4>
+						{diff[side].source ? (
+							<pre>
+								{diff[side].source?.map((part) =>
+									part.change === undefined ? (
+										part.text
+									) : (
+										<span key={part.change} data-wiki-change={part.change}>
+											{part.text}
+										</span>
+									),
+								)}
+							</pre>
+						) : (
+							<WikiEditor
+								scope={review.scope}
+								pageId={review.page.id}
+								revision={
+									side === "after" && published
+										? review.page.revision
+										: baseRevision
+								}
+								editable={false}
+								value={side === "before" ? baseContent : content}
+								decorations={diff[side].decorations}
+							/>
+						)}
+					</div>
+				))}
+			</div>
+		</section>
+	);
+}
+
+export function Propose({
+	review,
+	base,
+	initial,
+	setDirty,
+	onSent,
+}: {
+	review: ReviewData;
+	base: WikiPage;
+	initial?: ReviewSuggestion;
+	setDirty: (dirty: boolean) => void;
+	onSent: (id: string) => void;
+}) {
+	const [content, change] = useState(initial?.content ?? base.content);
+	const [note, setNote] = useState("");
+	const [preview, setPreview] = useState(false);
+	const [atomic, setAtomic] = useState(false);
+	const [codec] = useState(reviewCodec);
+	useEffect(() => () => codec.destroy(), [codec]);
+	const original = useMemo(() => {
+		try {
+			return inspectWikiSource(codec, base.content);
+		} catch {
+			return null;
+		}
+	}, [base.content, codec]);
+	const draft = useMemo(() => {
+		if (!original || content === base.content) return original;
+		try {
+			return inspectWikiSource(codec, content);
+		} catch {
+			return null;
+		}
+	}, [content, original, codec, base.content]);
+	const decorations = useMemo(
+		() => (original && draft ? proposalMarks(original, draft) : undefined),
+		[original, draft],
+	);
+
+	const invalid =
+		!draft ||
+		!!original?.eq(draft) ||
+		Array.from(content).length > MAX_CONTENT_LENGTH;
+	function submit() {
+		if (review.pending || invalid) return;
+		const contents = atomic ? [content] : splitProposals(base.content, content);
+		const data = {
+			baseRevision: base.revision,
+			note: note.trim(),
+			groupId: crypto.randomUUID(),
+		};
+		review
+			.save((api, path) =>
+				contents.length > 1
+					? api.post(`${path}/suggestions/batch`, { ...data, contents })
+					: api.post(`${path}/suggestions`, { ...data, content }),
+			)
+			.then(
+				(result) => {
+					const { id, ids } = result as { id?: string; ids?: string[] };
+					setDirty(false);
+					onSent(id ?? ids?.[0] ?? "");
+				},
+				() => {},
+			);
+	}
+	return (
+		<>
+			<div className="wiki-review-notice">
+				<span>
+					Suggesting on revision {base.revision}. Only reviewers see your
+					proposed edits.
+				</span>
+				{review.page.revision !== base.revision && (
+					<strong>The published page has changed.</strong>
+				)}
+				<Button
+					type="button"
+					size="xs"
+					variant="outline"
+					aria-pressed={preview}
+					disabled={!preview && invalid}
+					onClick={() => setPreview(!preview)}
+				>
+					{preview ? "Edit proposal" : "Preview changes"}
+				</Button>
+			</div>
+			{preview ? (
+				<ProposalDiff
+					review={review}
+					baseRevision={base.revision}
+					baseContent={base.content}
+					content={content}
+				/>
+			) : (
+				<div className="wiki-review-draft" inert={review.pending}>
+					<WikiEditor
+						editable
+						scope={review.scope}
+						pageId={base.id}
+						revision={base.revision}
+						decorations={decorations}
+						value={content}
+						onChange={(value) => {
+							change(value);
+							setDirty(value !== base.content || !!note.trim());
+						}}
+					/>
+				</div>
+			)}
+			<footer className="wiki-review-note" inert={review.pending}>
+				<MessageField
+					label="Note for reviewers (optional)"
+					names={review.names}
+					value={note}
+					onChange={(value) => {
+						setNote(value);
+						setDirty(content !== base.content || !!value.trim());
+					}}
+					onSubmit={submit}
+				/>
+				<div className="wiki-review-row">
+					<label>
+						<input
+							type="checkbox"
+							checked={atomic}
+							onChange={(event) => setAtomic(event.target.checked)}
+						/>{" "}
+						Keep all edits in one suggestion
+					</label>
+					{invalid && content !== base.content && (
+						<small>
+							{!draft
+								? "Use supported Wiki Markdown for proposals."
+								: original?.eq(draft)
+									? "No content changes."
+									: "Proposal exceeds the page size limit."}
+						</small>
+					)}
+					<Button
+						type="button"
+						size="sm"
+						onClick={submit}
+						disabled={invalid || review.pending}
+					>
+						Send suggestions
+					</Button>
+				</div>
+			</footer>
+		</>
+	);
+}
+
+export function Proposals({
+	review,
+	initialId,
+	selection,
+	onDiscuss,
+	onRevise,
+}: {
+	review: ReviewData;
+	initialId?: string;
+	selection?: { from: number; to: number; revision: number };
+	onDiscuss: (id: string) => void;
+	onRevise: (row: ReviewSuggestion) => void;
+}) {
+	const { suggestions, names, page, pending } = review;
+	const [status, filter] = useState(initialId ? "all" : "pending");
+	const [author, by] = useState("");
+	const [selected, select] = useState(
+		() => initialId ?? suggestions.find((row) => row.status === "pending")?.id,
+	);
+	const [picked, pick] = useState<string[]>([]);
+	const [inRange, localize] = useState(false);
+	const inside = useMemo(
+		() =>
+			selection && inRange && selection.revision === page.revision
+				? suggestionsWithin(suggestions, page.content, selection)
+				: null,
+		[selection, inRange, suggestions, page.content, page.revision],
+	);
+
+	const visible = suggestions.filter(
+		(item) =>
+			(status === "all" || item.status === status) &&
+			(!inside || inside.has(item.id)) &&
+			(!author || item.authorId === author),
+	);
+	const current = visible.find((row) => row.id === selected);
+	const actionable = visible.filter((row) => row.status === "pending");
+	const validSelection =
+		!!current && picked.every((id) => actionable.some((row) => row.id === id));
+	const ids = validSelection ? picked : [];
+	useEffect(() => {
+		if (!current && selected) select(undefined);
+		if (!validSelection && picked.length) pick([]);
+	}, [current, selected, validSelection, picked.length]);
+	const group = current?.groupId
+		? visible.filter(
+				(row) =>
+					row.groupId === current.groupId &&
+					row.authorId === current.authorId &&
+					row.baseRevision === current.baseRevision &&
+					row.status === "pending",
+			)
+		: [];
+	const [expectedRevision, rebase] = useState(page.revision);
+	const [compareHead, showHead] = useState(false);
+	const stale = expectedRevision !== page.revision;
+	function reset() {
+		pick([]);
+		select(undefined);
+		showHead(false);
+		review.reset();
+	}
+	function act(decision: "accept" | "reject", items: string[]) {
+		if (!current || pending || !items.length || items.length > 100 || stale)
+			return;
+		review.decide({ expectedRevision, decision, ids: items }).then(
+			() => {
+				reset();
+			},
+			() => {},
+		);
+	}
+	return (
+		<div className="wiki-review-layout wiki-review-proposals">
+			<section className="wiki-review-sidebar" aria-label="Suggested changes">
+				<div className="wiki-review-row">
+					<select
+						aria-label="Suggestion status"
+						disabled={pending}
+						value={status}
+						onChange={(event) => {
+							filter(event.target.value);
+							reset();
+						}}
+					>
+						<option value="pending">Pending</option>
+						<option value="accepted">Accepted</option>
+						<option value="rejected">Rejected</option>
+						<option value="all">All</option>
+					</select>
+					<select
+						aria-label="Author"
+						disabled={pending}
+						value={author}
+						onChange={(event) => {
+							by(event.target.value);
+							reset();
+						}}
+					>
+						<option value="">All authors</option>
+						{[...new Set(suggestions.map((row) => row.authorId))].map((id) => (
+							<option key={id} value={id}>
+								{names.get(id) || "Unknown author"}
+							</option>
+						))}
+					</select>
+					{selection?.revision === page.revision && (
+						<Button
+							type="button"
+							size="xs"
+							variant={inRange ? "secondary" : "ghost"}
+							aria-pressed={inRange}
+							disabled={pending}
+							onClick={() => {
+								localize(!inRange);
+								reset();
+							}}
+						>
+							In selection
+						</Button>
+					)}
+					{actionable.length > 0 && (
+						<Button
+							type="button"
+							size="xs"
+							variant="ghost"
+							disabled={pending}
+							onClick={() => {
+								if (!current) select(actionable[0].id);
+								pick(
+									ids.length
+										? []
+										: actionable.slice(0, 100).map((row) => row.id),
+								);
+							}}
+						>
+							{ids.length
+								? "Clear selection"
+								: actionable.length > 100
+									? "Select first 100"
+									: "Select all"}
+						</Button>
+					)}
+				</div>
+				{ids.length > 0 && (
+					<div className="wiki-review-row">
+						<small>{ids.length} selected</small>
+						<Button
+							size="xs"
+							variant="secondary"
+							type="button"
+							disabled={
+								pending ||
+								stale ||
+								(compareHead && current?.baseRevision !== page.revision)
+							}
+							onClick={() => act("accept", ids)}
+						>
+							Accept selected
+						</Button>
+						<Button
+							size="xs"
+							variant="outline"
+							type="button"
+							disabled={
+								pending ||
+								stale ||
+								(compareHead && current?.baseRevision !== page.revision)
+							}
+							onClick={() => act("reject", ids)}
+						>
+							Reject selected
+						</Button>
+					</div>
+				)}
+				{visible.map((row, index) => (
+					<div
+						key={row.id}
+						className="wiki-review-item"
+						data-active={current?.id === row.id || undefined}
+					>
+						{row.status === "pending" && (
+							<input
+								type="checkbox"
+								aria-label={`Select suggestion ${index + 1}`}
+								checked={ids.includes(row.id)}
+								disabled={
+									pending || (ids.length >= 100 && !ids.includes(row.id))
+								}
+								onChange={(event) => {
+									if (!current) select(row.id);
+									pick(
+										event.target.checked
+											? [...ids, row.id]
+											: ids.filter((id) => id !== row.id),
+									);
+								}}
+							/>
+						)}
+						<button
+							type="button"
+							aria-current={row.id === current?.id}
+							disabled={pending}
+							onClick={() => {
+								select(row.id);
+								showHead(false);
+							}}
+						>
+							<Byline {...row} names={names} />
+							{row.note ? (
+								<Message body={row.note} names={names} />
+							) : (
+								<span>
+									Revision {row.baseRevision} · {row.status}
+								</span>
+							)}
+						</button>
+					</div>
+				))}
+				{!visible.length && <p>No suggestions in this view.</p>}
+			</section>
+			{!current && visible.length > 0 && (
+				<p role="status">Choose a suggestion to review.</p>
+			)}
+			{current && (
+				<section
+					className="wiki-review-active"
+					aria-label="Selected suggestion"
+				>
+					{stale && (
+						<div className="wiki-review-notice">
+							The published page changed. Check the current version before
+							deciding.
+							<Button
+								type="button"
+								size="xs"
+								variant="outline"
+								disabled={pending}
+								onClick={() => {
+									rebase(page.revision);
+									review.reset();
+									pick([]);
+								}}
+							>
+								Review on revision {page.revision}
+							</Button>
+						</div>
+					)}
+					<div className="wiki-review-notice">
+						<Byline {...current} names={names} />
+						{group.length > 1 && (
+							<Button
+								size="xs"
+								type="button"
+								variant="outline"
+								disabled={pending || group.length > 100}
+								onClick={() => pick(group.map((row) => row.id))}
+							>
+								Select group
+							</Button>
+						)}
+						<Button
+							size="xs"
+							type="button"
+							variant="ghost"
+							onClick={() => onDiscuss(current.id)}
+						>
+							<MessageSquare size={14} />
+							Discuss{" "}
+							{review.threads.filter((t) => t.suggestionId === current.id)
+								.length || ""}
+						</Button>
+						{current.status === "pending" ? (
+							<>
+								<Button
+									size="xs"
+									type="button"
+									variant="ghost"
+									title="Suggest an alternative"
+									aria-label="Suggest an alternative"
+									onClick={() => onRevise(current)}
+								>
+									<Undo2 size={14} />
+								</Button>
+								<Button
+									size="xs"
+									type="button"
+									variant="outline"
+									disabled={
+										pending ||
+										stale ||
+										(compareHead && current?.baseRevision !== page.revision)
+									}
+									onClick={() => act("reject", [current.id])}
+								>
+									<X size={14} />
+									Reject
+								</Button>
+								<Button
+									size="xs"
+									type="button"
+									disabled={
+										pending ||
+										stale ||
+										(compareHead && current?.baseRevision !== page.revision)
+									}
+									onClick={() => act("accept", [current.id])}
+								>
+									<Check size={14} />
+									Accept
+								</Button>
+							</>
+						) : (
+							<span>
+								{current.status} by{" "}
+								{names.get(current.decidedBy ?? "") || "Unknown author"} ·
+								Revision {current.decisionRevision}
+							</span>
+						)}
+						{current.note && <Message body={current.note} names={names} />}
+					</div>
+					{current.baseRevision !== page.revision && (
+						<div className="wiki-review-notice">
+							<span>
+								Based on revision {current.baseRevision}. Current revision{" "}
+								{page.revision}.
+							</span>
+							<Button
+								type="button"
+								size="xs"
+								variant="outline"
+								aria-pressed={compareHead}
+								onClick={() => showHead((value) => !value)}
+							>
+								{compareHead
+									? "Review proposed changes"
+									: "Check published changes"}
+							</Button>
+						</div>
+					)}
+					{compareHead && current.baseRevision !== page.revision ? (
+						<ProposalDiff
+							key={`${current.id}published`}
+							review={review}
+							{...current}
+							content={page.content}
+							published
+						/>
+					) : (
+						<ProposalDiff key={current.id} review={review} {...current} />
+					)}
+				</section>
+			)}
+		</div>
+	);
+}

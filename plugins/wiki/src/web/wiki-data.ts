@@ -25,6 +25,21 @@ export function isUnavailable(error: unknown) {
 	return isPluginApiError(error) && [401, 403, 404].includes(error.status);
 }
 
+// A denied request must replace the last successful query result. Otherwise a
+// subsequent transport error can make a previously hidden document reappear.
+export async function authorizedRead<T>(
+	request: Promise<T>,
+	onDenied?: () => void,
+): Promise<T | null> {
+	try {
+		return await request;
+	} catch (error) {
+		if (!isUnavailable(error)) throw error;
+		onDenied?.();
+		return null;
+	}
+}
+
 export async function fetchPages<T>(
 	get: (path: string) => Promise<T[]>,
 	path: string,

@@ -345,7 +345,6 @@ export function BlockPicker(props: Props) {
 					variant="ghost"
 					title="Drag or open block actions"
 					aria-label="Block actions"
-					onMouseDown={(e) => e.preventDefault()}
 					onClick={() => {
 						const pos = hover.current;
 						const { doc, tr } = editor.state;

@@ -21,6 +21,7 @@ import { inspectWikiSource } from "../editor/markdown-codec.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import { PageAssets, useAssetDownload } from "../page-assets.js";
 import { hasDraft, PageForm } from "../page-form.js";
+import { ReviewTools } from "../review/index.js";
 import { wikiKey } from "../wiki-data.js";
 import { WikiConfirm } from "../wiki-panel-controls.js";
 import { LiveSession, validTitle } from "./session.js";
@@ -166,6 +167,7 @@ function LiveDocument({
 	const { dirty, status, title, titleConflict, peers } = state;
 	const assets = useAssetDownload(scope.projectId, page.id);
 	const [editor, setEditor] = useState<Editor | null>(null);
+	const [reviewBusy, setReviewBusy] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState("");
 	const [discard, setDiscard] = useState<HTMLButtonElement | null>(null);
@@ -185,8 +187,13 @@ function LiveDocument({
 	const blocked =
 		status === "stale" || status === "denied" || status === "invalid";
 	const canFinish =
-		!blocked && !busy && !uploading && validTitle(title) && !titleConflict;
-	const guarded = dirty || uploading;
+		!blocked &&
+		!busy &&
+		!reviewBusy &&
+		!uploading &&
+		validTitle(title) &&
+		!titleConflict;
+	const guarded = dirty || uploading || reviewBusy;
 	useEffect(() => {
 		session.setNames(
 			new Map(members.data?.map((member) => [member.id, member.name])),
@@ -291,14 +298,26 @@ function LiveDocument({
 					)}
 				</div>
 				<div className="wiki-panel-form-actions">
+					<ReviewTools
+						scope={scope}
+						page={state.page}
+						editor={editor}
+						flush={session.flush}
+						onAccepted={() => void session.sync()}
+						unsaved={dirty}
+						onBusyChange={setReviewBusy}
+					/>
 					<Button
 						size="sm"
 						type="button"
 						variant="ghost"
 						disabled={!canFinish}
+						aria-label="Markdown"
+						title="Markdown"
 						onClick={() => void finish(true)}
 					>
-						<CodeXml size={14} /> Markdown
+						<CodeXml size={14} />{" "}
+						<span className="wiki-source-label">Markdown</span>
 					</Button>
 					<Button
 						size="sm"
@@ -368,13 +387,22 @@ function LiveDocument({
 					{message}
 				</p>
 			)}
-			<input
+			<textarea
+				rows={1}
 				aria-label="Page title"
 				className="wiki-title wiki-live-title"
 				placeholder="Untitled"
 				aria-invalid={!validTitle(title)}
 				value={title}
-				onChange={(event) => session.setTitle(event.target.value)}
+				onKeyDown={(event) => {
+					if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+						event.preventDefault();
+						editor?.commands.focus("start");
+					}
+				}}
+				onChange={(event) =>
+					session.setTitle(event.target.value.replace(/[\r\n]+/g, " "))
+				}
 			/>
 			{!validTitle(title) && (
 				<p role="alert" className="wiki-panel-error">

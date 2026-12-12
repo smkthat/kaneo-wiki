@@ -31,6 +31,7 @@ import {
 	ListTodo,
 	type LucideIcon,
 	Merge,
+	MessageSquarePlus,
 	Palette,
 	PanelLeft,
 	PanelTop,
@@ -56,6 +57,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { openComment } from "../review/highlights.js";
 import { BlockPicker, showBlocks } from "./block-picker.js";
 import { openEntityPicker, WikiEntityTrigger } from "./entities/index.js";
 import { FormatPanel, type PanelName } from "./format-panel.js";
@@ -235,7 +237,7 @@ function ToolButton({
 				onMouseDown={(event) => event.preventDefault()}
 				onClick={onClick}
 			>
-				<Icon size={14} aria-hidden="true" />
+				<Icon size={16} aria-hidden="true" />
 			</Tooltip.Trigger>
 			<Tooltip.Portal>
 				<Tooltip.Positioner
@@ -250,7 +252,13 @@ function ToolButton({
 	);
 }
 
-export function WikiEditorToolbar({ editor }: { editor: Editor }) {
+export function WikiEditorToolbar({
+	editor,
+	canReview,
+}: {
+	editor: Editor;
+	canReview?: boolean;
+}) {
 	const t = useT();
 	const [panel, setPanel] = useState<PanelName>();
 	const context = useEditorState({
@@ -505,6 +513,13 @@ export function WikiEditorToolbar({ editor }: { editor: Editor }) {
 							onClick={() => action.run(editor)}
 						/>
 					))}
+					{canReview && (
+						<ToolButton
+							label="Comment on selection"
+							icon={MessageSquarePlus}
+							onClick={() => openComment(editor)}
+						/>
+					)}
 					<ToolButton
 						label="Edit link"
 						icon={Link}

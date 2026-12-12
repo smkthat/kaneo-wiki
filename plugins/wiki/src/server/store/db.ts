@@ -41,20 +41,24 @@ export async function transaction<T>(
 	pool: Pool,
 	scope: Scope,
 	run: (client: PoolClient) => Promise<T>,
-	lock: "project" | "page" = "project",
+	mode: "project" | "page" | "snapshot" = "project",
 ) {
 	const client = await pool.connect();
 	let broken = false;
 	try {
-		await client.query("BEGIN");
-		// Page-local autosaves take a shared project lock and lock their own
-		// page row. Tree, material and cleanup transactions stay exclusive.
-		await client.query(
-			lock === "page"
-				? "SELECT pg_advisory_xact_lock_shared(hashtext($1), hashtext($2))"
-				: "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))",
-			scopeArgs(scope),
-		);
+		if (mode === "snapshot") {
+			// A consistent view of the head and its reviews without blocking autosaves.
+			await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+		} else {
+			await client.query("BEGIN");
+			// Page-local autosaves lock their own page row. Other writers stay exclusive.
+			await client.query(
+				mode === "page"
+					? "SELECT pg_advisory_xact_lock_shared(hashtext($1), hashtext($2))"
+					: "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))",
+				scopeArgs(scope),
+			);
+		}
 		const result = await run(client);
 		await client.query("COMMIT");
 		return result;
