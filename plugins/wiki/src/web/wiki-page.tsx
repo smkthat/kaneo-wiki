@@ -390,6 +390,7 @@ function ProjectView({
 						/>
 					) : (
 						<WikiDocument
+							canRestore={allowed && access.data.canRestore}
 							canWrite={canWrite}
 							key={pageId}
 							onEdit={() => show({ kind: "edit" })}

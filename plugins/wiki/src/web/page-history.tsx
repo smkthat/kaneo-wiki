@@ -18,13 +18,13 @@ const REVISION_BATCH = 20;
 export function PageHistory({
 	scope,
 	page,
-	canWrite,
+	canRestore,
 	onClose,
 	onAssetClick,
 }: {
 	scope: WikiScope;
 	page: WikiPage;
-	canWrite: boolean;
+	canRestore: boolean;
 	onClose: () => void;
 	onAssetClick: (path: string) => void;
 }) {
@@ -125,7 +125,7 @@ export function PageHistory({
 											onAssetClick={onAssetClick}
 											value={preview.content}
 										/>
-										{canWrite && preview.revision !== page.revision ? (
+										{canRestore && preview.revision !== page.revision ? (
 											<Button
 												disabled={restore.isPending}
 												onClick={(event) => {
@@ -184,7 +184,7 @@ export function PageHistory({
 						: undefined
 				}
 				onConfirm={() => {
-					if (canWrite && preview && preview.revision !== page.revision)
+					if (canRestore && preview && preview.revision !== page.revision)
 						restore.mutate(preview.revision);
 				}}
 				onOpenChange={(open) => {
