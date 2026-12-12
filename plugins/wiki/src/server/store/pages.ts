@@ -68,15 +68,19 @@ export async function createPage(
 	});
 }
 
-async function changeDocument(
+export async function changeDocument(
 	db: PoolClient,
 	scope: Scope,
 	current: WikiPage,
 	author: string,
 	expectedRevision: number,
 	doc: Document,
-	restore?: { revision: number; canRead: CanReadTask },
+	source:
+		| "sync"
+		| "direct"
+		| { revision: number; canRead: CanReadTask } = "direct",
 ) {
+	const restore = typeof source === "object" ? source : undefined;
 	if (current.revision !== expectedRevision)
 		throw conflict("Wiki revision conflict");
 	if (
@@ -86,6 +90,11 @@ async function changeDocument(
 	)
 		return current;
 	validateDocument(doc);
+	if (source !== "sync")
+		await db.query(
+			"DELETE FROM wiki_collaboration WHERE workspace_id=$1 AND project_id=$2 AND page_id=$3",
+			[...scopeArgs(scope), current.id],
+		);
 	if (restore)
 		await restoreMaterials(
 			db,
