@@ -1,0 +1,68 @@
+import { Node } from "@tiptap/core";
+import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+import {
+	Details,
+	DetailsContent,
+	DetailsSummary,
+} from "@tiptap/extension-details";
+import { Emoji, emojis } from "@tiptap/extension-emoji";
+import Highlight from "@tiptap/extension-highlight";
+import Mathematics from "@tiptap/extension-mathematics";
+import RubyText from "@tiptap/extension-ruby-text";
+import Subscript from "@tiptap/extension-subscript";
+import Superscript from "@tiptap/extension-superscript";
+import TextAlign from "@tiptap/extension-text-align";
+import { TextStyleKit } from "@tiptap/extension-text-style";
+import { common, createLowlight } from "lowlight";
+
+const lowlight = createLowlight(common);
+export const languages = lowlight.listLanguages().sort();
+export const localEmoji = emojis
+	.filter((item) => item.emoji)
+	.map(({ fallbackImage: _, ...item }) => item);
+
+const Callout = Node.create({
+	name: "wikiCallout",
+	group: "block",
+	content: "block+",
+	defining: true,
+	parseHTML: () => [{ tag: "aside[data-wiki-callout]" }],
+	renderHTML: () => [
+		"aside",
+		{ "data-wiki-callout": "", "aria-label": "Note" },
+		0,
+	],
+});
+
+export function richExtensions() {
+	return [
+		CodeBlockLowlight.configure({
+			lowlight,
+			HTMLAttributes: { class: "kaneo-tiptap-codeblock hljs" },
+		}),
+		TextStyleKit,
+		TextAlign.configure({ types: ["heading", "paragraph"] }),
+		Highlight.configure({ multicolor: true }),
+		Subscript,
+		Superscript,
+		RubyText,
+		Details.configure({ persist: false }),
+		DetailsContent,
+		DetailsSummary,
+		Mathematics.configure({
+			katexOptions: {
+				throwOnError: false,
+				trust: false,
+				maxSize: 20,
+				maxExpand: 500,
+			},
+		}),
+		Emoji.extend({
+			// Native glyphs only. No fallback image requests or canvas fingerprinting.
+			addStorage() {
+				return { emojis: this.options.emojis, isSupported: () => true };
+			},
+		}).configure({ emojis: localEmoji, enableEmoticons: true }),
+		Callout,
+	];
+}

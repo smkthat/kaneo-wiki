@@ -258,7 +258,9 @@ export async function resolveEntity(
 			const task = await apis.kaneo.get<LiveTask>(
 				`/task/${encodeURIComponent(id)}?view=board`,
 			);
-			return validRecords([task.id === id ? taskRecord(task, scope) : null]);
+			return validRecords([
+				task.id === id ? taskRecord(task, scope, scope.projectSlug) : null,
+			]);
 		}
 	}
 }

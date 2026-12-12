@@ -246,6 +246,8 @@ export function PageForm({
 						<h2 className="wiki-panel-subheading">{conflict.title}</h2>
 						<WikiEditor
 							editable={false}
+							scope={scope}
+							pageId={page?.id}
 							key={conflict.revision}
 							onAssetClick={assets.onAssetClick}
 							value={conflict.content}
@@ -292,6 +294,8 @@ export function PageForm({
 				<legend>{t("content")}</legend>
 				<WikiEditor
 					editable={!save.isPending}
+					scope={scope}
+					pageId={page?.id}
 					onAssetClick={assets.onAssetClick}
 					onChange={(content) => change({ content })}
 					value={draft.content}

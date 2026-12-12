@@ -1,47 +1,64 @@
-import { Button, Separator, Spinner } from "@kaneo/plugin-sdk/ui";
-import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { Dialog } from "@base-ui/react/dialog";
+import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
+import {
+	isPluginApiError,
+	useKaneoApi,
+	usePluginApi,
+	useT,
+} from "@kaneo/plugin-sdk/web";
 import {
 	useInfiniteQuery,
 	useMutation,
+	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { ChevronRight, History } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { Columns2, History, RotateCcw, X } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { pagePath, type Revision, type WikiPage } from "../contracts.js";
+import { RevisionComparison } from "./comparison/revision-comparison.js";
+import { RevisionPreview } from "./comparison/revision-preview.js";
 import { LoadState } from "./components.js";
-import { WikiEditor } from "./editor/wiki-editor.js";
 import { type WikiScope, wikiFreshness, wikiKey } from "./wiki-data.js";
-import { assetDownloadPath } from "./page-assets.js";
 import { WikiConfirm } from "./wiki-panel-controls.js";
+import "./comparison/history.css";
 
 const REVISION_BATCH = 20;
 type Review = { source: number; expectedRevision: number };
-
 export function PageHistory({
 	scope,
 	page,
 	canRestore,
 	onClose,
 	onAssetClick,
+	downloadStatus,
 }: {
 	scope: WikiScope;
 	page: WikiPage;
 	canRestore: boolean;
 	onClose: () => void;
 	onAssetClick: (path: string, revision?: number) => void;
+	downloadStatus?: ReactNode;
 }) {
 	const t = useT();
 	const api = usePluginApi();
+	const kaneo = useKaneoApi();
 	const client = useQueryClient();
 	const [review, setReview] = useState<Review>();
-	const selected = review?.source;
+	const [from, setFrom] = useState<number>();
 	const [confirmation, setConfirmation] = useState<
 		(Review & { trigger: HTMLButtonElement }) | null
 	>(null);
-	const headingId = useId();
-	const previewId = useId();
 	const path = `${pagePath(scope.projectId, page.id)}/revisions`;
 	const key = wikiKey(scope);
+	const members = useQuery({
+		...wikiFreshness,
+		queryKey: ["wiki", scope.userId, scope.workspaceId, "members"],
+		queryFn: () =>
+			kaneo.get<{ id: string; name: string; image: string | null }[]>(
+				`/workspace/${encodeURIComponent(scope.workspaceId)}/members`,
+			),
+		retry: false,
+	});
 	const history = useInfiniteQuery({
 		...wikiFreshness,
 		queryKey: [...key, "revisions", page.id],
@@ -55,9 +72,7 @@ export function PageHistory({
 	});
 	const restore = useMutation({
 		mutationFn: ({ source, expectedRevision }: Review) =>
-			api.post<WikiPage>(`${path}/${source}/restore`, {
-				expectedRevision,
-			}),
+			api.post<WikiPage>(`${path}/${source}/restore`, { expectedRevision }),
 		onSuccess: async (current) => {
 			client.setQueryData([...key, "page", current.id], current);
 			await client.invalidateQueries({ queryKey: key });
@@ -69,7 +84,15 @@ export function PageHistory({
 		},
 	});
 	const revisions = history.data?.pages.flat() ?? [];
-	const preview = revisions.find(({ revision }) => revision === selected);
+	const selected = review
+		? revisions.find((row) => row.revision === review.source)
+		: revisions[0];
+	const alternatives = revisions.filter(
+		(row) => row.revision !== selected?.revision,
+	);
+	const baseline = from
+		? alternatives.find((row) => row.revision === from)
+		: undefined;
 	const stale = Boolean(
 		review &&
 			(review.expectedRevision !== page.revision ||
@@ -79,10 +102,11 @@ export function PageHistory({
 	const canConfirm =
 		canRestore &&
 		!stale &&
+		!history.isError &&
 		Boolean(
-			preview &&
+			selected &&
 				confirmation &&
-				confirmation.source === preview.revision &&
+				confirmation.source === selected.revision &&
 				confirmation.expectedRevision === page.revision &&
 				confirmation.source !== confirmation.expectedRevision,
 		);
@@ -90,190 +114,239 @@ export function PageHistory({
 		if (!canConfirm) setConfirmation(null);
 	}, [canConfirm]);
 
+	function select(source: number) {
+		if (restore.isPending) return;
+		if (source === from) setFrom(selected?.revision);
+		setConfirmation(null);
+		restore.reset();
+		setReview({ source, expectedRevision: page.revision });
+	}
+	function toggleCompare() {
+		if (!selected) return;
+		if (from) {
+			setFrom(undefined);
+			return;
+		}
+		const previous = alternatives.find(
+			(row) => row.revision < selected.revision,
+		);
+		setFrom((previous ?? alternatives[0])?.revision);
+		if (!review) select(selected.revision);
+	}
 	const date = new Intl.DateTimeFormat(t("locale"), {
 		dateStyle: "medium",
 		timeStyle: "short",
 	});
+	const names = new Map(
+		(members.isError ? [] : (members.data ?? [])).map((member) => [
+			member.id,
+			member.name,
+		]),
+	);
+	const author = (id: string | null) =>
+		id ? names.get(id) || "Unknown author" : "Imported";
+	const context = { scope, pageId: page.id, author, date, onAssetClick };
+	const error = history.isError && !history.isFetchNextPageError;
+	const showStale =
+		canRestore && stale && !restore.isPending && !restore.isSuccess;
 
 	return (
-		<section
-			aria-labelledby={headingId}
-			className="wiki-work-panel wiki-work-panel--card"
+		<Dialog.Root
+			open
+			onOpenChange={(open) => {
+				if (!open && !restore.isPending) onClose();
+			}}
 		>
-			<div className="wiki-panel-heading-row">
-				<h2 id={headingId}>{t("history")}</h2>
-				<Button onClick={onClose} size="sm" type="button" variant="outline">
-					{t("close")}
-				</Button>
-			</div>
-			{stale && !restore.isPending && !restore.isSuccess ? (
-				<p role="alert" className="wiki-panel-error">
-					{t("restoreConflict")}
-				</p>
-			) : null}
-			{history.isPending ||
-			(history.isError && !history.isFetchNextPageError) ? (
-				<LoadState
-					error={history.isError}
-					retry={() => void history.refetch()}
-				/>
-			) : revisions.length ? (
-				<>
-					<ul className="wiki-panel-list">
-						{revisions.map(({ revision, title, createdAt }) => (
-							<li className="wiki-panel-row" key={revision}>
+			<Dialog.Portal>
+				<Dialog.Backdrop className="wiki-panel-dialog-backdrop wiki-history-backdrop" />
+				<Dialog.Popup className="wiki-history" finalFocus={false}>
+					<header className="wiki-history-header">
+						<Dialog.Title>
+							<History size={16} aria-hidden="true" />
+							{t("history")}
+						</Dialog.Title>
+						<Dialog.Description>{page.title}</Dialog.Description>
+						{!error && selected && alternatives.length > 0 && (
+							<Button
+								type="button"
+								size="sm"
+								variant={baseline ? "secondary" : "outline"}
+								aria-pressed={Boolean(baseline)}
+								onClick={toggleCompare}
+							>
+								<Columns2 size={14} aria-hidden="true" />
+								Compare
+							</Button>
+						)}
+						{!error &&
+							canRestore &&
+							selected &&
+							review &&
+							selected.revision !== page.revision && (
 								<Button
-									aria-controls={selected === revision ? previewId : undefined}
-									aria-expanded={selected === revision}
-									className="wiki-panel-revision"
-									onClick={() => {
-										restore.reset();
-										setReview(
-											selected === revision
-												? undefined
-												: { source: revision, expectedRevision: page.revision },
-										);
-									}}
-									size="sm"
 									type="button"
-									variant="ghost"
+									size="sm"
+									variant="outline"
+									aria-label={t("restoreRevision")}
+									disabled={
+										restore.isPending ||
+										stale ||
+										history.isFetching ||
+										history.isError
+									}
+									onClick={(event) => {
+										restore.reset();
+										setConfirmation({
+											...review,
+											trigger: event.currentTarget,
+										});
+									}}
 								>
-									<span className="wiki-panel-revision-name">
-										<ChevronRight aria-hidden="true" size={16} />
-										<span>
-											{t("revision", { number: revision })} · {title}
-										</span>
-									</span>
-									<time className="wiki-panel-meta" dateTime={createdAt}>
-										{date.format(new Date(createdAt))}
-									</time>
+									<RotateCcw size={14} aria-hidden="true" />
+									{t("restoreRevision")}
 								</Button>
-								{preview?.revision === revision ? (
-									<div className="wiki-panel-preview" id={previewId}>
-										<Separator />
-										<h3 className="wiki-panel-subheading">{preview.title}</h3>
-										<WikiEditor
-											editable={false}
-											key={preview.revision}
-											onAssetClick={(path) =>
-												onAssetClick(
-													path,
-													preview.materials ? preview.revision : undefined,
-												)
-											}
-											value={preview.content}
-										/>
-										{preview.materials ? (
-											preview.materials.assets.length ? (
-												<ul
-													className="wiki-panel-list"
-													aria-label={t("attachments")}
-												>
-													{preview.materials.assets.map(({ id, filename }) => (
-														<li key={id} className="wiki-panel-row">
-															<Button
-																type="button"
-																size="sm"
-																variant="ghost"
-																className="wiki-panel-row-button"
-																onClick={() =>
-																	onAssetClick(
-																		assetDownloadPath(
-																			scope.projectId,
-																			page.id,
-																			id,
-																		),
-																		preview.revision,
-																	)
-																}
-															>
-																<span>{filename}</span>
-															</Button>
-														</li>
-													))}
-												</ul>
-											) : null
-										) : (
-											<p className="wiki-panel-notice">
-												{t("legacyMaterials")}
-											</p>
-										)}
-										{canRestore &&
-										review &&
-										preview.revision !== page.revision ? (
-											<Button
-												disabled={
-													restore.isPending || stale || history.isFetching
-												}
-												onClick={(event) => {
-													restore.reset();
-													setConfirmation({
-														...review,
-														trigger: event.currentTarget,
-													});
-												}}
-												size="sm"
-												type="button"
-												variant="outline"
-											>
-												{t("restoreRevision")}
-											</Button>
-										) : null}
-									</div>
-								) : null}
-							</li>
-						))}
-					</ul>
-					{history.hasNextPage ? (
-						<Button
-							className="wiki-panel-align-start"
-							disabled={history.isFetching}
-							onClick={() => void history.fetchNextPage()}
-							size="sm"
-							type="button"
-							variant="outline"
+							)}
+						<Dialog.Close
+							aria-label={t("close")}
+							disabled={restore.isPending}
+							render={<Button type="button" size="icon-sm" variant="ghost" />}
 						>
-							{history.isFetching ? <Spinner /> : null}
-							{t(history.isFetching ? "loading" : "olderRevisions")}
-						</Button>
-					) : null}
-					{history.isFetchNextPageError ? (
-						<p className="wiki-panel-error" role="alert">
-							{t("loadError")}
-						</p>
-					) : null}
-				</>
-			) : (
-				<div className="wiki-panel-empty wiki-panel-empty--centered">
-					<div className="wiki-panel-empty-icon">
-						<History aria-hidden="true" size={18} />
-					</div>
-					<p>{t("historyEmpty")}</p>
-				</div>
-			)}
-			<WikiConfirm
-				confirmLabel={t("restoreRevision")}
-				description={
-					confirmation
-						? t("restoreRevisionConfirm", {
-								source: confirmation.source,
-								head: confirmation.expectedRevision,
-							}) + (preview?.materials ? "" : ` ${t("legacyMaterials")}`)
-						: undefined
-				}
-				error={restore.isError ? t("saveError") : undefined}
-				onConfirm={() => {
-					if (canConfirm && confirmation && !restore.isPending)
-						restore.mutate(confirmation);
-				}}
-				onOpenChange={(open) => {
-					if (!open) setConfirmation(null);
-				}}
-				open={canConfirm}
-				pending={restore.isPending}
-				returnFocus={confirmation?.trigger}
-				title={t("restoreRevision")}
-			/>
-		</section>
+							<X size={16} aria-hidden="true" />
+						</Dialog.Close>
+					</header>
+					{showStale && (
+						<div role="alert" className="wiki-panel-error wiki-history-warning">
+							{t("restoreConflict")}
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={history.isFetching}
+								onClick={() => {
+									setFrom(undefined);
+									setReview(undefined);
+									restore.reset();
+									void client.invalidateQueries({ queryKey: key });
+								}}
+							>
+								{t("latestRevision")}
+							</Button>
+						</div>
+					)}
+					{downloadStatus}
+					{history.isPending || error ? (
+						<div className="wiki-history-state">
+							<LoadState error={error} retry={() => void history.refetch()} />
+						</div>
+					) : revisions.length ? (
+						<div className="wiki-history-layout">
+							<nav className="wiki-history-list" aria-label="Page revisions">
+								{revisions.map(({ revision, title, createdAt, authorId }) => (
+									<Button
+										key={revision}
+										aria-current={
+											selected?.revision === revision ? "true" : undefined
+										}
+										type="button"
+										variant="ghost"
+										size="sm"
+										className="wiki-history-entry"
+										onClick={() => select(revision)}
+									>
+										<strong>
+											{t("revision", { number: revision })}
+											{revision === page.revision ? (
+												<small>Current</small>
+											) : baseline?.revision === revision ? (
+												<small>From</small>
+											) : null}
+										</strong>
+										<time dateTime={createdAt}>
+											{date.format(new Date(createdAt))}
+										</time>
+										<span>
+											{author(authorId)} · {title}
+										</span>
+									</Button>
+								))}
+								{history.hasNextPage && (
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={history.isFetching}
+										onClick={() => void history.fetchNextPage()}
+									>
+										{history.isFetching && <Spinner />}
+										{t(history.isFetching ? "loading" : "olderRevisions")}
+									</Button>
+								)}
+								{history.isFetchNextPageError && (
+									<p className="wiki-panel-error" role="alert">
+										{t("loadError")}
+									</p>
+								)}
+							</nav>
+							<div className="wiki-history-view">
+								{selected ? (
+									baseline ? (
+										<RevisionComparison
+											{...context}
+											selected={selected}
+											baseline={baseline}
+											onSwap={() => select(baseline.revision)}
+											onBaseline={setFrom}
+											options={alternatives.map((row) => ({
+												value: String(row.revision),
+												label:
+													t("revision", { number: row.revision }) +
+													" · " +
+													date.format(new Date(row.createdAt)),
+											}))}
+										/>
+									) : (
+										<RevisionPreview
+											key={selected.revision}
+											{...context}
+											side="after"
+											value={selected}
+										/>
+									)
+								) : (
+									<p className="wiki-history-state">
+										Choose a revision to preview.
+									</p>
+								)}
+							</div>
+						</div>
+					) : (
+						<p className="wiki-history-state">{t("historyEmpty")}</p>
+					)}
+					<WikiConfirm
+						confirmLabel={t("restoreRevision")}
+						description={
+							confirmation
+								? t("restoreRevisionConfirm", {
+										source: confirmation.source,
+										head: confirmation.expectedRevision,
+									}) + (selected?.materials ? "" : ` ${t("legacyMaterials")}`)
+								: undefined
+						}
+						error={restore.isError ? t("saveError") : undefined}
+						onConfirm={() => {
+							if (canConfirm && confirmation && !restore.isPending)
+								restore.mutate(confirmation);
+						}}
+						onOpenChange={(open) => {
+							if (!open) setConfirmation(null);
+						}}
+						open={canConfirm}
+						pending={restore.isPending}
+						returnFocus={confirmation?.trigger}
+						title={t("restoreRevision")}
+					/>
+				</Dialog.Popup>
+			</Dialog.Portal>
+		</Dialog.Root>
 	);
 }

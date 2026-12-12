@@ -4,8 +4,12 @@ import {
 	KaneoImage,
 } from "@local/kaneo-editor";
 import { Editor, type Extension, type Mark } from "@tiptap/core";
+import UniqueID from "@tiptap/extension-unique-id";
 import { Marked } from "marked";
+import { createEntitySchema } from "./entities/schema.js";
 import { inspectWikiSource } from "./markdown-codec.js";
+import { createMediaExtensions } from "./media/schema.js";
+import { richExtensions } from "./rich-extensions.js";
 import { editorTranslations } from "./translations.js";
 import { isSafeWikiHref } from "./wiki-href.js";
 
@@ -70,11 +74,30 @@ const WikiImage = KaneoImage.extend({
 
 export function createWikiExtensions(
 	placeholder = editorTranslations["en-US"].editorPlaceholder,
+	{
+		entities,
+		interactive = false,
+		collaborative = false,
+	}: {
+		entities?: ReturnType<typeof createBaseExtensions>;
+		interactive?: boolean;
+		collaborative?: boolean;
+	} = {},
 ) {
 	return createBaseExtensions({
 		placeholder,
 		nodes: { image: WikiImage, embedBlock: WikiEmbed },
-		tableResizable: false,
+		extra: [
+			...richExtensions(),
+			...createMediaExtensions(),
+			...(entities ?? createEntitySchema()),
+			UniqueID.configure({
+				types: ["wikiEntityCard", "wikiCallout"],
+				attributeName: "blockId",
+				updateDocument: interactive && !collaborative,
+			}),
+		],
+		tableResizable: interactive,
 	}).map((extension) =>
 		extension.name === "starterKit"
 			? (extension as Extension)
@@ -89,6 +112,8 @@ export function createWikiExtensions(
 						},
 					})
 					.configure({
+						codeBlock: false,
+						...(collaborative ? { undoRedo: false } : {}),
 						link: { openOnClick: false, isAllowedUri: isSafeWikiHref },
 						heading: { levels: [1, 2, 3, 4, 5, 6] },
 					})

@@ -41,14 +41,18 @@ export async function transaction<T>(
 	pool: Pool,
 	scope: Scope,
 	run: (client: PoolClient) => Promise<T>,
+	lock: "project" | "page" = "project",
 ) {
 	const client = await pool.connect();
 	let broken = false;
 	try {
 		await client.query("BEGIN");
-		// All plugin instances use the same project lock, including event cleanup.
+		// Page-local autosaves take a shared project lock and lock their own
+		// page row. Tree, material and cleanup transactions stay exclusive.
 		await client.query(
-			"SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))",
+			lock === "page"
+				? "SELECT pg_advisory_xact_lock_shared(hashtext($1), hashtext($2))"
+				: "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))",
 			scopeArgs(scope),
 		);
 		const result = await run(client);

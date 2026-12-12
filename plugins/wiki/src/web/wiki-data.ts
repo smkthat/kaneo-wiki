@@ -10,6 +10,7 @@ export type WikiScope = {
 	userId: string;
 	workspaceId: string;
 	projectId: string;
+	projectSlug?: string;
 };
 
 export function wikiKey(scope: WikiScope) {

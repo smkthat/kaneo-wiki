@@ -80,6 +80,12 @@ export function trashPage(pool: Pool, scope: Scope, id: string) {
         FROM branch WHERE ${inScope} AND p.id = branch.id`,
 			[...scopeArgs(scope), id],
 		);
+		await db.query(
+			`DELETE FROM wiki_collaboration c USING wiki_page p
+		WHERE ${inScope} AND p.deletion_root_id=$3
+		  AND (c.workspace_id,c.project_id,c.page_id)=(p.workspace_id,p.project_id,p.id)`,
+			[...scopeArgs(scope), id],
+		);
 		return requirePage(db, scope, id, true);
 	});
 }

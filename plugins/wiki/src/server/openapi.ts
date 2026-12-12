@@ -28,6 +28,11 @@ import {
 	thread,
 	threadInput,
 } from "../review.js";
+import {
+	peerSchema,
+	syncInput,
+	vectorSchema,
+} from "./collaboration/protocol.js";
 import { suggestionQuery, threadQuery } from "./routes/review.js";
 import { linkedTasksQuery, pageQuery, paging } from "./routes/support.js";
 
@@ -157,6 +162,31 @@ const operations: Operation[] = [
 		id: "decideWikiSuggestions",
 		request: decisionInput,
 		result: page,
+	},
+	{
+		path: `${document}/sync/open`,
+		method: "post",
+		id: "openWikiCollaboration",
+		request: z.strictObject({}),
+		result: z.object({
+			generation: z.uuid(),
+			vector: vectorSchema,
+			update: z.string(),
+			page,
+		}),
+	},
+	{
+		path: `${document}/sync`,
+		method: "post",
+		id: "syncWikiCollaboration",
+		request: syncInput,
+		result: z.object({
+			generation: z.uuid(),
+			vector: vectorSchema,
+			update: z.string().optional(),
+			page: page.optional(),
+			peers: z.array(peerSchema),
+		}),
 	},
 	{
 		path: `${document}/documents`,
@@ -368,6 +398,18 @@ export function generateWikiOpenApi() {
 		if (op.path.startsWith(review) && op.request)
 			responses["413"] = {
 				description: "Review request exceeds the supported size",
+			};
+		if (op.id === "openWikiCollaboration" || op.id === "syncWikiCollaboration")
+			responses["413"] = {
+				description: "Collaboration request exceeds the maximum body size.",
+			};
+		if (op.id === "openWikiCollaboration")
+			responses["422"] = {
+				description: "This page requires Markdown source editing.",
+			};
+		if (op.id === "syncWikiCollaboration")
+			responses["409"] = {
+				description: "wiki_generation_conflict or wiki_title_conflict",
 			};
 		paths[op.path] ??= {};
 		paths[op.path][op.method] = {
