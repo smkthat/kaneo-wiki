@@ -70,6 +70,7 @@ test("prepare notes only for the matching new version and include referenced lin
   assert.throws(() => prepare(versions, notes.replace("### Rollback", "### Other"), "0.3.1"));
   assert.throws(() => prepare(versions, notes.replace("\nNo new migrations.\n\n", ""), "0.3.1"));
   assert.throws(() => prepare(versions, notes.replace("### Fixed", "### Upgrade"), "0.3.1"));
+  assert.throws(() => prepare(versions, notes.replace("## 0.3.0", "### Rollback\n\n## 0.3.0"), "0.3.1"));
   assert.throws(() => prepare(versions, notes.replace(/### Fixed[^#]+/, ""), "0.3.1"));
   assert.throws(() => prepare(versions, notes.replace("## 0.3.1", "## 0.3.0"), "0.3.1"));
   assert.throws(() => prepare(versions, notes.replace("## 0.3.1", "## 0.3.1 - 2026-12-13\n## 0.3.1"), "0.3.1"));

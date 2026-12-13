@@ -61,11 +61,11 @@ export function prepare({ version, packed, api, previous }, changelog, target) {
     assert.equal(header, `${version} - ${new Date(date).toISOString().slice(0, 10)}`, "Invalid release heading");
     assert.equal(sections.filter(s => s.startsWith(version + " - ")).length, 1, "Duplicate release heading");
     notes = sections[1].slice(header.length).trim();
-    const headings = notes.split(/^### /m).slice(1);
+    const headings = notes.split(/^### +/m).slice(1);
     for (const name of ["Compatibility", "Upgrade", "Rollback"]) {
-      const matches = headings.filter(text => text.startsWith(name + "\n"));
+      const matches = headings.filter(text => text.split("\n", 1)[0].trim() === name);
       assert.equal(matches.length, 1, "Expected one " + name + " heading");
-      const body = matches[0].slice(name.length).trim();
+      const body = matches[0].split("\n").slice(1).join("\n").trim();
       assert(body, "Empty " + name + " section");
       if (name === "Compatibility") assert.match(body, /usekaneo\/kaneo@[\da-f]{40}\b/);
     }
