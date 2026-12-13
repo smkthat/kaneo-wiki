@@ -127,7 +127,7 @@ export function WikiLayout({
 						{sidebar(() => {})}
 					</div>
 					<div
-						className="wiki-sidebar-divider"
+						className="wiki-sidebar-edge"
 						style={collapsed ? undefined : { insetInlineStart: width }}
 					>
 						<hr
@@ -140,7 +140,7 @@ export function WikiLayout({
 							aria-valuemax={maximum}
 							aria-valuenow={width}
 							title={t("resizePagesHint")}
-							className="wiki-sidebar-resize"
+							className="wiki-sidebar-splitter"
 							onDoubleClick={() => update(240)}
 							onKeyDown={(event) => {
 								const step = event.shiftKey ? 32 : 8;
@@ -158,7 +158,6 @@ export function WikiLayout({
 							onPointerDown={(event) => {
 								if (event.button !== 0) return;
 								event.preventDefault();
-								event.currentTarget.focus();
 								event.currentTarget.setPointerCapture(event.pointerId);
 								drag.current = { id: event.pointerId, x: event.clientX, width };
 								setDragging(true);

@@ -338,7 +338,7 @@
 }
 
 .wiki-layout:has(> .wiki-main[data-fullscreen])
-	> :is(.wiki-sidebar-slot, .wiki-sidebar-divider, .wiki-mobile-pages-bar) {
+	> :is(.wiki-sidebar-slot, .wiki-sidebar-edge, .wiki-mobile-pages-bar) {
 	display: none;
 }
 
@@ -780,18 +780,18 @@
 	cursor: col-resize;
 	user-select: none;
 }
-.wiki-sidebar-divider {
+.wiki-sidebar-edge {
 	position: absolute;
 	inset-block: 0;
-	inset-inline-start: 1rem;
+	inset-inline-start: 0;
 	z-index: 3;
-	display: grid;
-	place-items: center;
-	inline-size: 1.5rem;
-	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 0;
 	pointer-events: none;
 }
-.wiki-sidebar-resize {
+.wiki-sidebar-splitter {
 	position: absolute;
 	inset-block: 0;
 	inline-size: 20px;
@@ -800,45 +800,56 @@
 	border: 0;
 	background: transparent;
 	cursor: col-resize;
+	outline: none;
 	touch-action: none;
 	pointer-events: auto;
 }
-.wiki-sidebar-resize::before,
-.wiki-layout[data-collapsed] .wiki-sidebar-divider::before {
+.wiki-sidebar-splitter::before,
+.wiki-layout[data-collapsed] .wiki-sidebar-edge::before {
 	content: "";
 	position: absolute;
 	inset-block: 0;
 	inset-inline-start: calc(50% - 1px);
 	inline-size: 1px;
 }
-.wiki-sidebar-resize:hover::before,
-.wiki-layout[data-resizing] .wiki-sidebar-resize::before {
+.wiki-sidebar-splitter:hover::before,
+.wiki-layout[data-resizing] .wiki-sidebar-splitter::before {
 	background: var(--muted-foreground);
 }
-.wiki-sidebar-resize:focus-visible {
-	outline: 2px solid var(--ring);
-	outline-offset: -3px;
+/* Center the button on the host border, keeping it inside a narrow window
+   when Kaneo's own navigation is also collapsed. */
+.wiki-layout[data-collapsed] .wiki-sidebar-edge {
+	inset-inline-start: max(0px, 0.75rem - (100vw - 100%) / 2);
+	z-index: 11;
 }
-.wiki-layout[data-collapsed] .wiki-sidebar-divider::before {
+.wiki-layout[data-collapsed] .wiki-sidebar-edge::before {
 	inset-block: 25%;
+	inset-inline-start: 0;
 	background: linear-gradient(transparent, var(--border) 30% 70%, transparent);
 }
 .wiki-layout[data-collapsed] > .wiki-main:not([data-fullscreen]) {
 	padding-inline-start: 1rem;
 }
-.wiki-sidebar-divider .wiki-sidebar-toggle {
+.wiki-sidebar-edge .wiki-sidebar-toggle {
 	inline-size: 1.5rem;
 	block-size: 1.5rem;
 	border: 1px solid var(--border);
 	border-radius: 50%;
+	outline: none;
 	color: var(--muted-foreground);
 	background: var(--sidebar);
 	box-shadow: none;
 	pointer-events: auto;
 }
-.wiki-sidebar-divider .wiki-sidebar-toggle:is(:hover, :focus-visible) {
+/* Fixed positioning escapes the scroll container. Flex alignment on the
+   edge still supplies the button's position as the workspace resizes. */
+.wiki-layout[data-collapsed] .wiki-sidebar-toggle {
+	position: fixed;
+	inset: auto;
+}
+.wiki-sidebar-splitter:focus-visible + .wiki-sidebar-toggle,
+.wiki-sidebar-edge .wiki-sidebar-toggle:is(:hover, :focus-visible) {
 	color: var(--foreground);
-	background: var(--sidebar-accent);
 }
 .wiki-mobile-pages-bar {
 	padding: 0.5rem 0.75rem;
