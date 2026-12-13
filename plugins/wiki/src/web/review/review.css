@@ -16,7 +16,11 @@
 	flex-wrap: wrap;
 	max-inline-size: 100%;
 }
-.wiki-meta .wiki-review-tools {
+.wiki-reader-tools {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.125rem;
+	max-inline-size: 100%;
 	margin-inline-start: auto;
 }
 .wiki-review-tools button {

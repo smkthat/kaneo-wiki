@@ -504,7 +504,7 @@ it("allows readers to inspect older batches without offering restore", async () 
 });
 
 const animations = () => [];
-async function renderDocument() {
+async function renderDocument(canWrite = false) {
 	Element.prototype.getAnimations ??= animations;
 	vi.stubGlobal(
 		"ResizeObserver",
@@ -517,17 +517,20 @@ async function renderDocument() {
 	await act(async () =>
 		root.render(
 			<QueryClientProvider client={client}>
-				<WikiDocument
-					page={page}
-					pages={[page]}
-					projectName="Team"
-					scope={scope}
-					canWrite={false}
-					canRestore={false}
-					onEdit={vi.fn()}
-					onNewChild={vi.fn()}
-					onTrash={vi.fn()}
-				/>
+				<nav>Workspace</nav>
+				<section className="wiki-main">
+					<WikiDocument
+						page={page}
+						pages={[page]}
+						projectName="Team"
+						scope={scope}
+						canWrite={canWrite}
+						canRestore={false}
+						onEdit={vi.fn()}
+						onNewChild={vi.fn()}
+						onTrash={vi.fn()}
+					/>
+				</section>
 			</QueryClientProvider>,
 		),
 	);
@@ -535,6 +538,71 @@ async function renderDocument() {
 		() => !!host.querySelector('.wiki-author-avatar[aria-label="Robin"]'),
 	);
 }
+
+it("expands the same read-only page without a visual editor and lets history consume Escape first", async () => {
+	await renderDocument();
+	const main = host.querySelector<HTMLElement>(".wiki-main");
+	const nav = host.querySelector("nav");
+	const trigger = button("Enter full screen");
+	const content = button("Initial");
+	if (!main || !nav || !trigger || !content) throw new Error("Missing reader");
+	expect(trigger.closest(".wiki-meta .wiki-reader-tools")).toBeTruthy();
+	expect(host.querySelector(".wiki-review-tools")).toBeNull();
+	expect(button(translate(locale)("editPage"))).toBeUndefined();
+	await click("Enter full screen");
+	expect(main.hasAttribute("data-fullscreen")).toBe(true);
+	expect(document.activeElement).toBe(trigger);
+	expect(button("Exit full screen")).toBe(trigger);
+	expect(nav.inert).toBe(true);
+	const pressEscape = (target: Element) =>
+		act(async () => {
+			target.dispatchEvent(
+				new KeyboardEvent("keydown", {
+					key: "Escape",
+					bubbles: true,
+					cancelable: true,
+				}),
+			);
+		});
+	// A modal can hide the page before focus moves into its portal.
+	main.setAttribute("aria-hidden", "true");
+	await pressEscape(trigger);
+	expect(main.hasAttribute("data-fullscreen")).toBe(true);
+	main.removeAttribute("aria-hidden");
+	await click("History");
+	await until(() => !!button("Revision 1"));
+	const popup = document.querySelector(".wiki-history");
+	if (!popup) throw new Error("Missing history dialog");
+	await pressEscape(popup);
+	await until(() => !document.querySelector(".wiki-history"));
+	expect(main.hasAttribute("data-fullscreen")).toBe(true);
+	await pressEscape(document.activeElement ?? main);
+	expect(main.hasAttribute("data-fullscreen")).toBe(false);
+	expect(nav.inert).toBe(false);
+	expect(button("Initial")).toBe(content);
+	expect(api.post).not.toHaveBeenCalled();
+	expect(api.patch).not.toHaveBeenCalled();
+});
+
+it("groups the localized toggle with review on an empty page and releases navigation on unmount", async () => {
+	locale = "ru-RU";
+	page = { ...initial, content: "" };
+	await renderDocument(true);
+	const nav = host.querySelector("nav");
+	const t = translate(locale);
+	const trigger = button(t("editorEnterFullScreen"));
+	expect(
+		host.querySelector(".wiki-reader-tools > .wiki-review-tools + button"),
+	).toBe(trigger);
+	await click(t("editorEnterFullScreen"));
+	expect(nav?.inert).toBe(true);
+	await click(t("editorExitFullScreen"));
+	expect(document.activeElement).toBe(trigger);
+	expect(nav?.inert).toBe(false);
+	await click(t("editorEnterFullScreen"));
+	await act(async () => root.render(null));
+	expect(nav?.inert).toBe(false);
+});
 
 it("keeps historical download fallback and errors inside the history dialog only", async () => {
 	files = [];

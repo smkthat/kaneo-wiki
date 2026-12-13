@@ -3,10 +3,11 @@ import { Badge, Separator } from "@kaneo/plugin-sdk/ui";
 import { useKaneoApi, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
-import { Download } from "lucide-react";
+import { Download, Maximize, Minimize } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { type PageSummary, pagePath, type WikiPage } from "../contracts.js";
 import { WikiButton, WikiIcon } from "./components.js";
+import { usePageFullscreen } from "./editor/page-fullscreen.js";
 import { WikiEditor } from "./editor/wiki-editor.js";
 import { type LeaveGuard, wikiHref } from "./navigation.js";
 import { PageAssets, useAssetDownload } from "./page-assets.js";
@@ -20,6 +21,34 @@ import { activeTocIndex } from "./toc-position.js";
 import { type WikiScope, wikiKey } from "./wiki-data.js";
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
 import { WikiConfirm, WikiDisclosure } from "./wiki-panel-controls.js";
+
+function ReaderFullscreen({ editor }: { editor: Editor | null }) {
+	const t = useT();
+	const trigger = useRef<HTMLButtonElement>(null);
+	const screen = usePageFullscreen(editor, trigger);
+	const Icon = screen?.expanded ? Minimize : Maximize;
+	const label = t(
+		screen?.expanded ? "editorExitFullScreen" : "editorEnterFullScreen",
+	);
+	return (
+		<WikiButton
+			ref={trigger}
+			className="wiki-reader-fullscreen"
+			type="button"
+			variant="ghost"
+			size="icon-sm"
+			aria-label={label}
+			title={label}
+			disabled={!screen}
+			onClick={(event) => {
+				event.currentTarget.focus({ preventScroll: true });
+				screen?.toggle();
+			}}
+		>
+			<Icon size={15} aria-hidden="true" />
+		</WikiButton>
+	);
+}
 
 function authorImageUrl(image: string | null | undefined) {
 	if (!image?.trim()) return null;
@@ -415,19 +444,22 @@ export function WikiDocument({
 							{t("updated", { date: updated })}
 						</time>
 					</span>
-					{canWrite && (
-						<ReviewTools
-							scope={scope}
-							page={page}
-							editor={editor}
-							onBusyChange={setReviewBusy}
-						/>
-					)}
 					{!canWrite ? (
 						<Badge size="sm" variant="secondary">
 							{t("readOnly")}
 						</Badge>
 					) : null}
+					<div className="wiki-reader-tools">
+						{canWrite && (
+							<ReviewTools
+								scope={scope}
+								page={page}
+								editor={editor}
+								onBusyChange={setReviewBusy}
+							/>
+						)}
+						<ReaderFullscreen editor={editor} />
+					</div>
 				</div>
 			</header>
 			<WikiExportStatus mutation={pageExport} />

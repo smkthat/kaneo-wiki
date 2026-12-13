@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Write, review and restore a Wiki page, recover a draft and verify the local pilot."
 status: LOCAL_PILOT
-version: "0.2.2"
+version: "0.2.3"
 date: "2026-12-13"
-reason: "Explain the full-screen page controls and compact review indicator."
+reason: "Explain how readers and editors can use the whole window for a page."
 tags: [technical, wiki, plugins]
 ---
 
@@ -48,10 +48,12 @@ below apply while focus is in the editor.
   toolbar. Use **Move up** and **Move down** with a keyboard or touch.
   The menu also offers **Turn into…**, **Duplicate** and **Delete block**.
   Moving a top-level list or table moves the whole block.
-- Choose **Enter full screen** at the right edge of the formatting toolbar
-  to hide workspace navigation and use the whole window for the page.
-  Choose **Exit full screen** or press Escape in the article to return.
-  Open menus handle Escape first. Your selection and undo history stay intact.
+- Choose **Enter full screen** to use the whole window for the page.
+  While reading, look at the right end of the page details row. This control
+  is available even with read-only access. While editing, use the button at
+  the right edge of the formatting toolbar. Choose **Exit full screen** or
+  press Escape to return. Open menus and dialogs handle Escape first.
+  Your selection and undo history stay intact.
 - Select text for the floating toolbar. Press `Alt+F10` for the sticky toolbar
   or table controls and Escape to return. Use **Style and color** to change
   alignment, font, sizing, spacing and colors, add superscript, subscript or
