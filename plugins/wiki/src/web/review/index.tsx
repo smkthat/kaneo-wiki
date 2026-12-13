@@ -8,7 +8,8 @@ import type { ReviewSuggestion } from "../../review.js";
 import { WikiConfirm } from "../wiki-panel-controls.js";
 import { type ReviewProps, useReview } from "./data.js";
 import { useHighlights } from "./highlights.js";
-import { Proposals, Propose } from "./proposals.js";
+import { Proposals } from "./proposals.js";
+import { Propose } from "./propose.js";
 import { type Discussion, Discussions } from "./threads.js";
 import "./review.css";
 

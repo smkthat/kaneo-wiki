@@ -1,10 +1,5 @@
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import {
-	isPluginApiError,
-	useKaneoApi,
-	usePluginApi,
-	useT,
-} from "@kaneo/plugin-sdk/web";
+import { isPluginApiError, useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import { Check, CloudOff, CodeXml, Download } from "lucide-react";
@@ -23,7 +18,8 @@ import { WikiEditor } from "../editor/wiki-editor.js";
 import { PageAssets, useAssetDownload } from "../page-assets.js";
 import { hasDraft, PageForm } from "../page-form.js";
 import { ReviewTools } from "../review/index.js";
-import { wikiKey } from "../wiki-data.js";
+import { useMaterialRevision } from "../use-material-revision.js";
+import { useWorkspaceApi, wikiKey } from "../wiki-data.js";
 import { WikiConfirm } from "../wiki-panel-controls.js";
 import { setCollaboratorNames } from "./extensions.js";
 import { LiveSession, validTitle } from "./session.js";
@@ -33,6 +29,7 @@ type Props = ComponentProps<typeof PageForm> & { page: WikiPage };
 type Connection = LiveSession | "source" | "loading" | "failed" | "denied";
 
 export function LivePageForm(props: Props) {
+	useMaterialRevision(props.scope, props.page);
 	const [attempt, restart] = useState(0);
 	return (
 		<ConnectionForm
@@ -45,7 +42,7 @@ export function LivePageForm(props: Props) {
 
 function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 	const { scope, page, formKey } = props;
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const t = useT();
 	const client = useQueryClient();
 	const [connection, connect] = useState<Connection>("loading");
@@ -69,14 +66,16 @@ function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 			);
 		};
 		connect("loading");
-		request.current
+		// A pending sync or final leave must keep the original workspace.
+		const origin = request.current;
+		origin
 			.post<SyncOpen>(`${path}/open`, {})
 			.then((open) => {
 				if (disposed) return;
 				session = LiveSession.resume(
 					draftKey,
 					open,
-					(input) => request.current.post<SyncResult>(path, input),
+					(input) => origin.post<SyncResult>(path, input),
 					publish,
 				);
 				publish(open.page);

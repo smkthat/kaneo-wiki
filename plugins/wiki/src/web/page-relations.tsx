@@ -1,10 +1,5 @@
 import { Spinner } from "@kaneo/plugin-sdk/ui";
-import {
-	useOpenTask,
-	usePluginApi,
-	useT,
-	useTasks,
-} from "@kaneo/plugin-sdk/web";
+import { useOpenTask, useT, useTasks } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Link2, Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -12,6 +7,7 @@ import { pagePath } from "../contracts.js";
 import { WikiButton as Button, LoadState } from "./components.js";
 import {
 	projectTaskPagesPath,
+	useWorkspaceApi,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
@@ -30,7 +26,7 @@ export function PageRelations({
 	canWrite: boolean;
 }) {
 	const t = useT();
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const openTask = useOpenTask();
 	const taskQuery = useTasks(scope.projectId);
 	const queryClient = useQueryClient();

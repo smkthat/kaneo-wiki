@@ -1,4 +1,3 @@
-import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import {
 	downloadQuery,
@@ -7,8 +6,10 @@ import {
 	maxUploadBytes,
 	uploadInput,
 } from "../../domain/assets.js";
+import { boundedBody, controlBody } from "../routes/body-limit.js";
 import {
 	createGuardProbe,
+	inExpectedWorkspace,
 	readProject,
 	writeProject,
 } from "../routes/guards.js";
@@ -44,7 +45,9 @@ export function registerStorageRoutes(
 	const assets = `${base}/pages/:pageId/assets`;
 	const read = kaneo.guard.project("projectId", readProject);
 	const canStillRead = createGuardProbe(kaneo.guard, readProject);
-	const write = kaneo.guard.project("projectId", writeProject);
+	const write = inExpectedWorkspace(
+		kaneo.guard.project("projectId", writeProject),
+	);
 	kaneo.routes.get(assets, read, async (c) => {
 		const { limit, offset } = parse(paging, c.req.query());
 		return c.json(
@@ -55,7 +58,7 @@ export function registerStorageRoutes(
 	});
 	kaneo.routes.post(
 		assets,
-		bodyLimit({ maxSize: maxBase64Length + 8192 }),
+		boundedBody(maxBase64Length + 8192, 60_000),
 		write,
 		async (c) => {
 			const input = await readBody(c, uploadInput);
@@ -80,7 +83,7 @@ export function registerStorageRoutes(
 			);
 		},
 	);
-	kaneo.routes.delete(`${assets}/:assetId`, write, async (c) => {
+	kaneo.routes.delete(`${assets}/:assetId`, controlBody, write, async (c) => {
 		await database(() =>
 			unlinkAsset(
 				getPool(),
@@ -108,22 +111,27 @@ export function registerStorageRoutes(
 		});
 	});
 	let activeExports = 0;
-	kaneo.routes.post(`${base}/exports`, read, async (c) => {
-		const { pageId, mode } = await readBody(c, exportInput, true);
-		if (activeExports >= 1)
-			throw new HTTPException(429, { message: "Wiki export in progress" });
-		activeExports++;
-		try {
-			const scope = scopeOf(c);
-			const result = await database(() =>
-				makeExport(getPool(), configured(), scope, pageId, mode),
-			);
-			if (!(await canStillRead(c, scope.projectId)))
-				throw new HTTPException(403);
-			return c.json(result);
-		} finally {
-			activeExports--;
-		}
-	});
+	kaneo.routes.post(
+		`${base}/exports`,
+		controlBody,
+		inExpectedWorkspace(read),
+		async (c) => {
+			const { pageId, mode } = await readBody(c, exportInput, true);
+			if (activeExports >= 1)
+				throw new HTTPException(429, { message: "Wiki export in progress" });
+			activeExports++;
+			try {
+				const scope = scopeOf(c);
+				const result = await database(() =>
+					makeExport(getPool(), configured(), scope, pageId, mode),
+				);
+				if (!(await canStillRead(c, scope.projectId)))
+					throw new HTTPException(403);
+				return c.json(result);
+			} finally {
+				activeExports--;
+			}
+		},
+	);
 	return objects;
 }

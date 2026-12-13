@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { PluginLogger } from "@kaneo/plugin-sdk/server";
 import type { Pool } from "pg";
 import type { Asset, StoredAsset } from "../../domain/assets.js";
 import {
@@ -116,39 +117,91 @@ export async function uploadAsset(
 	return { id, filename, mimeType, size: bytes.length };
 }
 
-export async function runCleanup(pool: Pool, objects: Objects) {
-	// Autocommit the claim before external I/O. A process crash lets another
-	// worker retry the idempotent DELETE after five minutes.
-	const { rows } = await pool.query<{
-		object_key: string;
-		uncertain: boolean;
-	}>(`
-    WITH due AS (SELECT object_key FROM wiki_object_cleanup WHERE due_at<=now()
-      ORDER BY due_at LIMIT 16 FOR UPDATE SKIP LOCKED)
-    UPDATE wiki_object_cleanup j SET due_at=now()+interval '5 minutes', attempts=attempts+1
-    FROM due WHERE j.object_key=due.object_key RETURNING j.object_key,j.uncertain`);
-	for (const row of rows) {
-		try {
-			await objects.remove(row.object_key);
-			await pool.query(
-				"DELETE FROM wiki_asset WHERE object_key=$1 AND status='pending'",
-				[row.object_key],
-			);
-			if (row.uncertain) {
-				// A timed-out PUT can finish after a successful DELETE. Retain the
-				// tombstone and sweep the key again, also after process restarts.
-				await pool.query(
-					"UPDATE wiki_object_cleanup SET due_at=now()+interval '1 day' WHERE object_key=$1",
-					[row.object_key],
-				);
-			} else {
-				await pool.query(
-					"DELETE FROM wiki_object_cleanup WHERE object_key=$1",
-					[row.object_key],
-				);
-			}
-		} catch {
-			/* The lease expires and the durable job will be retried. */
-		}
+type CleanupJob = {
+	object_key: string;
+	attempts: number;
+	uncertain: boolean;
+	ready: boolean;
+};
+
+async function sweepObject(
+	pool: Pool,
+	objects: Pick<Objects, "remove">,
+	job: CleanupJob,
+) {
+	const lease = [job.object_key, job.attempts];
+	if (job.ready) {
+		// An unlinked ready object may still belong to a revision. Lock it while
+		// retiring a stale job so a simultaneous purge can queue a fresh job.
+		await pool.query(
+			`DELETE FROM wiki_object_cleanup WHERE object_key=$1 AND attempts=$2
+			 AND EXISTS (SELECT 1 FROM wiki_asset WHERE object_key=$1 AND status='ready' FOR KEY SHARE)`,
+			lease,
+		);
+		return;
 	}
+	await objects.remove(job.object_key);
+	await pool.query(
+		"DELETE FROM wiki_asset WHERE object_key=$1 AND status='pending'",
+		[job.object_key],
+	);
+	// A timed-out PUT can finish after a successful DELETE. Sweep uncertain
+	// keys again daily, even after process restarts.
+	await pool.query(
+		job.uncertain
+			? "UPDATE wiki_object_cleanup SET due_at=now()+interval '1 day' WHERE object_key=$1 AND attempts=$2"
+			: "DELETE FROM wiki_object_cleanup WHERE object_key=$1 AND attempts=$2",
+		lease,
+	);
+}
+
+export async function runCleanup(
+	pool: Pool,
+	objects: Pick<Objects, "remove">,
+	log?: Pick<PluginLogger, "warn">,
+) {
+	const {
+		rows: [queue],
+	} = await pool.query<{ due: number; oldestOverdueSeconds: number }>(`
+		SELECT count(*)::int AS due,
+		  coalesce(floor(extract(epoch FROM now()-min(due_at))),0)::int AS "oldestOverdueSeconds"
+		FROM wiki_object_cleanup WHERE due_at<=now()`);
+	const stats = { ...queue, processed: 0, failed: 0, protected: 0, backlog: 0 };
+	if (!queue.due) return stats;
+	// A crash delays only the current four operations until their leases expire.
+	for (let i = 0; i < Math.min(64, queue.due); i += 4) {
+		const { rows } = await pool.query<CleanupJob>(`
+			WITH due AS (SELECT object_key FROM wiki_object_cleanup WHERE due_at<=now()
+			  ORDER BY due_at,object_key LIMIT 4 FOR UPDATE SKIP LOCKED)
+			UPDATE wiki_object_cleanup j SET due_at=now()+interval '5 minutes', attempts=attempts+1
+			FROM due WHERE j.object_key=due.object_key RETURNING j.object_key,j.attempts,j.uncertain,
+			  EXISTS (SELECT 1 FROM wiki_asset WHERE object_key=j.object_key AND status='ready') AS ready`);
+		await Promise.all(
+			rows.map(async (job) => {
+				try {
+					await sweepObject(pool, objects, job);
+					if (job.ready) stats.protected++;
+					stats.processed++;
+				} catch {
+					// The lease expires and the durable job will be retried.
+					stats.failed++;
+				}
+			}),
+		);
+		if (rows.length < 4) break;
+	}
+	const {
+		rows: [pending],
+	} = await pool.query<{ count: number }>(
+		"SELECT count(*)::int AS count FROM wiki_object_cleanup WHERE due_at<=now()",
+	);
+	stats.backlog = pending.count;
+	if (
+		stats.failed ||
+		stats.backlog ||
+		stats.protected ||
+		stats.oldestOverdueSeconds >= 300
+	)
+		log?.warn("Wiki object cleanup needs attention", stats);
+	return stats;
 }

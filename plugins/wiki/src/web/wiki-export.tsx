@@ -1,25 +1,26 @@
-import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation } from "@tanstack/react-query";
 import { FileArchive } from "lucide-react";
 import { projectPath } from "../contracts.js";
+import { useWorkspaceApi, type WikiScope } from "./wiki-data.js";
 import { WikiDisclosure } from "./wiki-panel-controls.js";
 
 type Export = { url: string; skipped: string[] };
 
 export function useWikiExport({
-	projectId,
+	scope,
 	pageId,
 	mode = "page",
 }: {
-	projectId: string;
+	scope: WikiScope;
 	pageId: string;
 	mode?: "page" | "attachments";
 }) {
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const mutation = useMutation({
 		mutationFn: async () => {
 			const result = await api.post<Export>(
-				`${projectPath(projectId)}/exports`,
+				`${projectPath(scope.projectId)}/exports`,
 				{ pageId, mode },
 			);
 			const url = new URL(result.url);

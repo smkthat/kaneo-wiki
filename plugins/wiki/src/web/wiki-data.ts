@@ -1,4 +1,9 @@
-import { isPluginApiError } from "@kaneo/plugin-sdk/web";
+import {
+	type ApiClient,
+	isPluginApiError,
+	usePluginApi,
+} from "@kaneo/plugin-sdk/web";
+import { useMemo } from "react";
 import { projectPath } from "../contracts.js";
 
 export const wikiFreshness = {
@@ -15,6 +20,28 @@ export type WikiScope = {
 
 export function wikiKey(scope: WikiScope) {
 	return ["wiki", scope.userId, scope.workspaceId, scope.projectId] as const;
+}
+
+// Keep the originating workspace with the operation even if the host moves
+// the project while this editor, review panel or settings tab remains open.
+export function useWorkspaceApi({ workspaceId }: WikiScope) {
+	const api = usePluginApi();
+	return useMemo<ApiClient>(() => {
+		const scoped = (path: string) => {
+			const index = path.indexOf("?");
+			const base = index < 0 ? path : path.slice(0, index);
+			const query = new URLSearchParams(index < 0 ? "" : path.slice(index + 1));
+			query.set("expectedWorkspaceId", workspaceId);
+			return `${base}?${query}`;
+		};
+		return {
+			get: (path) => api.get(path),
+			post: (path, body) => api.post(scoped(path), body),
+			put: (path, body) => api.put(scoped(path), body),
+			patch: (path, body) => api.patch(scoped(path), body),
+			delete: (path) => api.delete(scoped(path)),
+		};
+	}, [api, workspaceId]);
 }
 
 export function projectTaskPagesPath(projectId: string, taskId: string) {

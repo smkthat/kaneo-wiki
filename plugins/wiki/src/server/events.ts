@@ -4,6 +4,8 @@ import type { GetPool } from "./store/db.js";
 import { cleanTaskLinks } from "./store/tasks.js";
 
 export function registerWikiEvents(kaneo: WikiContext, getPool: GetPool) {
+	// A project move alone never authorizes sharing its Wiki or severing links.
+	// Retain the source scope until both administrators approve a transfer.
 	kaneo.on("task.deleted", (event) =>
 		database(() =>
 			cleanTaskLinks(getPool(), event, event.taskId, event.actorId),
@@ -18,19 +20,6 @@ export function registerWikiEvents(kaneo: WikiContext, getPool: GetPool) {
 					projectId: event.fromProjectId,
 				},
 				event.taskId,
-				event.actorId,
-			),
-		),
-	);
-	kaneo.on("project.moved", (event) =>
-		database(() =>
-			cleanTaskLinks(
-				getPool(),
-				{
-					workspaceId: event.fromWorkspaceId,
-					projectId: event.projectId,
-				},
-				undefined,
 				event.actorId,
 			),
 		),

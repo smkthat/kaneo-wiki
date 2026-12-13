@@ -1,6 +1,5 @@
 import type { PluginEnv } from "@kaneo/plugin-sdk/server";
 import type { Context } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import {
 	batchInput,
@@ -17,6 +16,7 @@ import {
 	changeComment,
 	decide,
 	deleteThread,
+	getReviewChanges,
 	listSuggestions,
 	listThreads,
 	type ReviewSession,
@@ -25,7 +25,8 @@ import {
 	suggest,
 	withReview,
 } from "../store/review.js";
-import { writeProject } from "./guards.js";
+import { boundedBody, controlBody } from "./body-limit.js";
+import { inExpectedWorkspace, writeProject } from "./guards.js";
 import {
 	database,
 	paging,
@@ -48,8 +49,8 @@ export function registerReviewRoutes(
 	getPool: GetPool,
 	page: string,
 ) {
-	const allowed = guard.project("projectId", writeProject);
-	const smallBody = bodyLimit({ maxSize: 32 * 1024 });
+	const allowed = inExpectedWorkspace(guard.project("projectId", writeProject));
+	const smallBody = boundedBody(32 * 1024);
 	const review = `${page}/review`;
 	const threads = `${review}/threads`;
 	const thread = `${threads}/:threadId`;
@@ -74,6 +75,13 @@ export function registerReviewRoutes(
 			),
 		);
 	}
+	routes.get(`${review}/changes`, allowed, async (c) =>
+		c.json(
+			await database(() =>
+				getReviewChanges(getPool(), scopeOf(c), param(c, "pageId")),
+			),
+		),
+	);
 	routes.get(`${review}/summary`, allowed, async (c) =>
 		c.json(await run(c, reviewSummary)),
 	);
@@ -81,34 +89,34 @@ export function registerReviewRoutes(
 		const options = parse(threadQuery, c.req.query());
 		return c.json(await run(c, (s) => listThreads(s, options)));
 	});
-	routes.post(threads, allowed, smallBody, async (c) => {
+	routes.post(threads, smallBody, allowed, async (c) => {
 		const input = await readBody(c, threadInput);
 		return c.json(await run(c, (s) => addThread(s, input)), 201);
 	});
-	routes.patch(thread, allowed, smallBody, async (c) => {
+	routes.patch(thread, controlBody, allowed, async (c) => {
 		const { resolved } = await readBody(c, resolveInput);
 		await run(c, (s) => resolveThread(s, param(c, "threadId"), resolved));
 		return c.body(null, 204);
 	});
-	routes.delete(thread, allowed, async (c) => {
+	routes.delete(thread, controlBody, allowed, async (c) => {
 		await run(c, (s) => deleteThread(s, param(c, "threadId")));
 		return c.body(null, 204);
 	});
-	routes.post(comments, allowed, smallBody, async (c) => {
+	routes.post(comments, smallBody, allowed, async (c) => {
 		const { body } = await readBody(c, commentInput);
 		return c.json(
 			await run(c, (s) => addComment(s, param(c, "threadId"), body)),
 			201,
 		);
 	});
-	routes.patch(comment, allowed, smallBody, async (c) => {
+	routes.patch(comment, smallBody, allowed, async (c) => {
 		const { body } = await readBody(c, commentInput);
 		await run(c, (s) =>
 			changeComment(s, param(c, "threadId"), param(c, "commentId"), body),
 		);
 		return c.body(null, 204);
 	});
-	routes.delete(comment, allowed, async (c) => {
+	routes.delete(comment, controlBody, allowed, async (c) => {
 		await run(c, (s) =>
 			changeComment(s, param(c, "threadId"), param(c, "commentId")),
 		);
@@ -118,27 +126,22 @@ export function registerReviewRoutes(
 		const options = parse(suggestionQuery, c.req.query());
 		return c.json(await run(c, (s) => listSuggestions(s, options)));
 	});
-	routes.post(
-		suggestions,
-		allowed,
-		bodyLimit({ maxSize: 2 * 1024 * 1024 }),
-		async (c) => {
-			const input = await readBody(c, suggestionInput);
-			const [id] = await run(c, (s) => suggest(s, input));
-			return c.json({ id }, 201);
-		},
-	);
+	routes.post(suggestions, boundedBody(2 * 1024 * 1024), allowed, async (c) => {
+		const input = await readBody(c, suggestionInput);
+		const [id] = await run(c, (s) => suggest(s, input));
+		return c.json({ id }, 201);
+	});
 	routes.post(
 		`${suggestions}/batch`,
+		boundedBody(4 * 1024 * 1024),
 		allowed,
-		bodyLimit({ maxSize: 4 * 1024 * 1024 }),
 		async (c) => {
 			const input = await readBody(c, batchInput);
 			const ids = await run(c, (s) => suggest(s, input));
 			return c.json({ ids }, 201);
 		},
 	);
-	routes.post(`${review}/decisions`, allowed, smallBody, async (c) => {
+	routes.post(`${review}/decisions`, smallBody, allowed, async (c) => {
 		const input = await readBody(c, decisionInput);
 		return c.json(await run(c, (s) => decide(s, input)));
 	});

@@ -1,5 +1,5 @@
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useId } from "react";
@@ -12,6 +12,7 @@ import {
 import { LoadState } from "./components.js";
 import {
 	fetchPages,
+	useWorkspaceApi,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
@@ -31,7 +32,7 @@ export function WikiTrash({
 	onRestore: (id: string) => void;
 }) {
 	const t = useT();
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const client = useQueryClient();
 	const headingId = useId();
 	const date = new Intl.DateTimeFormat(t("locale"), { dateStyle: "medium" });

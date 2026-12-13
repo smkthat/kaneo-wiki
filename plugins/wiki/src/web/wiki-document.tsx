@@ -1,6 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import { Badge, Separator } from "@kaneo/plugin-sdk/ui";
-import { useKaneoApi, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import { Download, Maximize, Minimize } from "lucide-react";
@@ -20,7 +20,8 @@ import { PageRelations } from "./page-relations.js";
 import { pageAncestors } from "./page-tree.js";
 import { ReviewTools } from "./review/index.js";
 import { activeTocIndex } from "./toc-position.js";
-import { type WikiScope, wikiKey } from "./wiki-data.js";
+import { useMaterialRevision } from "./use-material-revision.js";
+import { useWorkspaceApi, type WikiScope, wikiKey } from "./wiki-data.js";
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
 import { WikiConfirm, WikiDisclosure } from "./wiki-panel-controls.js";
 
@@ -112,10 +113,10 @@ export function WikiDocument({
 	const materialsHeading = useRef<HTMLHeadingElement>(null);
 	const [activeId, setActiveId] = useState<number | "materials" | null>(null);
 	const pageExport = useWikiExport({
-		projectId: scope.projectId,
+		scope,
 		pageId: page.id,
 	});
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const kaneoApi = useKaneoApi();
 	const members = useQuery({
 		queryKey: ["wiki", scope.userId, scope.workspaceId, "members"],
@@ -136,6 +137,7 @@ export function WikiDocument({
 		.join("")
 		.toLocaleUpperCase(t("locale"));
 	const client = useQueryClient();
+	useMaterialRevision(scope, page);
 	const [panel, setPanel] = useState<"history" | "move" | null>(null);
 	const [confirmTrash, setConfirmTrash] = useState(false);
 	const actionsTrigger = useRef<HTMLButtonElement>(null);

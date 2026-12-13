@@ -110,13 +110,15 @@ beforeEach(async () => {
 	document.body.append(host);
 	root = createRoot(host);
 	client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	api.get.mockImplementation(async (path: string) =>
-		path.endsWith("/summary")
-			? { revision: 4, pending: 3, anchors: [] }
-			: path.includes("/threads")
-				? [thread]
-				: [suggestion, { ...suggestion, id: "b", content: "First\n\nTwo" }],
-	);
+	api.get.mockImplementation(async (path: string) => {
+		if (path.endsWith("/changes"))
+			return { revision: 4, threads: "1", suggestions: "2" };
+		if (path.endsWith("/summary"))
+			return { revision: 4, pending: 3, anchors: [] };
+		return path.includes("/threads")
+			? [thread]
+			: [suggestion, { ...suggestion, id: "b", content: "First\n\nTwo" }];
+	});
 	api.post.mockResolvedValue({ ...page, revision: 5 });
 	await renderReview();
 });
@@ -167,6 +169,86 @@ it("requests only positions and a count until the review opens", async () => {
 	);
 	expect(api.get).toHaveBeenCalledWith(expect.stringContaining("/threads?"));
 });
+it("polls review metadata and reloads only the list that changed", async () => {
+	await click("Review");
+	const markers = { revision: 4, threads: "1", suggestions: "2" };
+	api.get.mockImplementation(async (path: string) => {
+		if (path.endsWith("/changes")) return { ...markers };
+		return path.includes("/threads?") ? [thread] : [suggestion];
+	});
+	const poll = async () => {
+		api.get.mockClear();
+		await act(async () => {
+			await client.refetchQueries({
+				queryKey: [...wikiKey(scope), "review", page.id],
+				type: "active",
+			});
+		});
+		await settle();
+		return api.get.mock.calls.map(([path]) => path);
+	};
+	expect(await poll()).toEqual([expect.stringMatching(/review\/changes$/)]);
+	markers.threads = "3";
+	expect(await poll()).toEqual([
+		expect.stringMatching(/review\/changes$/),
+		expect.stringContaining("/threads?"),
+		expect.stringMatching(/review\/changes$/),
+	]);
+	markers.suggestions = "4";
+	expect(await poll()).toEqual([
+		expect.stringMatching(/review\/changes$/),
+		expect.stringContaining("/suggestions?"),
+		expect.stringMatching(/review\/changes$/),
+	]);
+	markers.revision = 5;
+	expect(await poll()).toEqual([
+		expect.stringMatching(/review\/changes$/),
+		expect.stringContaining("/threads?"),
+		expect.stringMatching(/review\/changes$/),
+	]);
+});
+it("discards a mixed review snapshot when replies change during pagination", async () => {
+	await click("Review");
+	await click("Comments");
+	let reads = 0;
+	api.get.mockImplementation(async (path: string) => {
+		if (path.endsWith("/changes"))
+			return {
+				revision: 4,
+				threads: reads ? "fresh" : "changing",
+				suggestions: "2",
+			};
+		reads++;
+		return [
+			{
+				...thread,
+				comments: [
+					{ ...thread.comments[0], body: reads === 1 ? "Mixed" : "Complete" },
+				],
+			},
+		];
+	});
+	await act(async () => {
+		await client.refetchQueries({
+			queryKey: [...wikiKey(scope), "review", page.id],
+			type: "active",
+		});
+	});
+	await settle();
+	expect(reads).toBe(2);
+	expect(document.body.textContent).toContain("Complete");
+	expect(document.body.textContent).not.toContain("Mixed");
+});
+it("checks full details again when a review is reopened with the same markers", async () => {
+	await click("Review");
+	await click("Close review");
+	api.get.mockClear();
+	await click("Review");
+	expect(api.get).toHaveBeenCalledWith(expect.stringContaining("/threads?"));
+	expect(api.get).toHaveBeenCalledWith(
+		expect.stringContaining("/suggestions?"),
+	);
+});
 it("switches the review locale without replacing the comment draft or author content", async () => {
 	await click("Review");
 	await click("Comments");
@@ -190,7 +272,7 @@ it("switches the review locale without replacing the comment draft or author con
 	);
 	await click(t("reviewSendReply"));
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/thread\/comments$/),
+		expect.stringMatching(/thread\/comments\?expectedWorkspaceId=workspace$/),
 		{ body: "Follow-up @Alex" },
 	);
 });
@@ -264,18 +346,23 @@ it("translates proposal status and comparison progress without changing the deci
 		}),
 	);
 	await click(t("reviewReject"));
-	expect(api.post).toHaveBeenCalledWith(expect.stringMatching(/decisions$/), {
-		expectedRevision: 4,
-		ids: ["a"],
-		decision: "reject",
-	});
+	expect(api.post).toHaveBeenCalledWith(
+		expect.stringMatching(/decisions\?expectedWorkspaceId=workspace$/),
+		{
+			expectedRevision: 4,
+			ids: ["a"],
+			decision: "reject",
+		},
+	);
 });
 it("sends a grouped proposal without editing the live document", async () => {
 	await click("Suggest changes");
 	await edit();
 	await click("Send suggestions");
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/review\/suggestions\/batch$/),
+		expect.stringMatching(
+			/review\/suggestions\/batch\?expectedWorkspaceId=workspace$/,
+		),
 		expect.objectContaining({
 			baseRevision: 4,
 			contents: ["One\n\nLast", "First\n\nTwo"],
@@ -302,7 +389,9 @@ it("translates removed block labels only in the draft preview", async () => {
 	);
 	await click(t("reviewSendSuggestions"));
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/review\/suggestions$/),
+		expect.stringMatching(
+			/review\/suggestions\?expectedWorkspaceId=workspace$/,
+		),
 		expect.objectContaining({ content: page.content }),
 	);
 });
@@ -321,7 +410,9 @@ it("shows orphaned discussions and authorizes edits only for the current author"
 	expect(button("Edit comment")).toBeUndefined();
 	await click("Resolve");
 	expect(api.patch).toHaveBeenCalledWith(
-		expect.stringMatching(/review\/threads\/thread$/),
+		expect.stringMatching(
+			/review\/threads\/thread\?expectedWorkspaceId=workspace$/,
+		),
 		{ resolved: true },
 	);
 });
@@ -331,7 +422,7 @@ it("accepts a related group in a single guarded request", async () => {
 	await click("Select group");
 	await click("Accept selected");
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/review\/decisions$/),
+		expect.stringMatching(/review\/decisions\?expectedWorkspaceId=workspace$/),
 		{ expectedRevision: 4, ids: ["a", "b"], decision: "accept" },
 	);
 	expect(
@@ -416,7 +507,7 @@ it("waits for autosave and sends the selected text and revision", async () => {
 	await click("Post comment");
 	expect(flush).toHaveBeenCalledOnce();
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/review\/threads$/),
+		expect.stringMatching(/review\/threads\?expectedWorkspaceId=workspace$/),
 		expect.objectContaining({
 			body: "Check this",
 			anchor: { revision: 7, from: 1, to: 6, quote: "First" },
@@ -435,7 +526,7 @@ it("offers an explicit page comment after an anchor conflict without dropping th
 		await click("Comment on entire page");
 		await click("Post comment");
 		expect(api.post).toHaveBeenLastCalledWith(
-			expect.stringMatching(/threads$/),
+			expect.stringMatching(/threads\?expectedWorkspaceId=workspace$/),
 			{ body: "Check this", anchor: undefined, suggestionId: undefined },
 		);
 	} finally {
@@ -454,8 +545,14 @@ async function refresh(
 		[key: string]: unknown;
 	}[] = [thread],
 ) {
-	api.get.mockImplementation(async (path: string) =>
-		path.endsWith("/summary")
+	api.get.mockImplementation(async (path: string) => {
+		if (path.endsWith("/changes"))
+			return {
+				revision: discussions[0]?.mappedAnchor?.revision ?? 4,
+				threads: JSON.stringify(discussions),
+				suggestions: JSON.stringify(rows),
+			};
+		return path.endsWith("/summary")
 			? {
 					revision: discussions[0]?.mappedAnchor?.revision ?? 4,
 					pending: rows.length + discussions.length,
@@ -463,8 +560,8 @@ async function refresh(
 				}
 			: path.includes("/threads")
 				? discussions
-				: rows,
-	);
+				: rows;
+	});
 	await act(async () => {
 		await client.invalidateQueries({
 			queryKey: [...wikiKey(scope), "review", page.id],
@@ -472,12 +569,29 @@ async function refresh(
 	});
 	await settle();
 }
+it("lets authors remove their own comments without deleting replies by others", async () => {
+	await click("Review");
+	await click("Comments");
+	const root = {
+		...thread,
+		authorId: scope.userId,
+		comments: [{ ...thread.comments[0], id: "mine", authorId: scope.userId }],
+	};
+	await refresh([], [root]);
+	expect(button("Delete thread")).toBeDefined();
+	await refresh(
+		[],
+		[{ ...root, comments: [...root.comments, ...thread.comments] }],
+	);
+	expect(button("Delete thread")).toBeUndefined();
+	expect(button("Delete comment")).toBeDefined();
+});
 it("keeps decisions pinned to the suggestion under review during refresh", async () => {
 	await click("Review");
 	await refresh([{ ...suggestion, id: "new", note: "Updated" }, suggestion]);
 	await click("Accept");
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/decisions$/),
+		expect.stringMatching(/decisions\?expectedWorkspaceId=workspace$/),
 		expect.objectContaining({ ids: ["a"] }),
 	);
 });
@@ -497,7 +611,7 @@ it("requires a fresh selection if another reviewer rejected the current suggesti
 	await act(async () => second.click());
 	await click("Reject");
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/decisions$/),
+		expect.stringMatching(/decisions\?expectedWorkspaceId=workspace$/),
 		expect.objectContaining({ ids: ["b"] }),
 	);
 });
@@ -512,7 +626,7 @@ it("never groups proposals from different users or source revisions", async () =
 	await click("Select group");
 	await click("Accept selected");
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/decisions$/),
+		expect.stringMatching(/decisions\?expectedWorkspaceId=workspace$/),
 		expect.objectContaining({ ids: ["a", "b"] }),
 	);
 });
@@ -655,7 +769,7 @@ it("keeps a reply and the original discussion usable on a failed refresh", async
 	expect(field.value).toBe("Follow-up");
 	await click("Send reply");
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/thread\/comments$/),
+		expect.stringMatching(/thread\/comments\?expectedWorkspaceId=workspace$/),
 		{ body: "Follow-up" },
 	);
 });
@@ -676,7 +790,7 @@ it("keeps suggested edits intact through a failed refresh and explicit retry", a
 	expect(field.isConnected).toBe(true);
 	await click("Send suggestions");
 	expect(api.post).toHaveBeenCalledWith(
-		expect.stringMatching(/batch$/),
+		expect.stringMatching(/batch\?expectedWorkspaceId=workspace$/),
 		expect.objectContaining({
 			contents: ["One\n\nLast", "First\n\nTwo"],
 			note: "Check these changes",
@@ -696,10 +810,7 @@ it("purges hidden discussion and proposal data after a denied summary", async ()
 	expect(button("Comments")?.disabled).toBe(true);
 	expect(document.body.textContent).not.toContain("Change title");
 	expect(
-		client.getQueryData([...wikiKey(scope), "review", page.id, "threads"]),
-	).toBeNull();
-	expect(
-		client.getQueryData([...wikiKey(scope), "review", page.id, "suggestions"]),
+		client.getQueryData([...wikiKey(scope), "review", page.id, "snapshot"]),
 	).toBeNull();
 });
 it("hides review data on revoked access even when the next refresh fails", async () => {
@@ -714,6 +825,25 @@ it("hides review data on revoked access even when the next refresh fails", async
 	await pollFailure(503);
 	expect(document.body.textContent).not.toContain("@Alex");
 	expect(button("Accept")).toBeUndefined();
+});
+it("purges the review when one changed list fails offline and the other is denied", async () => {
+	await click("Review");
+	await click("Comments");
+	expect(document.body.textContent).toContain("@Alex");
+	api.get
+		.mockResolvedValueOnce({ revision: 4, threads: "3", suggestions: "4" })
+		.mockRejectedValueOnce(new Error("Offline"))
+		.mockRejectedValueOnce(Object.assign(new Error("Denied"), { status: 403 }));
+	await act(async () => {
+		await client.invalidateQueries({
+			queryKey: [...wikiKey(scope), "review", page.id],
+		});
+	});
+	await settle();
+	expect(document.body.textContent).not.toContain("@Alex");
+	expect(
+		client.getQueryData([...wikiKey(scope), "review", page.id, "snapshot"]),
+	).toBeNull();
 });
 it("fails an offline comment promptly and allows retry", async () => {
 	await click("Comment");

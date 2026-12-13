@@ -70,7 +70,7 @@ const english = {
 	reviewDeleteComment: "Delete comment",
 	reviewResolvedBy: "Resolved by {{author}}",
 	reviewDeleteCommentTitle: "Delete comment?",
-	reviewDeleteThreadTitle: "Delete discussion and all replies?",
+	reviewDeleteThreadTitle: "Delete this discussion and your replies?",
 	reviewDelete: "Delete",
 
 	reviewOriginal: "Original · {{revision}}",
@@ -194,7 +194,7 @@ const russian = {
 	reviewDeleteComment: "Удалить комментарий",
 	reviewResolvedBy: "Обсуждение закрыто · {{author}}",
 	reviewDeleteCommentTitle: "Удалить комментарий?",
-	reviewDeleteThreadTitle: "Удалить обсуждение со всеми ответами?",
+	reviewDeleteThreadTitle: "Удалить обсуждение и свои ответы?",
 	reviewDelete: "Удалить",
 
 	reviewOriginal: "Исходная версия · {{revision}}",

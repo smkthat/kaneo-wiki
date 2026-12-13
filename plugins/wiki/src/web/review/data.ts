@@ -2,20 +2,21 @@ import {
 	type ApiClient,
 	isPluginApiError,
 	useKaneoApi,
-	usePluginApi,
 	useT,
 } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { pagePath, type WikiPage } from "../../contracts.js";
 import type {
+	ReviewChanges,
 	ReviewDecision,
 	ReviewSuggestion,
 	ReviewThread,
 } from "../../review.js";
 import {
 	authorizedRead,
+	useWorkspaceApi,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
@@ -51,13 +52,60 @@ type Summary = {
 	pending: number;
 	anchors: Pick<ReviewThread, "id" | "mappedAnchor">[];
 };
+type Snapshot = {
+	changes: ReviewChanges;
+	threads: ReviewThread[];
+	suggestions: ReviewSuggestion[];
+};
+class ConcurrentReviewChange extends Error {}
+
+function sameThreads(a: ReviewChanges, b: ReviewChanges) {
+	return a.threads === b.threads && a.revision === b.revision;
+}
+
+async function loadSnapshot(
+	api: ApiClient,
+	path: string,
+	previous: Snapshot | null | undefined,
+	revoke: () => void,
+) {
+	const markers = () =>
+		authorizedRead(api.get<ReviewChanges>(`${path}/changes`), revoke);
+	const changes = await markers();
+	if (!changes) return null;
+	const keepThreads = previous && sameThreads(previous.changes, changes);
+	const keepSuggestions =
+		previous && previous.changes.suggestions === changes.suggestions;
+	if (keepThreads && keepSuggestions) return previous;
+	// Each denial must purge the cache even if a sibling failed offline first.
+	const [threads, suggestions] = await Promise.all([
+		keepThreads
+			? previous.threads
+			: authorizedRead(all<ReviewThread>(api, `${path}/threads`, 100), revoke),
+		keepSuggestions
+			? previous.suggestions
+			: authorizedRead(
+					all<ReviewSuggestion>(api, `${path}/suggestions`, 50),
+					revoke,
+				),
+	]);
+	if (!threads || !suggestions) return null;
+	// A concurrent write can shift offsets and leave a mixed page of results.
+	// Preserve the last confirmed snapshot and retry once on a fresh marker.
+	const after = await markers();
+	if (!after) return null;
+	if (!sameThreads(changes, after) || changes.suggestions !== after.suggestions)
+		throw new ConcurrentReviewChange("Wiki review changed while loading");
+	return { changes, threads, suggestions };
+}
+
 const noThreads: ReviewThread[] = [];
 export function useReview(
 	{ scope, page, flush, onAccepted }: ReviewProps,
 	open: boolean,
 ) {
 	const t = useT();
-	const api = usePluginApi(),
+	const api = useWorkspaceApi(scope),
 		kaneo = useKaneoApi(),
 		client = useQueryClient();
 	const root = wikiKey(scope);
@@ -90,21 +138,34 @@ export function useReview(
 		queryKey: [...key, "summary"],
 		queryFn: () => authorizedRead(api.get<Summary>(`${path}/summary`), revoke),
 	});
-	const threads = useQuery({
+	const snapshotKey = [...key, "snapshot"];
+	const freshRead = useRef(true);
+	useEffect(() => {
+		function reset() {
+			freshRead.current = true;
+		}
+		if (!open) return reset();
+		window.addEventListener("blur", reset);
+		return () => window.removeEventListener("blur", reset);
+	}, [open]);
+	const snapshot = useQuery({
 		...settings,
 		enabled: open,
-		queryKey: [...key, "threads"],
-		queryFn: async () => {
-			const rows = await authorizedRead(
-				all<ReviewThread>(api, `${path}/threads`, 100),
-				revoke,
-			);
-			return rows && { requestedRevision: page.revision, rows };
+		queryKey: snapshotKey,
+		retry: (attempt, error) =>
+			attempt === 0 && error instanceof ConcurrentReviewChange,
+		retryDelay: 0,
+		queryFn: () => {
+			const previous = freshRead.current
+				? null
+				: client.getQueryData<Snapshot | null>(snapshotKey);
+			freshRead.current = false;
+			return loadSnapshot(api, path, previous, revoke);
 		},
 	});
-	const refetch = open ? threads.refetch : summary.refetch;
+	const refetch = open ? snapshot.refetch : summary.refetch;
 	const requestedRevision = open
-		? threads.data?.requestedRevision
+		? snapshot.data?.changes.revision
 		: summary.data?.revision;
 	useEffect(() => {
 		if (requestedRevision === undefined || requestedRevision === page.revision)
@@ -112,16 +173,6 @@ export function useReview(
 		const timer = setTimeout(() => void refetch(), 350);
 		return () => clearTimeout(timer);
 	}, [page.revision, requestedRevision, refetch]);
-	const suggestions = useQuery({
-		...settings,
-		enabled: open,
-		queryKey: [...key, "suggestions"],
-		queryFn: () =>
-			authorizedRead(
-				all<ReviewSuggestion>(api, `${path}/suggestions`, 50),
-				revoke,
-			),
-	});
 	const reload = () => client.invalidateQueries({ queryKey: key });
 	const mutation = useMutation({
 		networkMode: "always",
@@ -142,21 +193,12 @@ export function useReview(
 			? t("reviewConflict")
 			: t("reviewSaveFailed")
 		: null;
-	const denied = open
-		? threads.data === null || suggestions.data === null
-		: summary.data === null;
-	const ready =
-		open &&
-		!!threads.data &&
-		!!suggestions.data &&
-		threads.isFetchedAfterMount &&
-		suggestions.isFetchedAfterMount;
-	const refreshFailed = open
-		? threads.isError || suggestions.isError
-		: summary.isError;
+	const denied = open ? snapshot.data === null : summary.data === null;
+	const ready = open && !!snapshot.data && snapshot.isFetchedAfterMount;
+	const refreshFailed = open ? snapshot.isError : summary.isError;
 	const failed = denied || (refreshFailed && !ready);
-	const discussions = ready ? (threads.data?.rows ?? noThreads) : noThreads;
-	const proposals = ready ? (suggestions.data ?? []) : [];
+	const discussions = ready ? (snapshot.data?.threads ?? noThreads) : noThreads;
+	const proposals = ready ? (snapshot.data?.suggestions ?? []) : [];
 	async function decide(input: ReviewDecision) {
 		await mutation.mutateAsync(async (api, path) => {
 			if (flush && (await flush()).revision !== input.expectedRevision) {

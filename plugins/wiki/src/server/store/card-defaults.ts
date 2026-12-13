@@ -6,7 +6,7 @@ import {
 	isCardKind,
 	isCardPreferences,
 } from "../../card-preferences.js";
-import { conflict, type Scope, scopeArgs } from "./db.js";
+import { conflict, type Scope, scopeArgs, transaction } from "./db.js";
 
 export async function listCardDefaults(pool: Pool, scope: Scope) {
 	const { rows } = await pool.query<{
@@ -33,24 +33,27 @@ export async function saveCardDefault(
 	kind: CardKind,
 	{ version, preferences }: CardDefault,
 ) {
-	const args = [...scopeArgs(scope), kind, preferences];
-	// A reset stores empty preferences and advances the version. Only a
-	// first write may insert, so a stale update can never recreate a row.
-	const result =
-		version === 0
-			? await pool.query<CardDefault>(
-					`INSERT INTO wiki_card_default (workspace_id, project_id, kind, preferences, version)
+	// Serialize with project transfers, including inserts into an empty target.
+	return transaction(pool, scope, async (db) => {
+		const args = [...scopeArgs(scope), kind, preferences];
+		// A reset stores empty preferences and advances the version. Only a
+		// first write may insert, so a stale update can never recreate a row.
+		const result =
+			version === 0
+				? await db.query<CardDefault>(
+						`INSERT INTO wiki_card_default (workspace_id, project_id, kind, preferences, version)
            VALUES ($1, $2, $3, $4, 1)
            ON CONFLICT (workspace_id, project_id, kind) DO NOTHING
            RETURNING version, preferences`,
-					args,
-				)
-			: await pool.query<CardDefault>(
-					`UPDATE wiki_card_default SET preferences=$4, version=version+1
+						args,
+					)
+				: await db.query<CardDefault>(
+						`UPDATE wiki_card_default SET preferences=$4, version=version+1
            WHERE workspace_id=$1 AND project_id=$2 AND kind=$3 AND version=$5
            RETURNING version, preferences`,
-					[...args, version],
-				);
-	if (!result.rows[0]) throw conflict("wiki_card_default_conflict");
-	return result.rows[0];
+						[...args, version],
+					);
+		if (!result.rows[0]) throw conflict("wiki_card_default_conflict");
+		return result.rows[0];
+	});
 }

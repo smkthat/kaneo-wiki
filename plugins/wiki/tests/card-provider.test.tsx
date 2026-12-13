@@ -117,10 +117,13 @@ it("writes only presentation keys and resets to an empty versioned default", asy
 			2,
 		),
 	);
-	expect(put).toHaveBeenCalledWith("/projects/project/card-defaults/task", {
-		version: 2,
-		preferences: {},
-	});
+	expect(put).toHaveBeenCalledWith(
+		"/projects/project/card-defaults/task?expectedWorkspaceId=workspace",
+		{
+			version: 2,
+			preferences: {},
+		},
+	);
 	await settle();
 	expect(model.versions.task).toBe(3);
 	expect(model.views.task.lines).toBe(0);

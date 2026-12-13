@@ -1,4 +1,3 @@
-import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { documentLinkInput } from "../../domain/document-links.js";
 import {
@@ -28,12 +27,15 @@ import {
 import { openSync, syncPage } from "../store/sync.js";
 import { linkTask, listPageTasks, listTaskPages } from "../store/tasks.js";
 import { movePage, restorePage, trashPage } from "../store/tree.js";
+import { boundedBody, controlBody, documentBody } from "./body-limit.js";
 import { registerCardDefaultRoutes } from "./card-defaults.js";
 import {
 	createGuardProbe,
+	inExpectedWorkspace,
 	manageWorkspaceSettings,
 	readProject,
 	readTask,
+	requireCredentialContext,
 	writeProject,
 	writeTask,
 } from "./guards.js";
@@ -49,18 +51,23 @@ import {
 	scopeOf,
 	type WikiContext,
 } from "./support.js";
+import { registerTransferRoutes } from "./transfer.js";
 
 export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 	const { routes, guard } = kaneo;
 	const read = guard.project("projectId", readProject);
-	const write = guard.project("projectId", writeProject);
-	const restore = guard.project("projectId", manageWorkspaceSettings);
+	const write = inExpectedWorkspace(guard.project("projectId", writeProject));
+	const restore = inExpectedWorkspace(
+		guard.project("projectId", manageWorkspaceSettings),
+	);
 	const readLinked = guard.task("taskId", readTask, {
 		projectParam: "projectId",
 	});
-	const writeLinked = guard.task("taskId", writeTask, {
-		projectParam: "projectId",
-	});
+	const writeLinked = inExpectedWorkspace(
+		guard.task("taskId", writeTask, {
+			projectParam: "projectId",
+		}),
+	);
 	const probe = createGuardProbe(guard);
 	const probeRestore = createGuardProbe(guard, manageWorkspaceSettings);
 	const root = "/projects/:projectId";
@@ -69,39 +76,29 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 	const task = `${root}/tasks/:taskId/pages`;
 	const empty = z.strictObject({});
 	const presence = createPresence();
+	routes.use("*", requireCredentialContext);
 	registerCardDefaultRoutes(kaneo, getPool, root);
+	registerTransferRoutes(kaneo, getPool, root);
 	registerReviewRoutes(kaneo, getPool, page);
 
-	routes.post(
-		`${page}/sync/open`,
-		write,
-		bodyLimit({ maxSize: 1024 }),
-		async (c) => {
-			await readBody(c, empty);
-			return c.json(
-				await database(() =>
-					openSync(getPool(), scopeOf(c), param(c, "pageId")),
-				),
-			);
-		},
-	);
+	routes.post(`${page}/sync/open`, boundedBody(1024), write, async (c) => {
+		await readBody(c, empty);
+		return c.json(
+			await database(() => openSync(getPool(), scopeOf(c), param(c, "pageId"))),
+		);
+	});
 
-	routes.post(
-		`${page}/sync`,
-		write,
-		bodyLimit({ maxSize: 1_600_000 }),
-		async (c) => {
-			const input = await readBody(c, syncInput);
-			const user = c.get("userId");
-			const result = await database(() =>
-				syncPage(getPool(), scopeOf(c), param(c, "pageId"), user, input),
-			);
-			return c.json({
-				...result,
-				peers: presence(result.generation, user, input.presence),
-			});
-		},
-	);
+	routes.post(`${page}/sync`, boundedBody(1_600_000), write, async (c) => {
+		const input = await readBody(c, syncInput);
+		const user = c.get("userId");
+		const result = await database(() =>
+			syncPage(getPool(), scopeOf(c), param(c, "pageId"), user, input),
+		);
+		return c.json({
+			...result,
+			peers: presence(result.generation, user, input.presence),
+		});
+	});
 
 	routes.get(`${root}/access`, read, async (c) => {
 		const { projectId } = scopeOf(c);
@@ -128,7 +125,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			),
 		);
 	});
-	routes.post(pages, write, async (c) => {
+	routes.post(pages, documentBody, write, async (c) => {
 		const doc = await readBody(c, createInput);
 		const scope = scopeOf(c);
 		// Persist the host marker before the first external write: a crash can
@@ -147,7 +144,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			),
 		),
 	);
-	routes.patch(page, write, async (c) => {
+	routes.patch(page, documentBody, write, async (c) => {
 		const doc = await readBody(c, updateInput);
 		return c.json(
 			await database(() =>
@@ -161,7 +158,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			),
 		);
 	});
-	routes.post(`${page}/move`, write, async (c) => {
+	routes.post(`${page}/move`, controlBody, write, async (c) => {
 		const input = await readBody(c, moveInput);
 		return c.json(
 			await database(() =>
@@ -175,7 +172,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			),
 		);
 	});
-	routes.post(`${page}/trash`, write, async (c) => {
+	routes.post(`${page}/trash`, controlBody, write, async (c) => {
 		await readBody(c, empty, true);
 		return c.json(
 			await database(() =>
@@ -183,7 +180,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			),
 		);
 	});
-	routes.post(`${page}/restore`, write, async (c) => {
+	routes.post(`${page}/restore`, controlBody, write, async (c) => {
 		const input = await readBody(c, restoreInput, true);
 		return c.json(
 			await database(() =>
@@ -202,27 +199,32 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			),
 		);
 	});
-	routes.post(`${page}/revisions/:revision/restore`, restore, async (c) => {
-		const scope = scopeOf(c);
-		const { expectedRevision } = await readBody(c, restoreRevisionInput);
-		const revision = parse(
-			z.coerce.number().int().positive().max(2147483647),
-			c.req.param("revision"),
-		);
-		return c.json(
-			await database(() =>
-				restoreRevision(
-					getPool(),
-					scope,
-					param(c, "pageId"),
-					c.get("userId"),
-					revision,
-					expectedRevision,
-					(id) => probe(c, scope.projectId, id),
+	routes.post(
+		`${page}/revisions/:revision/restore`,
+		controlBody,
+		restore,
+		async (c) => {
+			const scope = scopeOf(c);
+			const { expectedRevision } = await readBody(c, restoreRevisionInput);
+			const revision = parse(
+				z.coerce.number().int().positive().max(2147483647),
+				c.req.param("revision"),
+			);
+			return c.json(
+				await database(() =>
+					restoreRevision(
+						getPool(),
+						scope,
+						param(c, "pageId"),
+						c.get("userId"),
+						revision,
+						expectedRevision,
+						(id) => probe(c, scope.projectId, id),
+					),
 				),
-			),
-		);
-	});
+			);
+		},
+	);
 	routes.get(`${page}/documents`, read, async (c) =>
 		c.json(
 			await database(() =>
@@ -230,7 +232,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			),
 		),
 	);
-	routes.post(`${page}/documents`, write, async (c) => {
+	routes.post(`${page}/documents`, boundedBody(16 * 1024), write, async (c) => {
 		const input = await readBody(c, documentLinkInput);
 		return c.json(
 			await database(() =>
@@ -245,7 +247,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			201,
 		);
 	});
-	routes.delete(`${page}/documents/:linkId`, write, async (c) => {
+	routes.delete(`${page}/documents/:linkId`, controlBody, write, async (c) => {
 		await database(() =>
 			removeDocumentLink(
 				getPool(),
@@ -285,7 +287,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 		);
 	});
 	for (const method of ["put", "delete"] as const) {
-		routes[method](`${task}/:pageId`, writeLinked, async (c) => {
+		routes[method](`${task}/:pageId`, controlBody, writeLinked, async (c) => {
 			await readBody(c, empty, true);
 			await database(() =>
 				linkTask(

@@ -1,5 +1,5 @@
 import { Button, Input, Label, Spinner } from "@kaneo/plugin-sdk/ui";
-import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
 import {
 	useIsMutating,
 	useMutation,
@@ -23,7 +23,7 @@ import {
 import { WikiEditor } from "./editor/wiki-editor.js";
 import type { LeaveGuard } from "./navigation.js";
 import { PageAssets, useAssetDownload } from "./page-assets.js";
-import { type WikiScope, wikiKey } from "./wiki-data.js";
+import { useWorkspaceApi, type WikiScope, wikiKey } from "./wiki-data.js";
 import { WikiConfirm, WikiDisclosure } from "./wiki-panel-controls.js";
 
 type Draft = { title: string; content: string; expectedRevision: number };
@@ -57,7 +57,7 @@ export function PageForm({
 	onSave: (page: WikiPage) => void;
 }) {
 	const t = useT();
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const queryClient = useQueryClient();
 	const key = JSON.stringify([scope.userId, formKey]);
 	const initial = retainedDraft?.key === key ? retainedDraft : undefined;

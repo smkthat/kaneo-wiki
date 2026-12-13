@@ -377,19 +377,22 @@ export function Discussions({
 										<Check size={15} />
 									)}
 								</Button>
-								{thread.authorId === scope.userId && (
-									<Button
-										type="button"
-										aria-label={t("reviewDeleteThread")}
-										title={t("reviewDeleteThread")}
-										variant="ghost"
-										size="icon-xs"
-										disabled={pending || typing}
-										onClick={() => remove({ thread })}
-									>
-										<Trash2 size={14} />
-									</Button>
-								)}
+								{thread.authorId === scope.userId &&
+									thread.comments.every(
+										(comment) => comment.authorId === scope.userId,
+									) && (
+										<Button
+											type="button"
+											aria-label={t("reviewDeleteThread")}
+											title={t("reviewDeleteThread")}
+											variant="ghost"
+											size="icon-xs"
+											disabled={pending || typing}
+											onClick={() => remove({ thread })}
+										>
+											<Trash2 size={14} />
+										</Button>
+									)}
 							</div>
 							{linked && (
 								<Button
