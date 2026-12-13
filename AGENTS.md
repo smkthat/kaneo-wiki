@@ -1,0 +1,54 @@
+---
+title: "Working on Kaneo plugins"
+description: "Project rules for agents and the people reviewing their changes."
+status: ACTIVE
+version: "1.0.0"
+date: "2026-12-13"
+reason: "Make safety, compatibility and review requirements reproducible for contributors."
+tags: [development, plugins]
+---
+
+# Working on Kaneo plugins
+
+Use these rules for the whole workspace. Read any closer instructions,
+the [contribution guide](CONTRIBUTING.md) and the [relevant guide](docs/README.md)
+before editing. An agent's operator remains responsible for the change.
+
+## Rules for each change
+
+1. Inspect the worktree and branch. Preserve unrelated work. Keep parallel
+   edits isolated. Never discard changes, delete user data or rewrite Git
+   history without explicit authorization.
+2. Agree on the outcome and acceptance checks first. Discuss architecture,
+   storage and significant interface changes before implementing them.
+   Work from `develop` on a focused branch. Write English documentation,
+   Conventional Commits and PRs. Keep translation catalogs localized.
+3. Keep changes inside the plugin boundary. Use the supported Plugin API
+   and SDK. Do not patch Kaneo core. Record each compatibility workaround,
+   its regression check and when to remove it in
+   [host integration](docs/decisions/host-integration.md).
+
+4. Check permissions, workspace, project membership, resource ownership and
+   API key restrictions on the server. Test denied and cross-workspace
+   requests as well as successful requests.
+5. Keep applied migrations immutable. Preserve legacy revisions, relations
+   and files retained by history. For storage changes, rehearse a backup,
+   upgrade and rollback on disposable data before touching an installation.
+6. Use synthetic fixtures. Keep personal data, access tokens, private URLs,
+   real exports and raw logs out of the repository, PRs and agent prompts.
+   Follow [security reporting](SECURITY.md) for suspected vulnerabilities.
+7. Reuse Kaneo components and design tokens. Keep English and Russian keys
+   and placeholders aligned. Check keyboard, mobile, reader and failure
+   states for interface changes.
+8. For editor storage changes, test Markdown round trips and old revisions.
+   For synchronization changes, use two clients, interrupt the connection
+   and verify convergence and saved state after reconnecting.
+
+9. Run focused tests during development, `make check` before handoff and
+   [full local checks](docs/development/setup.md#full-local-checks) for
+   trusted integration changes. Obtain independent review for significant
+   changes. Distinguish passed, skipped, failed and unavailable checks.
+10. Update guides and [Unreleased](CHANGELOG.md#unreleased) for visible
+    changes. Verify [bundled rights](docs/development/licensing.md).
+    Require explicit authorization for each merge, release, visibility
+    change or deployment. Never infer deployment approval from a merge.

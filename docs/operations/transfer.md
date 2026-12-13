@@ -1,10 +1,10 @@
 ---
 title: "Transferring Wiki with a Kaneo project"
-description: "Approve a workspace transfer, accept it in the new workspace and recover from conflicts."
+description: "Approve a transfer, accept it in the new workspace and recover from conflicts."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-13"
-reason: "Preserve the original Wiki and require consent before sharing it with a new workspace."
+reason: "Link transfer prerequisites and recovery checks to the operator and test guides."
 tags: [technical, wiki, plugins]
 ---
 
@@ -23,7 +23,7 @@ preferences, external URLs and existing object keys stay unchanged.
 
 ## Before moving the project
 
-1. Apply [the Wiki migrations](../README.md#upgrade-an-existing-pilot),
+1. Apply [the Wiki migrations](installation.md#upgrade-an-existing-pilot),
    enable Wiki in both workspaces and verify that both use the same Wiki
    database and object store. Schedule a maintenance window. Pause edits,
    imports, uploads and changes to tasks, membership and settings.
@@ -121,5 +121,6 @@ generation.
 
 ## Related documents
 
-- [Operations](../README.md#operations) covers permissions and object storage.
-- [Pilot checks](wiki-editor.md#pilot-checks) covers editor verification.
+- [Documentation index](../README.md) lists all Wiki guides.
+- [Installation](installation.md#access) covers permissions and object storage.
+- [Pilot checks](../development/host-check.md#pilot-checks) cover editor verification.

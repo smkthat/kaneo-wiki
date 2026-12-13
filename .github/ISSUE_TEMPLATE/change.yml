@@ -1,0 +1,26 @@
+name: Agreed change
+description: Turn a proposal into a focused, verifiable change.
+body:
+  - type: input
+    id: discussion
+    attributes:
+      label: Related discussion or decision
+      description: Link the discussion or summarize the agreement without exposing private conversations.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who is affected and what do they need to do?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How will a reviewer verify success?
+      description: Describe the expected behavior and anything deliberately out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility, access and data considerations
+      description: Consider the host revision, old content, file retention and permissions.

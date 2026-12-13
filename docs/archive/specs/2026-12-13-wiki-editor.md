@@ -1,18 +1,19 @@
 ---
 title: "Collaborative Wiki editor"
 description: "Owner decisions and acceptance criteria for the Wiki plugin."
-status: APPROVED_SCOPE
-version: "1.0.3"
+status: ARCHIVED
+version: "1.0.4"
 date: "2026-12-13"
-reason: "Link the WIKI-18 design for viewer-specific entity card settings."
+reason: "Archive the original decisions and point to current usage and verification guides."
 tags: [concept, wiki, plugins]
 ---
 
 # Collaborative Wiki editor
 
+> Historical record. For current behavior, see the [user guide](../../user/editor.md).
+
 This specification defines the behavior of Wiki pages in the original Kaneo
 plugin host. It covers the author, reviewer, reader and administrator workflows.
-The local WIKI board tracks delivery. WIKI-2 records the owner's decisions.
 
 ## Editing a page
 
@@ -74,18 +75,17 @@ preserve current materials. Preserve discussions across restores.
 ## Delivery
 
 Use English for code, documentation, commits and PRs. Localize the
-[interface](../../wiki-editor.md#interface-language) in English and Russian
+[interface](../../user/editor.md#interface-language) in English and Russian
 through the host. A language change must preserve unsaved edits and must
 never create a revision.
-Use Russian for project tasks and progress notes in Kaneo. Preserve the
-original language of user-authored data. Review milestone branches
+Preserve the original language of user-authored data. Review milestone branches
 and merge substantial changes through PRs into develop. Verify on the local
-pilot after a backup and rehearsal. The tracking instance is separate.
+pilot after a backup and rehearsal.
 
 ## Related documents
 
-- [Card display design](2026-12-13-wiki-card-display-design.md) covers WIKI-18.
-- [Project guide](../../../README.md) covers installation and operation.
+- [Card display design](2026-12-13-wiki-card-display-design.md) covers card settings.
+- [Project guide](../../README.md) covers installation and operation.
 - [Implementation plan](../plans/2026-12-13-wiki-editor.md) maps milestones to checks.
 - [Kaneo plugin guide](https://kaneo.app/docs/core/plugins/writing-plugins)
   defines the host contract.

@@ -1,17 +1,16 @@
 ---
 title: "Wiki card display implementation"
-description: "Delivery steps and acceptance gates for WIKI-18."
-status: IN_REVIEW
-version: "1.0.0"
+description: "Delivery steps and acceptance gates for card display."
+status: ARCHIVED
+version: "1.0.1"
 date: "2026-12-13"
-reason: "Implement the approved sortable field design in the plugin."
+reason: "Archive the original decisions and point to current usage and verification guides."
 tags: [plan, wiki, plugins]
 ---
 
 # Wiki card display implementation plan
 
-> Use Superpowers subagent-driven development or executing plans for the
-> independent tasks below. Run the integration gate after they converge.
+> Historical record. For current behavior, see the [user guide](../../user/editor.md#card-display).
 
 **Goal** — let each reader arrange four types of live cards without editing
 an article. Workspace administrators with project access control the
@@ -79,6 +78,6 @@ Hono and PostgreSQL. All source paths below start in `plugins/wiki`.
 
 ## Related documents
 
-- [Plugin guide](../../../README.md#upgrade-an-existing-pilot) covers upgrades.
+- [Plugin guide](../../operations/installation.md#upgrade-an-existing-pilot) covers upgrades.
 - [Card specification](../specs/2026-12-13-wiki-card-display-design.md)
   defines the rendering and permission rules.

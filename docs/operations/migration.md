@@ -2,9 +2,9 @@
 title: "Migrating an existing Wiki"
 description: "Move project pages from the legacy Kaneo fork to the separate Wiki plugin database."
 status: DRAFT
-version: "0.3.0"
+version: "0.3.1"
 date: "2026-12-13"
-reason: "Include the project card defaults migration in the target schema."
+reason: "Require the current migration set and distinguish import from a package upgrade."
 tags: [technical, wiki, migration]
 ---
 
@@ -12,9 +12,9 @@ tags: [technical, wiki, migration]
 
 This guide applies to Wiki data from the old Kaneo branch with migrations
 `0046_parched_marvel_boy` and `0047_wiki_search`. For a new installation,
-follow the migrations in the [local pilot setup](../README.md#local-pilot).
+follow the [installation guide](installation.md#install-the-package).
 To update a running plugin, use the
-[pilot upgrade](../README.md#upgrade-an-existing-pilot) instead.
+[pilot upgrade](installation.md#upgrade-an-existing-pilot) instead.
 
 Use authorized copies of PostgreSQL and object storage. The snapshot contains
 private content and identifiers. Keep it out of Git. Before migrating, schedule
@@ -56,8 +56,9 @@ into the project root because their original parent is unavailable.
 
 ## Import and retry
 
-Before running with `--apply`, apply plugin migrations 001 through 007 to
-the separate Wiki database. If the snapshot contains attachments, configure
+Before running with `--apply`, set `WIKI_DATABASE_URL` to the dedicated
+target and apply all [packaged migrations](installation.md#migrations).
+If the snapshot contains attachments, configure
 both `LEGACY_WIKI_S3_*` and `WIKI_S3_*`. These support `BUCKET`, `ENDPOINT`,
 `REGION`, `ACCESS_KEY_ID`, and `SECRET_ACCESS_KEY`. The source configuration
 requires read-only access to the copy. The destination requires read and
@@ -83,7 +84,7 @@ The importer snapshots the materials of each imported page's current revision.
 If that revision is missing, it creates one from the page. It cannot infer
 what files and manual links belonged to earlier revisions. A retry that
 would change existing revision materials fails. See
-[history and restore](../docs/wiki-editor.md#history-and-restore) before
+[history and restore](../user/editor.md#history-and-restore) before
 testing a restore.
 
 ## Rollback
@@ -95,5 +96,8 @@ from the current schema.
 
 ## Related documents
 
-- [Installation and operations](../README.md) covers migrations, packaging,
-  the local pilot and disabling Wiki.
+- [Documentation index](../README.md) lists all Wiki guides.
+- [Installation and operations](installation.md) covers the package,
+  migrations, object storage and how to disable Wiki.
+- [Project transfer](transfer.md) moves an existing plugin project between
+  workspaces on the same host.

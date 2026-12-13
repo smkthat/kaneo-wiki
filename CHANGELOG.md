@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.2.0"
+version: "1.3.0"
 date: "2026-12-13"
-reason: "Document protected project transfers, review consistency and installation checks."
+reason: "Document packaged notices, isolated development and pilot recovery commands."
 tags: [technical, wiki, plugins]
 ---
 
@@ -20,14 +20,22 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
+### Added — development and operations
+
+- Start an isolated development host, run the full suite locally and
+  rehearse releases with the [Make commands](docs/development/commands.md).
+  The [pilot controls](docs/operations/pilot-controls.md) require an explicit
+  installation and a verified cold backup before an update. [PR #22][pr22]
+- Include [third-party notices](docs/development/licensing.md) in the Wiki archive.
+
 ### Added — workspace transfers and host checks
 
 - Moving a project retains its Wiki and current task links in the source
-  workspace. Administrators can [transfer the Wiki](docs/wiki-transfer.md)
+  workspace. Administrators can [transfer the Wiki](docs/operations/transfer.md)
   using a short-lived approval and explicit destination acceptance.
   Apply migration 008 before starting this build. Back up the database
   and objects before transferring any data. [PR #21][pr21]
-- Run a [disposable host check](docs/wiki-host-check.md) with scoped keys,
+- Run a [disposable host check](docs/development/host-check.md) with scoped keys,
   a project handoff and optional S3 emulation.
 
 ### Fixed — access, collaboration and storage
@@ -169,7 +177,7 @@ This build was part of [PR #16][pr16]. The same PR brought 0.2.4 to
 Apply migrations `004` through `006` for revision materials, collaboration
 and review. Only the current revision gets a material snapshot at upgrade.
 Restoring an older revision with unknown membership keeps today's files
-and links. See [history and restore](docs/wiki-editor.md#history-and-restore).
+and links. See [history and restore](docs/user/editor.md#history-and-restore).
 
 [Pilot checks #10][pr10] · [Editor and upgrade guide #13][pr13]
 
@@ -200,10 +208,10 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 
 ## Related documents
 
-- [Installation and upgrades](README.md#upgrade-an-existing-pilot) covers
+- [Installation and upgrades](docs/operations/installation.md#upgrade-an-existing-pilot) covers
   backups, migrations, verification and rollback.
-- [Editor guide](docs/wiki-editor.md) explains the features listed here.
-- [Wiki releases](docs/wiki-releases.md) describes the version policy
+- [Editor guide](docs/user/editor.md) explains the features listed here.
+- [Wiki releases](docs/operations/releases.md) describes the version policy
   and publication steps.
 
 [initial]: https://github.com/smkthat/kaneo-plugins/commit/786725f3ba7d42888be3e4e432bd92d33c463c44
@@ -229,3 +237,4 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr18]: https://github.com/smkthat/kaneo-plugins/pull/18
 [pr20]: https://github.com/smkthat/kaneo-plugins/pull/20
 [pr21]: https://github.com/smkthat/kaneo-plugins/pull/21
+[pr22]: https://github.com/smkthat/kaneo-plugins/pull/22

@@ -1,18 +1,20 @@
 ---
 title: "Wiki editor implementation plan"
 description: "Delivery order, integration contracts and review checks for the collaborative editor."
-status: VERIFIED_ON_LOCAL_PILOT
-version: "1.2.0"
+status: ARCHIVED
+version: "1.2.1"
 date: "2026-12-13"
-reason: "Record the verified Wiki 0.2.0 build and pilot acceptance results."
+reason: "Archive the original decisions and point to current usage and verification guides."
 tags: [technical, wiki, plugins]
 ---
 
 # Wiki editor implementation plan
 
+> Historical record. For current behavior, see the [user guide](../../user/editor.md).
+
 **Goal** — Implement the [editor specification](../specs/2026-12-13-wiki-editor.md)
-in the Wiki package and exercise it on the local pilot. Use Superpowers 7.1.0
-subagent-driven development, reviewed branches and PRs targeting develop.
+in the Wiki package and exercise it on the local pilot. Use reviewed branches
+and PRs targeting develop.
 
 ## Constraints and review focus
 
@@ -29,36 +31,36 @@ For each item, add a focused regression scenario first, implement the behavior,
 run related tests together and review the diff before integration. Paths below
 are relative to `plugins/wiki` unless noted.
 
-- [x] WIKI-13 — Translate tracked files, verify the clean English root and
+- [x] Translate tracked files, verify the clean English root and
   preserve a local recovery bundle. Check the private remote and default branch.
-- [x] WIKI-5 — Separate edit and restore permissions in `src/server/routes/guards.ts`,
+- [x] Separate edit and restore permissions in `src/server/routes/guards.ts`,
   access responses, OpenAPI and the page controls. Verify reader, editor,
   administrator and inaccessible-project requests in `tests/backend.test.ts`.
-- [x] WIKI-3 — Add a schema-aware Markdown codec under `src/web/editor`.
+- [x] Add a schema-aware Markdown codec under `src/web/editor`.
   Preserve native Markdown where reversible, fall back to validated Wiki
   directives for unsupported structures. Test empty, legacy and hostile input,
   code inside links, changes to adjacent text and every pilot revision.
-- [x] WIKI-6 — Add migration 004 and material snapshots under `src/server/store`.
+- [x] Add migration 004 and material snapshots under `src/server/store`.
   Version every membership change with its author and make restore atomic.
   Test history retention, removal, stale restores and database rollback.
-- [x] WIKI-8 — Add entity nodes, marks, suggestions and cards under
+- [x] Add entity nodes, marks, suggestions and cards under
   `src/web/editor/entities`. Resolve IDs with the current viewer's scope.
   Test all four kinds, visibility, role changes and navigation.
-- [x] WIKI-7 — Extend `src/web/editor` with toolbar, menus, block operations,
+- [x] Extend `src/web/editor` with toolbar, menus, block operations,
   media and open extensions. Register one schema shared by view, edit, source
   and review. Verify keyboard interaction, paste, drop and mobile alternatives.
-- [x] WIKI-9 and WIKI-4 — Use Yjs updates and state vectors over guarded HTTP.
+- [x] Use Yjs updates and state vectors over guarded HTTP.
   Store binary state in the plugin database, protect restores by generation
   and publish readable Markdown with autosaves. Replace blind draft resubmission
   in `src/web/page-form.tsx`. Test two writers, read-only refresh, reconnect,
   duplicate delivery, revocation and concurrent title changes.
-- [x] WIKI-10 — Replace `src/web/page-history.tsx` with a two-revision preview,
+- [x] Replace `src/web/page-history.tsx` with a two-revision preview,
   structural differences, material changes and explicit restore confirmation.
   Verify arbitrary pairs, stale head handling and navigation without mutation.
-- [x] WIKI-11 — Persist anchored threads and proposals in dedicated review
+- [x] Persist anchored threads and proposals in dedicated review
   routes. Keep proposed edits separate from published data. Test grouped
   decisions, stale proposals, overlaps, replies, resolution and permissions.
-- [x] WIKI-12 — Rehearse on the restored copy, install the package on the
+- [x] Rehearse on the restored copy, install the package on the
   local pilot, exercise two independent sessions and inspect screenshots
   on desktop and mobile. Verify prior data and compare the deployed package
   against the reviewed commit.
@@ -67,8 +69,7 @@ are relative to `plugins/wiki` unless noted.
 
 On December 13, 2026, the Wiki 0.2.0 package installed on the local pilot
 matched the build from `efa963d`. All files in the distribution and migration
-directories matched byte for byte. The plugin runs inside Kaneo. The separate
-tracking board still uses its original version.
+directories matched byte for byte. The plugin runs inside Kaneo.
 
 - The build, TypeScript, Biome and whitespace checks passed. Vitest passed
   221 tests across 24 files, including PostgreSQL and S3-compatible storage.
@@ -107,6 +108,7 @@ whitespace errors. Check the actual test counts and report skipped environments.
 
 ## Related documents
 
-- [Editor guide](../../wiki-editor.md) lists user workflows and pilot checks.
+- [Editor guide](../../user/editor.md) lists user workflows.
+- [Host checks](../../development/host-check.md#pilot-checks) cover pilot acceptance.
 - [Specification](../specs/2026-12-13-wiki-editor.md) defines acceptance.
-- [Project guide](../../../README.md) covers the host, packaging and local pilot.
+- [Project guide](../../README.md) covers the host, packaging and local pilot.

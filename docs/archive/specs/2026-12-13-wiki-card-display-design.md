@@ -1,16 +1,18 @@
 ---
 title: "Wiki card display preferences"
-description: "WIKI-18 scope, interaction rules and acceptance checks for personal and project card settings."
-status: APPROVED
-version: "1.2.0"
+description: "Interaction and acceptance criteria for user and project card settings."
+status: ARCHIVED
+version: "1.2.1"
 date: "2026-12-13"
-reason: "Record approval of the mockup and the field ordering specification."
+reason: "Archive the original decisions and point to current usage and verification guides."
 tags: [concept, wiki, plugins]
 ---
 
 # Wiki card display preferences
 
-WIKI-18 lets readers choose which details appear on task, project, page and
+> Historical record. For current behavior, see the [user guide](../../user/editor.md#card-display).
+
+This design lets readers choose which details appear on task, project, page and
 user cards in Wiki. Administrators can set the initial view for a project.
 The same article can serve a reader scanning deadlines and an editor tracking
 progress. Neither needs to change the shared document.
@@ -18,7 +20,7 @@ progress. Neither needs to change the shared document.
 This design covers block cards. The behavior of mentions, links, inline
 references and marks stays as defined by the
 [editor specification](2026-12-13-wiki-editor.md#editing-a-page).
-WIKI-17 covers deleted pages separately.
+Deleted pages are outside this design.
 
 ## Approaches
 
@@ -223,8 +225,8 @@ on the existing focus and refresh cycle.
 
 - [Implementation plan](../plans/2026-12-13-wiki-card-display.md)
   lists the delivery checks.
-- [Card display guide](../../wiki-editor.md#card-display) covers everyday use.
-- [Wiki guide](../../../README.md#navigation-and-links) describes current navigation.
+- [Card display guide](../../user/editor.md#card-display) covers everyday use.
+- [Wiki guide](../../user/editor.md#navigation-and-links) describes current navigation.
 - [Editor specification](2026-12-13-wiki-editor.md) defines entity and access rules.
 - [Plugin reference](https://kaneo.app/docs/core/plugins/reference) lists supported
   settings, preferences and UI contributions.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and proposals
+    url: https://github.com/smkthat/kaneo-plugins/blob/develop/SUPPORT.md
+    about: Find the right support channel or start a discussion.
+  - name: Security reports
+    url: https://github.com/smkthat/kaneo-plugins/blob/develop/SECURITY.md
+    about: Follow the private reporting instructions. Never file sensitive information in an issue.

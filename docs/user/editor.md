@@ -1,23 +1,54 @@
 ---
 title: "Editing and reviewing Wiki pages"
-description: "Write, review and restore a Wiki page, recover a draft and verify the local pilot."
-status: LOCAL_PILOT
-version: "0.3.1"
+description: "Navigate a project, write and review pages, export materials and recover drafts."
+status: ACTIVE
+version: "0.4.0"
 date: "2026-12-13"
-reason: "Explain discussion deletion, review polling and remote material updates."
-tags: [technical, wiki, plugins]
+reason: "Bring page navigation, materials and exports together with editing and recovery."
+tags: [guide, wiki, plugins]
 ---
 
 # Editing and reviewing Wiki pages
 
-Open **Wiki** and choose a project. Use **Edit** to publish as you work.
+Open **Wiki** in the workspace menu and choose a project. You can also use
+**Open project Wiki** in the command palette or open a linked page from
+a task. Use **Edit** to publish as you work.
 Choose **Suggest changes** first if someone should review your edits before
 readers see them. Starting a suggestion cannot hide changes already saved.
 
 Project readers can read pages and browse history. Members who can update
 tasks in the project can also write, comment and decide suggestions.
 Administrators manage access in Kaneo and can restore a version in projects
-they can read. See the [permission checks](../README.md#operations).
+they can read. See the [permission checks](../operations/installation.md#access).
+
+## Navigation and links
+
+The pages panel is 240 px wide by default. On desktop, drag the panel divider
+or use the arrow keys to resize it. Double-click the divider to reset it.
+Use the round **Hide pages** button on the divider to collapse the panel.
+When the panel is hidden, **Show pages** sits on the left border of the
+workspace and restores the previous width. The browser remembers both settings
+per user and workspace. On mobile, the **Pages** button opens a drawer on the
+left. The button in the tree header collapses or expands all nested branches.
+
+Use the `+` button in the header to add items to the task and attachment
+cards. **Related documents** appears as a separate list. Its `+` button opens
+fields for the document name and URL. The plugin stores document links
+separately from the page Markdown and leaves existing inline links in place.
+A page can have up to 100 related documents. URLs can be internal paths
+starting with `/` or HTTP(S) links without credentials. External links open
+in a new tab. Removing a link leaves the document intact. Document links
+are scoped to the source page’s workspace and project. The server does
+not fetch external documents. Exports include their links in the Markdown
+and in the page’s `relatedDocuments` entry in `manifest.json`.
+
+**Materials** always appears in the table of contents, even when the page
+body has no headings. The active entry is highlighted as you scroll.
+**Export ZIP** in the page menu exports the Markdown, related materials,
+and manifest. **Download attachments ZIP** in the attachments section
+downloads only the current page’s uploaded files, including files
+without links in the page body. The button is disabled when the file
+list is empty.
 
 ## Interface language
 
@@ -140,7 +171,7 @@ finish saving. If two people rename the page, compare the titles and choose
 - **Access changed** or **Save rejected** means the server did not accept
   the save. Download the draft and check permissions, size and formatting.
   The draft contains the Markdown body. Save the title separately and use
-  [ZIP export](../README.md#navigation-and-links) for saved files.
+  [ZIP export](#navigation-and-links) for saved files.
 
 ## Markdown source
 
@@ -224,64 +255,11 @@ materials. Restoring an older revision with no recorded material history
 leaves current materials in place. A recorded empty set restores no links
 or attachments.
 
-## Operating limits
-
-The plugin exchanges Yjs updates and state vectors through authenticated
-HTTP POST requests. Under `/projects/{projectId}/pages/{pageId}`, editors
-open a session at `/sync/open` and exchange updates at `/sync`. PostgreSQL
-stores the collaborative state, readable Markdown and revision together.
-There is no separate socket server.
-
-- Local changes schedule a sync within about 400 ms. Idle editors poll about
-  every 550 ms with peers, 1.2 seconds alone or 5 seconds in a hidden tab.
-  Retry delays grow to 15 seconds. Active readers poll roughly every
-  1.5 seconds. The closed review panel requests counts and anchor positions
-  every 25 seconds. Opening it loads discussions and proposals. Every eight
-  seconds it checks their change markers and refreshes affected lists.
-  Page revisions also refresh mapped discussions and the lists of linked
-  materials. These intervals exclude network time and browser throttling.
-- Presence is temporary and local to one Kaneo process. It expires after
-  20 seconds without updates and tracks up to 64 clients per session and
-  512 active sessions. A restart clears presence.
-- A title takes 1–300 characters. The Markdown body, including directives,
-  allows 200,000 characters. Sync requests allow 1,600,000 bytes, including
-  up to 1,500,000 base64 characters per update. Stored collaborative state
-  is limited to 4,000,000 bytes and its state vector to 48,000 bytes.
-
-## Pilot checks
-
-Run these scenarios on disposable data after the
-[local pilot setup](../README.md#local-pilot). They are acceptance criteria.
-For a fresh owner, editor and viewer with file checks enabled, run the
-following once. The second command creates test data and writes credentials
-to a new private file. Keep it out of Git and shared logs.
-
-```bash
-mkdir -p output/playwright
-WIKI_PILOT_FILES=1 node ops/pilot.mjs output/playwright/wiki-accounts.json
-```
-
-| Area | Check in separate browser sessions |
-| --- | --- |
-| Blocks | Use keyboard and touch, move a block, reopen and compare source. |
-| References | Try four displays and a restricted target. Open a task. |
-| Cards | Reorder a field, refresh, reset it and try a stale default save. |
-| Media | Verify no external request precedes consent. Test file export. |
-| Live | Type as two editors, disconnect one, rejoin and verify as viewer. |
-| Review | Comment, remove a target, reject one proposal and accept a group. |
-| History | Compare two old revisions. Test stale and unauthorized restores. |
-| Files | Unlink and restore a file. Check its bytes and both link lists. |
-
-Repeat navigation, focus and toolbar checks on mobile and desktop in both
-themes. Include an older revision without material history and verify that
-the current files survive a restore. Check draft recovery before closing
-an offline tab.
-
 ## Related documents
 
-- [Project guide](../README.md) covers deployment, rights and storage.
-- [Legacy migration](../ops/migration.md) covers imports and rollback.
-- [Card settings](superpowers/specs/2026-12-13-wiki-card-display-design.md)
-  describes inheritance, ordering and task data.
-- [Implementation plan](superpowers/plans/2026-12-13-wiki-editor.md)
-  tracks the integration and verification milestones.
+- [Documentation index](../README.md) lists all Wiki guides.
+- [Access](../operations/installation.md#access) explains which Kaneo rights
+  control editing, review and recovery.
+- [Storage](../operations/installation.md#storage) explains file size limits
+  and how an administrator enables attachments and ZIP export.
+- [Legacy migration](../operations/migration.md) covers importing older pages.
