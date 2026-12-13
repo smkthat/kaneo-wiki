@@ -1,42 +1,27 @@
 ---
-title: "Wiki versioning and release proposal"
-description: "Proposed release decisions, evidence and upgrade checks for the Kaneo Wiki package."
-status: PROPOSED
-version: "0.1.0"
+title: "Wiki versioning and releases"
+description: "Choose a version, rehearse a release and verify the published Wiki plugin."
+status: ACTIVE
+version: "1.0.0"
 date: "2026-12-13"
-reason: "Define how to promote a reviewed pilot build to a traceable release."
-tags: [plan, wiki, plugins]
+reason: "Adopt the agreed Wiki version policy and automate verified releases after owner approval."
+tags: [technical, wiki, plugins]
 ---
 
-# Wiki versioning and release proposal
+# Wiki versioning and releases
 
-This proposal covers `@local/kaneo-wiki` in the private plugin repository.
-It leaves the current build, deployment and CI workflows unchanged.
-The [changelog](../CHANGELOG.md) records delivered work. Planned features
-belong on the Kaneo board.
+This guide covers `@local/kaneo-wiki` in the private plugin repository.
+The repository owner's merge of a **release PR** into `develop` approves
+publication. Ordinary merges, direct pushes and manual runs run checks only.
+Installation on a pilot or another host is a separate operator action.
 
 ## First release
 
-Keep **0.3.0** as the pilot baseline. Two local archives use that number
-and contain different user card layouts. The final pilot includes the
-avatar update from [PR #18](https://github.com/smkthat/kaneo-plugins/pull/18).
-Keep the historical build numbers and leave those builds untagged.
-
-Target **0.3.1** for the first tagged release if the only changes are the
-following packaging and upgrade fixes. If a feature ships first, use
-**0.4.0** instead. Documentation alone does not require a package bump.
-
-- Generate the packaged OpenAPI document's `info.version` from the plugin
-  manifest. [The generator](../plugins/wiki/src/server/openapi.ts) currently
-  reports `0.1.0`. Keep the OpenAPI specification version separate.
-- Bundle the [migration runner](../plugins/wiki/scripts/migrate.mjs) with
-  its `pg` dependency so the same package supports installation and upgrades.
-  The current archive includes the SQL files alone. Until then, use the
-  matching source checkout and frozen dependencies as described in the
-  [upgrade guide](../README.md#upgrade-an-existing-pilot).
-- Rehearse a clean install and an upgrade from 0.3.0 using the exact
-  distribution files. Verify a pre-existing page, an attachment, history,
-  collaboration, permissions and project card defaults.
+The last historical pilot is **0.3.0**. Its two local builds have different
+user card layouts. Use the [final pilot commit](https://github.com/smkthat/kaneo-plugins/commit/8ca49fb3e1f0729aa9f06924f21551ef9986a8a9)
+as the initial migration baseline. Leave historical pilots untagged.
+Target **0.3.1** for the packaging fixes, or **0.4.0** if a feature ships
+first. Keep the current package version until the release PR.
 
 ## Version decisions
 
@@ -67,59 +52,137 @@ and a tested upgrade and recovery path. The current pilot targets the
 [pinned host build](../README.md#build). The host's internal `2.50.0`
 version alone is insufficient to identify a compatible installation.
 
-## Everyday workflow
+## Prepare a release
 
-1. In each user-visible PR, add a short English entry under
-   [Unreleased](../CHANGELOG.md#unreleased). Replace the empty placeholder
-   with the first entry. Group related commits by outcome using
+1. Add an English entry to [Unreleased](../CHANGELOG.md#unreleased) in
+   each user-visible PR. Group changes by outcome using
    [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categories.
-   Link the PR and state any upgrade action. For example, the entry for
-   [PR #18](https://github.com/smkthat/kaneo-plugins/pull/18) could read
-   “Administrators can set default card fields for a project. Apply
-   migration 007 before enabling shared defaults.”
-2. Test feature branches as disposable pilots identified by commit SHA.
-   For a candidate shared with testers, assign a unique version such as
-   `0.4.0-rc.1`. Record the commit and artifact checksum. Use `rc.2` if
-   the candidate changes.
-3. Merge reviewed changes into `develop`. Release on demand when a feature
-   is ready for users or an urgent fix is needed. Open a release PR to
-   `develop`. Bump the package once, update install examples and move
-   pending entries into a versioned section. Leave a fresh **Unreleased**
-   section. Use the actual release date and link the changes since the
-   previous Wiki tag. For the first release, summarize the pilot features
-   and link to the full history and the upgrade from 0.3.0.
+   Link the PR and describe any operator action. Put plans on the Kaneo board.
+2. When changes are ready, branch from `develop` using
+   `release/wiki-<ticket>-vX.Y.Z`, for example `release/wiki-31-v0.3.1`.
+   Use the numeric part of the Kaneo ticket. Increase the plugin manifest
+   version once and update installation examples. Keep earlier builds
+   identifiable by commit and checksum. Reserve `-rc.1`, `-rc.2` and so on
+   for separately identified test candidates. Automatic publication accepts
+   stable versions only.
+3. Move pending changes into the first versioned section. Use the actual
+   release date. Keep the empty marker and the three operator headings
+   shown below. Include at least one change and a link to the previous tag
+   comparison once a tag exists. Use absolute links in release notes.
+   For the first release include a short overview of the pilot features.
+4. Open the PR into `develop`. Review the dry run in **Wiki checks** and
+   download the candidate artifact. Run the [pilot checks](wiki-editor.md#pilot-checks)
+   on an isolated installation, including permissions and attachment access.
+   Record the results in Kaneo. Only the owner should merge when ready to
+   publish. Use a merge commit or squash merge.
 
-If `develop` already contains unrelated features, cut an urgent patch from
-the last published Wiki tag. Review it on a temporary release branch, run
-the same checklist and bring the fix and changelog back to `develop`.
+```markdown
+## Unreleased
 
-## Release checklist
+_No pending changes._
 
-- [ ] Select the reviewed release commit. Confirm that package
-  version, changelog heading, OpenAPI metadata and intended tag agree.
-- [ ] Run the [build checks](../README.md#build) with a frozen lockfile,
-  PostgreSQL and disposable S3 storage. Check skipped tests. The current
-  [workflow](../.github/workflows/wiki.yml) provisions PostgreSQL only.
-- [ ] Pack once from that commit. Verify the archive contents, install it
-  on the pilot and run the [pilot checks](wiki-editor.md#pilot-checks).
-  Rehearse migrations and recovery on restored data before upgrading.
-- [ ] After approval, tag that exact commit and create a private GitHub
-  Release. Attach the tested `.tgz` and `SHA256SUMS`. Copy the matching
-  changelog section and include the commit, tested Kaneo build, required
-  migrations and rollback instructions.
-- [ ] Download the published archive and verify its checksum. Record the
-  release link in Kaneo. Keep deployment to each installation separate.
+## 0.3.1 - 2026-12-14
 
-Keep published tags and assets immutable. If a release is faulty, warn
-operators, follow the [rollback instructions](../README.md#upgrade-an-existing-pilot)
-and publish a corrected version. Preserve edits made after the backup.
+### Fixed
 
-## Automation after approval
+- The OpenAPI document reports the installed plugin version.
 
-Start with the existing checks and a manual release PR. A later GitHub
-Actions workflow could validate versions, build and hash the artifact,
-and prepare draft notes. Require explicit approval before publication.
-Keep routine push and pull request jobs read-only.
+### Compatibility
+
+Tested with usekaneo/kaneo@91e5d74fee1be5693c86c91e1328d32a2369b928.
+
+### Upgrade
+
+No new SQL migrations since 0.3.0. Run the packaged migrator.
+
+### Rollback
+
+Restore the previous package, configuration, databases and object backup.
+```
+
+If `develop` contains unrelated features, prepare an urgent patch from
+the last Wiki tag on a separate maintenance branch. Automatic publication
+only targets `develop`. Review the maintenance release separately and
+bring the fix and changelog back to `develop`.
+
+## Rehearse without publishing
+
+Use **Actions → Wiki checks → Run workflow** on the branch under review.
+The manual run always skips publication. The summary shows the commit,
+version, SHA-256 and notes. Download the run artifact within seven days.
+For ordinary branches, the preview shows Unreleased changes.
+
+For local verification use a full checkout with tags, Node.js and pnpm
+as specified in the [build guide](../README.md#build). From the root, run
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+node --test ops/wiki-release.test.mjs
+pnpm --filter @local/kaneo-wiki pack --pack-destination "$PWD/output/wiki-release"
+node ops/wiki-release.mjs --dry-run
+```
+
+The preview writes the archive, `SHA256SUMS` and `notes.md` under
+`output/wiki-release/`. It requires no GitHub credentials. Local preview
+alone does not exercise GitHub writes or database recovery.
+
+## Checks and publication
+
+The [workflow](../.github/workflows/wiki.yml) builds, checks types, lints
+and tests with isolated PostgreSQL 16 and MinIO. It packs once per run.
+[Release preparation](../ops/wiki-release.mjs) verifies the packed manifest
+and OpenAPI version. Release PRs also require a matching branch version,
+a version increase and a dated changelog section with operator notes.
+
+The [upgrade check](../ops/check-wiki-upgrade.mjs) extracts the archive into
+a temporary directory. It uses disposable databases for a fresh install,
+an upgrade from the previous Wiki tag or pilot, repeat migrations and
+backup restoration. It checks SQL checksums, page history, file metadata,
+task links, collaboration state and project defaults. This rehearsal uses
+synthetic records. Back up real objects and rehearse the host upgrade
+separately before deploying.
+
+Only a merged release PR triggers the publication path. The
+`pull_request.closed` run checks the event against the GitHub API by PR
+number, source repository, owner, branch and merge SHA. The regular push
+run has no publication path, even if its SHA matches a previous release.
+A separate [publisher](../ops/publish-wiki.mjs) receives the checked files
+by artifact ID. Only this job has `contents: write` on `GITHUB_TOKEN`.
+It runs no code from the package. Runs for a version are serialized.
+
+The publisher creates a draft for `wiki-vX.Y.Z` at that SHA, attaches the
+archive and checksums, verifies both downloads and publishes. It checks
+the tag and files again after publication. Record the release URL in Kaneo.
+No npm publishing or deployment runs in this workflow.
+
+## Verify a download
+
+Download both assets from the corresponding private GitHub Release into
+one clean directory. On Linux, run the following there and expect
+`local-kaneo-wiki-X.Y.Z.tgz: OK`. On macOS use `shasum -a 256 -c SHA256SUMS`.
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
+Use the verified file for the [host upgrade](../README.md#upgrade-an-existing-pilot).
+
+## Recover a failed run
+
+- If checks fail, inspect the logs and correct the cause before publishing.
+  A manual workflow run only previews the result.
+- If an upload stops, rerun the **failed jobs** on the original merge run while
+  the artifact is available. The publisher checks the draft commit, notes
+  and existing bytes, then uploads missing files. It can replace an empty
+  GitHub `starter` left by an interrupted upload in that draft. An identical
+  published release is verified without changes.
+- A different tag target, changed file or inconsistent draft stops the run.
+  Inspect the draft and original artifact before retrying. Never move a
+  published tag or replace an asset. For a faulty published build, notify
+  operators, preserve later edits, follow the
+  [rollback instructions](../README.md#upgrade-an-existing-pilot) and
+  prepare a corrected version.
 
 ## Related documents
 

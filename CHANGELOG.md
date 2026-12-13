@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.0.0"
+version: "1.1.0"
 date: "2026-12-13"
-reason: "Reconstruct the first eight pilot packages and start a shared log for future changes."
+reason: "Record the packaged migration runner, API version fix and automated release process."
 tags: [technical, wiki, plugins]
 ---
 
@@ -20,7 +20,19 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
-_No pending changes._
+### Added — installation and releases
+
+- Run database migrations directly from the installed package with Node.js.
+  The archive includes `dist/migrate.mjs`, its PostgreSQL client and SQL
+  files. Keep using a dedicated Wiki database.
+- Review release notes and checksums in GitHub Actions before merging a
+  release PR. The owner’s merge publishes the verified archive and
+  `SHA256SUMS` to the private repository. Deployment remains separate.
+
+### Fixed — OpenAPI version
+
+- The API contract now reports the installed plugin version instead of
+  `0.1.0`. The OpenAPI specification stays at 3.1.0. [PR #20][pr20]
 
 ## 0.3.0 - 2026-12-13 (pilot)
 
@@ -171,8 +183,8 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 - [Installation and upgrades](README.md#upgrade-an-existing-pilot) covers
   backups, migrations, verification and rollback.
 - [Editor guide](docs/wiki-editor.md) explains the features listed here.
-- [Release proposal](docs/wiki-releases.md) describes the proposed version
-  policy and publication steps.
+- [Wiki releases](docs/wiki-releases.md) describes the version policy
+  and publication steps.
 
 [initial]: https://github.com/smkthat/kaneo-plugins/commit/786725f3ba7d42888be3e4e432bd92d33c463c44
 [reader]: https://github.com/smkthat/kaneo-plugins/commit/1e83b63316449daa40f4e6a83c10dd4384f3b6fd
@@ -195,3 +207,4 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr16]: https://github.com/smkthat/kaneo-plugins/pull/16
 [pr17]: https://github.com/smkthat/kaneo-plugins/pull/17
 [pr18]: https://github.com/smkthat/kaneo-plugins/pull/18
+[pr20]: https://github.com/smkthat/kaneo-plugins/pull/20

@@ -106,6 +106,13 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 	return { app, call, taskProjects, projects };
 }
 
+it("reports the Wiki package version in the OpenAPI contract", async () => {
+	const manifest = JSON.parse(
+		await readFile(new URL("../package.json", import.meta.url), "utf8"),
+	);
+	expect(generateWikiOpenApi().info.version).toBe(manifest.version);
+});
+
 it("documents every deployed project route", () => {
 	const { app } = fixture(createPoolProvider());
 	const mounted = [

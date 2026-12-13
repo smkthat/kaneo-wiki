@@ -1,4 +1,5 @@
 import { z } from "zod";
+import manifest from "../../package.json" with { type: "json" };
 import {
 	cardKinds,
 	defaultCardView,
@@ -498,7 +499,7 @@ export function generateWikiOpenApi() {
 	}
 	return {
 		openapi: "3.1.0",
-		info: { title: "Kaneo Wiki", version: "0.1.0" },
+		info: { title: "Kaneo Wiki", version: manifest.version },
 		servers: [{ url: "/api/plugins/wiki" }],
 		paths,
 	};

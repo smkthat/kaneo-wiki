@@ -2,11 +2,24 @@ name: Wiki checks
 on:
   push:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    if: >-
+      github.event.action != 'closed' ||
+      (github.event.pull_request.merged && github.base_ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'release/wiki-'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.prepare.outputs.release }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     services:
       postgres:
         image: postgres:16-alpine
@@ -18,16 +31,94 @@ jobs:
         options: --health-cmd "pg_isready -U wiki" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       WIKI_TEST_DATABASE_URL: postgresql://wiki:wiki-ci-only@127.0.0.1:5432/wiki
+      WIKI_TEST_S3_ENDPOINT: http://127.0.0.1:9000
+      WIKI_TEST_S3_BUCKET: wiki-test
+      WIKI_TEST_S3_ACCESS_KEY: wiki-ci
+      WIKI_TEST_S3_SECRET_KEY: wiki-minio-ci-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.22.3
           cache: pnpm
+      - run: node --test ops/wiki-release.test.mjs
+      - name: Start disposable object storage
+        run: |
+          docker run --detach --rm --name wiki-minio -p 127.0.0.1:9000:9000 \
+            -e MINIO_ROOT_USER="$WIKI_TEST_S3_ACCESS_KEY" -e MINIO_ROOT_PASSWORD="$WIKI_TEST_S3_SECRET_KEY" \
+            minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "$WIKI_TEST_S3_ENDPOINT/minio/health/ready"
+          docker exec wiki-minio sh -ec '
+            mc alias set ci http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+            mc mb ci/wiki-test'
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm --filter @local/kaneo-wiki pack --pack-destination "$PWD/output"
+      - run: pnpm --filter @local/kaneo-wiki pack --pack-destination "$PWD/output/wiki-release"
+      - name: Check release metadata and prepare notes
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.event_name == 'pull_request' && github.event.action == 'closed' && github.token || '' }}
+        run: node ops/wiki-release.mjs
+      - name: Verify the packed migration runner and restore a backup
+        env:
+          BASELINE: ${{ steps.prepare.outputs.baseline }}
+          ARCHIVE: ${{ steps.prepare.outputs.archive }}
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          pg_dump --version | grep -F 'PostgreSQL) 16.'
+          git archive "$BASELINE" plugins/wiki/migrations | tar -x -C "$RUNNER_TEMP"
+          node ops/check-wiki-upgrade.mjs "output/wiki-release/$ARCHIVE" "$RUNNER_TEMP/plugins/wiki/migrations"
+      - name: Save the verified release files
+        id: upload
+        if: steps.prepare.outputs.release || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/wiki-')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wiki-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            output/wiki-release/${{ steps.prepare.outputs.archive }}
+            output/wiki-release/notes.md
+            output/wiki-release/SHA256SUMS
+
+  publish:
+    needs: check
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'closed' &&
+      github.event.pull_request.merged && github.event.pull_request.merge_commit_sha == github.sha &&
+      github.repository == 'smkthat/kaneo-plugins' && github.base_ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.merged_by.login == github.repository_owner &&
+      startsWith(github.head_ref, 'release/wiki-') &&
+      needs.check.outputs.version && needs.check.outputs.artifact
+    runs-on: ubuntu-24.04
+    concurrency: wiki-release-${{ needs.check.outputs.version }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /ops/publish-wiki.mjs
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.check.outputs.artifact }}
+          merge-multiple: true
+          path: release
+      - name: Verify, publish and check the GitHub release
+        env:
+          WIKI_VERSION: ${{ needs.check.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: node ops/publish-wiki.mjs

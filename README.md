@@ -2,9 +2,9 @@
 title: "Wiki for Kaneo"
 description: "Local development and installation of the standalone Wiki plugin."
 status: LOCAL_PILOT
-version: "0.3.1"
+version: "0.3.2"
 date: "2026-12-13"
-reason: "Link the pilot changelog and versioning proposal for Wiki 0.3.0."
+reason: "Document verified GitHub releases and the migration runner shipped in the Wiki archive."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,6 +19,7 @@ defines the package version. The version in this guide's header tracks
 documentation changes.
 
 - [Read the changelog](CHANGELOG.md) for pilot history and upgrade notes.
+- [Prepare a release](docs/wiki-releases.md) or rehearse it without publishing.
 - [Use the editor](docs/wiki-editor.md) for blocks, shortcuts, Markdown,
   live editing, comments, suggestions and version recovery.
 - [Configure cards](docs/wiki-editor.md#card-display) for yourself or a project.
@@ -119,7 +120,7 @@ bash ops/install-packed.sh output/local-kaneo-wiki-0.3.0.tgz
 docker compose -f ops/compose.yml up -d --wait postgres minio
 bash ops/provision-storage.sh
 WIKI_DATABASE_URL=postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki \
-  pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs
+  node ops/runtime/node_modules/@local/kaneo-wiki/dist/migrate.mjs
 docker compose -f ops/compose.yml up -d --wait kaneo
 ```
 
@@ -138,8 +139,10 @@ API on port 41874.
 ## Upgrade an existing pilot
 
 Use the same Compose files and project as the running pilot. Rehearse on a
-restored copy before upgrading the original. Build and pack the new version
-first. Keep the previous archive, host configuration and storage credentials.
+restored copy before upgrading the original. Use a
+[verified release archive](docs/wiki-releases.md#verify-a-download) or
+build and pack a local candidate. Substitute its filename in the example.
+Keep the previous archive, host configuration and storage credentials.
 
 1. Ask editors to finish saving or download pending drafts. Suspend writes and
    stop the pilot host with `docker compose -f ops/compose.yml stop kaneo`.
@@ -154,9 +157,14 @@ first. Keep the previous archive, host configuration and storage credentials.
 ```bash
 bash ops/install-packed.sh output/local-kaneo-wiki-0.3.0.tgz
 WIKI_DATABASE_URL=postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki \
-  pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs
+  node ops/runtime/node_modules/@local/kaneo-wiki/dist/migrate.mjs
 docker compose -f ops/compose.yml up -d --wait --no-deps --force-recreate kaneo
 ```
+
+The packed migrator includes `pg` and runs with Node.js. For older pilot
+archives without `dist/migrate.mjs`, use the matching source checkout with
+frozen dependencies and run `pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs`
+with the same database URL.
 
 The migrator runs in one transaction. It checks applied SQL checksums and
 applies missing files in order. Migrations 001–003 cover pages, assets and
@@ -218,8 +226,8 @@ and settings held in core.
 
 ## Related documents
 
-- [Release proposal](docs/wiki-releases.md) describes version choices and
-  the proposed publication checklist.
+- [Wiki releases](docs/wiki-releases.md) covers version choices, CI checks,
+  publication and recovery.
 - [Wiki editor](docs/wiki-editor.md) explains editing and review workflows.
 - [Card specification](docs/superpowers/specs/2026-12-13-wiki-card-display-design.md)
   covers the display and permission rules.
