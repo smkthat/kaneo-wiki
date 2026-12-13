@@ -1,5 +1,10 @@
 import { z } from "zod";
 import {
+	cardKinds,
+	defaultCardView,
+	maxCardFields,
+} from "../card-preferences.js";
+import {
 	assetSchema,
 	downloadQuery,
 	exportInput,
@@ -34,6 +39,7 @@ import {
 	syncInput,
 	vectorSchema,
 } from "./collaboration/protocol.js";
+import { cardDefaultInput, cardKind } from "./routes/card-defaults.js";
 import { suggestionQuery, threadQuery } from "./routes/review.js";
 import { linkedTasksQuery, pageQuery, paging } from "./routes/support.js";
 
@@ -72,6 +78,39 @@ const revisions = z.array(
 	}),
 );
 const project = "/projects/{projectId}";
+const cardDefaults = `${project}/card-defaults`;
+const orderedFields = cardKinds
+	.flatMap((kind) => defaultCardView(kind, []).order)
+	.join("|");
+const fieldId = z
+	.string()
+	.max(263)
+	.regex(new RegExp(`^(${orderedFields}|done|custom:[A-Za-z0-9_-]{1,256})$`));
+const orderedId = z
+	.string()
+	.max(263)
+	.regex(new RegExp(`^(${orderedFields}|custom:[A-Za-z0-9_-]{1,256})$`));
+const preferences = z
+	.strictObject({
+		visible: z
+			.record(fieldId, z.boolean())
+			.meta({ maxProperties: maxCardFields })
+			.optional(),
+		lines: z
+			.literal([0, 2, 3])
+			.optional()
+			.describe("Only 0 is valid for user cards."),
+		order: z
+			.array(orderedId)
+			.max(maxCardFields)
+			.meta({ uniqueItems: true })
+			.optional(),
+	})
+	.describe("Use field IDs for this card kind. Send {} to reset this kind.");
+const cardDefault = z.strictObject({
+	version: z.int().positive().max(2147483647),
+	preferences,
+});
 const pages = `${project}/pages`;
 const document = `${pages}/{pageId}`;
 const linked = `${project}/tasks/{taskId}/pages`;
@@ -266,6 +305,19 @@ const operations: Operation[] = [
 		result: z.object({ canWrite: z.boolean(), canRestore: z.boolean() }),
 	},
 	{
+		path: cardDefaults,
+		method: "get",
+		id: "listWikiCardDefaults",
+		result: z.partialRecord(cardKind, cardDefault),
+	},
+	{
+		path: `${cardDefaults}/{kind}`,
+		method: "put",
+		id: "saveWikiCardDefault",
+		request: cardDefaultInput.extend({ preferences }),
+		result: cardDefault,
+	},
+	{
 		path: pages,
 		method: "get",
 		id: "listWikiPages",
@@ -381,7 +433,9 @@ export function generateWikiOpenApi() {
 				schema:
 					name === "revision"
 						? { type: "integer", minimum: 1 }
-						: { type: "string" },
+						: name === "kind"
+							? jsonSchema(cardKind)
+							: { type: "string" },
 			}),
 		);
 		if (op.query) {
@@ -410,6 +464,12 @@ export function generateWikiOpenApi() {
 		};
 		if (op.method !== "get")
 			responses["409"] = { description: "Revision or tree conflict" };
+		if (op.id === "saveWikiCardDefault") {
+			responses["409"] = { description: "wiki_card_default_conflict" };
+			responses["413"] = {
+				description: "Card defaults exceed the maximum body size.",
+			};
+		}
 		if (op.path.startsWith(review) && op.request)
 			responses["413"] = {
 				description: "Review request exceeds the supported size",
