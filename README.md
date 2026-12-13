@@ -2,9 +2,9 @@
 title: "Wiki for Kaneo"
 description: "Local development and installation of the standalone Wiki plugin."
 status: LOCAL_PILOT
-version: "0.3.0"
+version: "0.3.1"
 date: "2026-12-13"
-reason: "Document card preferences, project defaults and the Wiki 0.3.0 upgrade."
+reason: "Link the pilot changelog and versioning proposal for Wiki 0.3.0."
 tags: [technical, wiki, plugins]
 ---
 
@@ -14,8 +14,11 @@ The package adds Wiki to the main workspace menu, an **Open project Wiki**
 command to the command palette, and linked pages to task details. It uses
 Plugin API v1 and Tiptap 3.32.0. Editing, collaboration, review and history
 run in one package inside Kaneo. The host needs no patches or additional
-collaboration service.
+collaboration service. The [plugin manifest](plugins/wiki/package.json)
+defines the package version. The version in this guide's header tracks
+documentation changes.
 
+- [Read the changelog](CHANGELOG.md) for pilot history and upgrade notes.
 - [Use the editor](docs/wiki-editor.md) for blocks, shortcuts, Markdown,
   live editing, comments, suggestions and version recovery.
 - [Configure cards](docs/wiki-editor.md#card-display) for yourself or a project.
@@ -215,6 +218,8 @@ and settings held in core.
 
 ## Related documents
 
+- [Release proposal](docs/wiki-releases.md) describes version choices and
+  the proposed publication checklist.
 - [Wiki editor](docs/wiki-editor.md) explains editing and review workflows.
 - [Card specification](docs/superpowers/specs/2026-12-13-wiki-card-display-design.md)
   covers the display and permission rules.
