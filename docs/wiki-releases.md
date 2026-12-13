@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-13"
-reason: "Adopt the agreed Wiki version policy and automate verified releases after owner approval."
+reason: "Require a local packed host check and keep release evidence independent of a private tracker."
 tags: [technical, wiki, plugins]
 ---
 
@@ -57,10 +57,10 @@ version alone is insufficient to identify a compatible installation.
 1. Add an English entry to [Unreleased](../CHANGELOG.md#unreleased) in
    each user-visible PR. Group changes by outcome using
    [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categories.
-   Link the PR and describe any operator action. Put plans on the Kaneo board.
+   Link the PR and describe any operator action.
 2. When changes are ready, branch from `develop` using
    `release/wiki-<ticket>-vX.Y.Z`, for example `release/wiki-31-v0.3.1`.
-   Use the numeric part of the Kaneo ticket. Increase the plugin manifest
+   Use a numeric work item reference. Increase the plugin manifest
    version once and update installation examples. Keep earlier builds
    identifiable by commit and checksum. Reserve `-rc.1`, `-rc.2` and so on
    for separately identified test candidates. Automatic publication accepts
@@ -71,9 +71,11 @@ version alone is insufficient to identify a compatible installation.
    comparison once a tag exists. Use absolute links in release notes.
    For the first release include a short overview of the pilot features.
 4. Open the PR into `develop`. Review the dry run in **Wiki checks** and
-   download the candidate artifact. Run the [pilot checks](wiki-editor.md#pilot-checks)
+   download the candidate artifact. Run the
+   [packed host check](wiki-host-check.md#verify-the-package) and
+   [pilot checks](wiki-editor.md#pilot-checks)
    on an isolated installation, including permissions and attachment access.
-   Record the results in Kaneo. Only the owner should merge when ready to
+   Record the results in the PR. Only the owner should merge when ready to
    publish. Use a merge commit or squash merge.
 
 ```markdown
@@ -155,7 +157,7 @@ It runs no code from the package. Runs for a version are serialized.
 
 The publisher creates a draft for `wiki-vX.Y.Z` at that SHA, attaches the
 archive and checksums, verifies both downloads and publishes. It checks
-the tag and files again after publication. Record the release URL in Kaneo.
+the tag and files again after publication. Link the release from the PR.
 No npm publishing or deployment runs in this workflow.
 
 ## Verify a download

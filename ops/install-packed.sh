@@ -8,9 +8,13 @@ fi
 artifact=$(realpath "$1")
 # npm caches local builds of the same version by tarball path.
 checksum=$(shasum -a 256 "$artifact" | cut -d' ' -f1)
-mkdir -p ops/runtime/.artifacts
-cp -- "$artifact" "ops/runtime/.artifacts/wiki-$checksum.tgz"
-cp -- ops/kaneo.config.mjs ops/runtime/kaneo.config.mjs
-cd ops/runtime
+runtime=ops/runtime
+if [ "${WIKI_CHECK_HOST:-}" = 1 ]; then
+  runtime="${CHECK_RUNTIME:?Missing disposable runtime}"
+fi
+mkdir -p "$runtime/.artifacts"
+cp -- "$artifact" "$runtime/.artifacts/wiki-$checksum.tgz"
+cp -- ops/kaneo.config.mjs "$runtime/kaneo.config.mjs"
+cd "$runtime"
 [ -f package.json ] || printf '%s\n' '{"private":true,"type":"module"}' > package.json
 npm install --ignore-scripts --save-exact --no-audit --no-fund "./.artifacts/wiki-$checksum.tgz"

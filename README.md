@@ -2,9 +2,9 @@
 title: "Wiki for Kaneo"
 description: "Local development and installation of the standalone Wiki plugin."
 status: LOCAL_PILOT
-version: "0.3.2"
+version: "0.3.3"
 date: "2026-12-13"
-reason: "Document verified GitHub releases and the migration runner shipped in the Wiki archive."
+reason: "Document isolated host checks, workspace transfers, request budgets and storage monitoring."
 tags: [technical, wiki, plugins]
 ---
 
@@ -76,8 +76,9 @@ Use Node.js 24.22.3 or a compatible newer version and pnpm 10.32.1.
 The compatible host build is
 `usekaneo/kaneo@91e5d74fee1be5693c86c91e1328d32a2369b928`.
 Stable `v2.52.0` was checked and lacks the Plugin Host. The `engines.kaneo`
-field reflects the internal version of the tested build and is checked
-along with its commit SHA.
+field reflects the internal version of the tested build. The host checks
+this version. The [isolated check](docs/wiki-host-check.md#build-the-host)
+also verifies the image's source revision label.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -110,10 +111,12 @@ test count before reporting coverage.
 
 ## Local pilot
 
-For a first installation, build the Kaneo image from the target commit
-with the tag `kaneo-wiki-host:91e5d74f`. Run
-`docker build -f Dockerfile.kaneo -t kaneo-wiki-host:91e5d74f .`
-with a clean checkout of the target commit as the build context.
+For a clean installation, start with the
+[isolated host check](docs/wiki-host-check.md#verify-the-package).
+It runs without MinIO and supports an optional temporary S3 emulator.
+The following persistent pilot uses the existing local MinIO image and
+local-only credentials. Its registry tag can fail to pull on a fresh machine.
+Keep existing buckets and volumes separate from disposable checks.
 
 ```bash
 bash ops/install-packed.sh output/local-kaneo-wiki-0.3.0.tgz
@@ -171,7 +174,8 @@ applies missing files in order. Migrations 001–003 cover pages, assets and
 document links. Migration 004 records materials for the current revision of
 each page. Migration 005 adds collaboration state. Migration 006 adds threads
 and suggestions. Migration 007 adds versioned card defaults per project and
-entity type. It leaves existing documents and revisions intact. Do not edit an
+entity type. Migration 008 records workspace transfer approvals and receipts.
+It leaves existing documents and revisions intact. Do not edit an
 applied migration or run the old writer after migration.
 See [history limits](docs/wiki-editor.md#history-and-restore).
 
@@ -196,6 +200,13 @@ and project membership. The plugin checks these permissions on each request,
 including requests made with scoped API keys. The project access response
 reports `canWrite` and `canRestore` separately.
 
+Before moving a project to another workspace, follow the
+[transfer procedure](docs/wiki-transfer.md#before-moving-the-project).
+Wiki data stays in the source scope until both sides authorize a handoff.
+UI writes include the expected workspace to reject stale tabs after a move.
+JSON requests have endpoint-specific byte limits before parsing. Oversized
+bodies return HTTP 413 and slow reads time out with HTTP 408.
+
 S3 is optional. To enable attachments and ZIP export, set
 `WIKI_S3_BUCKET`, `WIKI_S3_ACCESS_KEY_ID`, and `WIKI_S3_SECRET_ACCESS_KEY`.
 Set `WIKI_S3_ENDPOINT` as needed, and use `WIKI_S3_PUBLIC_ENDPOINT` for a
@@ -208,6 +219,14 @@ each attachment in an export is 5 MiB. Imports support files up to
 25 MiB. Files larger than 5 MiB appear in the ZIP export’s skipped-file
 list and remain available in Wiki. Pages can be read and edited without
 object storage. Disabling the plugin preserves its database and files.
+
+The cleanup job runs every five minutes and processes up to 64 objects
+with four concurrent operations. Its warning includes the number due,
+oldest overdue age in seconds, processed, failed, protected and remaining
+due counts. Investigate repeated failures or a growing backlog. A protected
+row refers to a ready file and may be required by history. Uncertain writes
+are swept again daily. A fallback bucket expiry policy must target only
+`<prefix>/exports/` (default `wiki/exports/`). Never expire `assets/`.
 
 Before moving existing data, validate a snapshot on a copy.
 From `plugins/wiki`, `scripts/export-legacy.mjs` creates a read-only export
@@ -226,6 +245,8 @@ and settings held in core.
 
 ## Related documents
 
+- [Host checks](docs/wiki-host-check.md) verifies a packed plugin on a fresh host.
+- [Project transfers](docs/wiki-transfer.md) describes handoff and recovery.
 - [Wiki releases](docs/wiki-releases.md) covers version choices, CI checks,
   publication and recovery.
 - [Wiki editor](docs/wiki-editor.md) explains editing and review workflows.

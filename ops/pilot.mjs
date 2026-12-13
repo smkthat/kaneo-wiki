@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 
-const base = "http://127.0.0.1:41871";
+const isolated = process.env.WIKI_CHECK_HOST === "1";
+const base = isolated ? "http://127.0.0.1:42881" : "http://127.0.0.1:41871";
 const nonce = randomUUID().slice(0, 7);
-const linkedTitle = "Base LMS release procedure";
+const linkedTitle = "Training release procedure";
 
-function session() {
+function session(apiKey) {
   const cookies = new Map();
   return async (method, path, body, expected) => {
     const response = await fetch(`${base}/api${path}`, {
@@ -14,7 +15,9 @@ function session() {
       redirect: "error",
       headers: {
         origin: base,
-        cookie: [...cookies].map(([key, value]) => `${key}=${value}`).join("; "),
+        ...(apiKey
+          ? { "x-api-key": apiKey }
+          : { cookie: [...cookies].map(([key, value]) => `${key}=${value}`).join("; ") }),
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -51,7 +54,7 @@ async function project(api, slug, name) {
 const { api, credentials: owner } = await user("owner");
 const { api: viewerApi, credentials: viewer } = await user("viewer");
 const { api: editorApi, credentials: editor } = await user("editor");
-const { workspace, project: p } = await project(api, "lms", "base-lms");
+const { workspace, project: p } = await project(api, "lms", "Training");
 const other = await project(api, "ops", "infra-local");
 const projectPath = `/plugins/wiki/projects/${p.id}`;
 const pages = `${projectPath}/pages`;
@@ -127,7 +130,8 @@ await api("PUT", `${path}/${first.id}`, undefined, [200, 204]);
 assert.equal((await api("GET", path, undefined, [200]))[0]?.id, first.id);
 if (process.env.WIKI_PILOT_FILES === "1") {
   function download(url) {
-    if (new URL(url).origin !== "http://127.0.0.1:41873") throw new Error("Expected local pilot storage");
+    const storage = isolated ? "http://127.0.0.1:42883" : "http://127.0.0.1:41873";
+    if (new URL(url).origin !== storage) throw new Error("Expected local pilot storage");
     return fetch(url, { headers: { origin: base }, redirect: "error", signal: AbortSignal.timeout(10_000) });
   }
   const bytes = Buffer.from("Sample attachment for verification");
@@ -145,12 +149,18 @@ if (process.env.WIKI_PILOT_FILES === "1") {
   assert.equal(zip.status, 200);
   assert.equal(zip.headers.get("access-control-allow-origin"), base);
   assert.equal(Buffer.from(await zip.arrayBuffer()).readUInt32LE(0), 0x04034b50);
-  console.log("PASS: Private attachment and ZIP available through a dedicated MinIO account. CORS allows GET from the host origin.");
+  console.log("PASS: Attachment and ZIP downloads verified. CORS allows GET from the host origin.");
 }
 await api("PUT", `/plugins/wiki/workspace/${workspace.id}`, { enabled: false }, [200]);
 await api("GET", page, undefined, [404]);
 await api("PUT", `/plugins/wiki/workspace/${workspace.id}`, { enabled: true }, [200]);
 assert.equal((await api("GET", page, undefined, [200])).title, linkedTitle);
+
+if (isolated) {
+  const { checkAccess, checkTransfer } = await import("./check-host-access.mjs");
+  await checkAccess({ api, session, projectPath, page, task, path, first });
+  await checkTransfer({ api, other, workspace });
+}
 
 if (process.argv[2]) {
   const fixture = {
