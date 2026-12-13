@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PageSummary } from "../src/contracts.js";
-import { wikiHref, wikiSelection } from "../src/web/navigation.js";
+import {
+	cardSelection,
+	cardSettingsHref,
+	wikiHref,
+	wikiSelection,
+} from "../src/web/navigation.js";
 import { branchIds, pageForest } from "../src/web/page-tree.js";
 import { fetchPages } from "../src/web/wiki-data.js";
 
@@ -28,6 +33,17 @@ describe("Wiki navigation", () => {
 			projectId: "project&=1",
 			pageId: "page #2",
 		});
+	});
+
+	it("retains the document and requested card type when settings open", () => {
+		const { hash } = new URL(
+			cardSettingsHref("w", "p&x", "page", "user"),
+			"https://kaneo.example",
+		);
+		expect(cardSelection(hash)).toBe("user");
+		expect(wikiSelection(hash)).toEqual({ projectId: "p&x", pageId: "page" });
+		expect(cardSelection("#project=p&cards=invalid")).toBeNull();
+		expect(cardSelection("#cards=task")).toBeNull();
 	});
 
 	it("only selects a page within an explicit project", () => {

@@ -2,9 +2,9 @@
 title: "Wiki for Kaneo"
 description: "Local development and installation of the standalone Wiki plugin."
 status: LOCAL_PILOT
-version: "0.2.4"
+version: "0.3.0"
 date: "2026-12-13"
-reason: "Locate the collapsed panel control on the workspace border in Wiki 0.2.4."
+reason: "Document card preferences, project defaults and the Wiki 0.3.0 upgrade."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,7 @@ collaboration service.
 
 - [Use the editor](docs/wiki-editor.md) for blocks, shortcuts, Markdown,
   live editing, comments, suggestions and version recovery.
+- [Configure cards](docs/wiki-editor.md#card-display) for yourself or a project.
 - [Build the package](#build) and [start a local pilot](#local-pilot).
 - [Upgrade an existing pilot](#upgrade-an-existing-pilot) or
   [import data from the old fork](ops/migration.md).
@@ -84,7 +85,7 @@ mkdir -p output
 pnpm --filter @local/kaneo-wiki pack --pack-destination "$PWD/output"
 ```
 
-The pack step produces `output/local-kaneo-wiki-0.2.4.tgz`. The build writes
+The pack step produces `output/local-kaneo-wiki-0.3.0.tgz`. The build writes
 the API contract to `plugins/wiki/dist/openapi.json`. It uses
 the [vendored SDK](vendor/kaneo-sdk/UPSTREAM.md) because npm did not carry
 the SDK for the target revision. The bundle includes the
@@ -92,7 +93,10 @@ the SDK for the target revision. The bundle includes the
 standard React and TanStack Query. Wiki gets buttons, inputs, loading
 indicators, and other available components from `@kaneo/plugin-sdk/ui`.
 Menus, selection lists, editor tabs, and dialogs use the same Base UI
-version and theme tokens as the target Kaneo build.
+version and theme tokens as the target Kaneo build. Field sorting uses
+the same dnd-kit packages as the board. The SDK has no board card export.
+Wiki adapts the host's card styling and reads only the priority icon style
+from the browser's `user-preferences` entry. It falls back to marks.
 
 To include database tests, point `WIKI_TEST_DATABASE_URL` at an isolated
 test database before running `pnpm test`. For file scenarios, also set
@@ -108,7 +112,7 @@ with the tag `kaneo-wiki-host:91e5d74f`. Run
 with a clean checkout of the target commit as the build context.
 
 ```bash
-bash ops/install-packed.sh output/local-kaneo-wiki-0.2.4.tgz
+bash ops/install-packed.sh output/local-kaneo-wiki-0.3.0.tgz
 docker compose -f ops/compose.yml up -d --wait postgres minio
 bash ops/provision-storage.sh
 WIKI_DATABASE_URL=postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki \
@@ -145,7 +149,7 @@ first. Keep the previous archive, host configuration and storage credentials.
    any pilot-specific changes to that configuration before starting the host.
 
 ```bash
-bash ops/install-packed.sh output/local-kaneo-wiki-0.2.4.tgz
+bash ops/install-packed.sh output/local-kaneo-wiki-0.3.0.tgz
 WIKI_DATABASE_URL=postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki \
   pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs
 docker compose -f ops/compose.yml up -d --wait --no-deps --force-recreate kaneo
@@ -155,8 +159,10 @@ The migrator runs in one transaction. It checks applied SQL checksums and
 applies missing files in order. Migrations 001–003 cover pages, assets and
 document links. Migration 004 records materials for the current revision of
 each page. Migration 005 adds collaboration state. Migration 006 adds threads
-and suggestions. Do not edit an applied migration or run the old writer after
-migration. See [history limits](docs/wiki-editor.md#history-and-restore).
+and suggestions. Migration 007 adds versioned card defaults per project and
+entity type. It leaves existing documents and revisions intact. Do not edit an
+applied migration or run the old writer after migration.
+See [history limits](docs/wiki-editor.md#history-and-restore).
 
 Check the health endpoint, the installed package version, a pre-upgrade page
 and an attachment. Run the [pilot checks](docs/wiki-editor.md#pilot-checks)
@@ -173,7 +179,7 @@ migrations. Configure `WIKI_DATABASE_URL` and add the package to
 `kaneo.config.mjs` on the separate instance. Read access is based on
 project access. Editors need `project:read` and `task:update`. Linking or
 unlinking a task also requires `task:read` on that task in the same project.
-Restoring a previous revision requires `project:read` and
+Restoring revisions and saving shared card defaults require `project:read` and
 `workspace:manage_settings`. Administrators grant access through Kaneo roles
 and project membership. The plugin checks these permissions on each request,
 including requests made with scoped API keys. The project access response
@@ -210,6 +216,8 @@ and settings held in core.
 ## Related documents
 
 - [Wiki editor](docs/wiki-editor.md) explains editing and review workflows.
+- [Card specification](docs/superpowers/specs/2026-12-13-wiki-card-display-design.md)
+  covers the display and permission rules.
 - [Editor specification](docs/superpowers/specs/2026-12-13-wiki-editor.md)
   defines the approved collaborative editing experience.
 - [Implementation plan](docs/superpowers/plans/2026-12-13-wiki-editor.md)

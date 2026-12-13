@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Write, review and restore a Wiki page, recover a draft and verify the local pilot."
 status: LOCAL_PILOT
-version: "0.2.3"
+version: "0.3.0"
 date: "2026-12-13"
-reason: "Explain how readers and editors can use the whole window for a page."
+reason: "Explain personal card display, field ordering and project defaults."
 tags: [technical, wiki, plugins]
 ---
 
@@ -91,6 +91,36 @@ and uploads are limited to 5 MiB each. For remote images, audio, video,
 YouTube, Twitch and embeds, check the domain before choosing **Load**.
 Loading contacts that host. A site may block playback or embedding. Use the
 external link to open it separately.
+
+## Card display
+
+Use **Card display** in the article toolbar to choose a card type and toggle
+its fields. Choose **All settings** to arrange them. The gear next to the
+project picker opens the same settings. In **Settings → Workspace → Plugins**,
+the Wiki panel also lets you select an accessible project.
+
+- Drag the dots with a mouse or finger. Swipe outside the handle to scroll.
+  Tap the dots for move options, or focus them and press an arrow, Home or
+  End. Escape cancels a drag. Hidden fields keep their positions.
+- Choose hidden, two lines or three lines for descriptions and page excerpts.
+  The name and excerpt stay together. The preview uses sample values.
+- Tasks show up to two labels and two selected custom fields with values.
+  Each group has its own **+N** list. Switch the preview to **Completed** to
+  check whether your secondary fields will remain visible after completion.
+  Open the task in Kaneo to change its values. Cards refresh on focus and
+  periodically, so a change can take up to 30 seconds to appear.
+- Personal changes apply immediately across tabs in this browser. Each user,
+  workspace and project has separate preferences. If browser storage is
+  blocked, changes last until reload. Reset an individual field, the order,
+  or the current type to inherit the project settings again.
+- Administrators can open **Card defaults** and choose **Save** to change
+  the project's starting view. Reset here stages the built-in settings.
+  Readers keep their overrides. If someone saved first, review your draft
+  before choosing **Reload**, which discards it and loads the latest version.
+
+Card layout leaves the article, its history, Markdown and exports unchanged.
+The viewer's permissions still control the data shown. Only authorized
+same-origin avatars load automatically. Other profiles use initials.
 
 ## Live editing and recovery
 
@@ -232,6 +262,7 @@ WIKI_PILOT_FILES=1 node ops/pilot.mjs output/playwright/wiki-accounts.json
 | --- | --- |
 | Blocks | Use keyboard and touch, move a block, reopen and compare source. |
 | References | Try four displays and a restricted target. Open a task. |
+| Cards | Reorder a field, refresh, reset it and try a stale default save. |
 | Media | Verify no external request precedes consent. Test file export. |
 | Live | Type as two editors, disconnect one, rejoin and verify as viewer. |
 | Review | Comment, remove a target, reject one proposal and accept a group. |
@@ -247,5 +278,7 @@ an offline tab.
 
 - [Project guide](../README.md) covers deployment, rights and storage.
 - [Legacy migration](../ops/migration.md) covers imports and rollback.
+- [Card settings](superpowers/specs/2026-12-13-wiki-card-display-design.md)
+  describes inheritance, ordering and task data.
 - [Implementation plan](superpowers/plans/2026-12-13-wiki-editor.md)
   tracks the integration and verification milestones.

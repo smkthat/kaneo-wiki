@@ -51,24 +51,7 @@ export function usePageFullscreen(
 	useLayoutEffect(() => {
 		if (!page || !expanded) return;
 		const doc = page.ownerDocument;
-		const hidden: HTMLElement[] = [];
-		// Exclude covered navigation from the tab order without touching body portals.
-		for (
-			let branch = page;
-			branch.parentElement && branch.parentElement !== doc.body;
-			branch = branch.parentElement
-		) {
-			for (const sibling of branch.parentElement.children) {
-				if (
-					sibling instanceof HTMLElement &&
-					sibling !== branch &&
-					!sibling.inert
-				) {
-					sibling.inert = true;
-					hidden.push(sibling);
-				}
-			}
-		}
+		const restore = isolateWikiSurface(page);
 		page.dataset.fullscreen = "";
 		function onKeyDown(event: KeyboardEvent) {
 			if (event.key !== "Escape" || event.isComposing) return;
@@ -93,7 +76,7 @@ export function usePageFullscreen(
 		return () => {
 			doc.removeEventListener("keydown", onKeyDown);
 			delete page.dataset.fullscreen;
-			for (const element of hidden) element.inert = false;
+			restore();
 		};
 	}, [expanded, page, editor, toggle]);
 
@@ -120,4 +103,29 @@ export function usePageFullscreen(
 	}, [expanded, page, editor, control]);
 
 	return page ? { expanded, toggle } : null;
+}
+
+export function isolateWikiSurface(page: HTMLElement) {
+	const doc = page.ownerDocument;
+	const hidden: HTMLElement[] = [];
+	// Exclude covered navigation from the tab order without touching body portals.
+	for (
+		let branch = page;
+		branch.parentElement && branch.parentElement !== doc.body;
+		branch = branch.parentElement
+	) {
+		for (const sibling of branch.parentElement.children) {
+			if (
+				sibling instanceof HTMLElement &&
+				sibling !== branch &&
+				!sibling.inert
+			) {
+				sibling.inert = true;
+				hidden.push(sibling);
+			}
+		}
+	}
+	return () => {
+		for (const element of hidden) element.inert = false;
+	};
 }

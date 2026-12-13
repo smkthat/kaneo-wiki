@@ -69,9 +69,12 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 			}
 			const user = c.get("userId");
 			if (
+				(permissions?.project?.includes("read") &&
+					user === "no-project-read") ||
 				(permissions?.workspace?.includes("manage_settings") &&
 					["reader", "editor"].includes(user)) ||
-				(permissions?.task?.includes("update") && user === "reader")
+				(permissions?.task?.includes("update") &&
+					["reader", "settings-admin"].includes(user))
 			) {
 				throw new HTTPException(403);
 			}
@@ -122,6 +125,67 @@ it("documents every deployed project route", () => {
 		)
 		.sort();
 	expect(described).toEqual(mounted);
+});
+
+it("requires project read access and reserves card default changes for settings administrators", async () => {
+	const { call } = fixture(createPoolProvider());
+	const path = "/projects/p1/card-defaults";
+	const save = (user: string) =>
+		call(`${path}/task`, "PUT", { version: 0, preferences: {} }, user);
+	expect((await call(path, "GET", undefined, "reader")).status).toBe(503);
+	expect((await call(path, "GET", undefined, "stranger")).status).toBe(404);
+	expect((await call(path, "GET", undefined, "no-project-read")).status).toBe(
+		403,
+	);
+	expect((await save("no-project-read")).status).toBe(403);
+	expect((await save("stranger")).status).toBe(404);
+	expect((await save("reader")).status).toBe(403);
+	expect((await save("editor")).status).toBe(403);
+	expect((await call(`${path}/task`, "PUT", {}, "editor")).status).toBe(403);
+	expect(
+		await (
+			await call("/projects/p1/access", "GET", undefined, "settings-admin")
+		).json(),
+	).toEqual({ canWrite: false, canRestore: true });
+	expect((await save("settings-admin")).status).toBe(503);
+});
+
+it("rejects malformed or oversized card defaults before database access", async () => {
+	const { call } = fixture(createPoolProvider());
+	const path = "/projects/p1/card-defaults";
+	const input = { version: 0, preferences: {} };
+	expect((await call(`${path}/unknown`, "PUT", input)).status).toBe(400);
+	for (const body of [
+		{ preferences: {} },
+		{ version: 0 },
+		{ ...input, version: -1 },
+		{ ...input, version: 0.1 },
+		{ ...input, version: 2147483647 },
+		{ ...input, version: "0" },
+		{ ...input, workspaceId: "w2" },
+		{ ...input, preferences: { content: "private" } },
+		{ ...input, preferences: { lines: 4 } },
+		{ ...input, preferences: { visible: { "custom:": true } } },
+		{ ...input, preferences: { visible: { "custom:id": "private" } } },
+		{ ...input, preferences: { visible: { ["__proto__"]: true } } },
+		{ ...input, preferences: { order: ["custom:wrong/id"] } },
+		{ ...input, preferences: { order: ["due", "due"] } },
+		{ ...input, preferences: { order: ["email"] } },
+	]) {
+		expect((await call(`${path}/task`, "PUT", body)).status).toBe(400);
+	}
+	expect(
+		(
+			await call(`${path}/user`, "PUT", {
+				version: 0,
+				preferences: { lines: 2 },
+			})
+		).status,
+	).toBe(400);
+	expect(
+		(await call(`${path}/task`, "PUT", { ...input, text: "x".repeat(524288) }))
+			.status,
+	).toBe(413);
 });
 
 it("guards collaboration before processing updates or touching the database", async () => {
@@ -351,6 +415,12 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 				"utf8",
 			),
 		);
+		await pool.query(
+			await readFile(
+				new URL("../migrations/007_card_defaults.sql", import.meta.url),
+				"utf8",
+			),
+		);
 	});
 	afterAll(async () => {
 		if (options) {
@@ -404,6 +474,95 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 		};
 		return { page, sync, initial, open, submit, connect };
 	}
+
+	it("allows one card default writer per version, including initial creation and reset", async () => {
+		const { initial, open, page } = await openPair("Card settings");
+		const history = async () => (await call(`${page}/revisions`)).json();
+		const before = await history();
+		const path = "/projects/p1/card-defaults";
+		const read = async () =>
+			(await call(path, "GET", undefined, "reader")).json();
+		const save = (version: number, preferences: object) =>
+			call(`${path}/task`, "PUT", { version, preferences }, "settings-admin");
+		expect(await read()).toEqual({});
+		expect((await save(1, {})).status).toBe(409);
+		for (const version of [0, 1]) {
+			const choices = [
+				{
+					lines: 2,
+					order: ["custom:a", "custom:b"],
+					visible: { "custom:a": true },
+				},
+				{
+					lines: 3,
+					order: ["custom:b", "custom:a"],
+					visible: { "custom:a": false },
+				},
+			];
+			const responses = await Promise.all(
+				choices.map((choice) => save(version, choice)),
+			);
+			expect(responses.map((response) => response.status).sort()).toEqual([
+				200, 409,
+			]);
+			const winner = responses.findIndex((response) => response.ok);
+			const task = { version: version + 1, preferences: choices[winner] };
+			expect(await responses[winner].json()).toEqual(task);
+			expect(await read()).toEqual({ task });
+		}
+		expect((await save(1, {})).status).toBe(409);
+		expect(await (await save(2, {})).json()).toEqual({
+			version: 3,
+			preferences: {},
+		});
+		expect((await save(0, { lines: 2 })).status).toBe(409);
+		expect(await read()).toEqual({ task: { version: 3, preferences: {} } });
+		expect(await open()).toEqual(initial);
+		expect(await history()).toEqual(before);
+	});
+
+	it("isolates card defaults by authenticated workspace, project and kind", async () => {
+		const { call, projects } = fixture(() => pool);
+		projects.set("cards", "w1");
+		projects.set("other", "w1");
+		const path = "/projects/cards/card-defaults";
+		const save = (kind: string, version: number) =>
+			call(`${path}/${kind}`, "PUT", { version, preferences: {} });
+		expect((await save("page", 0)).status).toBe(200);
+		expect((await save("project", 0)).status).toBe(200);
+		expect((await save("user", 0)).status).toBe(200);
+		expect(await (await call("/projects/other/card-defaults")).json()).toEqual(
+			{},
+		);
+		projects.set("cards", "w2");
+		expect(await (await call(path)).json()).toEqual({});
+		expect((await save("user", 1)).status).toBe(409);
+		expect((await save("user", 0)).status).toBe(200);
+		expect((await save("user", 1)).status).toBe(200);
+		projects.set("cards", "w1");
+		expect(await (await call(path)).json()).toEqual({
+			page: { version: 1, preferences: {} },
+			project: { version: 1, preferences: {} },
+			user: { version: 1, preferences: {} },
+		});
+	});
+
+	it("does not expose malformed stored card preferences or report an empty project", async () => {
+		const { call, projects } = fixture(() => pool);
+		projects.set("malformed", "w1");
+		await pool.query(
+			`INSERT INTO wiki_card_default (workspace_id, project_id, kind, version, preferences)
+       VALUES ('w1', 'malformed', 'page', 1, '{"content":"private text"}')`,
+		);
+		const response = await call(
+			"/projects/malformed/card-defaults",
+			"GET",
+			undefined,
+			"reader",
+		);
+		expect(response.status).toBe(500);
+		expect(await response.text()).not.toContain("private text");
+	});
 
 	it("persists concurrent text, deletes, title changes and duplicate delivery without a revision per poll", async () => {
 		const { page, initial, open, submit, connect } = await openPair("Pair");

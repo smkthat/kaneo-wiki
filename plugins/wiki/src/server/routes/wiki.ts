@@ -28,11 +28,12 @@ import {
 import { openSync, syncPage } from "../store/sync.js";
 import { linkTask, listPageTasks, listTaskPages } from "../store/tasks.js";
 import { movePage, restorePage, trashPage } from "../store/tree.js";
+import { registerCardDefaultRoutes } from "./card-defaults.js";
 import {
 	createGuardProbe,
+	manageWorkspaceSettings,
 	readProject,
 	readTask,
-	restoreProject,
 	writeProject,
 	writeTask,
 } from "./guards.js";
@@ -53,7 +54,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 	const { routes, guard } = kaneo;
 	const read = guard.project("projectId", readProject);
 	const write = guard.project("projectId", writeProject);
-	const restore = guard.project("projectId", restoreProject);
+	const restore = guard.project("projectId", manageWorkspaceSettings);
 	const readLinked = guard.task("taskId", readTask, {
 		projectParam: "projectId",
 	});
@@ -61,13 +62,14 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 		projectParam: "projectId",
 	});
 	const probe = createGuardProbe(guard);
-	const probeRestore = createGuardProbe(guard, restoreProject);
+	const probeRestore = createGuardProbe(guard, manageWorkspaceSettings);
 	const root = "/projects/:projectId";
 	const pages = `${root}/pages`;
 	const page = `${pages}/:pageId`;
 	const task = `${root}/tasks/:taskId/pages`;
 	const empty = z.strictObject({});
 	const presence = createPresence();
+	registerCardDefaultRoutes(kaneo, getPool, root);
 	registerReviewRoutes(kaneo, getPool, page);
 
 	routes.post(

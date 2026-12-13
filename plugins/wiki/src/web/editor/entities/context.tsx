@@ -7,7 +7,12 @@ import {
 } from "@kaneo/plugin-sdk/web";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext } from "react";
-import { type WikiScope, wikiFreshness, wikiKey } from "../../wiki-data.js";
+import {
+	authorizedRead,
+	type WikiScope,
+	wikiFreshness,
+	wikiKey,
+} from "../../wiki-data.js";
 import {
 	type EntityRecord,
 	fetchEntityDirectory,
@@ -18,7 +23,7 @@ import {
 } from "./data.js";
 import type { EntityKind, EntityReference } from "./schema.js";
 
-type EntityContext = {
+export type EntityContext = {
 	scope: WikiScope;
 	apis: {
 		wiki: ReturnType<typeof usePluginApi>;
@@ -28,7 +33,7 @@ type EntityContext = {
 };
 
 const WikiEntityContext = createContext<EntityContext | null>(null);
-const queryOptions = {
+export const queryOptions = {
 	...wikiFreshness,
 	gcTime: 0,
 	refetchInterval: 30_000,
@@ -94,39 +99,50 @@ function directoryQuery(
 	return {
 		...queryOptions,
 		queryKey: [...wikiKey(context.scope), "entity-directory", kind],
-		queryFn: () => fetchEntityDirectory(context.apis, context.scope, kind),
-		select: (items: EntityRecord[]) =>
-			kind === "user"
+		queryFn: () =>
+			authorizedRead(fetchEntityDirectory(context.apis, context.scope, kind)),
+		select: (items: EntityRecord[] | null) => {
+			// A denied directory stays unavailable in the picker, not an empty match.
+			if (!items) throw new Error("Entity directory unavailable");
+			return kind === "user"
 				? items.map((item) =>
 						item.title ? item : { ...item, title: t("entityUnnamedMember") },
 					)
-				: items,
+				: items;
+		},
 	};
 }
 
 export function useEntityRecord(
 	context: EntityContext,
 	reference: EntityReference,
+	enabled = true,
 ) {
 	const t = useT();
 	const { apis, scope } = context;
-	const query = useQuery(
-		isDirectoryKind(reference.kind)
-			? directoryQuery(context, reference.kind, t)
-			: {
-					...queryOptions,
-					queryKey: [
-						...wikiKey(scope),
-						"entity-reference",
-						reference.kind,
-						reference.id,
-					],
-					queryFn: () => resolveEntity(apis, scope, reference),
-				},
-	);
+	const options = isDirectoryKind(reference.kind)
+		? directoryQuery(context, reference.kind, t)
+		: {
+				...queryOptions,
+				queryKey: [
+					...wikiKey(scope),
+					"entity-reference",
+					reference.kind,
+					reference.id,
+				],
+				queryFn: async () =>
+					(await authorizedRead(resolveEntity(apis, scope, reference))) ?? [],
+			};
+	const query = useQuery({
+		...options,
+		queryKey: enabled
+			? options.queryKey
+			: [...wikiKey(scope), "inactive-reference"],
+		enabled,
+	});
 	return {
 		item:
-			query.isSuccess && query.isFetchedAfterMount
+			enabled && query.isSuccess && query.isFetchedAfterMount
 				? (query.data.find(({ id }) => id === reference.id) ?? null)
 				: null,
 		loading: !query.isError && (!query.isFetchedAfterMount || query.isPending),

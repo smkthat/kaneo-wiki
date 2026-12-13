@@ -8,7 +8,7 @@ import { HTTPException } from "hono/http-exception";
 
 export const readProject = { project: ["read"] };
 export const writeProject = { ...readProject, task: ["update"] };
-export const restoreProject = {
+export const manageWorkspaceSettings = {
 	...readProject,
 	workspace: ["manage_settings"],
 };

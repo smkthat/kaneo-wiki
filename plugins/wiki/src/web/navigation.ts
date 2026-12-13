@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type CardKind, isCardKind } from "../card-preferences.js";
 
 export function wikiHref(
 	workspaceId: string,
@@ -19,7 +20,26 @@ export function wikiSelection(hash: string) {
 	return { projectId, pageId: projectId ? params.get("page") || null : null };
 }
 
-type LeaveMessage = "leaveDraft" | "liveLeave" | "liveDiscardReview";
+export function cardSettingsHref(
+	workspaceId: string,
+	projectId: string,
+	pageId: string | null,
+	kind: CardKind = "task",
+) {
+	return `${wikiHref(workspaceId, projectId, pageId)}&cards=${kind}`;
+}
+
+export function cardSelection(hash: string) {
+	const params = new URLSearchParams(hash.slice(1));
+	const kind = params.get("cards");
+	return params.get("project") && isCardKind(kind) ? kind : null;
+}
+
+type LeaveMessage =
+	| "cardDiscardDraft"
+	| "leaveDraft"
+	| "liveLeave"
+	| "liveDiscardReview";
 export type LeaveGuard = { messageKey: LeaveMessage; discard: () => void };
 type PendingNavigation = {
 	action: () => void;
@@ -185,6 +205,7 @@ export function useWikiNavigation(workspaceId: string) {
 
 	return {
 		selection: wikiSelection(hash),
+		cardKind: cardSelection(hash),
 		guard,
 		confirmLeave,
 		pending,

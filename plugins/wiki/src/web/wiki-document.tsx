@@ -5,7 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import { Download, Maximize, Minimize } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import type { CardKind } from "../card-preferences.js";
 import { type PageSummary, pagePath, type WikiPage } from "../contracts.js";
+import { CardQuickMenu } from "./cards/quick.js";
 import { WikiButton, WikiIcon } from "./components.js";
 import { usePageFullscreen } from "./editor/page-fullscreen.js";
 import { WikiEditor } from "./editor/wiki-editor.js";
@@ -75,6 +77,7 @@ export function WikiDocument({
 	scope,
 	canWrite,
 	canRestore,
+	onSettings,
 	onEdit,
 	onNewChild,
 	onTrash,
@@ -86,6 +89,7 @@ export function WikiDocument({
 	scope: WikiScope;
 	canWrite: boolean;
 	canRestore: boolean;
+	onSettings?: (kind: CardKind) => void;
 	onEdit: () => void;
 	onNewChild: () => void;
 	onTrash: () => void;
@@ -458,6 +462,7 @@ export function WikiDocument({
 								onBusyChange={setReviewBusy}
 							/>
 						)}
+						{onSettings && <CardQuickMenu onSettings={onSettings} />}
 						<ReaderFullscreen editor={editor} />
 					</div>
 				</div>

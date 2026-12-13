@@ -1,12 +1,12 @@
 import {
 	useCurrentUser,
-	useKaneoApi,
 	usePluginApi,
 	useT,
 	type WorkspacePageProps,
 } from "@kaneo/plugin-sdk/web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CardKind } from "../card-preferences.js";
 import {
 	type PageSummary,
 	type ProjectAccess,
@@ -15,6 +15,9 @@ import {
 	projectPath,
 	type WikiPage,
 } from "../contracts.js";
+import { useWikiProjects } from "./cards/panel.js";
+import { CardProvider } from "./cards/preferences.js";
+import { CardSettings } from "./cards/settings.js";
 import {
 	LoadState,
 	WikiButton,
@@ -22,9 +25,10 @@ import {
 	WikiIcon,
 } from "./components.js";
 import { WikiEntityProvider } from "./editor/entities/index.js";
+import { isolateWikiSurface } from "./editor/page-fullscreen.js";
 import { LivePageForm } from "./live/live-page-form.js";
 import { hasPendingSession } from "./live/session.js";
-import { useWikiNavigation } from "./navigation.js";
+import { cardSettingsHref, useWikiNavigation, wikiHref } from "./navigation.js";
 import { hasDraft, PageForm } from "./page-form.js";
 import { pageForest } from "./page-tree.js";
 import {
@@ -65,21 +69,9 @@ function WikiWorkspace({
 	userId: string;
 }) {
 	const t = useT();
-	const api = useKaneoApi();
 	const navigation = useWikiNavigation(workspaceId);
-	const projectsQuery = useQuery({
-		...wikiFreshness,
-		queryKey: ["wiki", userId, workspaceId, "projects"],
-		queryFn: () =>
-			authorizedRead(
-				api.get<ProjectRef[]>(
-					`/project?workspaceId=${encodeURIComponent(workspaceId)}`,
-				),
-			),
-	});
-	const projects = (projectsQuery.data ?? []).filter(
-		(item) => item.workspaceId === workspaceId,
-	);
+	const projectsQuery = useWikiProjects(workspaceId, userId);
+	const projects = projectsQuery.data ?? [];
 	const project = projects.find(
 		({ id }) => id === navigation.selection.projectId,
 	);
@@ -189,6 +181,11 @@ function ProjectView({
 			authorizedRead(api.get<ProjectAccess>(`${projectApi}/access`)),
 	});
 	const allowed = access.isFetchedAfterMount && !!access.data;
+	const settings = allowed ? navigation.cardKind : null;
+	const returnTo = useRef<HTMLElement | null>(null);
+	const articleEntry = useRef<string | undefined>(undefined);
+	const wasOpen = useRef(false);
+	const surface = useRef<HTMLDivElement>(null);
 	const canWrite = allowed && !!access.data?.canWrite;
 	const pages = useQuery({
 		...wikiFreshness,
@@ -241,6 +238,7 @@ function ProjectView({
 		canWrite &&
 		(mode?.kind === "edit" ||
 			(!mode &&
+				!settings &&
 				suppressedDraft !== formKey &&
 				(hasDraft(scope.userId, formKey) ||
 					hasPendingSession(JSON.stringify([scope.userId, formKey])))));
@@ -265,6 +263,52 @@ function ProjectView({
 		const heading = container?.querySelector<HTMLElement>('h1[tabindex="-1"]');
 		(heading ?? container)?.focus();
 	}, [editing, mode?.kind]);
+
+	useLayoutEffect(() => {
+		if (settings) {
+			wasOpen.current = true;
+			return surface.current ? isolateWikiSurface(surface.current) : undefined;
+		}
+		if (wasOpen.current) {
+			wasOpen.current = false;
+			articleEntry.current = undefined;
+			const target = returnTo.current;
+			(target?.isConnected ? target : main.current)?.focus({
+				preventScroll: true,
+			});
+			returnTo.current = null;
+		}
+	}, [settings]);
+
+	function openSettings(kind: CardKind = "task", fromArticle = false) {
+		const target = fromArticle
+			? main.current?.querySelector<HTMLElement>(
+					".wiki-reader-tools [data-wiki-card-menu]",
+				)
+			: window.document.activeElement;
+		navigation.confirmLeave(() => {
+			returnTo.current = target instanceof HTMLElement ? target : null;
+			articleEntry.current = window.navigation?.currentEntry?.key;
+			window.location.assign(
+				cardSettingsHref(scope.workspaceId, project.id, requestedPageId, kind),
+			);
+		});
+	}
+	function backToArticle() {
+		// A cancelled traversal may have replaced the article in older browsers.
+		const browser = window.navigation;
+		const index = browser?.currentEntry?.index;
+		if (
+			articleEntry.current &&
+			index !== undefined &&
+			browser.entries()[index - 1]?.key === articleEntry.current
+		)
+			window.history.back();
+		else
+			window.location.replace(
+				wikiHref(scope.workspaceId, project.id, requestedPageId),
+			);
+	}
 
 	function show(next: ViewMode) {
 		navigation.confirmLeave(() =>
@@ -293,160 +337,180 @@ function ProjectView({
 	}
 
 	return (
-		<WikiEntityProvider scope={scope} confirmNavigate={navigation.confirmLeave}>
-			<WikiLayout
-				storageKey={`wiki-sidebar-width:${scope.userId}:${scope.workspaceId}`}
-				sidebar={(closeSidebar) => (
-					<WikiSidebar
-						onNavigate={closeSidebar}
-						onProject={navigation.navigate}
-						projectId={project.id}
-						projects={projects}
-						tree={
-							allowed
-								? {
-										nodes: tree,
-										currentId: mode?.kind === "trash" ? null : pageId,
-										search,
-										onSearch: setSearch,
-										results: results.data ?? undefined,
-										loading:
-											(searching && searchTerm !== query) || subtree.isPending,
-										error:
-											(!searching || searchTerm === query) &&
-											(subtree.isError || subtree.data === null),
-										retry: () => void subtree.refetch(),
-										onNew: canWrite
-											? () => show({ kind: "new", parentId: null })
-											: undefined,
-										trashOpen: mode?.kind === "trash",
-										trashTrigger,
-										onTrash: () =>
-											mode?.kind === "trash"
-												? closeTrash()
-												: show({ kind: "trash" }),
-										onPage: () => navigation.confirmLeave(close),
-									}
-								: undefined
-						}
-						workspaceId={scope.workspaceId}
+		<CardProvider scope={scope} allowed={allowed} settings={!!settings}>
+			{settings && (
+				<div ref={surface} className="wiki-card-surface">
+					<CardSettings
+						key={settings}
+						initialKind={settings}
+						projectName={project.name}
+						canManage={!!access.data?.canRestore}
+						guard={navigation.guard}
+						onBack={backToArticle}
 					/>
-				)}
+				</div>
+			)}
+			<WikiEntityProvider
+				scope={scope}
+				confirmNavigate={navigation.confirmLeave}
 			>
-				<section
-					aria-label={t("documentation")}
-					className="wiki-main"
-					key={pageId}
-					ref={main}
-					tabIndex={-1}
+				<WikiLayout
+					storageKey={`wiki-sidebar-width:${scope.userId}:${scope.workspaceId}`}
+					sidebar={(closeSidebar) => (
+						<WikiSidebar
+							onNavigate={closeSidebar}
+							onSettings={allowed ? () => openSettings() : undefined}
+							onProject={navigation.navigate}
+							projectId={project.id}
+							projects={projects}
+							tree={
+								allowed
+									? {
+											nodes: tree,
+											currentId: mode?.kind === "trash" ? null : pageId,
+											search,
+											onSearch: setSearch,
+											results: results.data ?? undefined,
+											loading:
+												(searching && searchTerm !== query) ||
+												subtree.isPending,
+											error:
+												(!searching || searchTerm === query) &&
+												(subtree.isError || subtree.data === null),
+											retry: () => void subtree.refetch(),
+											onNew: canWrite
+												? () => show({ kind: "new", parentId: null })
+												: undefined,
+											trashOpen: mode?.kind === "trash",
+											trashTrigger,
+											onTrash: () =>
+												mode?.kind === "trash"
+													? closeTrash()
+													: show({ kind: "trash" }),
+											onPage: () => navigation.confirmLeave(close),
+										}
+									: undefined
+							}
+							workspaceId={scope.workspaceId}
+						/>
+					)}
 				>
-					<div className="wiki-document">
-						{allowed && !mode && selected.isError && document && (
-							<p role="status" className="wiki-editor-notice">
-								{t("liveLastSaved")}
-							</p>
-						)}
-						{!allowed ? (
-							access.data === null ? (
-								<p className="wiki-feedback" role="alert">
-									{t("projectUnavailable")}
+					<section
+						aria-label={t("documentation")}
+						className="wiki-main"
+						key={pageId}
+						ref={main}
+						tabIndex={-1}
+					>
+						<div className="wiki-document">
+							{allowed && !mode && selected.isError && document && (
+								<p role="status" className="wiki-editor-notice">
+									{t("liveLastSaved")}
 								</p>
-							) : (
+							)}
+							{!allowed ? (
+								access.data === null ? (
+									<p className="wiki-feedback" role="alert">
+										{t("projectUnavailable")}
+									</p>
+								) : (
+									<LoadState
+										error={access.isError}
+										retry={() => void access.refetch()}
+										skeleton="document"
+									/>
+								)
+							) : mode?.kind === "trash" ? (
+								<WikiTrash
+									canWrite={canWrite}
+									onClose={closeTrash}
+									onRestore={(id) => {
+										close();
+										navigation.navigate(project.id, id);
+									}}
+									pages={pages.data ?? []}
+									scope={scope}
+								/>
+							) : mode?.kind === "new" && canWrite ? (
+								<PageForm
+									formKey={JSON.stringify([
+										scope.workspaceId,
+										scope.projectId,
+										"new",
+										mode.parentId,
+									])}
+									guard={navigation.guard}
+									key={`new:${mode.parentId ?? ""}`}
+									onCancel={closeForm}
+									onLeave={close}
+									onSave={(page) => {
+										close();
+										navigation.navigate(project.id, page.id);
+									}}
+									parentId={mode.parentId}
+									scope={scope}
+								/>
+							) : !editing && !requestedPageId && !pages.data ? (
 								<LoadState
-									error={access.isError}
-									retry={() => void access.refetch()}
+									error={pages.isError || pages.data === null}
+									retry={() => void pages.refetch()}
 									skeleton="document"
 								/>
-							)
-						) : mode?.kind === "trash" ? (
-							<WikiTrash
-								canWrite={canWrite}
-								onClose={closeTrash}
-								onRestore={(id) => {
-									close();
-									navigation.navigate(project.id, id);
-								}}
-								pages={pages.data ?? []}
-								scope={scope}
-							/>
-						) : mode?.kind === "new" && canWrite ? (
-							<PageForm
-								formKey={JSON.stringify([
-									scope.workspaceId,
-									scope.projectId,
-									"new",
-									mode.parentId,
-								])}
-								guard={navigation.guard}
-								key={`new:${mode.parentId ?? ""}`}
-								onCancel={closeForm}
-								onLeave={close}
-								onSave={(page) => {
-									close();
-									navigation.navigate(project.id, page.id);
-								}}
-								parentId={mode.parentId}
-								scope={scope}
-							/>
-						) : !editing && !requestedPageId && !pages.data ? (
-							<LoadState
-								error={pages.isError || pages.data === null}
-								retry={() => void pages.refetch()}
-								skeleton="document"
-							/>
-						) : !pageId ? (
-							<WikiEmptyState
-								description={t("empty")}
-								title={t("documentation")}
-							>
-								{canWrite ? (
-									<WikiButton
-										onClick={() => show({ kind: "new", parentId: null })}
-										primary
-									>
-										<WikiIcon name="plus" />
-										{t("newPage")}
-									</WikiButton>
-								) : null}
-							</WikiEmptyState>
-						) : document === null ? (
-							<p className="wiki-feedback" role="alert">
-								{t("unavailable")}
-							</p>
-						) : selected.isError && !document ? (
-							<LoadState error retry={() => void selected.refetch()} />
-						) : selected.isPending || !document ? (
-							<LoadState skeleton="document" />
-						) : editing ? (
-							<LivePageForm
-								formKey={formKey}
-								guard={navigation.guard}
-								key={pageId}
-								onCancel={closeForm}
-								onLeave={close}
-								onSave={close}
-								page={document}
-								parentId={document.parentId}
-								scope={scope}
-							/>
-						) : (
-							<WikiDocument
-								guard={navigation.guard}
-								canRestore={allowed && !!access.data?.canRestore}
-								canWrite={canWrite}
-								key={pageId}
-								onEdit={() => show({ kind: "edit", id: pageId })}
-								onNewChild={() => show({ kind: "new", parentId: pageId })}
-								onTrash={() => navigation.navigate(project.id)}
-								page={document}
-								pages={pages.data ?? []}
-								projectName={project.name}
-								scope={scope}
-							/>
-						)}
-					</div>
-				</section>
-			</WikiLayout>
-		</WikiEntityProvider>
+							) : !pageId ? (
+								<WikiEmptyState
+									description={t("empty")}
+									title={t("documentation")}
+								>
+									{canWrite ? (
+										<WikiButton
+											onClick={() => show({ kind: "new", parentId: null })}
+											primary
+										>
+											<WikiIcon name="plus" />
+											{t("newPage")}
+										</WikiButton>
+									) : null}
+								</WikiEmptyState>
+							) : document === null ? (
+								<p className="wiki-feedback" role="alert">
+									{t("unavailable")}
+								</p>
+							) : selected.isError && !document ? (
+								<LoadState error retry={() => void selected.refetch()} />
+							) : selected.isPending || !document ? (
+								<LoadState skeleton="document" />
+							) : editing ? (
+								<LivePageForm
+									formKey={formKey}
+									guard={navigation.guard}
+									key={pageId}
+									onCancel={closeForm}
+									onLeave={close}
+									onSave={close}
+									page={document}
+									parentId={document.parentId}
+									scope={scope}
+								/>
+							) : (
+								<WikiDocument
+									onSettings={(kind) => openSettings(kind, true)}
+									guard={navigation.guard}
+									canRestore={allowed && !!access.data?.canRestore}
+									canWrite={canWrite}
+									key={pageId}
+									onEdit={() => show({ kind: "edit", id: pageId })}
+									onNewChild={() => show({ kind: "new", parentId: pageId })}
+									onTrash={() => navigation.navigate(project.id)}
+									page={document}
+									pages={pages.data ?? []}
+									projectName={project.name}
+									scope={scope}
+								/>
+							)}
+						</div>
+					</section>
+				</WikiLayout>
+			</WikiEntityProvider>
+		</CardProvider>
 	);
 }

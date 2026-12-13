@@ -1,10 +1,10 @@
 ---
 title: "Wiki card display preferences"
 description: "WIKI-18 scope, interaction rules and acceptance checks for personal and project card settings."
-status: DESIGN_REVIEW
-version: "1.1.0"
+status: APPROVED
+version: "1.2.0"
 date: "2026-12-13"
-reason: "Define how readers and administrators reorder card fields by mouse, touch and keyboard."
+reason: "Record approval of the mockup and the field ordering specification."
 tags: [concept, wiki, plugins]
 ---
 
@@ -33,8 +33,7 @@ WIKI-17 covers deleted pages separately.
 
 The selected entry points, four entity types, compact description control,
 limit on visible chips and read-only interactions reflect the owner's choices.
-The precise reset, save and fallback behaviors below are design proposals
-for review.
+The owner approved the mockup and interaction rules on 13 December 2026.
 
 ## Where settings live
 
@@ -222,6 +221,9 @@ on the existing focus and refresh cycle.
 
 ## Related documents
 
+- [Implementation plan](../plans/2026-12-13-wiki-card-display.md)
+  lists the delivery checks.
+- [Card display guide](../../wiki-editor.md#card-display) covers everyday use.
 - [Wiki guide](../../../README.md#navigation-and-links) describes current navigation.
 - [Editor specification](2026-12-13-wiki-editor.md) defines entity and access rules.
 - [Plugin reference](https://kaneo.app/docs/core/plugins/reference) lists supported

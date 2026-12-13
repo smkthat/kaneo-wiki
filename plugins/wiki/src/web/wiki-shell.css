@@ -22,6 +22,7 @@
 }
 
 .wiki-root {
+	position: relative;
 	block-size: 100%;
 	color: var(--foreground);
 	container: wiki-workspace / inline-size;
@@ -53,9 +54,37 @@
 	padding: 0.875rem 0.75rem;
 }
 
+.wiki-project-row,
+.wiki-settings-entry {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-inline-size: 0;
+}
+.wiki-project-row > .wiki-card-settings-link {
+	flex: none;
+}
+.wiki-settings-entry {
+	flex-wrap: wrap;
+}
+.wiki-card-surface {
+	position: fixed;
+	z-index: 41;
+	container: wiki-workspace / inline-size;
+	inset: 0;
+	min-block-size: 0;
+	background: var(--background);
+}
+
 .wiki-project-picker {
+	flex: 1 1 0%;
 	inline-size: 100%;
 	min-inline-size: 0;
+}
+
+.wiki-settings-entry .wiki-project-picker {
+	flex: 1;
+	min-inline-size: min(100%, 10rem);
 }
 
 .wiki-ancestry .wiki-icon {

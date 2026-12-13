@@ -1,3 +1,4 @@
+import { cardTranslations } from "./cards/translations.js";
 import { comparisonTranslations } from "./comparison/translations.js";
 import { entityTranslations } from "./editor/entities/translations.js";
 import { mediaTranslations } from "./editor/media/translations.js";
@@ -254,6 +255,7 @@ const russian = {
 function messages(locale: "en-US" | "ru-RU") {
 	return {
 		...(locale === "ru-RU" ? russian : english),
+		...cardTranslations[locale],
 		...editorTranslations[locale],
 		...entityTranslations[locale],
 		...mediaTranslations[locale],
