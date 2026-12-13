@@ -1,5 +1,6 @@
 import { SHARED_MODULES } from "@kaneo/plugin-sdk";
 import { defineConfig, type Plugin } from "vite";
+import { licenseInputs } from "./scripts/license-inputs.mjs";
 
 // The Tiptap CommonJS bridge requires React. Keep require local to the plugin
 // ESM bundle and use the shared modules from the Kaneo import map.
@@ -9,7 +10,9 @@ const imports = SHARED_MODULES.map(
 const modules = SHARED_MODULES.map(
 	(id, i) => `[${JSON.stringify(id)}, wikiHost${i}]`,
 );
-const banner = `${imports.join("\n")}
+const notice = "/*! Dependencies bundled and transformed by Kaneo Wiki. See THIRD_PARTY_NOTICES.txt. */";
+const banner = `${notice}
+${imports.join("\n")}
 const wikiHostModules = new Map([${modules.join(",")}]);
 function require(specifier) {
   const shared = wikiHostModules.get(specifier);
@@ -35,9 +38,14 @@ const mathFonts: Plugin = {
 };
 
 export default defineConfig(({ isSsrBuild }) => {
-	if (isSsrBuild) return {};
+	if (isSsrBuild) {
+		return {
+			plugins: [licenseInputs("server")],
+			build: { rolldownOptions: { output: { banner: notice } } },
+		};
+	}
 	return {
-		plugins: [mathFonts],
+		plugins: [mathFonts, licenseInputs("web")],
 		build: { rolldownOptions: { output: { banner } } },
 	};
 });

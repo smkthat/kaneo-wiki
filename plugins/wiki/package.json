@@ -21,10 +21,11 @@
   "files": [
     "dist",
     "migrations",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "scripts": {
-    "build": "kaneo-plugin build && node scripts/emit-openapi.mjs && node scripts/build-migrator.mjs",
+    "build": "kaneo-plugin build && node scripts/emit-openapi.mjs && node scripts/build-migrator.mjs && node scripts/licenses.mjs --check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "biome lint src tests scripts vite.config.ts ../../ops/*.mjs"
