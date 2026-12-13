@@ -89,12 +89,13 @@ test("publish via a draft, recover an interrupted upload and refuse conflicting 
   const tag = "wiki-v0.3.1";
   const request = async (path, method = "GET", data) => {
     if (method !== "GET") writes++;
-    if (path === "/git/ref/tags/" + tag) return ref;
+    if (path === `/git/ref/tags/${tag}`) return ref;
     if (path === "/releases?per_page=100&page=1") return release ? [release] : [];
     if (path === "/releases" && method === "POST") {
       assert.equal(data.target_commitish, sha);
       assert.equal(data.draft, true);
-      return release = { ...data, id: 1, assets: [] };
+      release = { ...data, id: 1, assets: [] };
+      return release;
     }
     if (method === "DELETE") {
       assert.equal(path, "/releases/assets/404");
@@ -118,7 +119,7 @@ test("publish via a draft, recover an interrupted upload and refuse conflicting 
       return Object.assign(release, data);
     }
     if (path === "/releases/1") return release;
-    assert.fail("Unexpected API call " + method + " " + path);
+    assert.fail(`Unexpected API call ${method} ${path}`);
   };
   const files = { "local-kaneo-wiki-0.3.1.tgz": Buffer.from("archive"), SHA256SUMS: Buffer.from("digest") };
   const run = () => publish(request, tag, sha, "Notes", files);
