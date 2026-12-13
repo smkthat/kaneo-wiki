@@ -12,5 +12,12 @@
     "typecheck": "pnpm --filter @local/kaneo-wiki typecheck",
     "test": "pnpm --filter @local/kaneo-wiki test",
     "lint": "pnpm --filter @local/kaneo-wiki lint"
+  },
+  "devDependencies": {
+    "github-slugger": "2.0.0",
+    "js-yaml": "5.6.0",
+    "markdown-it": "15.0.3",
+    "markdownlint-cli2": "0.24.2",
+    "playwright": "1.66.0"
   }
 }

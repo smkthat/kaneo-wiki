@@ -114,7 +114,13 @@ function main() {
   const checksum = createHash("sha256").update(readFileSync(file)).digest("hex");
   const summary = `Wiki ${version} · ${sha}\n\n${checksum}  ${archive}\n\n${notes}\n`;
   console.log(summary);
-  writeFileSync("output/wiki-release/SHA256SUMS", `${checksum}  ${archive}\n`);
+  const sums = "output/wiki-release/SHA256SUMS";
+  const expected = `${checksum}  ${archive}\n`;
+  if (publish || process.argv.includes("--verify")) {
+    assert.equal(readFileSync(sums, "utf8"), expected, "The tested archive changed after packing");
+  } else {
+    writeFileSync(sums, expected);
+  }
   writeFileSync("output/wiki-release/notes.md", `${notes}\n\nCommit: ${sha}\n`);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary);
   if (env.GITHUB_OUTPUT) {

@@ -7,17 +7,12 @@ if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && "$2" != "--files" ) ]]; then
   exit 2
 fi
 
-sha=91e5d74fee1be5693c86c91e1328d32a2369b928
-host=kaneo-wiki-host:91e5d74f
-revision=$(docker image inspect "$host" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
-if [[ "$revision" != "$sha" ]]; then
-  echo "Rebuild $host from the pinned source with the revision label. See README." >&2
-  exit 1
-fi
-
+bash ops/check-engine.sh
 export WIKI_CHECK_HOST=1
-export CHECK_HOST_IMAGE="$host"
-export COMPOSE_PROJECT_NAME="wiki-check-$(openssl rand -hex 6)"
+export CHECK_HOST_IMAGE
+CHECK_HOST_IMAGE=$(bash ops/check-image.sh)
+export COMPOSE_PROJECT_NAME
+COMPOSE_PROJECT_NAME="wiki-check-$(openssl rand -hex 6)"
 export COMPOSE_FILE="$PWD/ops/compose.check.yml"
 unset COMPOSE_PROFILES
 export CHECK_DB_PASSWORD CHECK_WIKI_PASSWORD CHECK_S3_SECRET CHECK_AUTH_SECRET CHECK_RUNTIME
@@ -60,7 +55,12 @@ fi
 docker compose run --rm --no-deps kaneo node /kaneo/node_modules/@local/kaneo-wiki/dist/migrate.mjs
 docker compose run --rm --no-deps kaneo kaneo plugin check
 docker compose up -d --wait --wait-timeout 120 kaneo
-node ops/pilot.mjs ${WIKI_CHECK_FIXTURE:+"${WIKI_CHECK_FIXTURE}"}
+if [[ "${WIKI_CHECK_BROWSER:-}" = 1 ]]; then
+  node ops/pilot.mjs "$scratch/users.json"
+  node ops/check-browser.mjs "$scratch/users.json"
+else
+  node ops/pilot.mjs ${WIKI_CHECK_FIXTURE:+"${WIKI_CHECK_FIXTURE}"}
+fi
 if [[ "${WIKI_CHECK_PAUSE:-}" = 1 ]]; then
   echo "Check http://127.0.0.1:42881 in a browser. Press Enter to stop the disposable host."
   read -r
