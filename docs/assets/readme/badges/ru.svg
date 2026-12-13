@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="78" height="25" role="img" aria-labelledby="name">
+  <title id="name">Русский</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #151b23; stroke: #3d444d }
+      text { fill: #d1d7de }
+    }
+  </style>
+  <rect x=".5" y=".5" width="77" height="24" rx="6" fill="#f6f8fa" stroke="#c7ced7"/>
+  <text x="39" y="17" text-anchor="middle" fill="#24292f" font-family="Verdana,sans-serif"
+        font-weight="600" font-size="12">Русский</text>
+</svg>

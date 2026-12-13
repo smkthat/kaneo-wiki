@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="78" height="25" role="img" aria-labelledby="name">
+  <title id="name">English</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #e6edf3; stroke: #e6edf3 }
+      text { fill: #151b23 }
+    }
+  </style>
+  <rect x=".5" y=".5" width="77" height="24" rx="6" fill="#24292f" stroke="#24292f"/>
+  <text x="39" y="17" text-anchor="middle" fill="#fff" font-family="Verdana,sans-serif"
+        font-weight="600" font-size="12">English</text>
+</svg>

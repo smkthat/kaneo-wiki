@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Provide one portable entry point for routine work and release rehearsals."
+version: "1.1.0"
+date: "2026-12-14"
+reason: "Document localized README checks and how to review demo assets."
 tags: [technical, wiki, plugins]
 ---
 
@@ -33,6 +33,26 @@ Plain `make` prints help. Targets call the workspace tools and scripts in
 Use `make test TEST=tests/rich-content.test.ts` to focus the plugin run.
 Fast tests skip database and object-store scenarios. Use the full suite
 before handing off trusted runtime changes.
+
+## Check the project overview
+
+Keep the [English](../../README.md) and [Russian](../../README.ru.md)
+overviews in sync. Only these two files wrap their YAML frontmatter in an
+HTML comment so GitHub shows the cover without a metadata table. Run
+`make docs-check` to validate the metadata, links and matching WebP filenames.
+Use one local file per `src` or `srcset` attribute in the gallery and demo.
+
+The [media folder](../assets/readme) contains original illustrations and
+edited captures of Wiki on the [test host](host-check.md). Use synthetic
+accounts and a workspace named `kaneo-wiki`. Show the active page and its
+parents wherever the tree appears. Keep the [Kaneo license](../../plugins/wiki/LICENSE)
+and [icon credits](../../plugins/wiki/THIRD_PARTY_NOTICES.txt) with the project.
+
+Review the GitHub rendering in both themes and on a narrow screen. Check the
+inline animation, its smaller source, the still frame with reduced motion
+enabled and the text with images disabled. Keep collaboration and comparison
+clips behind links. The [social preview](../assets/readme/social-preview.png)
+is a separate 1280 × 640 image. Changing the file does not update GitHub settings.
 
 ## Environments
 
