@@ -208,6 +208,7 @@
 }
 
 .wiki-sidebar .wiki-sidebar-trash {
+	font-size: 0.8125rem;
 	justify-content: flex-start;
 }
 
@@ -226,8 +227,7 @@
 }
 
 .wiki-tree-row:has(> .wiki-tree-link:hover),
-.wiki-search-result:hover,
-.wiki-sidebar .wiki-sidebar-trash:hover {
+.wiki-search-result:hover {
 	background: var(--sidebar-accent, var(--accent));
 	color: var(--sidebar-accent-foreground, var(--accent-foreground));
 }
@@ -239,6 +239,11 @@
 	background-image: var(--sidebar-active, none);
 	box-shadow: var(--sidebar-active-shadow, none);
 	color: var(--sidebar-accent-foreground, var(--accent-foreground));
+}
+
+.wiki-sidebar .wiki-sidebar-trash:hover {
+	background-color: var(--sidebar-accent, var(--accent));
+	color: var(--destructive-foreground, var(--destructive));
 }
 
 .wiki-popup-positioner {
