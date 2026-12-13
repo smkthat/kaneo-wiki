@@ -2,9 +2,9 @@
 title: "Wiki card display preferences"
 description: "WIKI-18 scope, interaction rules and acceptance checks for personal and project card settings."
 status: DESIGN_REVIEW
-version: "1.0.0"
+version: "1.1.0"
 date: "2026-12-13"
-reason: "Record the selected display controls, inheritance rules and temporary Kaneo priority integration."
+reason: "Define how readers and administrators reorder card fields by mouse, touch and keyboard."
 tags: [concept, wiki, plugins]
 ---
 
@@ -111,6 +111,34 @@ accessible name.
   author and parent.
 - **User** — show name, avatar or initials and role. Offer email.
 
+### Field order
+
+- In full settings, provide a left-hand six-dot handle like Kaneo's custom
+  field rows. Support dragging by mouse or touch. Reserve a 44 px touch
+  target on the handle. Swiping elsewhere scrolls the list. Keep switches
+  and reset buttons independent. Scroll near the list edges, show the
+  destination and update the preview during a drag. Escape and interrupted
+  gestures restore the previous order.
+- Tapping the handle offers moves up, down, to the start or to the end.
+  Support arrow keys, Home and End on the focused handle. Restore focus
+  and announce the new position. Keep the compact menu for visibility and
+  link to full settings for sorting.
+- Use one sequence per entity type. Keep the title, identity icon or user
+  avatar, and excerpt together. Completed-task detail mode is a behavior
+  setting. Move all other fields, including individual custom fields, in
+  one list. A leading task number or project key and a leading assignee
+  can occupy their usual header positions. When moved later, render them
+  in sequence with the other details. Keep label contents alphabetical.
+- Save order independently of visibility, using stable, namespaced field
+  IDs. Hidden and empty fields retain their positions. Ignore unknown or
+  duplicate IDs, then append newly available fields in default order.
+  Start custom fields in project order. Changing a card never reorders
+  project field definitions or the board.
+- A drag commits on drop. Personal order follows the project until
+  overridden. An administrator stages a new order until Save. Reset order
+  alone restores the inherited sequence and preserves field visibility.
+  The existing type reset restores both order and visibility.
+
 ### Rendering rules
 
 - **Description** uses a compact three-way icon control for hidden, two lines
@@ -122,7 +150,7 @@ accessible name.
 - **Labels** use colored dots, the board's alphabetical order and at most
   two visible items. **Custom fields** are individually selectable by stable
   project field ID. New fields start hidden. Ignore deleted IDs. A rename
-  preserves selection. Follow project order, show at most two nonempty fields
+  preserves selection. Show the first two nonempty fields in card order
   and follow Kaneo's formatting for text, number, date, boolean, dropdown
   and multiselect. Omit unchecked booleans. Each group has its own accessible
   **+N** list of remaining permitted values.
@@ -174,6 +202,10 @@ on the existing focus and refresh cycle.
 
 ## Acceptance checks
 
+- Move a due date above status and mix standard and custom fields. Verify
+  the preview, article and overflow match after reload, hide and re-enable,
+  order reset, and a change to project defaults. Check dragging and normal
+  scrolling with touch, mouse, keyboard moves and cancellation.
 - Change individual fields in the popover and verify the full page immediately
   agrees. Test personal reset, reload, two tabs, another user, another
   project, storage failure and a new device without overrides.
