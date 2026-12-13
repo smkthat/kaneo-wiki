@@ -10,7 +10,7 @@ tags: [wiki, plugins]
 ---
 -->
 
-# <img src="docs/assets/readme/badges/book.svg" width="30" alt=""> Wiki for Kaneo
+# <picture><img src="docs/assets/readme/badges/book.svg" width="30" alt=""></picture> Wiki for Kaneo
 
 [![English](docs/assets/readme/badges/en.svg)](README.md)
 [![Русский](docs/assets/readme/badges/ru-current.svg)](README.ru.md)
@@ -143,7 +143,8 @@ tags: [wiki, plugins]
 
 <details open>
 <summary>
-<img src="docs/assets/readme/badges/use-1.png" width="24" alt=""> Заметки
+<picture><img src="docs/assets/readme/badges/use-1.png" width="24" alt=""></picture>
+Заметки
 </summary>
 
 ![Заметка с панелью форматирования](docs/assets/readme/ru/use-1.webp)
@@ -155,7 +156,8 @@ tags: [wiki, plugins]
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-2.png" width="24" alt=""> База знаний
+<picture><img src="docs/assets/readme/badges/use-2.png" width="24" alt=""></picture>
+База знаний
 </summary>
 
 ![Страница поддержки и её вложения](docs/assets/readme/ru/use-2.webp)
@@ -167,7 +169,8 @@ tags: [wiki, plugins]
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-3.png" width="24" alt=""> Встречи
+<picture><img src="docs/assets/readme/badges/use-3.png" width="24" alt=""></picture>
+Встречи
 </summary>
 
 ![Два автора редактируют протокол](docs/assets/readme/ru/use-3.webp)
@@ -179,7 +182,8 @@ tags: [wiki, plugins]
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-4.png" width="24" alt=""> Техническая документация
+<picture><img src="docs/assets/readme/badges/use-4.png" width="24" alt=""></picture>
+Техническая документация
 </summary>
 
 ![Команды в руководстве с историей правок](docs/assets/readme/ru/use-4.webp)
@@ -191,7 +195,8 @@ tags: [wiki, plugins]
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-5.png" width="24" alt=""> Разработка продукта
+<picture><img src="docs/assets/readme/badges/use-5.png" width="24" alt=""></picture>
+Разработка продукта
 </summary>
 
 ![Задача DOC-24 в работе, выполнено три пункта из пяти](docs/assets/readme/ru/use-5.webp)
@@ -203,7 +208,8 @@ tags: [wiki, plugins]
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-6.png" width="24" alt=""> Адаптация и обучение
+<picture><img src="docs/assets/readme/badges/use-6.png" width="24" alt=""></picture>
+Адаптация и обучение
 </summary>
 
 ![Чек-лист первой недели и карточка наставника](docs/assets/readme/ru/use-6.webp)
@@ -215,7 +221,8 @@ tags: [wiki, plugins]
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-7.png" width="24" alt=""> Совместная работа
+<picture><img src="docs/assets/readme/badges/use-7.png" width="24" alt=""></picture>
+Совместная работа
 </summary>
 
 ![Принятие предложения изменить дату](docs/assets/readme/ru/use-7.webp)

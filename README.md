@@ -10,7 +10,7 @@ tags: [wiki, plugins]
 ---
 -->
 
-# <img src="docs/assets/readme/badges/book.svg" width="30" alt=""> Wiki for Kaneo
+# <picture><img src="docs/assets/readme/badges/book.svg" width="30" alt=""></picture> Wiki for Kaneo
 
 [![English](docs/assets/readme/badges/en-current.svg)](README.md)
 [![Русский](docs/assets/readme/badges/ru.svg)](README.ru.md)
@@ -139,7 +139,8 @@ attachments. Uploads and ZIP exports require S3-compatible storage.
 
 <details open>
 <summary>
-<img src="docs/assets/readme/badges/use-1.png" width="24" alt=""> Notes
+<picture><img src="docs/assets/readme/badges/use-1.png" width="24" alt=""></picture>
+Notes
 </summary>
 
 ![A note with the formatting toolbar open](docs/assets/readme/en/use-1.webp)
@@ -151,7 +152,8 @@ Capture ideas on your own, then invite a teammate to keep writing on the same pa
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-2.png" width="24" alt=""> Knowledge base
+<picture><img src="docs/assets/readme/badges/use-2.png" width="24" alt=""></picture>
+Knowledge base
 </summary>
 
 ![A support page and its attachments](docs/assets/readme/en/use-2.webp)
@@ -163,7 +165,8 @@ Give each recurring support question a page with the fix, screenshots and relate
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-3.png" width="24" alt=""> Meeting notes
+<picture><img src="docs/assets/readme/badges/use-3.png" width="24" alt=""></picture>
+Meeting notes
 </summary>
 
 ![Two authors editing meeting notes](docs/assets/readme/en/use-3.webp)
@@ -175,7 +178,8 @@ Take notes together, mention owners and add the tasks you agreed to follow up on
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-4.png" width="24" alt=""> Technical docs
+<picture><img src="docs/assets/readme/badges/use-4.png" width="24" alt=""></picture>
+Technical docs
 </summary>
 
 ![Commands in a versioned guide](docs/assets/readme/en/use-4.webp)
@@ -187,7 +191,8 @@ Compare it with an earlier revision. [Version history ↗](#compare-any-two-revi
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-5.png" width="24" alt=""> Product development
+<picture><img src="docs/assets/readme/badges/use-5.png" width="24" alt=""></picture>
+Product development
 </summary>
 
 ![DOC-24 in progress with three of five checklist items done](docs/assets/readme/en/use-5.webp)
@@ -199,7 +204,8 @@ Discuss a requirement next to a mockup and track progress through live task card
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-6.png" width="24" alt=""> Onboarding and training
+<picture><img src="docs/assets/readme/badges/use-6.png" width="24" alt=""></picture>
+Onboarding and training
 </summary>
 
 ![A first-week checklist with a mentor](docs/assets/readme/en/use-6.webp)
@@ -211,7 +217,8 @@ Build a first-week guide with checklists, nested lessons and links to mentors.
 
 <details>
 <summary>
-<img src="docs/assets/readme/badges/use-7.png" width="24" alt=""> Team collaboration
+<picture><img src="docs/assets/readme/badges/use-7.png" width="24" alt=""></picture>
+Team collaboration
 </summary>
 
 ![Accepting a suggested date change](docs/assets/readme/en/use-7.webp)
