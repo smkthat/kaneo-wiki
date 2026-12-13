@@ -10,25 +10,16 @@ import {
 	ReactMarkView,
 	ReactNodeViewRenderer,
 } from "@tiptap/react";
-import {
-	ArrowUpRight,
-	CalendarDays,
-	CircleAlert,
-	Ellipsis,
-} from "lucide-react";
+import { ArrowUpRight, CircleAlert, Ellipsis } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { wikiHref } from "../../navigation.js";
+import { LiveCard } from "./card-body.js";
+import { CardAvatar } from "./card-chips.js";
 import { entityMarkRange, switchEntityDisplay } from "./commands.js";
 import { useEntityContext, useEntityRecord } from "./context.js";
 import type { EntityRecord } from "./data.js";
 import { entityGlyphs } from "./glyphs.js";
-import {
-	displayKeys,
-	kindKeys,
-	priorityLabel,
-	roleLabel,
-	statusLabel,
-} from "./labels.js";
+import { displayKeys, kindKeys, roleLabel } from "./labels.js";
 import { EntityPickerExtension } from "./picker-state.js";
 import {
 	createEntitySchema,
@@ -138,32 +129,6 @@ function DisplayMenu({
 	);
 }
 
-function formatDate(value: string, locale: string) {
-	const date = new Date(value);
-	return Number.isNaN(date.getTime())
-		? null
-		: new Intl.DateTimeFormat(locale, {
-				month: "short",
-				day: "numeric",
-				year: "numeric",
-				timeZone: "UTC",
-			}).format(date);
-}
-
-function Initials({ name }: { name: string }) {
-	const initials = name
-		.trim()
-		.split(/\s+/)
-		.slice(0, 2)
-		.map((part) => Array.from(part)[0])
-		.join("");
-	return (
-		<span aria-hidden="true" className="wiki-entity-initials">
-			{initials.toUpperCase()}
-		</span>
-	);
-}
-
 function UserDetails({
 	item,
 	workspaceId,
@@ -189,7 +154,7 @@ function UserDetails({
 				>
 					<Popover.Popup className="wiki-entity-profile">
 						<div className="wiki-entity-profile-heading">
-							<Initials name={item.title} />
+							<CardAvatar name={item.title} />
 							<div>
 								<Popover.Title>{item.title}</Popover.Title>
 								{item.role && (
@@ -267,65 +232,6 @@ function ReferenceAction({
 	);
 }
 
-function CardFields({ item }: { item: EntityRecord }) {
-	const t = useT();
-	const dueDate = item.due ? formatDate(item.due, t("locale")) : null;
-	const hasFields =
-		item.status ||
-		item.priority ||
-		dueDate ||
-		typeof item.taskCount === "number" ||
-		item.role;
-	const Icon = entityGlyphs[item.kind];
-	return (
-		<>
-			<span className="wiki-entity-card-heading">
-				{item.kind === "user" ? (
-					<Initials name={item.title} />
-				) : (
-					<Icon aria-hidden="true" size={14} />
-				)}
-				<span className="wiki-entity-card-id">
-					{item.key ?? t(kindKeys[item.kind].label)}
-				</span>
-				{item.assignee && (
-					<span className="wiki-entity-assignee" title={item.assignee}>
-						<Initials name={item.assignee} />
-						<span className="sr-only">
-							{t("entityAssigned", { name: item.assignee })}
-						</span>
-					</span>
-				)}
-			</span>
-			<span className="wiki-entity-card-title">{item.title}</span>
-			{hasFields && (
-				<span className="wiki-entity-card-fields">
-					{item.status && <span>{statusLabel(item.status, t)}</span>}
-					{item.priority && (
-						<span>
-							<CircleAlert aria-hidden="true" size={12} />
-							{priorityLabel(item.priority, t)}
-						</span>
-					)}
-					{dueDate && (
-						<span>
-							<CalendarDays aria-hidden="true" size={12} />
-							{dueDate}
-						</span>
-					)}
-					{typeof item.taskCount === "number" && (
-						<span>{t("entityTasks", { count: item.taskCount })}</span>
-					)}
-					{typeof item.completion === "number" && (
-						<span>{t("entityCompletion", { percent: item.completion })}</span>
-					)}
-					{item.role && <span>{roleLabel(item.role, t)}</span>}
-				</span>
-			)}
-		</>
-	);
-}
-
 function Unavailable({
 	reference,
 	loading,
@@ -366,31 +272,39 @@ function EntityNodeView({ node, getPos, editor }: NodeViewProps) {
 			<ReferenceResolver reference={reference}>
 				{({ item, loading }, context) =>
 					item && context ? (
-						<ReferenceAction
-							className={
-								card ? "wiki-entity-card-link" : "wiki-entity-inline-link"
-							}
-							context={context}
-							item={item}
-						>
-							{card ? (
-								<CardFields item={item} />
-							) : (
-								<>
-									{display === "mention" ? (
-										<span aria-hidden="true">@</span>
-									) : (
-										<Icon aria-hidden="true" size={14} />
+						card ? (
+							<LiveCard
+								item={item}
+								context={context}
+								action={(header) => (
+									<ReferenceAction
+										className="wiki-entity-card-link"
+										context={context}
+										item={item}
+									>
+										{header}
+									</ReferenceAction>
+								)}
+							/>
+						) : (
+							<ReferenceAction
+								className="wiki-entity-inline-link"
+								context={context}
+								item={item}
+							>
+								{display === "mention" ? (
+									<span aria-hidden="true">@</span>
+								) : (
+									<Icon aria-hidden="true" size={14} />
+								)}
+								<span className="wiki-entity-inline-title">
+									{display === "mention" && (
+										<span className="sr-only">{t("entityMention")} </span>
 									)}
-									<span className="wiki-entity-inline-title">
-										{display === "mention" && (
-											<span className="sr-only">{t("entityMention")} </span>
-										)}
-										{item.title}
-									</span>
-								</>
-							)}
-						</ReferenceAction>
+									{item.title}
+								</span>
+							</ReferenceAction>
+						)
 					) : (
 						<Unavailable loading={loading} reference={reference} />
 					)

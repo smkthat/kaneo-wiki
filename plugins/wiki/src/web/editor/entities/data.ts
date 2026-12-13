@@ -1,6 +1,13 @@
 import type { ApiClient, PluginTask } from "@kaneo/plugin-sdk/web";
-import { type PageSummary, pagePath, projectPath } from "../../../contracts.js";
+import {
+	type PageSummary,
+	pagePath,
+	projectPath,
+	type WikiPage,
+} from "../../../contracts.js";
 import type { WikiScope } from "../../wiki-data.js";
+import type { CardLabel, Progress, Recurrence } from "./card-data.js";
+import { cardExcerpt, checklistProgress } from "./card-text.js";
 import { type EntityKind, type EntityReference, readEntity } from "./schema.js";
 
 export type EntityRecord = EntityReference & {
@@ -11,6 +18,26 @@ export type EntityRecord = EntityReference & {
 	assignee?: string;
 	due?: string;
 	role?: string;
+	email?: string;
+	image?: string;
+	assigneeId?: string;
+	start?: string;
+	created?: string;
+	excerpt?: string;
+	checklist?: Progress;
+	descriptionDeferred?: boolean;
+	recurrence?: Recurrence;
+	subtasks?: Progress;
+	labels?: CardLabel[];
+	values?: Record<string, string>;
+	completed?: boolean;
+	columnName?: string;
+	updated?: string;
+	revision?: number;
+	authorId?: string;
+	parentId?: string;
+	author?: string;
+	parent?: string;
 	taskCount?: number;
 	completion?: number;
 };
@@ -26,9 +53,14 @@ type LiveTask = Pick<
 	| "priority"
 	| "dueDate"
 	| "assigneeName"
-> & {
-	workspaceId?: string;
-};
+> &
+	Partial<Pick<PluginTask, "description" | "assigneeId" | "startDate">> & {
+		workspaceId?: string;
+		createdAt?: string;
+		descriptionDeferred?: boolean;
+		recurrence?: Recurrence | null;
+		subtaskCounts?: Progress;
+	};
 
 type LiveProject = {
 	id: string;
@@ -36,19 +68,37 @@ type LiveProject = {
 	name: string;
 	slug: string;
 	archivedAt: string | null;
+	description?: string | null;
 	statistics: { totalTasks: number; completionPercentage: number };
 };
 
-type Member = { id: string; name: string; role: string };
+type Member = {
+	id: string;
+	name: string;
+	role: string;
+	email?: string | null;
+	image?: string | null;
+};
 
 const pageSize = 24;
 const searchLimit = 12;
 const clean = (value: string) => value.trim().slice(0, 300);
 
-function pageRecord(page: PageSummary): EntityRecord | null {
+function pageRecord(
+	page: PageSummary & Partial<WikiPage>,
+): EntityRecord | null {
 	return page.deletedAt
 		? null
-		: { kind: "page", id: page.id, title: page.title };
+		: {
+				kind: "page",
+				id: page.id,
+				title: page.title,
+				excerpt: page.content ? cardExcerpt(page.content) : undefined,
+				updated: page.updatedAt,
+				revision: page.revision,
+				authorId: page.authorId ?? undefined,
+				parentId: page.parentId ?? undefined,
+			};
 }
 
 function taskRecord(
@@ -75,6 +125,11 @@ function taskRecord(
 				? task.priority
 				: undefined,
 		assignee: task.assigneeName ?? undefined,
+		assigneeId: task.assigneeId ?? undefined,
+		start: task.startDate ?? undefined,
+		created: task.createdAt,
+		recurrence: task.recurrence ?? undefined,
+		subtasks: task.subtaskCounts,
 		due: task.dueDate ?? undefined,
 	};
 }
@@ -88,10 +143,13 @@ function projectRecord(
 				kind: "project",
 				id: project.id,
 				title: project.name,
+				excerpt: project.description
+					? cardExcerpt(project.description)
+					: undefined,
 				key: project.slug || undefined,
 				status: project.archivedAt ? "archived" : undefined,
-				taskCount: project.statistics.totalTasks,
-				completion: project.statistics.completionPercentage,
+				taskCount: project.statistics?.totalTasks,
+				completion: project.statistics?.completionPercentage,
 			}
 		: null;
 }
@@ -102,6 +160,8 @@ function memberRecord(user: Member): EntityRecord {
 		id: user.id,
 		title: user.name,
 		role: user.role,
+		email: user.email?.trim() || undefined,
+		image: user.image ?? undefined,
 	};
 }
 
@@ -249,18 +309,23 @@ export async function resolveEntity(
 	const { id } = entity;
 	switch (entity.kind) {
 		case "page": {
-			const page = await apis.wiki.get<PageSummary>(
-				pagePath(scope.projectId, id),
-			);
+			const page = await apis.wiki.get<WikiPage>(pagePath(scope.projectId, id));
 			return validRecords([page.id === id ? pageRecord(page) : null]);
 		}
 		case "task": {
 			const task = await apis.kaneo.get<LiveTask>(
 				`/task/${encodeURIComponent(id)}?view=board`,
 			);
-			return validRecords([
-				task.id === id ? taskRecord(task, scope, scope.projectSlug) : null,
-			]);
+			const record =
+				task.id === id && taskRecord(task, scope, scope.projectSlug);
+			if (!record) return [];
+			// Project raw Markdown to display text and exact counts before caching.
+			record.descriptionDeferred = task.descriptionDeferred;
+			if (task.description && !task.descriptionDeferred) {
+				record.excerpt = cardExcerpt(task.description);
+				record.checklist = checklistProgress(task.description) ?? undefined;
+			}
+			return [record];
 		}
 	}
 }

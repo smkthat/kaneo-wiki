@@ -1,7 +1,7 @@
 import { Select } from "@base-ui/react/select";
 import { Input, Separator } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
-import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Settings } from "lucide-react";
 import { type MouseEvent, type Ref, useId, useState } from "react";
 import type { PageSummary, ProjectRef } from "../contracts.js";
 import { LoadState, WikiButton, WikiIcon } from "./components.js";
@@ -99,7 +99,11 @@ type ProjectPickerProps = {
 	onProject: (id: string | null) => void;
 };
 
-function ProjectPicker({ projects, projectId, onProject }: ProjectPickerProps) {
+export function ProjectPicker({
+	projects,
+	projectId,
+	onProject,
+}: ProjectPickerProps) {
 	const t = useT();
 	const choices = [
 		{ value: "", label: t("chooseProject") },
@@ -157,6 +161,7 @@ function ProjectPicker({ projects, projectId, onProject }: ProjectPickerProps) {
 type SidebarProps = ProjectPickerProps & {
 	workspaceId: string;
 	onNavigate?: () => void;
+	onSettings?: () => void;
 	tree?: {
 		nodes: PageNode[];
 		currentId: string | null;
@@ -180,6 +185,7 @@ export function WikiSidebar({
 	workspaceId,
 	onProject,
 	onNavigate,
+	onSettings,
 	tree,
 }: SidebarProps) {
 	const t = useT();
@@ -214,14 +220,31 @@ export function WikiSidebar({
 	}
 	return (
 		<aside aria-label={t("pages")} className="wiki-sidebar">
-			<ProjectPicker
-				onProject={(id) => {
-					onProject(id);
-					onNavigate?.();
-				}}
-				projectId={projectId}
-				projects={projects}
-			/>
+			<div className="wiki-project-row">
+				<ProjectPicker
+					onProject={(id) => {
+						onProject(id);
+						onNavigate?.();
+					}}
+					projectId={projectId}
+					projects={projects}
+				/>
+				{onSettings && (
+					<WikiButton
+						className="wiki-card-settings-link"
+						size="icon-sm"
+						variant="ghost"
+						title={t("cardSettings")}
+						aria-label={t("cardSettings")}
+						onClick={() => {
+							onNavigate?.();
+							onSettings();
+						}}
+					>
+						<Settings aria-hidden="true" size={16} />
+					</WikiButton>
+				)}
+			</div>
 			{tree && projectId ? (
 				<>
 					<div className="wiki-sidebar-header">

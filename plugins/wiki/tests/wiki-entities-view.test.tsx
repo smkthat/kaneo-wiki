@@ -143,6 +143,8 @@ beforeEach(() => {
 		useKaneoApi: () => ({
 			get: async (path: string) => {
 				if (!allowed) throw new Error("Permission denied");
+				if (path === "/column/project-1" || path.startsWith("/label/task/"))
+					return [];
 				if (path === "/task/task-1?view=board") return task;
 				if (path === "/task/custom-task?view=board")
 					return { ...task, id: "custom-task", status: "QA_Approval" };
@@ -247,8 +249,10 @@ it("resolves live details in reader mode and uses guarded native task navigation
 	const taskAction = host.querySelector<HTMLButtonElement>(
 		".wiki-entity-card-link",
 	);
-	expect(taskAction?.textContent).toContain("In progress");
-	expect(taskAction?.textContent).toContain("High priority");
+	expect(taskAction?.textContent).toContain(task.title);
+	const details = taskAction?.nextElementSibling;
+	expect(details?.textContent).toContain("In progress");
+	expect(details?.textContent).toContain("High priority");
 	await act(async () => taskAction?.click());
 	expect(confirmNavigate).toHaveBeenCalledOnce();
 	expect(openTask).toHaveBeenCalledExactlyOnceWith(task.id);
