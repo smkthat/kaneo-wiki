@@ -1,9 +1,11 @@
 name: Wiki checks
 on:
-  push:
   pull_request:
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
+concurrency:
+  group: wiki-${{ github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
 permissions:
   contents: read
 jobs:
@@ -17,27 +19,15 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    timeout-minutes: 20
+    env:
+      CANDIDATE: >-
+        ${{ github.event_name == 'workflow_dispatch' ||
+        (github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.head_ref, 'release/wiki-')) }}
     outputs:
       version: ${{ steps.prepare.outputs.release }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
-    services:
-      s3:
-        image: ghcr.io/getmoto/motoserver:5.2.7@sha256:9d6a02f85c40484818cece7a5f54cb27ca4a5eabcfe395c8da1462dcd4997219
-        ports: [5000:5000]
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: wiki
-          POSTGRES_PASSWORD: wiki-ci-only
-          POSTGRES_DB: wiki
-        ports: [5432:5432]
-        options: --health-cmd "pg_isready -U wiki" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      WIKI_TEST_DATABASE_URL: postgresql://wiki:wiki-ci-only@127.0.0.1:5432/wiki
-      WIKI_TEST_S3_ENDPOINT: http://127.0.0.1:5000
-      WIKI_TEST_S3_BUCKET: wiki-test
-      WIKI_TEST_S3_ACCESS_KEY: wiki-ci
-      WIKI_TEST_S3_SECRET_KEY: wiki-s3-ci-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,34 +38,39 @@ jobs:
         with:
           node-version: 24.22.3
           cache: pnpm
-      - run: node --test ops/wiki-release.test.mjs
-      - name: Create the disposable S3 bucket
+      - name: Select checks for the merged PR tree
+        id: scope
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node ops/check-pr.mjs
+      - run: make install
+      - run: make docs-check
+      - name: Check metadata, types, lint and unit tests
+        if: env.CANDIDATE != 'true' && steps.scope.outputs.code == 'true'
+        run: make typecheck lint test
+      - name: Build, inventory and rehearse the release package
+        if: env.CANDIDATE == 'true'
         run: |
-          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
-            -X PUT "$WIKI_TEST_S3_ENDPOINT/$WIKI_TEST_S3_BUCKET"
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm --filter @local/kaneo-wiki pack --pack-destination "$PWD/output/wiki-release"
+          make pack
+          cp output/wiki-release/SHA256SUMS "$RUNNER_TEMP/packed.sha256"
+          make lint
+          pnpm typecheck
+          node --test ops/*.test.mjs
+          bash ops/check-local.sh ci
       - name: Check release metadata and prepare notes
         id: prepare
+        if: env.CANDIDATE == 'true'
         env:
           GH_TOKEN: ${{ github.event_name == 'pull_request' && github.event.action == 'closed' && github.token || '' }}
-        run: node ops/wiki-release.mjs
-      - name: Verify the packed migration runner and restore a backup
-        env:
-          BASELINE: ${{ steps.prepare.outputs.baseline }}
-          ARCHIVE: ${{ steps.prepare.outputs.archive }}
         run: |
-          export PATH="/usr/lib/postgresql/16/bin:$PATH"
-          pg_dump --version | grep -F 'PostgreSQL) 16.'
-          git archive "$BASELINE" plugins/wiki/migrations | tar -x -C "$RUNNER_TEMP"
-          node ops/check-wiki-upgrade.mjs "output/wiki-release/$ARCHIVE" "$RUNNER_TEMP/plugins/wiki/migrations"
+          node ops/wiki-release.mjs --verify
+          cd output/wiki-release
+          cmp SHA256SUMS "$RUNNER_TEMP/packed.sha256"
+          sha256sum --strict -c "$RUNNER_TEMP/packed.sha256"
       - name: Save the verified release files
         id: upload
-        if: github.event_name != 'push'
+        if: env.CANDIDATE == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wiki-${{ github.sha }}-${{ github.run_attempt }}

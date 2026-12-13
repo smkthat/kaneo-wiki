@@ -95,6 +95,7 @@ try {
   const cwd = join(temporary, "package");
   const baseline = migrations(previous);
   const candidate = migrations(join(cwd, "migrations"));
+  assert.deepEqual(candidate.slice(0, baseline.length), baseline, "Only append new migrations");
   const ledger = candidate.map(({ name, checksum }) => `${name}|${checksum}`).join("\n");
 
   function migrate(db) {
