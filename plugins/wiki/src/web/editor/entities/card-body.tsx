@@ -27,6 +27,25 @@ type BodyProps = {
 	action?: CardAction;
 };
 
+// Size from the text column alone so a wrapped name or email can also shrink again.
+function fitUserAvatar(details: HTMLSpanElement | null) {
+	const card = details?.parentElement;
+	if (!details || !card || typeof ResizeObserver === "undefined") return;
+	const resize = () =>
+		card.style.setProperty("--wiki-avatar-size", `${details.offsetHeight}px`);
+	resize();
+	let frame = 0;
+	const observer = new ResizeObserver(() => {
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(resize);
+	});
+	observer.observe(details);
+	return () => {
+		cancelAnimationFrame(frame);
+		observer.disconnect();
+	};
+}
+
 export function CardBody({ item, view, action }: BodyProps) {
 	const t = useT();
 	const { custom, priorityStyle } = useCardPreferences();
@@ -57,11 +76,7 @@ export function CardBody({ item, view, action }: BodyProps) {
 				className="wiki-entity-card-heading"
 				data-completed={completed || undefined}
 			>
-				{item.kind === "user" ? (
-					<CardAvatar name={item.title} image={item.image} />
-				) : (
-					<Icon aria-hidden="true" size={14} />
-				)}
+				{item.kind !== "user" && <Icon aria-hidden="true" size={14} />}
 				<span className="wiki-entity-card-id">
 					{leadingKey ? item.key : t(kindKeys[item.kind].label)}
 				</span>
@@ -78,17 +93,32 @@ export function CardBody({ item, view, action }: BodyProps) {
 			)}
 		</>
 	);
+	const fields = (archived || !!order.length) && (
+		<span className="wiki-entity-card-fields">
+			{archived && <Chip text={t("entityArchived")} />}
+			{order.map((id) => (
+				<Fragment key={id}>{cells.get(id)}</Fragment>
+			))}
+		</span>
+	);
+	if (item.kind === "user") {
+		const profile = (
+			<span className="wiki-entity-user-card">
+				<span className="wiki-entity-user-avatar">
+					<CardAvatar name={item.title} image={item.image} />
+				</span>
+				<span ref={fitUserAvatar}>
+					{header}
+					{fields}
+				</span>
+			</span>
+		);
+		return action ? action(profile) : profile;
+	}
 	return (
 		<>
 			{action ? action(header) : header}
-			{(archived || !!order.length) && (
-				<span className="wiki-entity-card-fields">
-					{archived && <Chip text={t("entityArchived")} />}
-					{order.map((id) => (
-						<Fragment key={id}>{cells.get(id)}</Fragment>
-					))}
-				</span>
-			)}
+			{fields}
 		</>
 	);
 }

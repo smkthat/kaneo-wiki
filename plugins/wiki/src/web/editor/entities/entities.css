@@ -465,6 +465,31 @@
 	min-inline-size: 1.25rem;
 }
 
+.wiki-entity-user-card {
+	display: grid;
+	align-items: center;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: 0.75rem;
+	container-type: inline-size;
+}
+
+.wiki-entity-user-avatar {
+	inline-size: min(var(--wiki-avatar-size, 3rem), 7rem, 42cqi);
+	aspect-ratio: 1;
+	container-type: size;
+}
+
+.wiki-entity-user-avatar .wiki-entity-initials,
+.wiki-entity-user-avatar img {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.wiki-entity-user-avatar .wiki-entity-initials {
+	font-size: 35cqi;
+	line-height: 1;
+}
+
 .wiki-entity-profile {
 	inline-size: min(14rem, calc(100vw - 1.5rem));
 	padding: 0.625rem;
