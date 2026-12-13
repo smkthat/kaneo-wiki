@@ -109,7 +109,8 @@ bring the fix and changelog back to `develop`.
 
 Use **Actions → Wiki checks → Run workflow** on the branch under review.
 The manual run always skips publication. The summary shows the commit,
-version, SHA-256 and notes. Download the run artifact within seven days.
+version, SHA-256 and notes. Manual runs and PR checks keep the artifact
+for seven days.
 For ordinary branches, the preview shows Unreleased changes.
 
 For local verification use a full checkout with tags, Node.js and pnpm
@@ -130,7 +131,8 @@ alone does not exercise GitHub writes or database recovery.
 ## Checks and publication
 
 The [workflow](../.github/workflows/wiki.yml) builds, checks types, lints
-and tests with isolated PostgreSQL 16 and MinIO. It packs once per run.
+and tests with isolated PostgreSQL 16 and a Moto S3 service. The pilot
+continues to use MinIO. The workflow packs once per run.
 [Release preparation](../ops/wiki-release.mjs) verifies the packed manifest
 and OpenAPI version. Release PRs also require a matching branch version,
 a version increase and a dated changelog section with operator notes.

@@ -341,6 +341,16 @@ it("checks access and the related document URL before querying the database", as
 	expect((await call(path)).status).toBe(503);
 });
 
+async function expectMissingObject(url: string) {
+	// Moto checks signed response metadata against headers for missing keys.
+	const disposition = new URL(url).searchParams.get(
+		"response-content-disposition",
+	);
+	const headers = new Headers();
+	if (disposition) headers.set("Content-Disposition", disposition);
+	expect((await fetch(url, { headers })).status).toBe(404);
+}
+
 // Explicit test-only DSN. The suite creates and drops its own randomized schema.
 const dsn = process.env.WIKI_TEST_DATABASE_URL;
 describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
@@ -1719,7 +1729,7 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 			expect(
 				(await pool.query("SELECT * FROM wiki_object_cleanup")).rowCount,
 			).toBe(0);
-			expect((await fetch(zipUrl)).status).toBe(404);
+			await expectMissingObject(zipUrl);
 		},
 	);
 
@@ -1770,7 +1780,7 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 					[key],
 				);
 				await runCleanup(pool, objects);
-				expect((await fetch(link)).status).toBe(404);
+				await expectMissingObject(link);
 			} finally {
 				resume();
 			}
@@ -1785,7 +1795,7 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 				[key],
 			);
 			await runCleanup(pool, createObjects(options));
-			expect((await fetch(link)).status).toBe(404);
+			await expectMissingObject(link);
 			const tombstone = await pool.query(
 				"SELECT attempts,uncertain FROM wiki_object_cleanup WHERE object_key=$1",
 				[key],
