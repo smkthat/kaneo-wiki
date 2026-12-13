@@ -221,10 +221,6 @@
 	rotate: 90deg;
 }
 
-.wiki-sidebar .wiki-mobile-tree {
-	display: none;
-}
-
 .wiki-tree-row:has(> .wiki-tree-link:hover),
 .wiki-search-result:hover,
 .wiki-sidebar .wiki-sidebar-trash:hover {
@@ -342,7 +338,7 @@
 }
 
 .wiki-layout:has(> .wiki-main[data-fullscreen])
-	> :is(.wiki-sidebar-slot, .wiki-sidebar-resize, .wiki-mobile-pages-bar) {
+	> :is(.wiki-sidebar-slot, .wiki-sidebar-divider, .wiki-mobile-pages-bar) {
 	display: none;
 }
 
@@ -439,6 +435,12 @@
 
 .wiki-document-columns[data-toc="true"] {
 	grid-template-columns: minmax(0, 45rem) minmax(9rem, 12.5rem);
+}
+
+@container wiki-workspace (width >= 56rem) {
+	:where(.wiki-main[data-fullscreen]) .wiki-document-columns[data-toc="true"] {
+		grid-template-columns: minmax(0, 1fr) minmax(9rem, 12.5rem);
+	}
 }
 
 .wiki-document-content {
@@ -682,37 +684,17 @@
 	}
 }
 
+.wiki-layout[data-mobile] {
+	display: flex;
+	flex-direction: column;
+}
+
+.wiki-layout[data-mobile] > .wiki-main {
+	min-block-size: 0;
+	flex: 1;
+}
+
 @container wiki-workspace (width < 38rem) {
-	.wiki-layout {
-		display: flex;
-		flex-direction: column;
-	}
-
-	.wiki-sidebar {
-		border-block-end: 1px solid var(--sidebar-border, var(--border));
-		border-inline-end: 0;
-		gap: 0.375rem;
-		overflow: visible;
-		padding: 0.625rem 0.75rem;
-	}
-
-	.wiki-sidebar-content[data-expanded="false"] {
-		display: none;
-	}
-
-	.wiki-sidebar .wiki-mobile-tree {
-		display: inline-flex;
-	}
-
-	.wiki-tree {
-		max-block-size: 40vh;
-	}
-
-	.wiki-main {
-		min-block-size: 0;
-		flex: 1;
-	}
-
 	.wiki-document {
 		padding: 1rem 0.875rem 2rem;
 	}
@@ -798,56 +780,65 @@
 	cursor: col-resize;
 	user-select: none;
 }
+.wiki-sidebar-divider {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 1rem;
+	z-index: 3;
+	display: grid;
+	place-items: center;
+	inline-size: 1.5rem;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
 .wiki-sidebar-resize {
+	position: absolute;
+	inset-block: 0;
+	inline-size: 20px;
 	block-size: auto;
 	margin: 0;
 	border: 0;
 	background: transparent;
-	position: absolute;
-	inset-block: 0;
-	inline-size: 20px;
-	transform: translateX(-50%);
 	cursor: col-resize;
 	touch-action: none;
-	z-index: 3;
-	outline: none;
+	pointer-events: auto;
 }
-.wiki-sidebar-resize::before {
+.wiki-sidebar-resize::before,
+.wiki-layout[data-collapsed] .wiki-sidebar-divider::before {
 	content: "";
 	position: absolute;
 	inset-block: 0;
-	inset-inline-start: calc(50% - 0.5px);
+	inset-inline-start: calc(50% - 1px);
 	inline-size: 1px;
-	background: transparent;
-}
-.wiki-sidebar-resize::after {
-	content: "";
-	position: absolute;
-	inset-block-start: 50%;
-	transform: translateY(-50%);
-	inset-inline-start: 8.5px;
-	inline-size: 3px;
-	block-size: 38px;
-	border-radius: 4px;
-	background: color-mix(
-		in srgb,
-		var(--muted-foreground) 75%,
-		var(--foreground)
-	);
-}
-.wiki-sidebar-resize:hover::after,
-.wiki-sidebar-resize:focus-visible::after,
-[data-resizing] .wiki-sidebar-resize::after {
-	content: "";
-	background: var(--foreground);
 }
 .wiki-sidebar-resize:hover::before,
-[data-resizing] .wiki-sidebar-resize::before {
+.wiki-layout[data-resizing] .wiki-sidebar-resize::before {
 	background: var(--muted-foreground);
 }
 .wiki-sidebar-resize:focus-visible {
 	outline: 2px solid var(--ring);
 	outline-offset: -3px;
+}
+.wiki-layout[data-collapsed] .wiki-sidebar-divider::before {
+	inset-block: 25%;
+	background: linear-gradient(transparent, var(--border) 30% 70%, transparent);
+}
+.wiki-layout[data-collapsed] > .wiki-main:not([data-fullscreen]) {
+	padding-inline-start: 1rem;
+}
+.wiki-sidebar-divider .wiki-sidebar-toggle {
+	inline-size: 1.5rem;
+	block-size: 1.5rem;
+	border: 1px solid var(--border);
+	border-radius: 50%;
+	color: var(--muted-foreground);
+	background: var(--sidebar);
+	box-shadow: none;
+	pointer-events: auto;
+}
+.wiki-sidebar-divider .wiki-sidebar-toggle:is(:hover, :focus-visible) {
+	color: var(--foreground);
+	background: var(--sidebar-accent);
 }
 .wiki-mobile-pages-bar {
 	padding: 0.5rem 0.75rem;
@@ -939,14 +930,6 @@
 }
 .wiki-drawer-content .wiki-tree-link {
 	min-block-size: 2.75rem;
-}
-@container wiki-workspace (width < 38rem) {
-	.wiki-sidebar-resize {
-		margin: 0;
-		border: 0;
-		background: transparent;
-		display: none;
-	}
 }
 @media (prefers-reduced-motion: reduce) {
 	.wiki-drawer-backdrop,

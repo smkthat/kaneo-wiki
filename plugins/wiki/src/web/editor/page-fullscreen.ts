@@ -7,23 +7,30 @@ import {
 	useState,
 } from "react";
 
-// Keep the editor mounted in its original scroll container. Portals for menus,
+// Only the editor's sticky formatting bar covers the top of the scroll area.
+function contentTop(page: HTMLElement, control: HTMLElement, editor: Editor) {
+	return editor.isEditable && control.parentElement
+		? control.parentElement.getBoundingClientRect().bottom
+		: page.getBoundingClientRect().top;
+}
+
+// Keep the document mounted in its original scroll container. Portals for menus,
 // review and Kaneo task dialogs remain available outside the workspace.
 export function usePageFullscreen(
-	editor: Editor,
-	toolbar: RefObject<HTMLElement | null>,
+	editor: Editor | null,
+	control: RefObject<HTMLElement | null>,
 ) {
 	const [page, setPage] = useState<HTMLElement | null>(null);
 	const [expanded, setExpanded] = useState(false);
 	const anchor = useRef<{ pos: number; top: number } | null>(null);
 	const toggle = useCallback(() => {
-		const bar = toolbar.current;
-		if (!page || !bar || editor.isDestroyed) return;
+		const trigger = control.current;
+		if (!page || !trigger) return;
 		// Track the visible line, which can be far from the caret after scrolling.
-		if (page.scrollTop > 0) {
+		if (page.scrollTop > 0 && editor && !editor.isDestroyed) {
 			const view = editor.view;
 			const rect = view.dom.getBoundingClientRect();
-			const top = bar.parentElement?.getBoundingClientRect().bottom ?? rect.top;
+			const top = contentTop(page, trigger, editor);
 			const line =
 				top > rect.top && top < rect.bottom
 					? view.posAtCoords({ left: rect.left + rect.width / 2, top: top + 8 })
@@ -35,11 +42,11 @@ export function usePageFullscreen(
 				};
 		}
 		setExpanded((current) => !current);
-	}, [editor, toolbar, page]);
+	}, [editor, control, page]);
 
 	useLayoutEffect(() => {
-		setPage(toolbar.current?.closest<HTMLElement>(".wiki-main") ?? null);
-	}, [toolbar]);
+		setPage(control.current?.closest<HTMLElement>(".wiki-main") ?? null);
+	}, [control]);
 
 	useLayoutEffect(() => {
 		if (!page || !expanded) return;
@@ -64,11 +71,16 @@ export function usePageFullscreen(
 		}
 		page.dataset.fullscreen = "";
 		function onKeyDown(event: KeyboardEvent) {
-			if (event.key !== "Escape" || event.isComposing || editor.isDestroyed)
-				return;
+			if (event.key !== "Escape" || event.isComposing) return;
+			// A modal owns Escape even while focus is moving into its portal.
+			if (page?.closest('[inert], [aria-hidden="true"]')) return;
 			// ProseMirror prevents the native Escape action even without an open menu.
 			// Nested pickers stop propagation or consume Escape on their own controls.
-			if (event.defaultPrevented && event.target !== editor.view.dom) return;
+			if (
+				event.defaultPrevented &&
+				(!editor || editor.isDestroyed || event.target !== editor.view.dom)
+			)
+				return;
 			if (
 				event.target !== doc.body &&
 				event.target instanceof Node &&
@@ -87,23 +99,25 @@ export function usePageFullscreen(
 
 	const wasExpanded = useRef(false);
 	useLayoutEffect(() => {
-		if (!page || wasExpanded.current === expanded || editor.isDestroyed) return;
+		if (!page || wasExpanded.current === expanded) return;
 		wasExpanded.current = expanded;
 		const line = anchor.current;
 		anchor.current = null;
-		const bar = toolbar.current?.parentElement;
-		if (bar && line && line.pos <= editor.state.doc.content.size) {
+		const trigger = control.current;
+		if (!editor || editor.isDestroyed) return;
+		if (trigger && line && line.pos <= editor.state.doc.content.size) {
 			page.scrollTop +=
 				editor.view.coordsAtPos(line.pos).top -
-				bar.getBoundingClientRect().bottom -
+				contentTop(page, trigger, editor) -
 				line.top;
 		}
+		if (!editor.isEditable) return;
 		editor
 			.chain()
 			.setMeta("wiki-selection-bubble", "updatePosition")
 			.setMeta("wiki-table-bubble", "updatePosition")
 			.run();
-	}, [expanded, page, editor, toolbar]);
+	}, [expanded, page, editor, control]);
 
 	return page ? { expanded, toggle } : null;
 }

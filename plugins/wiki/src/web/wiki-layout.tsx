@@ -1,6 +1,6 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { useT } from "@kaneo/plugin-sdk/web";
-import { X } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { WikiButton, WikiIcon } from "./components.js";
 import { sidebarWidth } from "./wiki-layout-width.js";
@@ -21,6 +21,14 @@ export function WikiLayout({
 	const [available, setAvailable] = useState(0);
 	const [open, setOpen] = useState(false);
 	const [dragging, setDragging] = useState(false);
+	const collapsedKey = `${storageKey}:collapsed`;
+	const [collapsed, setCollapsed] = useState(() => {
+		try {
+			return localStorage.getItem(collapsedKey) === "true";
+		} catch {
+			return false;
+		}
+	});
 	const [preferred, setPreferred] = useState(() => {
 		try {
 			const saved = Number(localStorage.getItem(storageKey));
@@ -30,6 +38,8 @@ export function WikiLayout({
 		}
 	});
 	const mobile = available > 0 && available < 608;
+	const toggleLabel = t(collapsed ? "showPages" : "hidePages");
+	const ToggleIcon = collapsed ? ChevronsRight : ChevronsLeft;
 	const width = sidebarWidth(preferred, available);
 	const maximum = sidebarWidth(420, available);
 	useEffect(() => {
@@ -45,6 +55,14 @@ export function WikiLayout({
 	useEffect(() => {
 		if (!mobile) setOpen(false);
 	}, [mobile]);
+	function togglePanel() {
+		setCollapsed(!collapsed);
+		try {
+			localStorage.setItem(collapsedKey, String(!collapsed));
+		} catch {
+			/* The panel can still be toggled when storage is disabled. */
+		}
+	}
 	function update(value: number) {
 		const next = sidebarWidth(value, available);
 		setPreferred(next);
@@ -64,10 +82,15 @@ export function WikiLayout({
 			className="wiki-layout"
 			data-resizing={dragging || undefined}
 			data-mobile={mobile || undefined}
+			data-collapsed={(!mobile && collapsed) || undefined}
 			style={
 				mobile
 					? undefined
-					: { gridTemplateColumns: `${width}px minmax(0, 1fr)` }
+					: {
+							gridTemplateColumns: collapsed
+								? "minmax(0, 1fr)"
+								: `${width}px minmax(0, 1fr)`,
+						}
 			}
 		>
 			{mobile ? (
@@ -100,51 +123,68 @@ export function WikiLayout({
 				</Drawer.Root>
 			) : (
 				<>
-					<div className="wiki-sidebar-slot" id={id}>
+					<div className="wiki-sidebar-slot" id={id} hidden={collapsed}>
 						{sidebar(() => {})}
 					</div>
-					<hr
-						tabIndex={0}
-						aria-label={t("resizePages")}
-						aria-controls={id}
-						aria-orientation="vertical"
-						aria-valuemin={216}
-						aria-valuemax={maximum}
-						aria-valuenow={width}
-						title={t("resizePagesHint")}
-						className="wiki-sidebar-resize"
-						style={{ left: width }}
-						onDoubleClick={() => update(240)}
-						onKeyDown={(event) => {
-							const step = event.shiftKey ? 32 : 8;
-							const values: Record<string, number> = {
-								ArrowLeft: width - step,
-								ArrowRight: width + step,
-								Home: 216,
-								End: maximum,
-							};
-							if (event.key in values) {
+					<div
+						className="wiki-sidebar-divider"
+						style={collapsed ? undefined : { insetInlineStart: width }}
+					>
+						<hr
+							hidden={collapsed}
+							tabIndex={0}
+							aria-label={t("resizePages")}
+							aria-controls={id}
+							aria-orientation="vertical"
+							aria-valuemin={216}
+							aria-valuemax={maximum}
+							aria-valuenow={width}
+							title={t("resizePagesHint")}
+							className="wiki-sidebar-resize"
+							onDoubleClick={() => update(240)}
+							onKeyDown={(event) => {
+								const step = event.shiftKey ? 32 : 8;
+								const values: Record<string, number> = {
+									ArrowLeft: width - step,
+									ArrowRight: width + step,
+									Home: 216,
+									End: maximum,
+								};
+								if (event.key in values) {
+									event.preventDefault();
+									update(values[event.key]);
+								}
+							}}
+							onPointerDown={(event) => {
+								if (event.button !== 0) return;
 								event.preventDefault();
-								update(values[event.key]);
-							}
-						}}
-						onPointerDown={(event) => {
-							if (event.button !== 0) return;
-							event.preventDefault();
-							event.currentTarget.focus();
-							event.currentTarget.setPointerCapture(event.pointerId);
-							drag.current = { id: event.pointerId, x: event.clientX, width };
-							setDragging(true);
-						}}
-						onPointerMove={(event) => {
-							const start = drag.current;
-							if (start?.id === event.pointerId)
-								update(start.width + event.clientX - start.x);
-						}}
-						onPointerUp={stopDrag}
-						onPointerCancel={stopDrag}
-						onLostPointerCapture={stopDrag}
-					/>
+								event.currentTarget.focus();
+								event.currentTarget.setPointerCapture(event.pointerId);
+								drag.current = { id: event.pointerId, x: event.clientX, width };
+								setDragging(true);
+							}}
+							onPointerMove={(event) => {
+								const start = drag.current;
+								if (start?.id === event.pointerId)
+									update(start.width + event.clientX - start.x);
+							}}
+							onPointerUp={stopDrag}
+							onPointerCancel={stopDrag}
+							onLostPointerCapture={stopDrag}
+						/>
+						<WikiButton
+							aria-controls={id}
+							aria-expanded={!collapsed}
+							aria-label={toggleLabel}
+							className="wiki-sidebar-toggle"
+							onClick={togglePanel}
+							size="icon-xs"
+							title={toggleLabel}
+							type="button"
+						>
+							<ToggleIcon aria-hidden="true" size={14} />
+						</WikiButton>
+					</div>
 				</>
 			)}
 			{children}
