@@ -2,9 +2,9 @@
 title: "Collaborative Wiki editor"
 description: "Owner decisions and acceptance criteria for the Wiki plugin."
 status: APPROVED_SCOPE
-version: "1.0.2"
+version: "1.0.3"
 date: "2026-12-13"
-reason: "Record the WIKI-14 request for English and Russian interface translations."
+reason: "Link the WIKI-18 design for viewer-specific entity card settings."
 tags: [concept, wiki, plugins]
 ---
 
@@ -84,6 +84,7 @@ pilot after a backup and rehearsal. The tracking instance is separate.
 
 ## Related documents
 
+- [Card display design](2026-12-13-wiki-card-display-design.md) covers WIKI-18.
 - [Project guide](../../../README.md) covers installation and operation.
 - [Implementation plan](../plans/2026-12-13-wiki-editor.md) maps milestones to checks.
 - [Kaneo plugin guide](https://kaneo.app/docs/core/plugins/writing-plugins)
