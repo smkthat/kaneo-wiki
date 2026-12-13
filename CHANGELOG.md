@@ -1,0 +1,197 @@
+---
+title: "Wiki changelog"
+description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
+status: ACTIVE
+version: "1.0.0"
+date: "2026-12-13"
+reason: "Reconstruct the first eight pilot packages and start a shared log for future changes."
+tags: [technical, wiki, plugins]
+---
+
+# Changelog
+
+This log covers `@local/kaneo-wiki`. Add changes for readers, editors and
+administrators under **Unreleased** in the PR that introduces them. Link
+the PR and flag any action required during an upgrade.
+
+Versions 0.1.0 through 0.3.0 were local pilot builds. Dates below refer to
+Git history in Magadan (UTC+11). These builds had no release tags or GitHub
+Releases. The document version in the header tracks edits to this log.
+
+## Unreleased
+
+_No pending changes._
+
+## 0.3.0 - 2026-12-13 (pilot)
+
+### Added — personal settings and project defaults
+
+- Choose which fields appear on task, project, page and user cards. Open
+  **Card display** in an article, or use the gear beside the project picker
+  for a preview and the full settings. Drag fields, use the keyboard or
+  tap a handle to move them. Hidden fields keep their positions.
+- Personal choices follow the current user, workspace and project in this
+  browser. Administrators can save shared defaults. A conflicting save
+  keeps the draft for review. Layout changes leave page history untouched.
+
+### Changed — card content
+
+- Task cards show live details, including labels, selected custom fields
+  and separate subtask and checklist counts. Open each **+N** list for
+  more values or open the task itself to edit it in Kaneo.
+- Task, project and page cards can show two or three lines of text.
+  User cards place the photo or initials beside the name and visible
+  fields. Email stays hidden by default.
+
+### Upgrade — migration 007
+
+Apply migration `007_card_defaults.sql` for project defaults. Existing
+pages and revisions need no conversion.
+
+[Design #17][pr17] · [Implementation #18][pr18]
+
+## 0.2.4 - 2026-12-13 (pilot)
+
+### Fixed — pages panel controls
+
+- Centered the pages toggle on the divider and kept both halves clickable
+  when collapsed. Removed the old grip while preserving drag and keyboard
+  resizing. [PR #16][pr16]
+- Matched the Trash label to page links. Its icon and text turn red on
+  hover. [Direct fix 33d45bd][trash]
+
+## 0.2.3 - 2026-12-13 (intermediate pilot)
+
+### Added — full-screen reading and panel collapse
+
+- Readers can enter full screen from page details, including with read-only
+  access. Collapse the pages panel independently of its saved width. The
+  mobile drawer remains available.
+
+This build was part of [PR #16][pr16]. The same PR brought 0.2.4 to
+`develop`. [Intermediate commit 1e83b63][reader]
+
+## 0.2.2 - 2026-12-13 (pilot)
+
+### Added — full-screen editing
+
+- Edit new and existing pages in full screen. Leaving full screen preserves
+  the selection, scroll position and undo history. Escape closes an open
+  menu or dialog first.
+
+### Changed — page and review controls
+
+- Moved review tools to the right of page details. The review icon indicates
+  pending work. Formatting, reference and review menus use consistent
+  selection controls. [PR #15][pr15]
+
+## 0.2.1 - 2026-12-13 (pilot)
+
+### Added — Kaneo language preferences
+
+- Wiki follows the signed-in user's English or Russian language selection
+  in Kaneo, including dates, plural forms and accessible labels. Switching
+  languages preserves page content and drafts. English block commands
+  also work in Russian. [PR #14][pr14]
+
+## 0.2.0 - 2026-12-13 (pilot)
+
+### Added — collaborative block editing and history
+
+- Create and rearrange Tiptap 3 blocks with `/`, `\`, the **+** button or
+  drag handles. Use the sticky toolbar, selection and table menus, search
+  and replace, callouts, equations and code highlighting. [PR #6][pr6]
+- Insert pages, tasks, projects and people as mentions, inline references,
+  links or cards. Wiki resolves each target with the viewer's permissions.
+  [PR #5][pr5]
+- Edit a page together, see collaborators' cursors and follow autosaved
+  revisions. Connection retries retain unsent changes in the open tab.
+  Download a draft before reloading if a save fails.
+  [PR #8][pr8] · [PR #11][pr11]
+- Discuss selections in threads, reply, resolve or reopen comments, and
+  review proposed edits individually or in groups. Only accepted suggestions
+  change the published page. [PR #9][pr9] · [PR #12][pr12]
+- Preview and compare any two revisions. Restoring a revision creates a new
+  one and recovers recorded attachments, task links and related documents.
+  Files needed by earlier revisions remain available.
+  [PR #4][pr4] · [PR #7][pr7]
+
+### Changed — permissions, Markdown and media
+
+- Editing and review require project read and task update permissions.
+  Restoring revisions requires project read and workspace settings
+  management. Linking a task also requires access to it. [PR #2][pr2]
+- Wiki preserves unchanged Markdown and uses validated `:::wiki` directives
+  for rich blocks that ordinary Markdown cannot represent. Unsupported
+  content remains editable in source mode. [PR #3][pr3]
+- Remote media waits for a click and shows the destination domain before
+  loading. Wiki attachments can preview immediately. [PR #6][pr6]
+
+### Fixed — clean builds
+
+- Restored the plugin CLI helpers needed to build from a clean checkout.
+  [PR #1][pr1]
+
+### Upgrade — migrations 004 to 006
+
+Apply migrations `004` through `006` for revision materials, collaboration
+and review. Only the current revision gets a material snapshot at upgrade.
+Restoring an older revision with unknown membership keeps today's files
+and links. See [history and restore](docs/wiki-editor.md#history-and-restore).
+
+[Pilot checks #10][pr10] · [Editor and upgrade guide #13][pr13]
+
+## 0.1.1 - 2026-12-13 (pilot)
+
+### Added — related documents and navigation
+
+- Attach related document links to a page and include them in its ZIP
+  export. Download just the attachments as a separate ZIP.
+- Resize the pages panel, save its width and collapse or expand the page
+  tree. Use headings through H6 and navigate them in the table of contents.
+  [First tracked snapshot 786725f][initial]
+
+### Upgrade — migration 003
+
+Apply migration `003_document_links.sql` for related documents.
+
+## 0.1.0 - Local archive only
+
+### Added — project pages and attachments
+
+- Browse and search project pages, move them in the tree, recover pages
+  from Trash, inspect revision history and restore earlier content.
+- Link tasks, manage attachments and export page data as ZIP files.
+
+The surviving package contains migrations `001` and `002`. The current Git
+history starts at 0.1.1, so the exact source commit and date are unknown.
+
+## Related documents
+
+- [Installation and upgrades](README.md#upgrade-an-existing-pilot) covers
+  backups, migrations, verification and rollback.
+- [Editor guide](docs/wiki-editor.md) explains the features listed here.
+- [Release proposal](docs/wiki-releases.md) describes the proposed version
+  policy and publication steps.
+
+[initial]: https://github.com/smkthat/kaneo-plugins/commit/786725f3ba7d42888be3e4e432bd92d33c463c44
+[reader]: https://github.com/smkthat/kaneo-plugins/commit/1e83b63316449daa40f4e6a83c10dd4384f3b6fd
+[trash]: https://github.com/smkthat/kaneo-plugins/commit/33d45bdbe81683d27294fec4e4d7af136800b188
+[pr1]: https://github.com/smkthat/kaneo-plugins/pull/1
+[pr2]: https://github.com/smkthat/kaneo-plugins/pull/2
+[pr3]: https://github.com/smkthat/kaneo-plugins/pull/3
+[pr4]: https://github.com/smkthat/kaneo-plugins/pull/4
+[pr5]: https://github.com/smkthat/kaneo-plugins/pull/5
+[pr6]: https://github.com/smkthat/kaneo-plugins/pull/6
+[pr7]: https://github.com/smkthat/kaneo-plugins/pull/7
+[pr8]: https://github.com/smkthat/kaneo-plugins/pull/8
+[pr9]: https://github.com/smkthat/kaneo-plugins/pull/9
+[pr10]: https://github.com/smkthat/kaneo-plugins/pull/10
+[pr11]: https://github.com/smkthat/kaneo-plugins/pull/11
+[pr12]: https://github.com/smkthat/kaneo-plugins/pull/12
+[pr13]: https://github.com/smkthat/kaneo-plugins/pull/13
+[pr14]: https://github.com/smkthat/kaneo-plugins/pull/14
+[pr15]: https://github.com/smkthat/kaneo-plugins/pull/15
+[pr16]: https://github.com/smkthat/kaneo-plugins/pull/16
+[pr17]: https://github.com/smkthat/kaneo-plugins/pull/17
+[pr18]: https://github.com/smkthat/kaneo-plugins/pull/18
