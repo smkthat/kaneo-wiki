@@ -1,11 +1,11 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useMemo, useState } from "react";
 import { type PageSummary, pagePath } from "../contracts.js";
 import { branchIds, pageForest } from "./page-tree.js";
-import { type WikiScope, wikiKey } from "./wiki-data.js";
+import { useWorkspaceApi, type WikiScope, wikiKey } from "./wiki-data.js";
 import { WikiSelect } from "./wiki-panel-controls.js";
 
 export function PageMove({
@@ -22,7 +22,7 @@ export function PageMove({
 	returnFocus?: RefObject<HTMLElement | null>;
 }) {
 	const t = useT();
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const queryClient = useQueryClient();
 	const candidates = useMemo(() => {
 		const pending = pageForest(pages).reverse();

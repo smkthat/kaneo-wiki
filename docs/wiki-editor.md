@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Write, review and restore a Wiki page, recover a draft and verify the local pilot."
 status: LOCAL_PILOT
-version: "0.3.0"
+version: "0.3.1"
 date: "2026-12-13"
-reason: "Explain personal card display, field ordering and project defaults."
+reason: "Explain discussion deletion, review polling and remote material updates."
 tags: [technical, wiki, plugins]
 ---
 
@@ -182,6 +182,8 @@ Read-only users see the published page.
    Clear the selection to comment on the page. Use `@` to mention a member.
    Post with **Post comment** or `Mod+Enter`. In **Review → Comments**,
    reply, resolve, reopen or filter threads. Edit or delete your own comments.
+   The thread author can delete the whole discussion only when all remaining
+   comments are theirs. Resolve a discussion to keep other authors' replies.
    Threads can overlap. **Text removed** keeps the discussion accessible
    after its target disappears.
 2. Choose **Suggest changes** to work on a separate copy of the page body.
@@ -234,9 +236,10 @@ There is no separate socket server.
   every 550 ms with peers, 1.2 seconds alone or 5 seconds in a hidden tab.
   Retry delays grow to 15 seconds. Active readers poll roughly every
   1.5 seconds. The closed review panel requests counts and anchor positions
-  every 25 seconds. Opening it fetches discussions and proposals, then
-  refreshes them every eight seconds. These intervals exclude network time
-  and browser throttling.
+  every 25 seconds. Opening it loads discussions and proposals. Every eight
+  seconds it checks their change markers and refreshes affected lists.
+  Page revisions also refresh mapped discussions and the lists of linked
+  materials. These intervals exclude network time and browser throttling.
 - Presence is temporary and local to one Kaneo process. It expires after
   20 seconds without updates and tracks up to 64 clients per session and
   512 active sessions. A restart clears presence.

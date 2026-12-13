@@ -19,9 +19,14 @@ export default defineServer(wiki, {
 			kaneo.options?.storage,
 		);
 		if (objects && kaneo.options?.databaseUrl) {
-			kaneo.schedule("cleanup-objects", "*/5 * * * *", () =>
-				runCleanup(getPool(), objects),
-			);
+			kaneo.schedule("cleanup-objects", "*/5 * * * *", async () => {
+				try {
+					await runCleanup(getPool(), objects, kaneo.log);
+				} catch {
+					// Queue errors may contain storage keys, SQL or connection details.
+					kaneo.log.error("Wiki object cleanup could not reach its queue");
+				}
+			});
 		}
 		if (kaneo.options?.databaseUrl) registerWikiEvents(kaneo, getPool);
 	},

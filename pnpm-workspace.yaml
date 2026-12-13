@@ -3,9 +3,9 @@ packages:
   - vendor/kaneo-sdk/packages/*
   - vendor/kaneo-editor
 catalog:
-  vite: 8.0.16
+  vite: 8.1.6
   vite-plus: 1.6.0
-  vitest: 4.1.10
+  vitest: 4.1.12
 overrides:
   '@effect/platform-node@4.0.7>@effect/platform-node-shared': 4.0.7
 onlyBuiltDependencies:

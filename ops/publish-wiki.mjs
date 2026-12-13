@@ -10,7 +10,7 @@ async function github(path, method = "GET", data) {
   const response = await fetch(`https://${host}/repos/${process.env.GITHUB_REPOSITORY}${path}`, {
     method,
     headers: {
-      Authorization: "Bearer " + process.env.GH_TOKEN,
+      Authorization: `Bearer ${process.env.GH_TOKEN}`,
       Accept: download ? "application/octet-stream" : "application/vnd.github+json",
       "Content-Type": upload ? "application/octet-stream" : "application/json",
     },
@@ -37,7 +37,7 @@ async function findRelease(request, tag) {
 }
 
 export async function publish(request, tag, sha, notes, files) {
-  const title = "Wiki " + tag.slice(6);
+  const title = `Wiki ${tag.slice(6)}`;
   const checked = new Map();
   function validate(release, draft, complete) {
     assert.equal(release.target_commitish, sha, "Unexpected release commit");
@@ -51,13 +51,13 @@ export async function publish(request, tag, sha, notes, files) {
     }
   }
   async function checkTag() {
-    const ref = await request("/git/ref/tags/" + tag);
+    const ref = await request(`/git/ref/tags/${tag}`);
     if (ref) assert(ref.object.type === "commit" && ref.object.sha === sha, "Conflicting release tag");
     return ref;
   }
   async function verify(asset, bytes) {
-    const uploaded = await request("/releases/assets/" + asset.id);
-    assert(uploaded.equals(bytes), "Content mismatch for " + asset.name);
+    const uploaded = await request(`/releases/assets/${asset.id}`);
+    assert(uploaded.equals(bytes), `Content mismatch for ${asset.name}`);
   }
 
   let release = await findRelease(request, tag);
@@ -74,7 +74,7 @@ export async function publish(request, tag, sha, notes, files) {
     let asset = release.assets.find(item => item.name === name);
     // GitHub may reserve the name with an empty starter after an interrupted upload.
     if (release.draft && asset?.state === "starter" && asset.size === 0) {
-      await request("/releases/assets/" + asset.id, "DELETE");
+      await request(`/releases/assets/${asset.id}`, "DELETE");
       asset = undefined;
     }
     if (!asset) {
@@ -86,9 +86,9 @@ export async function publish(request, tag, sha, notes, files) {
   }
   if (release.draft) {
     await checkTag();
-    validate(await request("/releases/" + release.id), true, true);
-    await request("/releases/" + release.id, "PATCH", { draft: false });
-    release = await request("/releases/" + release.id);
+    validate(await request(`/releases/${release.id}`), true, true);
+    await request(`/releases/${release.id}`, "PATCH", { draft: false });
+    release = await request(`/releases/${release.id}`);
     validate(release, false, true);
     for (const [name, bytes] of Object.entries(files)) {
       await verify(release.assets.find(item => item.name === name), bytes);
@@ -105,10 +105,10 @@ if (import.meta.main) {
   assert.equal(event.pull_request.merge_commit_sha, sha);
   assert(/^\d+\.\d+\.\d+$/.test(version) && /^[a-f0-9]{40}$/.test(sha));
   const name = `local-kaneo-wiki-${version}.tgz`;
-  const archive = readFileSync("release/" + name);
+  const archive = readFileSync(`release/${name}`);
   const sums = readFileSync("release/SHA256SUMS");
   const notes = readFileSync("release/notes.md", "utf8");
-  assert.equal(sums.toString(), createHash("sha256").update(archive).digest("hex") + "  " + name + "\n");
-  assert(notes.endsWith("Commit: " + sha + "\n"));
-  console.log(await publish(github, "wiki-v" + version, sha, notes, { [name]: archive, SHA256SUMS: sums }));
+  assert.equal(sums.toString(), `${createHash("sha256").update(archive).digest("hex")}  ${name}\n`);
+  assert(notes.endsWith(`Commit: ${sha}\n`));
+  console.log(await publish(github, `wiki-v${version}`, sha, notes, { [name]: archive, SHA256SUMS: sums }));
 }

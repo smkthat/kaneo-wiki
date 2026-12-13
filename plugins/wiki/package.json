@@ -27,7 +27,7 @@
     "build": "kaneo-plugin build && node scripts/emit-openapi.mjs && node scripts/build-migrator.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "biome lint src"
+    "lint": "biome lint src tests scripts vite.config.ts ../../ops/*.mjs"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "3.1001.0",

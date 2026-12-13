@@ -107,6 +107,12 @@ describe("Wiki card preferences", () => {
 		expect(readPersonal(read, scope)).toEqual({ task: { lines: 2 } });
 		for (const key of ["userId", "workspaceId", "projectId"])
 			expect(readPersonal(read, { ...scope, [key]: "other" })).toEqual({});
+		expect(priorityStyle(read)).toBe("marks");
+		expect(
+			priorityStyle(() => {
+				throw new Error("Storage unavailable");
+			}),
+		).toBe("marks");
 		store.set(
 			"user-preferences",
 			JSON.stringify({ state: { priorityIconStyle: "classic" } }),

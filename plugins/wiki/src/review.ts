@@ -8,6 +8,11 @@ const text = z
 const message = text.trim().min(1).max(4000);
 const id = z.uuid();
 export const reviewId = z.object({ id });
+export const reviewChanges = z.object({
+	revision,
+	threads: z.string(),
+	suggestions: z.string(),
+});
 export const reviewAnchor = z.strictObject({
 	revision,
 	from: z.int().nonnegative(),
@@ -75,6 +80,7 @@ export const suggestion = authored.extend({
 });
 
 export type ReviewAnchor = z.infer<typeof reviewAnchor>;
+export type ReviewChanges = z.infer<typeof reviewChanges>;
 export type ReviewComment = z.infer<typeof comment>;
 export type ReviewThread = z.infer<typeof thread>;
 export type ReviewSuggestion = z.infer<typeof suggestion>;

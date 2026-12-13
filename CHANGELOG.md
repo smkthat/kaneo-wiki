@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.1.0"
+version: "1.2.0"
 date: "2026-12-13"
-reason: "Record the packaged migration runner, API version fix and automated release process."
+reason: "Document protected project transfers, review consistency and installation checks."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,6 +19,26 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Added — workspace transfers and host checks
+
+- Moving a project retains its Wiki and current task links in the source
+  workspace. Administrators can [transfer the Wiki](docs/wiki-transfer.md)
+  using a short-lived approval and explicit destination acceptance.
+  Apply migration 008 before starting this build. Back up the database
+  and objects before transferring any data. [PR #21][pr21]
+- Run a [disposable host check](docs/wiki-host-check.md) with scoped keys,
+  a project handoff and optional S3 emulation.
+
+### Fixed — access, collaboration and storage
+
+- Reject stale UI writes after a workspace change and bound JSON request
+  sizes before parsing. Existing API clients may send `expectedWorkspaceId`
+  on writes to opt in to the workspace check.
+- Protect other authors' replies when deleting discussions. Refresh linked
+  materials after remote saves and skip unchanged review lists.
+- Load only WOFF2 math fonts and warn when temporary file cleanup falls
+  behind. Ready attachments remain protected, including historical files.
 
 ### Added — installation and releases
 
@@ -208,3 +228,4 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr17]: https://github.com/smkthat/kaneo-plugins/pull/17
 [pr18]: https://github.com/smkthat/kaneo-plugins/pull/18
 [pr20]: https://github.com/smkthat/kaneo-plugins/pull/20
+[pr21]: https://github.com/smkthat/kaneo-plugins/pull/21

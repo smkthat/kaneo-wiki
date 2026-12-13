@@ -1,5 +1,5 @@
 import { Input, Spinner } from "@kaneo/plugin-sdk/ui";
-import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Check, FileText, Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -9,7 +9,12 @@ import {
 	readDocumentLink,
 } from "../domain/document-url.js";
 import { WikiButton as Button, LoadState } from "./components.js";
-import { type WikiScope, wikiFreshness, wikiKey } from "./wiki-data.js";
+import {
+	useWorkspaceApi,
+	type WikiScope,
+	wikiFreshness,
+	wikiKey,
+} from "./wiki-data.js";
 
 export function PageDocuments({
 	scope,
@@ -21,7 +26,7 @@ export function PageDocuments({
 	canWrite: boolean;
 }) {
 	const t = useT(),
-		api = usePluginApi(),
+		api = useWorkspaceApi(scope),
 		client = useQueryClient();
 	const headingId = useId();
 	const restoreFocus = useRef(false);

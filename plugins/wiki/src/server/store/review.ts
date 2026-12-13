@@ -7,6 +7,7 @@ import type {
 	NewSuggestion,
 	NewThread,
 	ReviewAnchor,
+	ReviewChanges,
 	ReviewComment,
 	ReviewDecision,
 	ReviewSuggestion,
@@ -63,6 +64,32 @@ export function withReview<T>(
 }
 
 const scoped = "workspace_id=$1 AND project_id=$2 AND page_id=$3";
+
+// Poll fixed-size metadata only. IDs are immutable, comment edits always bump
+// updated_at, and proposals can change only through a decision. Order-independent
+// sums include deleted rows in the change signal without sorting the history.
+export async function getReviewChanges(
+	pool: Pool,
+	scope: Scope,
+	pageId: string,
+) {
+	const { rows } = await pool.query<ReviewChanges>(
+		`SELECT revision,
+ concat_ws(':',
+   (SELECT coalesce(sum(hashtextextended(concat_ws(':',id,resolved_at,resolved_by),0)),0)
+    FROM wiki_thread WHERE ${scoped}),
+   (SELECT coalesce(sum(hashtextextended(concat_ws(':',id,updated_at),0)),0)
+    FROM wiki_comment WHERE ${scoped})
+ ) AS threads,
+ (SELECT coalesce(sum(hashtextextended(concat_ws(':',id,status),0)),0)::text
+  FROM wiki_suggestion WHERE ${scoped}) AS suggestions
+ FROM wiki_page WHERE workspace_id=$1 AND project_id=$2 AND id=$3 AND deleted_at IS NULL`,
+		[...scopeArgs(scope), pageId],
+	);
+	if (!rows[0]) throw missing();
+	return rows[0];
+}
+
 async function contentAt({ db, args }: ReviewSession, revision: number) {
 	const { rows } = await db.query<{ content: string }>(
 		`SELECT content FROM wiki_revision WHERE ${scoped} AND revision=$4`,
@@ -124,17 +151,29 @@ export async function listThreads(
 	{ db, args, page }: ReviewSession,
 	{ limit, offset }: PageWindow,
 ) {
-	const { rows } = await db.query<ReviewThread & { source: string | null }>(
+	const { rows } = await db.query<ReviewThread>(
 		`SELECT t.id, t.author_id AS "authorId", t.created_at AS "createdAt",
  t.resolved_by AS "resolvedBy", t.resolved_at AS "resolvedAt", t.suggestion_id AS "suggestionId",
  CASE WHEN t.anchor_revision IS NOT NULL THEN json_build_object('revision',t.anchor_revision,
- 'from',t.anchor_from, 'to',t.anchor_to, 'quote',t.quote) END AS anchor, r.content AS source
- FROM (SELECT * FROM wiki_thread WHERE ${scoped} ORDER BY created_at DESC, id LIMIT $4 OFFSET $5) t
- LEFT JOIN wiki_revision r ON (t.workspace_id,t.project_id,t.page_id,t.anchor_revision)=(r.workspace_id,r.project_id,r.page_id,r.revision)
- ORDER BY t.created_at DESC,t.id`,
+ 'from',t.anchor_from, 'to',t.anchor_to, 'quote',t.quote) END AS anchor
+ FROM wiki_thread t WHERE ${scoped} ORDER BY t.created_at DESC,t.id LIMIT $4 OFFSET $5`,
 		[...args, limit, offset],
 	);
 	if (!rows.length) return [];
+	// Shared anchor revisions can be much larger than the list of comments.
+	const sources = new Map([[page.revision, page.content]]);
+	const revisions = new Set<number>();
+	for (const { anchor } of rows) {
+		if (anchor && anchor.revision !== page.revision)
+			revisions.add(anchor.revision);
+	}
+	if (revisions.size) {
+		const history = await db.query<{ revision: number; content: string }>(
+			`SELECT revision,content FROM wiki_revision WHERE ${scoped} AND revision=ANY($4)`,
+			[...args, [...revisions]],
+		);
+		for (const row of history.rows) sources.set(row.revision, row.content);
+	}
 	const result = await db.query<ReviewComment & { threadId: string }>(
 		`SELECT id,thread_id AS "threadId",body,author_id AS "authorId",
  created_at AS "createdAt",updated_at AS "updatedAt" FROM wiki_comment
@@ -148,9 +187,12 @@ export async function listThreads(
 		comments.set(threadId, entries);
 	}
 	const map = resolveAnchors(page);
-	return rows.map(({ source, ...row }) => ({
+	return rows.map((row) => ({
 		...row,
-		mappedAnchor: map(row.anchor, source),
+		mappedAnchor: map(
+			row.anchor,
+			row.anchor ? (sources.get(row.anchor.revision) ?? null) : null,
+		),
 		comments: comments.get(row.id) ?? [],
 	}));
 }
@@ -210,11 +252,18 @@ export async function deleteThread(
 ) {
 	const key = [...args, id];
 	const { rows } = await db.query(
-		`SELECT author_id FROM wiki_thread WHERE ${scoped} AND id=$4`,
+		`SELECT author_id FROM wiki_thread WHERE ${scoped} AND id=$4 FOR UPDATE`,
 		key,
 	);
 	checkAuthor(rows[0], user);
-	await db.query(`DELETE FROM wiki_thread WHERE ${scoped} AND id=$4`, key);
+	// A reply added after the confirmation dialog opened must survive deletion.
+	const deleted = await db.query(
+		`DELETE FROM wiki_thread WHERE ${scoped} AND id=$4 AND NOT EXISTS
+ (SELECT 1 FROM wiki_comment WHERE ${scoped} AND thread_id=$4 AND author_id<>$5)`,
+		[...key, user],
+	);
+	if (!deleted.rowCount)
+		throw conflict("Discussion contains replies from other authors");
 }
 
 export async function addComment(

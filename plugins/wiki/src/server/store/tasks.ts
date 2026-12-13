@@ -64,14 +64,14 @@ export function linkTask(
 export function cleanTaskLinks(
 	pool: Pool,
 	scope: Scope,
-	taskId?: string,
+	taskId: string,
 	author: string | null = null,
 ) {
 	return transaction(pool, scope, async (db) => {
 		const deleted = await db.query<{ page_id: string }>(
 			`DELETE FROM wiki_page_task WHERE workspace_id=$1 AND project_id=$2
-      AND ($3::text IS NULL OR task_id=$3) RETURNING page_id`,
-			[...scopeArgs(scope), taskId ?? null],
+      AND task_id=$3 RETURNING page_id`,
+			[...scopeArgs(scope), taskId],
 		);
 		await recordMaterialChange(
 			db,

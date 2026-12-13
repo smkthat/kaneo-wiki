@@ -29,6 +29,7 @@ import {
 	decisionInput,
 	resolveInput,
 	reviewAnchor,
+	reviewChanges,
 	reviewId,
 	suggestion,
 	suggestionInput,
@@ -43,6 +44,12 @@ import {
 import { cardDefaultInput, cardKind } from "./routes/card-defaults.js";
 import { suggestionQuery, threadQuery } from "./routes/review.js";
 import { linkedTasksQuery, pageQuery, paging } from "./routes/support.js";
+import {
+	transferAcceptance,
+	transferApproval,
+	transferApprovalResult,
+	transferSummary,
+} from "./routes/transfer.js";
 
 const summary = z.object({
 	id: z.string(),
@@ -135,6 +142,26 @@ type Operation = {
 };
 
 const operations: Operation[] = [
+	{
+		path: `${project}/transfer/approve`,
+		method: "post",
+		id: "approveWikiTransfer",
+		result: transferApprovalResult,
+		request: transferApproval,
+	},
+	{
+		path: `${project}/transfer/accept`,
+		method: "post",
+		id: "acceptWikiTransfer",
+		result: transferSummary,
+		request: transferAcceptance,
+	},
+	{
+		path: `${review}/changes`,
+		method: "get",
+		id: "getWikiReviewChanges",
+		result: reviewChanges,
+	},
 	{
 		path: `${review}/summary`,
 		method: "get",
@@ -463,22 +490,21 @@ export function generateWikiOpenApi() {
 			},
 			"503": { description: "Wiki database or host unavailable" },
 		};
-		if (op.method !== "get")
+		if (op.method !== "get") {
+			parameters.push({
+				in: "query",
+				name: "expectedWorkspaceId",
+				required: false,
+				schema: { type: "string", minLength: 1 },
+				description:
+					"Workspace in which the operation started. A moved project returns 404.",
+			});
+			responses["408"] = { description: "Request body timed out" };
 			responses["409"] = { description: "Revision or tree conflict" };
-		if (op.id === "saveWikiCardDefault") {
-			responses["409"] = { description: "wiki_card_default_conflict" };
-			responses["413"] = {
-				description: "Card defaults exceed the maximum body size.",
-			};
+			responses["413"] = { description: "Request body exceeds the byte limit" };
 		}
-		if (op.path.startsWith(review) && op.request)
-			responses["413"] = {
-				description: "Review request exceeds the supported size",
-			};
-		if (op.id === "openWikiCollaboration" || op.id === "syncWikiCollaboration")
-			responses["413"] = {
-				description: "Collaboration request exceeds the maximum body size.",
-			};
+		if (op.id === "saveWikiCardDefault")
+			responses["409"] = { description: "wiki_card_default_conflict" };
 		if (op.id === "openWikiCollaboration")
 			responses["422"] = {
 				description: "This page requires Markdown source editing.",

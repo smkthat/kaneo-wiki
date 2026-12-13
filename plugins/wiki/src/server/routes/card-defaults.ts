@@ -1,9 +1,13 @@
-import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { cardKinds, isCardPreferences } from "../../card-preferences.js";
 import { listCardDefaults, saveCardDefault } from "../store/card-defaults.js";
 import { type GetPool, invalid } from "../store/db.js";
-import { manageWorkspaceSettings, readProject } from "./guards.js";
+import { boundedBody } from "./body-limit.js";
+import {
+	inExpectedWorkspace,
+	manageWorkspaceSettings,
+	readProject,
+} from "./guards.js";
 import {
 	database,
 	parse,
@@ -36,8 +40,8 @@ export function registerCardDefaultRoutes(
 	});
 	routes.put(
 		`${path}/:kind`,
-		guard.project("projectId", manageWorkspaceSettings),
-		bodyLimit({ maxSize: 512 * 1024 }),
+		boundedBody(512 * 1024),
+		inExpectedWorkspace(guard.project("projectId", manageWorkspaceSettings)),
 		async (c) => {
 			const scope = scopeOf(c);
 			const kind = parse(cardKind, c.req.param("kind"));

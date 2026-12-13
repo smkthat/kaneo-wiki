@@ -9,12 +9,13 @@ import type {
 	PluginEnv,
 	PluginGuards,
 } from "@kaneo/plugin-sdk/server";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
+import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH } from "../src/contracts.js";
 import { assetPath } from "../src/domain/assets.js";
 import { generateWikiOpenApi } from "../src/server/openapi.js";
 import { registerWikiRoutes } from "../src/server/routes/wiki.js";
@@ -27,6 +28,22 @@ import { registerStorageRoutes } from "../src/server/storage/routes.js";
 import { createPoolProvider } from "../src/server/store/db.js";
 import { cleanTaskLinks } from "../src/server/store/tasks.js";
 import type { SyncOpen, SyncResult } from "../src/sync.js";
+
+type KeyScope = Record<string, string[]> | null;
+type AuthVariables = {
+	apiKey?: { userId: string; permissions: KeyScope };
+	session?: { userId: string };
+};
+const host = (c: Context<PluginEnv>) =>
+	c as Context<PluginEnv & { Variables: AuthVariables }>;
+const scopes = new Map<string, KeyScope>([
+	["unrestricted", null],
+	["empty", {}],
+	["read", { project: ["read"] }],
+	["update", { project: ["read"], task: ["update"] }],
+	["admin", { project: ["read"], workspace: ["manage_settings"] }],
+	["links", { project: ["read"], task: ["read", "update"] }],
+]);
 
 function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 	const app = new Hono<PluginEnv>();
@@ -45,9 +62,17 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 		list: vi.fn(),
 	});
 	app.use("*", async (c, next) => {
-		c.set("userId", c.req.header("user") ?? "writer");
+		const userId = c.req.header("user") ?? "writer";
+		c.set("userId", userId);
+		const credential =
+			c.req.header("Authorization")?.slice(7) ?? c.req.header("x-api-key");
+		const permissions = scopes.get(credential ?? "");
+		if (permissions !== undefined)
+			host(c).set("apiKey", { userId, permissions });
+		if (credential === "session") host(c).set("session", { userId });
 		await next();
 	});
+	const onLookup = vi.fn();
 	const guarded =
 		(
 			kind: string,
@@ -55,6 +80,9 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 			projectParam?: string,
 		): MiddlewareHandler<PluginEnv> =>
 		async (c, next) => {
+			// Project/task lookup on the pinned host reads JSON even with path IDs.
+			onLookup();
+			await c.req.json().catch(() => ({}));
 			const projectId = c.req.param("projectId") ?? "";
 			const workspace = projects.get(projectId);
 			if (!workspace || c.get("userId") === "stranger")
@@ -68,7 +96,13 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 				throw new HTTPException(404);
 			}
 			const user = c.get("userId");
+			const scope = host(c).get("apiKey")?.permissions;
 			if (
+				(scope &&
+					Object.entries(permissions ?? {}).some(([resource, actions]) =>
+						actions.some((action) => !scope[resource]?.includes(action)),
+					)) ||
+				(permissions?.task?.includes("read") && user === "no-task-read") ||
 				(permissions?.project?.includes("read") &&
 					user === "no-project-read") ||
 				(permissions?.workspace?.includes("manage_settings") &&
@@ -97,13 +131,18 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 		method = "GET",
 		data?: unknown,
 		user = "writer",
+		key?: string,
 	) =>
 		app.request(path, {
 			method,
-			headers: { "content-type": "application/json", user },
+			headers: {
+				"content-type": "application/json",
+				user,
+				...(key ? { "x-api-key": key } : {}),
+			},
 			body: data === undefined ? undefined : JSON.stringify(data),
 		});
-	return { app, call, taskProjects, projects };
+	return { app, call, taskProjects, projects, onLookup };
 }
 
 it("reports the Wiki package version in the OpenAPI contract", async () => {
@@ -212,7 +251,7 @@ it("guards collaboration before processing updates or touching the database", as
 	).toBe(413);
 });
 
-it("guards review requests before body parsing and enforces bounded inputs", async () => {
+it("bounds incoming review requests before the host parses them for project lookup", async () => {
 	const { call } = fixture(createPoolProvider());
 	const review = "/projects/p1/pages/doc/review";
 	expect(
@@ -230,7 +269,7 @@ it("guards review requests before body parsing and enforces bounded inputs", asy
 				"reader",
 			)
 		).status,
-	).toBe(403);
+	).toBe(413);
 	expect(
 		(await call(`${review}/threads`, "POST", { body: "a".repeat(33_000) }))
 			.status,
@@ -258,6 +297,230 @@ it("guards review requests before body parsing and enforces bounded inputs", asy
 	expect((await call(`${review}/threads`, "POST", { body: "  " })).status).toBe(
 		400,
 	);
+});
+
+it("bounds every mutation before the host guard, including bodyless operations", async () => {
+	const { app, onLookup } = fixture(createPoolProvider());
+	for (const { method, path } of app.routes) {
+		if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) continue;
+		const result = await app.request(path.replace(/:\w+/g, "id"), {
+			method,
+			headers: { "content-length": "99999999" },
+			body: "{}",
+		});
+		expect(result.status, `${method} ${path}`).toBe(413);
+	}
+	expect(onLookup).not.toHaveBeenCalled();
+});
+
+it("blocks stale writes after the host moves a project, even for an administrator of both workspaces", async () => {
+	const getPool = vi.fn(createPoolProvider());
+	const { app, call, projects } = fixture(getPool);
+	const pages = "/projects/p1/pages";
+	const draft = { title: "Source draft", content: "private" };
+	const defaults = "/projects/p1/card-defaults/task";
+	const values = { version: 0, preferences: {} };
+	projects.set("p1", "w2");
+	for (const { method, path } of app.routes) {
+		if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) continue;
+		const route = path
+			.replace(":projectId", "p1")
+			.replace(":taskId", "t1")
+			.replace(/:\w+/g, "id");
+		const response = await call(`${route}?expectedWorkspaceId=w1`, method, {});
+		expect(response.status, `${method} ${path}`).toBe(404);
+	}
+	for (const query of ["w1", "", "w2&expectedWorkspaceId=w1"]) {
+		expect(
+			(await call(`${pages}?expectedWorkspaceId=${query}`, "POST", draft))
+				.status,
+		).toBe(404);
+		expect(
+			(await call(`${defaults}?expectedWorkspaceId=${query}`, "PUT", values))
+				.status,
+		).toBe(404);
+	}
+	expect(getPool).not.toHaveBeenCalled();
+	for (const suffix of ["", "?expectedWorkspaceId=w2"]) {
+		expect((await call(pages + suffix, "POST", draft)).status).toBe(503);
+		expect((await call(defaults + suffix, "PUT", values)).status).toBe(503);
+	}
+	expect(getPool).toHaveBeenCalledTimes(4);
+});
+
+it.each([{}, { "content-length": "2" }])(
+	"counts stream bytes before any lookup with headers %o",
+	async (headers) => {
+		const { app, onLookup } = fixture(createPoolProvider());
+		const cancel = vi.fn();
+		const stream = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(new TextEncoder().encode(" ".repeat(4095)));
+				controller.enqueue(new TextEncoder().encode("€"));
+			},
+			cancel,
+		});
+		const request = new Request("http://localhost/projects/p1/exports", {
+			method: "POST",
+			headers,
+			body: stream,
+			duplex: "half",
+		} as RequestInit);
+		expect((await app.request(request)).status).toBe(413);
+		expect(cancel).toHaveBeenCalledOnce();
+		expect(onLookup).not.toHaveBeenCalled();
+	},
+);
+
+it("times out stalled request bodies and releases the stream before lookup", async () => {
+	vi.useFakeTimers();
+	try {
+		const { app, onLookup } = fixture(createPoolProvider());
+		const cancel = vi.fn();
+		const body = new ReadableStream<Uint8Array>({ cancel });
+		const result = app.request(
+			new Request("http://localhost/projects/p1/exports", {
+				method: "POST",
+				body,
+				duplex: "half",
+			} as RequestInit),
+		);
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect((await result).status).toBe(408);
+		expect(cancel).toHaveBeenCalledOnce();
+		expect(onLookup).not.toHaveBeenCalled();
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+it("preserves valid Unicode pages and accepts the exact control body limit", async () => {
+	const { app, onLookup } = fixture(createPoolProvider());
+	// A supplementary code point can use twelve bytes as an escaped surrogate pair.
+	const title = "\\ud83c\\udf0d".repeat(MAX_TITLE_LENGTH);
+	const content = "\\ud83c\\udf0d".repeat(MAX_CONTENT_LENGTH);
+	const page = `{"title":"${title}","content":"${content}"}`;
+	for (const [path, method, body] of [
+		["pages", "POST", page],
+		["pages/doc", "PATCH", `${page.slice(0, -1)},"expectedRevision":1}`],
+		["exports", "POST", "{}".padEnd(4096)],
+	]) {
+		const response = await app.request(`/projects/p1/${path}`, {
+			method,
+			body,
+		});
+		expect(response.status).toBe(503);
+	}
+	expect(onLookup).toHaveBeenCalledTimes(3);
+	for (const [path, method, bytes] of [
+		["pages", "POST", 12 * (MAX_TITLE_LENGTH + MAX_CONTENT_LENGTH) + 4096],
+		["pages/doc", "PATCH", 12 * (MAX_TITLE_LENGTH + MAX_CONTENT_LENGTH) + 4096],
+		["pages/doc/documents", "POST", 16384],
+		["exports", "POST", 4096],
+	] as const) {
+		const response = await app.request(`/projects/p1/${path}`, {
+			method,
+			body: "{}".padEnd(bytes + 1),
+		});
+		expect(response.status).toBe(413);
+	}
+	expect(onLookup).toHaveBeenCalledTimes(3);
+});
+
+it("preserves key scopes and independent account permissions across direct and derived guards", async () => {
+	const { call, app } = fixture(createPoolProvider());
+	const access = "/projects/p1/access";
+	const permissions = async (key: string, user?: string) =>
+		(await call(access, "GET", undefined, user, key)).json();
+	expect(await permissions("read")).toEqual({
+		canWrite: false,
+		canRestore: false,
+	});
+	expect(await permissions("update")).toEqual({
+		canWrite: true,
+		canRestore: false,
+	});
+	expect(await permissions("admin")).toEqual({
+		canWrite: false,
+		canRestore: true,
+	});
+	expect(await permissions("unrestricted")).toEqual({
+		canWrite: true,
+		canRestore: true,
+	});
+	expect(await permissions("links", "reader")).toEqual({
+		canWrite: false,
+		canRestore: false,
+	});
+	expect((await call(access, "GET", undefined, "writer", "empty")).status).toBe(
+		403,
+	);
+	expect(
+		(await call(access, "GET", undefined, "stranger", "unrestricted")).status,
+	).toBe(404);
+	for (const [token, expected] of [
+		["session", 200],
+		["missing", 403],
+		["empty", 403],
+	] as const) {
+		const response = await app.request(access, {
+			headers: { Authorization: `Bearer ${token}` },
+		});
+		expect(response.status).toBe(expected);
+	}
+	expect(
+		(await call(access, "GET", undefined, "writer", "missing")).status,
+	).toBe(403);
+	const task = "/projects/p1/tasks/t1/pages";
+	const page = "/projects/p1/pages/doc";
+	for (const [path, method] of [
+		[task, "GET"],
+		[`${task}/doc`, "PUT"],
+		[`${task}/doc`, "DELETE"],
+	]) {
+		expect(
+			(await call(path, method, undefined, "writer", "update")).status,
+		).toBe(403);
+		expect(
+			(await call(path, method, undefined, "no-task-read", "links")).status,
+		).toBe(403);
+		expect(
+			(await call(path, method, undefined, "writer", "links")).status,
+		).toBe(503);
+	}
+	expect(
+		(
+			await call(
+				`${page}/assets/f1/download`,
+				"GET",
+				undefined,
+				"writer",
+				"empty",
+			)
+		).status,
+	).toBe(403);
+	expect(
+		(
+			await call(
+				`${page}/revisions/1/restore`,
+				"POST",
+				{ expectedRevision: 2 },
+				"writer",
+				"update",
+			)
+		).status,
+	).toBe(403);
+	expect(
+		(
+			await call(
+				page,
+				"PATCH",
+				{ title: "Edit", content: "", expectedRevision: 2 },
+				"writer",
+				"update",
+			)
+		).status,
+	).toBe(503);
 });
 
 it("checks workspace permissions before touching the plugin database", async () => {
@@ -435,6 +698,12 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 		await pool.query(
 			await readFile(
 				new URL("../migrations/007_card_defaults.sql", import.meta.url),
+				"utf8",
+			),
+		);
+		await pool.query(
+			await readFile(
+				new URL("../migrations/008_project_transfer.sql", import.meta.url),
 				"utf8",
 			),
 		);
@@ -860,6 +1129,16 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 		const { id } = await make("Review");
 		const page = `${root}/${id}`;
 		const threads = `${page}/review/threads`;
+		const changes = `${page}/review/changes`;
+		const checkpoint = async () => (await call(changes)).json();
+		expect((await call(changes, "GET", undefined, "reader")).status).toBe(403);
+		expect((await call(changes.replace("/p1/", "/p2/"))).status).toBe(404);
+		const initial = await checkpoint();
+		expect(initial).toEqual({
+			revision: 1,
+			threads: expect.any(String),
+			suggestions: expect.any(String),
+		});
 		const anchor = { revision: 1, from: 1, to: 9, quote: "document" };
 		const first = { anchor, body: "Check @[Editor](user:editor)" };
 		expect((await call(threads, "POST", first, "reader")).status).toBe(403);
@@ -898,15 +1177,23 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 			"editor",
 		);
 		expect(reply.status).toBe(201);
+		const replied = await checkpoint();
+		expect(replied.threads).not.toBe(initial.threads);
+		expect(replied.suggestions).toBe(initial.suggestions);
+		expect(await checkpoint()).toEqual(replied);
+		expect((await call(thread, "DELETE")).status).toBe(409);
 		const comment = `${thread}/comments/${(await reply.json()).id}`;
 		expect((await call(comment, "PATCH", { body: "Edit" })).status).toBe(403);
 		expect((await call(comment, "DELETE")).status).toBe(403);
 		expect(
 			(await call(comment, "PATCH", { body: "Agreed" }, "editor")).status,
 		).toBe(204);
+		const edited = await checkpoint();
+		expect(edited.threads).not.toBe(replied.threads);
 		expect(
 			(await call(thread, "PATCH", { resolved: true }, "editor")).status,
 		).toBe(204);
+		expect((await checkpoint()).threads).not.toBe(edited.threads);
 		expect((await call(thread, "DELETE", undefined, "editor")).status).toBe(
 			403,
 		);
@@ -946,8 +1233,43 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 		);
 		expect((await call(`${page}/trash`, "POST")).status).toBe(200);
 		expect((await call(threads)).status).toBe(404);
+		expect((await call(changes)).status).toBe(404);
 		expect((await call(`${page}/restore`, "POST")).status).toBe(200);
 		expect(await (await call(threads)).json()).toHaveLength(2);
+		const restored = await checkpoint();
+		const proposal = await call(`${page}/review/suggestions`, "POST", {
+			baseRevision: restored.revision,
+			content: "Proposed replacement",
+		});
+		expect(proposal.status).toBe(201);
+		const proposed = await checkpoint();
+		expect(proposed.suggestions).not.toBe(restored.suggestions);
+		expect(proposed.threads).toBe(restored.threads);
+		expect(
+			(
+				await call(`${page}/review/decisions`, "POST", {
+					expectedRevision: restored.revision,
+					ids: [(await proposal.json()).id],
+					decision: "reject",
+				})
+			).status,
+		).toBe(200);
+		expect((await checkpoint()).suggestions).not.toBe(proposed.suggestions);
+		const racing = await call(threads, "POST", { body: "Concurrent thread" });
+		const racingThread = `${threads}/${(await racing.json()).id}`;
+		const [replyStatus, deleteStatus] = await Promise.all([
+			call(
+				`${racingThread}/comments`,
+				"POST",
+				{ body: "Concurrent reply" },
+				"editor",
+			),
+			call(racingThread, "DELETE"),
+		]);
+		expect([
+			[201, 409],
+			[404, 204],
+		]).toContainEqual([replyStatus.status, deleteStatus.status]);
 	});
 
 	it("submits a batch of independent review changes without keeping any invalid member", async () => {
@@ -1464,6 +1786,44 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 			taskProjects.set("t2", "p1");
 		}
 		expect(await (await call(`${page}/tasks`)).json()).toEqual([]);
+	});
+	it("keeps denied task IDs out of lists, history, and revision restores for scoped keys", async () => {
+		const { id } = await make("Scoped key");
+		const page = `${root}/${id}`;
+		const link = (task: string, method: string) =>
+			call(`/projects/p1/tasks/${task}/pages/${id}`, method);
+		expect((await link("t1", "PUT")).status).toBe(204);
+		expect((await link("t1", "DELETE")).status).toBe(204);
+		expect((await link("t2", "PUT")).status).toBe(204);
+		for (const [user, key] of [
+			["writer", "admin"],
+			["no-task-read", "links"],
+		]) {
+			expect(
+				await (await call(`${page}/tasks`, "GET", undefined, user, key)).json(),
+			).toEqual([]);
+			const rows = await (
+				await call(`${page}/revisions`, "GET", undefined, user, key)
+			).json();
+			expect(rows).toMatchObject([
+				{ revision: 4, materials: { taskIds: [], unavailableTasks: 1 } },
+				{ revision: 3, materials: { taskIds: [], unavailableTasks: 0 } },
+				{ revision: 2, materials: { taskIds: [], unavailableTasks: 1 } },
+				{ revision: 1, materials: { taskIds: [], unavailableTasks: 0 } },
+			]);
+		}
+		const restore = `${page}/revisions/2/restore`;
+		expect(
+			(await call(restore, "POST", { expectedRevision: 4 }, "writer", "links"))
+				.status,
+		).toBe(403);
+		expect(
+			(await call(restore, "POST", { expectedRevision: 4 }, "writer", "admin"))
+				.status,
+		).toBe(200);
+		expect(await (await call(`${page}/tasks`)).json()).toEqual([
+			{ taskId: "t2" },
+		]);
 	});
 	it("restores visible tasks while protecting inaccessible current links", async () => {
 		const { id } = await make("Task access");

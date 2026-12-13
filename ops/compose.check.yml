@@ -1,0 +1,42 @@
+# Disposable checks only. No volumes, accounts or credentials from the pilot.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kaneo
+      POSTGRES_PASSWORD: ${CHECK_DB_PASSWORD:?}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "kaneo", "-d", "kaneo"]
+      interval: 1s
+      timeout: 3s
+      retries: 45
+  moto:
+    profiles: [files]
+    image: ghcr.io/getmoto/motoserver:5.2.7@sha256:9d6a02f85c40484818cece7a5f54cb27ca4a5eabcfe395c8da1462dcd4997219
+    ports:
+      - "127.0.0.1:42883:5000"
+  kaneo:
+    image: ${CHECK_HOST_IMAGE:?}
+    environment:
+      KANEO_CLIENT_URL: http://127.0.0.1:42881
+      DATABASE_URL: postgresql://kaneo:${CHECK_DB_PASSWORD:?}@postgres/kaneo
+      WIKI_DATABASE_URL: postgresql://wiki:${CHECK_WIKI_PASSWORD:?}@postgres/wiki
+      AUTH_SECRET: ${CHECK_AUTH_SECRET:?}
+      DISABLE_EMAIL_OTP_SIGN_IN: "true"
+      WIKI_S3_ENDPOINT: http://moto:5000
+      WIKI_S3_PUBLIC_ENDPOINT: http://127.0.0.1:42883
+      WIKI_S3_BUCKET: ${CHECK_BUCKET:-}
+      WIKI_S3_ACCESS_KEY_ID: wiki-check
+      WIKI_S3_SECRET_ACCESS_KEY: ${CHECK_S3_SECRET:?}
+      KANEO_CONFIG: /kaneo/kaneo.config.mjs
+    ports:
+      - "127.0.0.1:42881:5173"
+    volumes:
+      - ${CHECK_RUNTIME:?}:/kaneo:ro
+    healthcheck:
+      interval: 3s
+      timeout: 5s
+      start_period: 30s
+      retries: 20

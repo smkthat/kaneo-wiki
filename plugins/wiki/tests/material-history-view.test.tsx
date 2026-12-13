@@ -7,9 +7,12 @@ import {
 import { act, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as Y from "yjs";
 import type { WikiPage } from "../src/contracts.js";
+import { LivePageForm } from "../src/web/live/live-page-form.js";
+import { encode } from "../src/web/live/session.js";
 import { useAssetDownload } from "../src/web/page-assets.js";
-import { PageForm } from "../src/web/page-form.js";
+import { hasDraft, PageForm } from "../src/web/page-form.js";
 import { PageHistory } from "../src/web/page-history.js";
 import { translations } from "../src/web/translations.js";
 import { wikiKey } from "../src/web/wiki-data.js";
@@ -70,8 +73,6 @@ vi.mock("@kaneo/plugin-sdk/web", () => ({
 		error instanceof Error && "status" in error,
 	useT: () => translate(locale),
 }));
-vi.mock("../src/web/page-documents.js", () => ({ PageDocuments: () => null }));
-vi.mock("../src/web/page-relations.js", () => ({ PageRelations: () => null }));
 vi.mock("../src/web/editor/wiki-editor.js", () => ({
 	WikiEditor: ({
 		value,
@@ -133,16 +134,17 @@ vi.mock("../src/web/wiki-panel-controls.js", () => ({
 	),
 }));
 
-function View({ edit }: { edit: boolean }) {
+function View({ edit }: { edit: boolean | "live" }) {
 	const current = useQuery({
 		queryKey: key,
 		queryFn: async () => page,
 		initialData: initial,
 	}).data;
 	const downloads = useAssetDownload(scope.projectId, current.id);
+	const Form = edit === "live" ? LivePageForm : PageForm;
 	return edit ? (
-		<PageForm
-			scope={scope}
+		<Form
+			scope={{ ...scope }}
 			page={current}
 			formKey={host.id}
 			parentId={null}
@@ -161,7 +163,7 @@ function View({ edit }: { edit: boolean }) {
 		/>
 	);
 }
-async function render(edit = false) {
+async function render(edit: boolean | "live" = false) {
 	await act(async () =>
 		root.render(
 			<QueryClientProvider client={client}>
@@ -208,6 +210,17 @@ beforeEach(() => {
 	canRestore = true;
 	authorImage = null;
 	api.get.mockImplementation(async (path: string) => {
+		if (path.endsWith("/review/summary"))
+			return { revision: page.revision, pending: 0, anchors: [] };
+		if (path.endsWith("/documents"))
+			return page.revision === 2
+				? []
+				: [{ id: "doc", title: "Remote link", url: "/docs" }];
+		if (path.includes("/tasks?"))
+			return {
+				items: page.revision === 2 ? [] : [{ taskId: "task" }],
+				nextOffset: null,
+			};
 		if (path.includes("/revisions"))
 			return [
 				page,
@@ -244,6 +257,45 @@ afterEach(async () => {
 	vi.resetAllMocks();
 });
 
+it("keeps a rejected new draft bound to its original workspace", async () => {
+	const onSave = vi.fn();
+	api.post.mockRejectedValueOnce(
+		Object.assign(new Error("Moved"), { status: 404 }),
+	);
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={client}>
+				<PageForm
+					scope={{ ...scope, workspaceId: "source & team" }}
+					formKey={host.id}
+					parentId={null}
+					guard={{ current: null }}
+					onLeave={vi.fn()}
+					onCancel={vi.fn()}
+					onSave={onSave}
+				/>
+			</QueryClientProvider>,
+		),
+	);
+	const title = host.querySelector("input");
+	if (!title) throw new Error("Missing title field");
+	await act(async () => {
+		Object.getOwnPropertyDescriptor(
+			HTMLInputElement.prototype,
+			"value",
+		)?.set?.call(title, "New draft");
+		title.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	await click("Save");
+	await until(() => !!host.querySelector('[role="alert"]'));
+	expect(api.post).toHaveBeenCalledWith(
+		"/projects/p/pages?expectedWorkspaceId=source+%26+team",
+		{ parentId: null, title: "New draft", content: "" },
+	);
+	expect(onSave).not.toHaveBeenCalled();
+	expect(hasDraft(scope.userId, host.id)).toBe(true);
+});
+
 it("waits for an upload and saves the draft with the refreshed page revision", async () => {
 	files = [];
 	let resume!: () => void;
@@ -269,21 +321,27 @@ it("waits for an upload and saves the draft with the refreshed page revision", a
 		input.dispatchEvent(new Event("change", { bubbles: true }));
 	});
 	await until(() => button("Save")?.disabled === true);
-	expect(api.post).toHaveBeenCalledWith("/projects/p/pages/one/assets", {
-		filename: file.filename,
-		mimeType: file.mimeType,
-		base64: "T0s=",
-	});
+	expect(api.post).toHaveBeenCalledWith(
+		"/projects/p/pages/one/assets?expectedWorkspaceId=w",
+		{
+			filename: file.filename,
+			mimeType: file.mimeType,
+			base64: "T0s=",
+		},
+	);
 	await act(async () => resume());
 	await until(() => !!button("Insert link") && !button("Save")?.disabled);
 	await click("Insert link");
 	await click("Save");
-	expect(api.patch).toHaveBeenCalledWith("/projects/p/pages/one", {
-		title: "Title",
-		content:
-			"Draft\n\n[note.txt](/api/plugins/wiki/projects/p/pages/one/assets/f/download)",
-		expectedRevision: 3,
-	});
+	expect(api.patch).toHaveBeenCalledWith(
+		"/projects/p/pages/one?expectedWorkspaceId=w",
+		{
+			title: "Title",
+			content:
+				"Draft\n\n[note.txt](/api/plugins/wiki/projects/p/pages/one/assets/f/download)",
+			expectedRevision: 3,
+		},
+	);
 });
 
 it("keeps local edits and advances the save revision after a confirmed unlink", async () => {
@@ -297,11 +355,14 @@ it("keeps local edits and advances the save revision after a confirmed unlink", 
 	await click("Confirm");
 	await until(() => !button("note.txt") && !button("Save")?.disabled);
 	await click("Save");
-	expect(api.patch).toHaveBeenCalledWith("/projects/p/pages/one", {
-		title: "Title",
-		content: "Draft",
-		expectedRevision: 3,
-	});
+	expect(api.patch).toHaveBeenCalledWith(
+		"/projects/p/pages/one?expectedWorkspaceId=w",
+		{
+			title: "Title",
+			content: "Draft",
+			expectedRevision: 3,
+		},
+	);
 });
 it.each([{ title: "Other title" }, { content: "Concurrent text" }])(
 	"keeps the original base when a concurrent edit arrives %j",
@@ -314,11 +375,14 @@ it.each([{ title: "Other title" }, { content: "Concurrent text" }])(
 		});
 		await until(() => client.getQueryData<WikiPage>(key)?.revision === 3);
 		await click("Save");
-		expect(api.patch).toHaveBeenCalledWith("/projects/p/pages/one", {
-			title: "Title",
-			content: "Draft",
-			expectedRevision: 2,
-		});
+		expect(api.patch).toHaveBeenCalledWith(
+			"/projects/p/pages/one?expectedWorkspaceId=w",
+			{
+				title: "Title",
+				content: "Draft",
+				expectedRevision: 2,
+			},
+		);
 	},
 );
 it("changes the language of an open comparison without changing the selected version", async () => {
@@ -380,7 +444,7 @@ it("requires a fresh review after a rejected restore and explains legacy revisio
 	await click("Confirm");
 	await until(() => !button("Confirm"));
 	expect(api.post).toHaveBeenCalledWith(
-		"/projects/p/pages/one/revisions/1/restore",
+		"/projects/p/pages/one/revisions/1/restore?expectedWorkspaceId=w",
 		{ expectedRevision: 2 },
 	);
 	expect(button("Restore this revision")?.disabled ?? true).toBe(true);
@@ -465,7 +529,7 @@ it("compares two non-head revisions, swaps sides and restores the selected revis
 	await click("Confirm");
 	await until(() => api.post.mock.calls.length > 0);
 	expect(api.post).toHaveBeenCalledWith(
-		"/projects/p/pages/one/revisions/2/restore",
+		"/projects/p/pages/one/revisions/2/restore?expectedWorkspaceId=w",
 		{ expectedRevision: 4 },
 	);
 });
@@ -538,6 +602,72 @@ async function renderDocument(canWrite = false) {
 		() => !!host.querySelector('.wiki-author-avatar[aria-label="Robin"]'),
 	);
 }
+
+it("refreshes materials for a remote revision without refetching on unchanged reads", async () => {
+	await renderDocument();
+	const calls = api.get.mock.calls.length;
+	await renderDocument();
+	expect(api.get.mock.calls).toHaveLength(calls);
+	expect(host.textContent).toContain(file.filename);
+	files = [{ ...file, filename: "updated.txt" }];
+	page = { ...page, revision: 3 };
+	await renderDocument();
+	await until(() => host.textContent.includes("updated.txt"));
+	expect(host.textContent).not.toContain(file.filename);
+	expect(host.textContent).toContain("Remote link");
+	expect(host.textContent).toContain("Check changes");
+});
+
+it("refreshes live uploads after sync and coalesces rapid confirmed revisions", async () => {
+	const room = new Y.Doc();
+	const session = {
+		generation: "room",
+		update: encode(Y.encodeStateAsUpdate(room)),
+		vector: encode(Y.encodeStateVector(room)),
+		peers: [],
+	};
+	room.destroy();
+	let complete!: (result: unknown) => void;
+	const firstSync = new Promise((resolve) => {
+		complete = resolve;
+	});
+	api.post
+		.mockResolvedValueOnce({ ...session, page })
+		.mockReturnValueOnce(firstSync)
+		.mockResolvedValue(session);
+	await render("live");
+	await until(
+		() =>
+			host.textContent.includes(file.filename) &&
+			api.post.mock.calls.length >= 2,
+	);
+	expect(api.post.mock.calls.slice(0, 2).map(([path]) => path)).toEqual([
+		"/projects/p/pages/one/sync/open?expectedWorkspaceId=w",
+		"/projects/p/pages/one/sync?expectedWorkspaceId=w",
+	]);
+	const fileReads = () =>
+		api.get.mock.calls.filter(([url]) => url.includes("/assets?")).length;
+	expect(fileReads()).toBe(1);
+	files = [{ ...file, filename: "shared.txt" }];
+	page = { ...page, revision: 3 };
+	await act(async () => complete({ ...session, page }));
+	await until(() => host.textContent.includes("shared.txt"));
+	expect(fileReads()).toBe(2);
+	vi.useFakeTimers();
+	try {
+		for (const revision of [3, 4, 5]) {
+			await act(async () => {
+				client.setQueryData(key, { ...page, revision, content: "Editing" });
+				await vi.advanceTimersByTimeAsync(25);
+			});
+		}
+		expect(fileReads()).toBe(2);
+		await act(async () => vi.advanceTimersByTimeAsync(1600));
+		expect(fileReads()).toBe(3);
+	} finally {
+		vi.useRealTimers();
+	}
+});
 
 it("expands the same read-only page without a visual editor and lets history consume Escape first", async () => {
 	await renderDocument();

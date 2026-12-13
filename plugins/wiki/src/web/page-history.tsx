@@ -1,11 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import {
-	isPluginApiError,
-	useKaneoApi,
-	usePluginApi,
-	useT,
-} from "@kaneo/plugin-sdk/web";
+import { isPluginApiError, useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
 import {
 	useInfiniteQuery,
 	useMutation,
@@ -18,7 +13,12 @@ import { pagePath, type Revision, type WikiPage } from "../contracts.js";
 import { RevisionComparison } from "./comparison/revision-comparison.js";
 import { RevisionPreview } from "./comparison/revision-preview.js";
 import { LoadState } from "./components.js";
-import { type WikiScope, wikiFreshness, wikiKey } from "./wiki-data.js";
+import {
+	useWorkspaceApi,
+	type WikiScope,
+	wikiFreshness,
+	wikiKey,
+} from "./wiki-data.js";
 import { WikiConfirm } from "./wiki-panel-controls.js";
 import "./comparison/history.css";
 
@@ -40,7 +40,7 @@ export function PageHistory({
 	downloadStatus?: ReactNode;
 }) {
 	const t = useT();
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const kaneo = useKaneoApi();
 	const client = useQueryClient();
 	const [review, setReview] = useState<Review>();

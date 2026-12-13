@@ -1,8 +1,4 @@
-import {
-	isPluginApiError,
-	useKaneoApi,
-	usePluginApi,
-} from "@kaneo/plugin-sdk/web";
+import { isPluginApiError, useKaneoApi } from "@kaneo/plugin-sdk/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
@@ -28,6 +24,7 @@ import {
 import { projectPath } from "../../contracts.js";
 import {
 	authorizedRead,
+	useWorkspaceApi,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
@@ -121,7 +118,7 @@ const emptyViews = perKind((kind) => defaultCardView(kind, []));
 const noCustom: CustomField[] = [];
 
 function usePreferences(scope: WikiScope, allowed: boolean, settings: boolean) {
-	const wiki = usePluginApi();
+	const wiki = useWorkspaceApi(scope);
 	const kaneo = useKaneoApi();
 	const client = useQueryClient();
 	const { personal, persistent, update, style } = usePersonal(scope);

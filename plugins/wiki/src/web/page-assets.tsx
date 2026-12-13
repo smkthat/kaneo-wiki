@@ -7,6 +7,7 @@ import { pagePath } from "../contracts.js";
 import { LoadState } from "./components.js";
 import {
 	fetchPages,
+	useWorkspaceApi,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
@@ -98,7 +99,7 @@ async function fileBase64(file: File) {
 }
 
 export function useAssetUpload(scope: WikiScope, pageId: string) {
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const client = useQueryClient();
 	return useMutation({
 		mutationKey: [...wikiKey(scope), "assets", pageId],
@@ -128,7 +129,7 @@ export function PageAssets({
 	embedded?: boolean;
 }) {
 	const t = useT();
-	const api = usePluginApi();
+	const api = useWorkspaceApi(scope);
 	const client = useQueryClient();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const headingId = useId();
@@ -137,7 +138,7 @@ export function PageAssets({
 	const path = `${pagePath(scope.projectId, pageId)}/assets`;
 	const queryKey = [...wikiKey(scope), "assets", pageId];
 	const exportMutation = useWikiExport({
-		projectId: scope.projectId,
+		scope,
 		pageId,
 		mode: "attachments",
 	});
