@@ -2,9 +2,9 @@
 title: "Migrating an existing Wiki"
 description: "Move project pages from the legacy Kaneo fork to the separate Wiki plugin database."
 status: DRAFT
-version: "0.2.0"
+version: "0.3.0"
 date: "2026-12-13"
-reason: "Clarify importer prerequisites and the limits of material history for old revisions."
+reason: "Include the project card defaults migration in the target schema."
 tags: [technical, wiki, migration]
 ---
 
@@ -56,7 +56,7 @@ into the project root because their original parent is unavailable.
 
 ## Import and retry
 
-Before running with `--apply`, apply plugin migrations 001 through 006 to
+Before running with `--apply`, apply plugin migrations 001 through 007 to
 the separate Wiki database. If the snapshot contains attachments, configure
 both `LEGACY_WIKI_S3_*` and `WIKI_S3_*`. These support `BUCKET`, `ENDPOINT`,
 `REGION`, `ACCESS_KEY_ID`, and `SECRET_ACCESS_KEY`. The source configuration
