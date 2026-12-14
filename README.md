@@ -3,17 +3,21 @@
 title: "Wiki for Kaneo"
 description: "Write project pages together, link live Kaneo tasks and review changes in context."
 status: PREVIEW
-version: "0.4.0"
+version: "0.5.0"
 date: "2026-12-14"
-reason: "Introduce the bilingual feature gallery, release demos and host compatibility guide."
+reason: "Introduce the English tour, illustrated use cases and tool index."
 tags: [wiki, plugins]
 ---
 -->
 
-# <picture><img src="docs/assets/readme/badges/book.svg" width="30" alt=""></picture> Wiki for Kaneo
+<!-- markdownlint-disable-next-line MD041 -->
+<p align="center">
+  <a href="README.md"><img src="docs/assets/readme/badges/en-current.svg"
+    alt="English"></a><a href="README.ru.md"><img src="docs/assets/readme/badges/ru.svg"
+    alt="Русский"></a>
+</p>
 
-[![English](docs/assets/readme/badges/en-current.svg)](README.md)
-[![Русский](docs/assets/readme/badges/ru.svg)](README.ru.md)
+# <picture><img src="docs/assets/readme/badges/book.svg" width="30" alt=""></picture> Wiki for Kaneo
 
 From a quick note to a shared knowledge base. Write together and review changes.
 
@@ -21,9 +25,8 @@ From a quick note to a shared knowledge base. Write together and review changes.
 [![Plugin API v1](docs/assets/readme/badges/api.svg)](docs/decisions/host-integration.md)
 [![MIT license](docs/assets/readme/badges/license.svg)](LICENSE)
 
-[Highlights](#highlights) · [Use cases](#ways-to-use-wiki) ·
-[Demo](#a-release-checklist-in-three-steps) · [Quick start](#quick-start) ·
-[Under the hood](#under-the-hood) · [Ideas](#where-wiki-could-go-next) ·
+[Demo](#wiki-in-action) · [Use cases](#ways-to-use-wiki) · [Quick start](#quick-start) ·
+[Under the hood](#under-the-hood) · [Ideas](#ideas-for-the-future-of-wiki) ·
 [Contribute](#help-shape-wiki)
 
 ![Wiki in Kaneo with a release handbook open in the project tree](docs/assets/readme/en/cover.webp)
@@ -37,230 +40,127 @@ From a quick note to a shared knowledge base. Write together and review changes.
 > Test the installation and restore a backup on a separate instance before migrating.
 > [Requirements and risks](docs/operations/compatibility.md) · [MIT license](LICENSE)
 
-## Highlights
+## Wiki in action
 
-[Cards](#kaneo-cards-that-fit-your-project) · [Editor](#build-a-page-one-block-at-a-time) ·
-[Collaboration](#write-together-in-real-time) · [Review](#discuss-a-change-before-it-goes-live) ·
-[Versions](#compare-any-two-revisions) · [Markdown](#move-between-blocks-and-markdown) ·
-[Navigation](#find-a-page-from-your-project-or-task) ·
-[Export](#take-the-page-and-its-files-with-you)
+Follow a team preparing a release, from the first checklist item to checking the
+release date in the page history.
 
-### Kaneo cards that fit your project
-
-Mention tasks, pages, projects and people with `@`, link selected text or insert
-a live card. Choose which fields appear on each card type, drag them into order
-and preview the result. Open a task straight from the page to update it in Kaneo.
-
-<details>
-<summary>What can I customize?</summary>
-
-Show a task’s assignee, status, dates, priority, labels, custom fields and
-progress on subtasks or checklists. Hide descriptions and page excerpts or
-limit them to two or three lines. Choose whether to keep details on completed tasks.
-Project cards can show progress, pages can show the revision author and people
-can show their role. Administrators set project defaults. Your
-[personal preferences](docs/user/editor.md#card-display) stay in this browser.
-
-</details>
-
-![Task card settings and a preview of DOC-24](docs/assets/readme/en/highlight-1.webp)
-
-### Build a page one block at a time
-
-Type `/` or `\` at the start of a paragraph or click `+` to insert checklists,
-callouts, collapsible sections, tables, highlighted code and LaTeX formulas.
-Drag a block to move it or change its type in place. Select text for quick
-formatting or use the pinned toolbar in full screen.
-
-<details>
-<summary>More editing tools</summary>
-
-Resize columns, merge cells and add headers. Adjust fonts, spacing, alignment
-and colors. Insert images, audio and video. Find and replace text with regular
-expressions. Use the [keyboard controls](docs/user/editor.md#write-and-arrange-blocks)
-to move blocks, open menus and format a selection.
-
-</details>
-
-![Block picker beside a release checklist](docs/assets/readme/en/highlight-2.webp)
-
-### Write together in real time
-
-See each other’s cursors and selections as you edit. Wiki saves changes
-automatically and updates open pages for readers. If the connection drops,
-keep the tab open while Wiki retries. Undo your own edits without undoing
-a teammate’s work.
-
-![Two authors editing a launch plan together](docs/assets/readme/en/highlight-3.webp)
-
-### Discuss a change before it goes live
-
-Start a thread on a sentence, a block or the whole page. Mention a teammate,
-reply and resolve the discussion. Choose **Suggest changes** to submit edits
-to text, formatting or entire blocks. Reviewers can accept or reject them
-individually or in groups. Readers see a suggestion only after acceptance.
-
-![A comment and a proposal to publish on Friday](docs/assets/readme/en/highlight-4.webp)
-
-### Compare any two revisions
-
-Step through changes to text, formatting, blocks and linked materials, or
-compare the Markdown source. Administrators can restore a version with its
-recorded files and links. Wiki adds a new revision and keeps earlier versions
-and discussions.
-
-![Revision 6 and revision 8 with a changed date and a new file](docs/assets/readme/en/highlight-5.webp)
-
-### Move between blocks and Markdown
-
-Switch between the visual editor and Markdown source in the same draft.
-Standard Markdown covers headings, lists and links. Wiki directives preserve
-richer blocks such as task cards when you switch back.
-
-![One checklist in Markdown and the visual editor](docs/assets/readme/en/highlight-6.webp)
-
-### Find a page from your project or task
-
-Nest pages under parent sections. Search the project tree or jump to a
-heading from the table of contents. Open a linked page from a Kaneo task.
-Wiki checks the reader’s access before showing a card’s details.
-
-![Release handbook selected in a nested page tree](docs/assets/readme/en/highlight-7.webp)
-
-### Take the page and its files with you
-
-Keep attachments, tasks and related documents alongside the page.
-Download a ZIP with Markdown, files, links and a manifest, or just the
-attachments. Uploads and ZIP exports require S3-compatible storage.
-
-![The release handbook’s attachments and export options](docs/assets/readme/en/highlight-8.webp)
-
-## Ways to use Wiki
-
-<details open>
-<summary>
-<picture><img src="docs/assets/readme/badges/use-1.png" width="24" alt=""></picture>
-Notes
-</summary>
-
-![A note with the formatting toolbar open](docs/assets/readme/en/use-1.webp)
-
-Capture ideas on your own, then invite a teammate to keep writing on the same page.
-[Block editor ↗](#build-a-page-one-block-at-a-time)
-
-</details>
-
-<details>
-<summary>
-<picture><img src="docs/assets/readme/badges/use-2.png" width="24" alt=""></picture>
-Knowledge base
-</summary>
-
-![A support page and its attachments](docs/assets/readme/en/use-2.webp)
-
-Give each recurring support question a page with the fix, screenshots and related tasks.
-[Page hierarchy ↗](#find-a-page-from-your-project-or-task)
-
-</details>
-
-<details>
-<summary>
-<picture><img src="docs/assets/readme/badges/use-3.png" width="24" alt=""></picture>
-Meeting notes
-</summary>
-
-![Two authors editing meeting notes](docs/assets/readme/en/use-3.webp)
-
-Take notes together, mention owners and add the tasks you agreed to follow up on.
-[Live editing ↗](#write-together-in-real-time)
-
-</details>
-
-<details>
-<summary>
-<picture><img src="docs/assets/readme/badges/use-4.png" width="24" alt=""></picture>
-Technical docs
-</summary>
-
-![Commands in a versioned guide](docs/assets/readme/en/use-4.webp)
-
-Document a recovery procedure with code and configuration tables.
-Compare it with an earlier revision. [Version history ↗](#compare-any-two-revisions)
-
-</details>
-
-<details>
-<summary>
-<picture><img src="docs/assets/readme/badges/use-5.png" width="24" alt=""></picture>
-Product development
-</summary>
-
-![DOC-24 in progress with three of five checklist items done](docs/assets/readme/en/use-5.webp)
-
-Discuss a requirement next to a mockup and track progress through live task cards.
-[Live cards ↗](#kaneo-cards-that-fit-your-project)
-
-</details>
-
-<details>
-<summary>
-<picture><img src="docs/assets/readme/badges/use-6.png" width="24" alt=""></picture>
-Onboarding and training
-</summary>
-
-![A first-week checklist with a mentor](docs/assets/readme/en/use-6.webp)
-
-Build a first-week guide with checklists, nested lessons and links to mentors.
-[Page navigation ↗](#find-a-page-from-your-project-or-task)
-
-</details>
-
-<details>
-<summary>
-<picture><img src="docs/assets/readme/badges/use-7.png" width="24" alt=""></picture>
-Team collaboration
-</summary>
-
-![Accepting a suggested date change](docs/assets/readme/en/use-7.webp)
-
-Suggest edits to a shared brief and review them before they reach readers.
-[Review suggestions ↗](#discuss-a-change-before-it-goes-live)
-
-</details>
-
-## A release checklist in three steps
-
-Type `/` to open the block menu, insert task **DOC-24** and drag the card by
-its grip below **Test the build**.
-
+<a href="docs/assets/readme/en/promo.mp4?raw=true">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/en/demo-still.webp">
   <source media="(max-width: 540px)" srcset="docs/assets/readme/en/demo-small.webp">
-  <img src="docs/assets/readme/en/demo.webp" alt="Inserting and moving DOC-24 in the checklist">
+  <img src="docs/assets/readme/en/demo.webp"
+    alt="Watch the tour. A teammate adds task DOC-24 to the release checklist.">
 </picture>
+</a>
 
-[Full animation](docs/assets/readme/en/demo.webp) ·
+[Watch the full tour · 38 s](docs/assets/readme/en/promo.mp4?raw=true) ·
 [Still frame](docs/assets/readme/en/demo-still.webp)
 
+## Ways to use Wiki
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+![A note with the formatting toolbar open](docs/assets/readme/en/use-1.webp)
+
+**[Personal notes&#8239;↗](docs/user/editor.md#write-and-arrange-blocks)**
+
+Capture an idea, highlight what matters and add a checklist. Fold away the details
+until you need them.
+
+</td>
+<td width="50%" valign="top">
+
+![Two authors editing meeting notes](docs/assets/readme/en/use-3.webp)
+
+**[Meeting notes&#8239;↗](docs/user/editor.md#live-editing-and-recovery)**
+
+Take notes together. Mention owners with `@` and put each task next to the decision
+that prompted it.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![A support page and its attachments](docs/assets/readme/en/use-2.webp)
+
+**[Knowledge base&#8239;↗](docs/user/editor.md#navigation-and-links)**
+
+Organize guides into sections. Search the page tree for a guide, then jump to the
+answer from its table of contents.
+
+</td>
+<td width="50%" valign="top">
+
+![A first-week checklist with a mentor](docs/assets/readme/en/use-6.webp)
+
+**[On&shy;boarding&#8239;↗](docs/user/editor.md#references-and-media)**
+
+Turn the first week into a series of nested lessons. Add a mentor’s profile card
+beside the exercises.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![DOC-24 in progress with three of five checklist items done](docs/assets/readme/en/use-5.webp)
+
+**[Product develop&shy;ment&#8239;↗](docs/user/editor.md#card-display)**
+
+Keep tasks next to requirements. Choose which fields to show on each card and arrange
+the status, due date, assignee and labels in the order you prefer.
+
+</td>
+<td width="50%" valign="top">
+
+![Commands in a versioned guide](docs/assets/readme/en/use-4.webp)
+
+**[Technical documen&shy;tation&#8239;↗](docs/user/editor.md#markdown-source)**
+
+Write in Markdown or build a page with blocks. Add code with syntax highlighting,
+equations and tables.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![Accepting a suggested date change](docs/assets/readme/en/use-7.webp)
+
+**[Peer review&#8239;↗](docs/user/editor.md#comments-and-suggestions)**
+
+Suggest a change and discuss it with the author. Readers see the edit once it’s
+accepted. Compare revisions in the page history.
+
+</td>
+<td width="50%" valign="top">
+
+![The release handbook’s attachments and export options](docs/assets/readme/en/highlight-8.webp)
+
+**[Handing work over&#8239;↗](docs/user/editor.md#navigation-and-links)**
+
+Share an article with its files and links. Wiki packages the Markdown, attachments and
+a list of related materials in a single ZIP file.
+
+</td>
+</tr>
+</table>
+
 <details>
-<summary>Edit the checklist together</summary>
+<summary>Explore all tools</summary>
 
-One author sets the release date to June 19 while a teammate strikes through
-~~Test the build~~. Both can see the saved changes.
-
-[Watch two editors](docs/assets/readme/en/collaboration.webp) ·
-[Still frame](docs/assets/readme/en/collaboration-still.webp)
-
-</details>
-
-<details>
-<summary>Compare two versions before release</summary>
-
-Open **History** with revision 3 selected, choose **Compare** and set
-**Compare from** to revision 1. The release moved from Monday to Friday at 09:00.
-
-[Watch the comparison](docs/assets/readme/en/comparison.webp) ·
-[Still frame](docs/assets/readme/en/comparison-still.webp)
+[Page tree](docs/user/editor.md#navigation-and-links) ·
+[Editor](docs/user/editor.md#write-and-arrange-blocks) ·
+[Attachments and mentions](docs/user/editor.md#references-and-media) ·
+[Card display](docs/user/editor.md#card-display) ·
+[Collaboration](docs/user/editor.md#live-editing-and-recovery) ·
+[Markdown](docs/user/editor.md#markdown-source) ·
+[Comments and suggestions](docs/user/editor.md#comments-and-suggestions) ·
+[History and restore](docs/user/editor.md#history-and-restore)
 
 </details>
 
@@ -284,7 +184,7 @@ S3-compatible storage enables attachments and ZIP export.
 The [interface](docs/user/editor.md#interface-language) follows each participant’s
 Kaneo language preference. English and Russian are available.
 
-## Where Wiki could go next
+## Ideas for the future of Wiki
 
 **Ideas under consideration.** These features are not available in the preview.
 We’d love to hear which of them would help you most.
@@ -309,11 +209,21 @@ suggest edits in Wiki and send the reviewed changes back through a pull request.
 
 ![Concept for switching Git branches and creating a PR](docs/assets/readme/en/future-2.webp)
 
-### From meeting notes to tasks
+### From meeting notes to a task
 
-We’re also exploring how to turn action items into tasks. Select the items
-yourself or ask AI to find them in the notes. Check the wording and assignees
-before creating tasks, then follow progress through live cards on the page.
+*Concept only. AI tools are not available in the preview.*
+
+The team agrees to check a backup. Imagine highlighting the action item in the meeting
+notes and choosing **Create task** from the AI menu. Wiki suggests a title, an
+assignee and a due date. You review the draft and confirm it. A live task card appears
+in the notes.
+
+![Concept for creating a task from selected text](docs/assets/readme/en/future-3.webp)
+
+**From a task to a guide.** Once you’ve checked the backup, you could turn the task
+description, checklist and selected comments into a draft page. AI would put the steps
+in order and flag missing details. You could then edit the guide, choose where to save
+it in Wiki and link it back to the original task.
 
 ## Help shape Wiki
 

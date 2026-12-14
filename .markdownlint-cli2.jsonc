@@ -2,6 +2,8 @@
   "config": {
     "MD013": { "line_length": 100, "tables": false, "code_blocks": false },
     "MD025": { "front_matter_title": "" },
-    "MD033": { "allowed_elements": ["details", "summary", "img", "picture", "source"] }
+    "MD033": {
+      "allowed_elements": ["details", "summary", "img", "picture", "source", "a", "p", "table", "tr", "td"]
+    }
   }
 }

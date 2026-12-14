@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.4.0"
+version: "1.5.0"
 date: "2026-12-14"
-reason: "Introduce localized examples and the Wiki host compatibility guide."
+reason: "Document the bilingual video tour and illustrated examples."
 tags: [technical, wiki, plugins]
 ---
 
@@ -22,8 +22,9 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Added — documentation
 
-- Explore Wiki in [English](README.md) or [Russian](README.ru.md), follow
-  the release checklist demos and [check host compatibility](docs/operations/compatibility.md)
+- Watch a team prepare a release in [English](README.md#wiki-in-action) or
+  [Russian](README.ru.md#вики-в-действии). Explore eight illustrated ways to
+  use Wiki and [check host compatibility](docs/operations/compatibility.md)
   before installing the preview. [PR #23][pr23]
 
 ### Added — development and operations

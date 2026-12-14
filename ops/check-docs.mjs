@@ -53,9 +53,11 @@ for (const file of files) {
     }
     for (const t of [token, ...(token.children ?? [])]) {
       if (t.type === "html_inline" || t.type === "html_block") {
-        // README gallery icons and picture sources use one local file per attribute.
-        for (const [, url] of t.content.matchAll(/<(?:img|source)\b[^>]*?\s(?:src|srcset)="([^"]+)"/gi)) {
-          links.push({ file, url });
+        // The overview uses one URL per attribute, including picture sources.
+        for (const [tag] of t.content.matchAll(/<(?:a|img|source)\b[^>]*>/gi)) {
+          for (const [, , url] of tag.matchAll(/\s(?:href|src|srcset)\s*=\s*(["'])(.*?)\1/gi)) {
+            links.push({ file, url });
+          }
         }
       }
       const url = t.attrGet("href") ?? t.attrGet("src");
@@ -65,18 +67,20 @@ for (const file of files) {
   if (header) assert.equal(titles, 1, `${file}: expected one H1`);
 }
 for (const { file, url } of links) {
-  const locale = overview.get(file);
-  if (locale && url.startsWith("docs/assets/readme/") && url.endsWith(".webp")) {
-    const prefix = `docs/assets/readme/${locale}/`;
-    assert(url.startsWith(prefix), `${file}: wrong media language in ${url}`);
-    media.get(locale).add(url.slice(prefix.length));
-  }
   if (/^https?:\/\//.test(url)) {
     new URL(url);
     continue;
   }
-  const [path, anchor] = url.split("#").map(decodeURIComponent);
+  const [pathWithQuery, fragment] = url.split("#");
+  const path = decodeURIComponent(pathWithQuery.split("?")[0]);
+  const anchor = fragment && decodeURIComponent(fragment);
   const target = path ? relative(".", resolve(dirname(file), path)) : file;
+  const locale = overview.get(file);
+  if (locale && target.startsWith("docs/assets/readme/") && /\.(?:webp|mp4)$/i.test(target)) {
+    const prefix = `docs/assets/readme/${locale}/`;
+    assert(target.startsWith(prefix), `${file}: wrong media language in ${url}`);
+    media.get(locale).add(target.slice(prefix.length));
+  }
   assert(!target.startsWith("..") && existsSync(target || "."), `${file}: missing ${url}`);
   if (anchor) assert(anchors.get(target)?.has(anchor), `${file}: missing heading ${url}`);
 }
