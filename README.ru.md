@@ -54,8 +54,7 @@ tags: [wiki, plugins]
 </picture>
 </a>
 
-[Смотреть промо целиком · 38 с](docs/assets/readme/ru/promo.mp4?raw=true) ·
-[Стоп-кадр](docs/assets/readme/ru/demo-still.webp)
+Нажмите на блок, чтобы просмотреть полную версию.
 
 ## Как использовать Вики
 

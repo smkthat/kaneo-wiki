@@ -54,8 +54,7 @@ release date in the page history.
 </picture>
 </a>
 
-[Watch the full tour · 38 s](docs/assets/readme/en/promo.mp4?raw=true) ·
-[Still frame](docs/assets/readme/en/demo-still.webp)
+Click the preview to watch the full tour.
 
 ## Ways to use Wiki
 
