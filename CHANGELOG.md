@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.3.0"
-date: "2026-12-13"
-reason: "Document packaged notices, isolated development and pilot recovery commands."
+version: "1.5.0"
+date: "2026-12-14"
+reason: "Document the bilingual video tour and illustrated examples."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,6 +19,13 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Added — documentation
+
+- Watch a team prepare a release in [English](README.md#wiki-in-action) or
+  [Russian](README.ru.md#вики-в-действии). Explore eight illustrated ways to
+  use Wiki and [check host compatibility](docs/operations/compatibility.md)
+  before installing the preview. [PR #23][pr23]
 
 ### Added — development and operations
 
@@ -238,3 +245,4 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr20]: https://github.com/smkthat/kaneo-plugins/pull/20
 [pr21]: https://github.com/smkthat/kaneo-plugins/pull/21
 [pr22]: https://github.com/smkthat/kaneo-plugins/pull/22
+[pr23]: https://github.com/smkthat/kaneo-plugins/pull/23

@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Provide one portable entry point for routine work and release rehearsals."
+version: "1.2.0"
+date: "2026-12-14"
+reason: "Cover the bilingual video tour, responsive preview and gallery checks."
 tags: [technical, wiki, plugins]
 ---
 
@@ -33,6 +33,34 @@ Plain `make` prints help. Targets call the workspace tools and scripts in
 Use `make test TEST=tests/rich-content.test.ts` to focus the plugin run.
 Fast tests skip database and object-store scenarios. Use the full suite
 before handing off trusted runtime changes.
+
+## Check the project overview
+
+Keep the [English](../../README.md) and [Russian](../../README.ru.md)
+overviews in sync. Only these two files wrap their YAML frontmatter in an
+HTML comment so GitHub shows the overview without a metadata table. Run
+`make docs-check` to validate metadata, Markdown links and HTML links.
+The check looks for matching WebP and MP4 filenames in the correct language
+folders. Use one local file per `src` or `srcset` attribute.
+
+The [media folder](../assets/readme) contains original illustrations and
+edited captures of Wiki on the [test host](host-check.md). Use synthetic
+accounts and a workspace named `kaneo-wiki`. Show the active page and its
+parents wherever the tree appears. Keep the [Kaneo license](../../plugins/wiki/LICENSE)
+and [icon credits](../../plugins/wiki/THIRD_PARTY_NOTICES.txt) with the project.
+
+Review both overviews on GitHub in light and dark themes.
+
+1. Check that `demo.webp` loops, `demo-small.webp` loads on narrow screens
+   and `demo-still.webp` replaces the animation when reduced motion is enabled.
+2. Open `promo.mp4?raw=true` from each preview. Watch both videos to verify
+   the language of the titles and interface, including collaboration and
+   revision comparison. The automated check only verifies paths and names.
+3. Check all four rows of the two-column gallery on desktop and mobile.
+   Follow the links in the tool index and read the overview with images off.
+
+The [social preview](../assets/readme/social-preview.png) is a separate
+1280 × 640 image. Changing the file does not update GitHub settings.
 
 ## Environments
 

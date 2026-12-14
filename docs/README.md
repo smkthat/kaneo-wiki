@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Provide a single entry point and map former guide locations to current procedures."
+version: "1.1.0"
+date: "2026-12-14"
+reason: "Point operators to the host compatibility table before they install Wiki."
 tags: [wiki, plugins, reference]
 ---
 
@@ -27,7 +27,8 @@ Kaneo. Choose a guide below for the task you want to complete.
 ## Develop and test
 
 - [Set up a checkout](development/setup.md) and check the supported host.
-- [Look up a Make target](development/commands.md) and its prerequisites.
+- [Look up a Make target](development/commands.md) and its prerequisites
+  or [check the bilingual overview](development/commands.md#check-the-project-overview).
 - [Test the packed plugin](development/host-check.md) in a disposable host.
 - [Understand host integration](decisions/host-integration.md), SDK
   limitations and synchronization.
@@ -37,6 +38,7 @@ Kaneo. Choose a guide below for the task you want to complete.
 
 ## Operate and release
 
+- [Check compatibility and prerequisites](operations/compatibility.md) before choosing a build.
 - [Install Wiki](operations/installation.md), [assign access](operations/installation.md#access)
   and [configure storage](operations/installation.md#storage).
 - [Back up a Compose pilot](operations/pilot-controls.md),

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="274" height="24" viewBox="0 0 274 24" role="img" aria-labelledby="name">
+  <title id="name">Статус Экспериментальная версия</title>
+  <defs>
+    <linearGradient id="accent" x2="100%" y2="6%">
+      <stop offset="0%" stop-color="#c59bff"/>
+      <stop offset="68%" stop-color="#f9a4da"/>
+      <stop offset="100%" stop-color="#ffb394"/>
+    </linearGradient>
+  </defs>
+  <path fill="#292c39" d="M6 0H80V24H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6Z"/>
+  <path fill="url(#accent)" d="M80 0H268a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H80Z"/>
+  <path transform="translate(9 5.5) scale(.542)" fill="none" stroke="#fff" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round" d="M5 21V4h14l-2 4 2 4H5"/>
+  <g font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">
+    <text x="49" y="16" fill="#fff" font-weight="600">Статус</text>
+    <text x="177" y="16" fill="#131322" font-weight="680" textLength="176" lengthAdjust="spacingAndGlyphs">Экспериментальная версия</text>
+  </g>
+</svg>

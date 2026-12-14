@@ -5,7 +5,7 @@ import GithubSlugger from "github-slugger";
 import { load } from "js-yaml";
 import MarkdownIt from "markdown-it";
 
-const md = new MarkdownIt();
+const md = new MarkdownIt({ html: true });
 const files = globSync(["*.md", "docs/**/*.md", ".github/PULL_REQUEST_TEMPLATE.md"]);
 for (const name of ["config", "bug", "change"]) {
   const file = `.github/ISSUE_TEMPLATE/${name}.yml`;
@@ -22,8 +22,16 @@ for (const name of ["config", "bug", "change"]) {
 }
 const anchors = new Map();
 const links = [];
+const overview = new Map([["README.md", "en"], ["README.ru.md", "ru"]]);
+const media = new Map();
 for (const file of files) {
-  const source = readFileSync(file, "utf8");
+  let source = readFileSync(file, "utf8");
+  // Keep the overview's metadata out of the visible GitHub presentation.
+  const locale = overview.get(file);
+  if (locale) {
+    source = source.replace(/^<!--\r?\n(---\r?\n[\s\S]*?\r?\n---)\r?\n-->(?=\r?\n)/, "$1");
+    media.set(locale, new Set());
+  }
   const header = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(source);
   if (!file.startsWith(".github/")) {
     assert(header, `${file}: missing frontmatter`);
@@ -43,7 +51,15 @@ for (const file of files) {
       if (token.tag === "h1") titles++;
       ids.add(slugger.slug(tokens[i + 1].children.map(t => t.content).join("")));
     }
-    for (const t of token.children ?? []) {
+    for (const t of [token, ...(token.children ?? [])]) {
+      if (t.type === "html_inline" || t.type === "html_block") {
+        // The overview uses one URL per attribute, including picture sources.
+        for (const [tag] of t.content.matchAll(/<(?:a|img|source)\b[^>]*>/gi)) {
+          for (const [, , url] of tag.matchAll(/\s(?:href|src|srcset)\s*=\s*(["'])(.*?)\1/gi)) {
+            links.push({ file, url });
+          }
+        }
+      }
       const url = t.attrGet("href") ?? t.attrGet("src");
       if (url !== null) links.push({ file, url });
     }
@@ -55,9 +71,18 @@ for (const { file, url } of links) {
     new URL(url);
     continue;
   }
-  const [path, anchor] = url.split("#").map(decodeURIComponent);
+  const [pathWithQuery, fragment] = url.split("#");
+  const path = decodeURIComponent(pathWithQuery.split("?")[0]);
+  const anchor = fragment && decodeURIComponent(fragment);
   const target = path ? relative(".", resolve(dirname(file), path)) : file;
+  const locale = overview.get(file);
+  if (locale && target.startsWith("docs/assets/readme/") && /\.(?:webp|mp4)$/i.test(target)) {
+    const prefix = `docs/assets/readme/${locale}/`;
+    assert(target.startsWith(prefix), `${file}: wrong media language in ${url}`);
+    media.get(locale).add(target.slice(prefix.length));
+  }
   assert(!target.startsWith("..") && existsSync(target || "."), `${file}: missing ${url}`);
   if (anchor) assert(anchors.get(target)?.has(anchor), `${file}: missing heading ${url}`);
 }
+assert.deepEqual(media.get("en"), media.get("ru"), "Use matching media in both README languages");
 console.log(`Checked metadata, headings and ${links.length} links across ${files.length} Markdown files.`);
