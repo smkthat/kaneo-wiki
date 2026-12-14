@@ -3,9 +3,9 @@
 title: "Wiki for Kaneo"
 description: "Write project pages together, link live Kaneo tasks and review changes in context."
 status: PREVIEW
-version: "0.5.0"
+version: "0.5.1"
 date: "2026-12-14"
-reason: "Introduce the English tour, illustrated use cases and tool index."
+reason: "Link to the renamed kaneo-wiki repository."
 tags: [wiki, plugins]
 ---
 -->
@@ -242,4 +242,4 @@ It’s a simple way to support the project and its author ❤️
 [host]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
 [catalog]: https://kaneo.app/plugins
-[project]: https://github.com/smkthat/kaneo-plugins
+[project]: https://github.com/smkthat/kaneo-wiki

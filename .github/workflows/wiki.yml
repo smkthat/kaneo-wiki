@@ -86,7 +86,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && github.event.action == 'closed' &&
       github.event.pull_request.merged && github.event.pull_request.merge_commit_sha == github.sha &&
-      github.repository == 'smkthat/kaneo-plugins' && github.base_ref == 'develop' &&
+      github.repository == 'smkthat/kaneo-wiki' && github.base_ref == 'develop' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.merged_by.login == github.repository_owner &&
       startsWith(github.head_ref, 'release/wiki-') &&
