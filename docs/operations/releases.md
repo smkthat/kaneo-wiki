@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.1.0"
-date: "2026-12-13"
-reason: "Distinguish routine PR checks, local rehearsals and owner-approved release publication."
+version: "1.1.1"
+date: "2026-12-14"
+reason: "Update the baseline commit URL after the repository rename."
 tags: [technical, wiki, plugins]
 ---
 
@@ -209,4 +209,4 @@ Use the verified file for the [host upgrade](installation.md#upgrade-an-existing
 - [Licensing](../development/licensing.md) covers notices in the archive.
 - [Repository publication](publication.md) covers distribution decisions.
 
-[baseline]: https://github.com/smkthat/kaneo-plugins/commit/8ca49fb3e1f0729aa9f06924f21551ef9986a8a9
+[baseline]: https://github.com/smkthat/kaneo-wiki/commit/8ca49fb3e1f0729aa9f06924f21551ef9986a8a9

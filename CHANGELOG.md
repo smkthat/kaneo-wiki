@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.0"
+version: "1.5.1"
 date: "2026-12-14"
-reason: "Document the bilingual video tour and illustrated examples."
+reason: "Point historical links at the renamed repository."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,6 +19,11 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Changed — repository
+
+- The repository is now [smkthat/kaneo-wiki](https://github.com/smkthat/kaneo-wiki).
+  Update the URL of your Git remote. The Wiki plugin ID and package name are unchanged.
 
 ### Added — documentation
 
@@ -221,28 +226,28 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 - [Wiki releases](docs/operations/releases.md) describes the version policy
   and publication steps.
 
-[initial]: https://github.com/smkthat/kaneo-plugins/commit/786725f3ba7d42888be3e4e432bd92d33c463c44
-[reader]: https://github.com/smkthat/kaneo-plugins/commit/1e83b63316449daa40f4e6a83c10dd4384f3b6fd
-[trash]: https://github.com/smkthat/kaneo-plugins/commit/33d45bdbe81683d27294fec4e4d7af136800b188
-[pr1]: https://github.com/smkthat/kaneo-plugins/pull/1
-[pr2]: https://github.com/smkthat/kaneo-plugins/pull/2
-[pr3]: https://github.com/smkthat/kaneo-plugins/pull/3
-[pr4]: https://github.com/smkthat/kaneo-plugins/pull/4
-[pr5]: https://github.com/smkthat/kaneo-plugins/pull/5
-[pr6]: https://github.com/smkthat/kaneo-plugins/pull/6
-[pr7]: https://github.com/smkthat/kaneo-plugins/pull/7
-[pr8]: https://github.com/smkthat/kaneo-plugins/pull/8
-[pr9]: https://github.com/smkthat/kaneo-plugins/pull/9
-[pr10]: https://github.com/smkthat/kaneo-plugins/pull/10
-[pr11]: https://github.com/smkthat/kaneo-plugins/pull/11
-[pr12]: https://github.com/smkthat/kaneo-plugins/pull/12
-[pr13]: https://github.com/smkthat/kaneo-plugins/pull/13
-[pr14]: https://github.com/smkthat/kaneo-plugins/pull/14
-[pr15]: https://github.com/smkthat/kaneo-plugins/pull/15
-[pr16]: https://github.com/smkthat/kaneo-plugins/pull/16
-[pr17]: https://github.com/smkthat/kaneo-plugins/pull/17
-[pr18]: https://github.com/smkthat/kaneo-plugins/pull/18
-[pr20]: https://github.com/smkthat/kaneo-plugins/pull/20
-[pr21]: https://github.com/smkthat/kaneo-plugins/pull/21
-[pr22]: https://github.com/smkthat/kaneo-plugins/pull/22
-[pr23]: https://github.com/smkthat/kaneo-plugins/pull/23
+[initial]: https://github.com/smkthat/kaneo-wiki/commit/786725f3ba7d42888be3e4e432bd92d33c463c44
+[reader]: https://github.com/smkthat/kaneo-wiki/commit/1e83b63316449daa40f4e6a83c10dd4384f3b6fd
+[trash]: https://github.com/smkthat/kaneo-wiki/commit/33d45bdbe81683d27294fec4e4d7af136800b188
+[pr1]: https://github.com/smkthat/kaneo-wiki/pull/1
+[pr2]: https://github.com/smkthat/kaneo-wiki/pull/2
+[pr3]: https://github.com/smkthat/kaneo-wiki/pull/3
+[pr4]: https://github.com/smkthat/kaneo-wiki/pull/4
+[pr5]: https://github.com/smkthat/kaneo-wiki/pull/5
+[pr6]: https://github.com/smkthat/kaneo-wiki/pull/6
+[pr7]: https://github.com/smkthat/kaneo-wiki/pull/7
+[pr8]: https://github.com/smkthat/kaneo-wiki/pull/8
+[pr9]: https://github.com/smkthat/kaneo-wiki/pull/9
+[pr10]: https://github.com/smkthat/kaneo-wiki/pull/10
+[pr11]: https://github.com/smkthat/kaneo-wiki/pull/11
+[pr12]: https://github.com/smkthat/kaneo-wiki/pull/12
+[pr13]: https://github.com/smkthat/kaneo-wiki/pull/13
+[pr14]: https://github.com/smkthat/kaneo-wiki/pull/14
+[pr15]: https://github.com/smkthat/kaneo-wiki/pull/15
+[pr16]: https://github.com/smkthat/kaneo-wiki/pull/16
+[pr17]: https://github.com/smkthat/kaneo-wiki/pull/17
+[pr18]: https://github.com/smkthat/kaneo-wiki/pull/18
+[pr20]: https://github.com/smkthat/kaneo-wiki/pull/20
+[pr21]: https://github.com/smkthat/kaneo-wiki/pull/21
+[pr22]: https://github.com/smkthat/kaneo-wiki/pull/22
+[pr23]: https://github.com/smkthat/kaneo-wiki/pull/23

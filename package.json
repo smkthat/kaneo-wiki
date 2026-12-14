@@ -1,5 +1,5 @@
 {
-  "name": "kaneo-plugins-local",
+  "name": "kaneo-wiki-local",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.32.1",

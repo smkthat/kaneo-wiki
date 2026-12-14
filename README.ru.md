@@ -3,9 +3,9 @@
 title: "Wiki for Kaneo"
 description: "Пишите вместе, связывайте страницы с задачами и обсуждайте правки в Вики."
 status: PREVIEW
-version: "0.5.0"
+version: "0.5.1"
 date: "2026-12-14"
-reason: "Добавить промо на русском языке, галерею примеров и указатель инструментов."
+reason: "Обновить ссылку на репозиторий после переименования в kaneo-wiki."
 tags: [wiki, plugins]
 ---
 -->
@@ -241,5 +241,5 @@ PostgreSQL. Для вложений и экспорта в ZIP подключа�
 [host]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
 [catalog]: https://kaneo.app/plugins
-[project]: https://github.com/smkthat/kaneo-plugins
+[project]: https://github.com/smkthat/kaneo-wiki
 [compatibility]: docs/operations/compatibility.md
