@@ -2,9 +2,9 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.1.0"
+version: "1.1.1"
 date: "2026-12-15"
-reason: "Keep inherited branch notes separate from current guides and check the develop handoff."
+reason: "Keep local notes out of the persistent development and release directories."
 tags: [development, plugins]
 ---
 
@@ -18,8 +18,10 @@ before editing. An agent's operator remains responsible for the change.
 
 Read [the branch workflow](docs/development/commands.md#branch-materials) before planning.
 Use `.work/<full-branch-name>/` for shared specs and plans, even when a skill suggests
-`docs/superpowers/`. Read inherited context and edit only your own folder. Keep private
-working files under `output/<full-branch-name>/`. Never commit secrets or raw exports.
+`docs/superpowers/`. Read inherited context and edit only your own folder.
+Keep private files in `output/<full-branch-name>/`. If the first component is `dev` or
+`wiki-release` (any case), use `output/.branches/<full-branch-name>/` to avoid overwriting
+local development or release files. Never commit secrets or raw exports.
 
 Document current behavior in `docs/` with the change. Keep future work in the tracker.
 Do not link published guides to working files. Before a PR into `develop`, verify the full
