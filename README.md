@@ -3,9 +3,9 @@
 title: "Wiki for Kaneo"
 description: "Write project guides together and embed live Kaneo task cards."
 status: PREVIEW
-version: "0.6.0"
+version: "0.6.1"
 date: "2026-12-15"
-reason: "Show how pages and tasks work together and separate proposals from current features."
+reason: "Show one assignee on the DOC-24 task card and describe it in both languages."
 tags: [wiki, plugins]
 ---
 -->
@@ -63,7 +63,7 @@ and compare revisions to see what changed.
 <tr>
 <td width="50%" valign="top">
 
-![DOC-24 is in progress and due June 19](docs/assets/readme/en/use-5.webp)
+![DOC-24 is assigned to MK, in progress and due June 19](docs/assets/readme/en/use-5.webp)
 
 **[Docs and tasks&#8239;↗](docs/user/editor.md#references-and-media)**
 
