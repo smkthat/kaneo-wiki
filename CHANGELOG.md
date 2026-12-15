@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.2.0"
-date: "2026-12-13"
-reason: "Document protected project transfers, review consistency and installation checks."
+version: "1.2.1"
+date: "2026-12-15"
+reason: "Record the checklist alignment fix for readers and editors."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,6 +19,12 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Fixed — checklists
+
+- [Checklist items](docs/wiki-editor.md#write-and-arrange-blocks) use Kaneo's
+  checkbox in reading and editing modes. Wrapped labels align with their
+  first line. Open subitems stay readable when a parent is checked. (WIKI-78)
 
 ### Added — workspace transfers and host checks
 

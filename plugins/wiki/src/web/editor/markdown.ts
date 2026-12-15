@@ -3,10 +3,11 @@ import {
 	createBaseExtensions,
 	EmbedBlock,
 	KaneoImage,
-	KaneoTaskItem,
+	type KaneoTaskItem,
 } from "@local/kaneo-editor";
 import { Editor, type Extension, type Mark } from "@tiptap/core";
 import UniqueID from "@tiptap/extension-unique-id";
+import type { Node } from "@tiptap/pm/model";
 import { Marked } from "marked";
 import { createEntitySchema } from "./entities/schema.js";
 import { inspectWikiSource } from "./markdown-codec.js";
@@ -74,13 +75,14 @@ const WikiImage = KaneoImage.extend({
 	},
 });
 
-function checkboxLabel(t: TranslateFunction, title: string) {
+export function checkboxLabel(t: TranslateFunction, node: Node) {
+	const title = node.firstChild?.textContent;
 	return title
 		? t("editorTaskCheckboxTitle", { title })
 		: t("editorTaskCheckbox");
 }
 
-// Tiptap builds these controls outside React. Keep the existing DOM so expanded
+// Tiptap retains these controls across locale changes. Keep the DOM so expanded
 // sections, loaded media and marked changes survive an interface language change.
 export function refreshNodeLabels(editor: Editor, t: TranslateFunction) {
 	editor.state.doc.descendants((node, pos) => {
@@ -91,8 +93,8 @@ export function refreshNodeLabels(editor: Editor, t: TranslateFunction) {
 		if (!(dom instanceof HTMLElement)) return;
 		if (kind === "taskItem") {
 			dom
-				.querySelector("input")
-				?.setAttribute("aria-label", checkboxLabel(t, node.textContent));
+				.querySelector('[role="checkbox"]')
+				?.setAttribute("aria-label", checkboxLabel(t, node));
 		} else if (kind === "details") {
 			dom
 				.querySelector(":scope > button")
@@ -114,11 +116,13 @@ export function createWikiExtensions(
 	placeholder = editorTranslations["en-US"].editorPlaceholder,
 	{
 		entities,
+		taskItem,
 		translate,
 		interactive = false,
 		collaborative = false,
 	}: {
 		entities?: ReturnType<typeof createBaseExtensions>;
+		taskItem?: typeof KaneoTaskItem;
 		translate?: TranslateFunction;
 		interactive?: boolean;
 		collaborative?: boolean;
@@ -129,13 +133,7 @@ export function createWikiExtensions(
 		nodes: {
 			image: WikiImage,
 			embedBlock: WikiEmbed,
-			taskItem:
-				translate &&
-				KaneoTaskItem.configure({
-					a11y: {
-						checkboxLabel: (node) => checkboxLabel(translate, node.textContent),
-					},
-				}),
+			taskItem,
 		},
 		extra: [
 			...richExtensions(translate),
