@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
 ARCHIVE = output/wiki-release/$$(awk '{print $$2}' output/wiki-release/SHA256SUMS)
-.PHONY: help doctor install build typecheck lint test docs-check check pack dev dev-stop dev-logs \
+.PHONY: help doctor install build typecheck lint test docs-check check prepare-develop check-develop pack dev dev-stop dev-logs \
         smoke smoke-files upgrade-check ci release-check release-prepare pilot-status pilot-backup pilot-update
 
 help: ## Show available commands. Nothing runs by default.
@@ -33,6 +33,14 @@ docs-check: ## Check Markdown, metadata, relative links and anchors.
 	node ops/check-docs.mjs
 
 check: docs-check typecheck lint test ## Run everyday checks without a database or Docker.
+
+prepare-develop: ## Stage removal of all tracked .work/ notes for develop. Keep the local files.
+	@git diff --cached --quiet || { echo "Review staged changes first."; exit 1; }
+	@git diff --quiet -- .work || { echo "Review modified .work/ files first."; exit 1; }
+	git rm -r --cached --ignore-unmatch -- .work
+
+check-develop: ## Check that the current commit and index exclude .work/ before a PR to develop.
+	node ops/check-pr.mjs --develop
 
 pack: build ## Verify the package, print the archive path and SHA-256.
 	pnpm --filter @local/kaneo-wiki pack --pack-destination "$$PWD/output/wiki-release"

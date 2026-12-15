@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.1.1"
-date: "2026-12-14"
-reason: "Update the baseline commit URL after the repository rename."
+version: "1.1.2"
+date: "2026-12-15"
+reason: "Apply the clean develop handoff to release pull requests."
 tags: [technical, wiki, plugins]
 ---
 
@@ -81,8 +81,9 @@ version alone is insufficient to identify a compatible installation.
    [pilot checks](../development/host-check.md#pilot-checks)
    on an isolated installation, including permissions and attachment access.
    Record the commit, host revision, package SHA-256 and results in the PR.
-   Only the owner should merge when ready to publish. Use a merge commit or
-   squash merge.
+   Only the owner should merge when ready to publish. Follow the
+   [develop handoff](../development/commands.md#prepare-a-pr-into-develop)
+   and use **Squash and merge**.
 
 The following excerpt illustrates the required structure. Replace the
 example date, release notes and operator instructions with the reviewed

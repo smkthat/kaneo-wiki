@@ -18,3 +18,13 @@ test("PRs preserve applied migrations and reserve version bumps for releases", (
   assert.throws(() => checkChange(base, bumped, false), /release PR/);
   checkChange(base, bumped, true);
 });
+
+test("nested PRs inherit work notes but develop requires a clean result, even on release PRs", () => {
+  const clean = { version: "0.3.0", sql: ["one"], hasWork: false };
+  const inherited = { ...clean, hasWork: true };
+  checkChange(clean, inherited, false, "feat/parent");
+  checkChange(inherited, clean, false, "develop");
+  for (const release of [false, true]) {
+    assert.throws(() => checkChange(inherited, inherited, release, "develop"), /\.work/);
+  }
+});

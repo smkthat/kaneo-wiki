@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.1.0"
-date: "2026-12-14"
-reason: "Point operators to the host compatibility table before they install Wiki."
+version: "1.2.0"
+date: "2026-12-15"
+reason: "Direct contributors to the branch workflow and remove links to superseded drafts."
 tags: [wiki, plugins, reference]
 ---
 
@@ -26,6 +26,7 @@ Kaneo. Choose a guide below for the task you want to complete.
 
 ## Develop and test
 
+- [Keep working notes separate](development/commands.md#branch-materials) from current guides.
 - [Set up a checkout](development/setup.md) and check the supported host.
 - [Look up a Make target](development/commands.md) and its prerequisites
   or [check the bilingual overview](development/commands.md#check-the-project-overview).
@@ -49,36 +50,6 @@ Kaneo. Choose a guide below for the task you want to complete.
 - [Prepare and verify a release](operations/releases.md), check the
   [changelog](../CHANGELOG.md) and review
   [repository publication](operations/publication.md) separately.
-
-## Guide locations
-
-Use this map to update bookmarks. The editor guide now covers readers and
-authors. Its operating limits moved to
-[host integration](decisions/host-integration.md#operating-limits)
-and the acceptance checklist moved to [host checks](development/host-check.md#pilot-checks).
-
-| Former location | Current guide |
-| --- | --- |
-| Root README, navigation and links | [Page controls](user/editor.md#navigation-and-links) |
-| Root README, build and local setup | [Development setup](development/setup.md) |
-| Root README, pilot and operations | [Installation and upgrades](operations/installation.md) |
-| `docs/wiki-editor.md` | [Editor](user/editor.md) |
-| `docs/wiki-host-check.md` | [Host checks](development/host-check.md) |
-| `docs/wiki-transfer.md` | [Project transfer](operations/transfer.md) |
-| `ops/migration.md` | [Legacy import](operations/migration.md) |
-| `docs/wiki-releases.md` | [Releases](operations/releases.md) |
-| `docs/superpowers/{plans,specs}/` | [Archive](#archive) |
-
-## Archive
-
-These records preserve the original designs, plans and checks. Use the
-guides above for current behavior and contribution requirements.
-
-- Editor [design](archive/specs/2026-12-13-wiki-editor.md) and
-  [implementation plan](archive/plans/2026-12-13-wiki-editor.md).
-- Card display [design](archive/specs/2026-12-13-wiki-card-display-design.md)
-  and [implementation plan](archive/plans/2026-12-13-wiki-card-display.md).
-- [Links and tree controls](archive/plans/2026-12-12-wiki-relations.md).
 
 ## Related documents
 

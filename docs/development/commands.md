@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.2.0"
-date: "2026-12-14"
-reason: "Cover the bilingual video tour, responsive preview and gallery checks."
+version: "1.3.0"
+date: "2026-12-15"
+reason: "Explain how to share branch notes and prepare a clean PR into develop."
 tags: [technical, wiki, plugins]
 ---
 
@@ -27,12 +27,46 @@ Plain `make` prints help. Targets call the workspace tools and scripts in
 | `make lint` | Run the project's Biome checks. |
 | `make test` | Run Node tests for tools and the plugin's fast Vitest suite without database credentials. |
 | `make docs-check` | Check Markdown style, metadata, headings, links and issue forms. External URLs are syntax-checked only. |
+| `make prepare-develop` | Stage removal of tracked `.work/` files while keeping local copies. |
+| `make check-develop` | Verify that HEAD and the index contain no `.work/` entries. |
 | `make check` | Run documentation, type, lint and fast test checks together. |
 | `make pack` | Build and verify the archive. Print its SHA-256 and path under `output/wiki-release/`. |
 
 Use `make test TEST=tests/rich-content.test.ts` to focus the plugin run.
 Fast tests skip database and object-store scenarios. Use the full suite
 before handing off trusted runtime changes.
+
+## Branch materials
+
+Use the full branch name from `git branch --show-current`, including slashes. If HEAD is
+detached, switch to the intended branch before writing shared notes. Create files only
+as needed. For example, on `feat/page-links` use the following locations.
+
+- `.work/feat/page-links/` holds optional specs, plans and review notes safe to share.
+  Commit selected files explicitly. For a child branch, record the parent branch and
+  starting commit in the spec. Read inherited notes in place. Keep your own files in
+  the child folder. A PR into another working branch can carry both folders.
+- `output/feat/page-links/` holds ignored prototypes, test evidence and local drafts.
+  Copy anything you need before removing the worktree. Leave other output folders alone.
+- `docs/` describes current behavior and constraints. Include the relevant guidance
+  in the same change. The changelog records shipped and pending user-visible changes.
+
+### Prepare a PR into develop
+
+Review the complete diff against the target, including inherited changes. Keep anything
+private out of every commit. Pushed notes may remain available through the PR.
+
+1. Finish any staged work and review edits under `.work/`. Run `make prepare-develop`
+   on the source branch. This stages removal of the entire tracked `.work/` tree and
+   leaves the files on disk. It stops on staged changes or modified tracked notes.
+2. Review `git diff --cached --stat`. If files were removed from the index, commit that
+   change. Move any remaining local notes you need into the ignored branch directory
+   before switching branches. Avoid staging them again with a blanket add.
+3. Run `make check-develop` and `make check`. The PR check examines the proposed merged
+   tree when the target is `develop`. If the check fails, stop and correct the branch.
+   The check alone cannot prevent a direct push or enforce a merge method.
+4. After approval, use **Squash and merge** into `develop` so intermediate commits stay
+   out of its history. Squashing alone keeps files still present in the final tree.
 
 ## Check the project overview
 

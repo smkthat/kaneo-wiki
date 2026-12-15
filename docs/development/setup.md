@@ -2,9 +2,9 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Give contributors a reproducible setup independent of operator data and credentials."
+version: "1.0.1"
+date: "2026-12-15"
+reason: "Describe current guides and direct working notes to the branch workflow."
 tags: [technical, wiki, plugins]
 ---
 
@@ -31,7 +31,7 @@ declared source revision too.
 | [plugins/wiki](../../plugins/wiki) | Plugin source, immutable migrations, build scripts and tests |
 | [vendor](../../vendor) | Pinned upstream SDK and editor with [provenance](licensing.md#source-provenance) |
 | [ops](../../ops) | Compose files and operator scripts. The Makefile keeps the supported commands stable. |
-| [docs](../README.md) | Current guides, implementation decisions and archived plans |
+| [docs](../README.md) | Current guides and integration decisions |
 | [workflows](../../.github/workflows) | PR verification and release automation |
 | `output/` | Ignored packages, local evidence and development credentials |
 | `ops/runtime/` | Ignored installation mounted by the operator's Compose pilot |
@@ -136,7 +136,7 @@ test count before reporting coverage.
 | `plugins/wiki/scripts/` | Build, license, migration and legacy import tools |
 | `vendor/` | Pinned SDK and editor code with upstream provenance and licenses |
 | `ops/` | Compose files, host checks, pilot controls and release scripts |
-| `docs/` | [Current guides and archived decisions](../README.md) |
+| `docs/` | [Current guides](../README.md) |
 | `output/` | Ignored packages, evidence, temporary fixtures and persistent development state |
 
 ## Related documents
