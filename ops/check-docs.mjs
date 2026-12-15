@@ -26,14 +26,14 @@ const links = [];
 const overview = new Map([["README.md", "en"], ["README.ru.md", "ru"]]);
 const media = new Map();
 function collectHtmlLinks(file, html) {
-  const nodes = [...parseFragment(html).childNodes];
+  const nodes = [...parseFragment(html, { scriptingEnabled: false }).childNodes];
   for (const node of nodes) {
-    if (node.childNodes) nodes.push(...node.childNodes);
-    if (!["a", "img", "source"].includes(node.tagName)) continue;
-    for (const { name, value } of node.attrs) {
+    // Template descendants live in a separate document fragment.
+    for (const child of node.content?.childNodes ?? node.childNodes ?? []) nodes.push(child);
+    for (const { name, value } of node.attrs ?? []) {
       if (!["href", "src", "srcset"].includes(name)) continue;
       const url = value.trim();
-      if (name === "srcset") assert(!/[,\s]/.test(url), `${file}: use one URL per srcset`);
+      if (name === "srcset") assert(url && !/\s|^,|,$/.test(url), `${file}: use one URL per srcset`);
       links.push({ file, url });
     }
   }
@@ -85,7 +85,7 @@ for (const { file, url } of links) {
   const path = decodeURIComponent(pathWithQuery.split("?")[0]);
   const anchor = fragment && decodeURIComponent(fragment);
   const target = path ? relative(".", resolve(dirname(file), path)) : file;
-  assert(!/^(?:\.work|output)(?:[\\/]|$)/.test(target), `${file}: link to working material ${url}`);
+  assert(!/^(?:\.work|output)(?:[\\/]|$)/i.test(target), `${file}: link to working material ${url}`);
   const locale = overview.get(file);
   if (locale && target.startsWith("docs/assets/readme/") && /\.(?:webp|mp4)$/i.test(target)) {
     const prefix = `docs/assets/readme/${locale}/`;
