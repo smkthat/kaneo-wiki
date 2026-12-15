@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.1"
-date: "2026-12-14"
-reason: "Point historical links at the renamed repository."
+version: "1.5.2"
+date: "2026-12-15"
+reason: "Record the revised bilingual overview and the new Wiki product principles."
 tags: [technical, wiki, plugins]
 ---
 
@@ -27,9 +27,12 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Added — documentation
 
+- Explore how project guides and meeting notes connect to Kaneo tasks in
+  the [English](README.md#ways-to-use-wiki) and
+  [Russian](README.ru.md#как-использовать-вики) galleries.
+  The [product principles](docs/product-principles.md) explain how we assess feature ideas.
 - Watch a team prepare a release in [English](README.md#wiki-in-action) or
-  [Russian](README.ru.md#вики-в-действии). Explore eight illustrated ways to
-  use Wiki and [check host compatibility](docs/operations/compatibility.md)
+  [Russian](README.ru.md#вики-в-действии). [Check host compatibility](docs/operations/compatibility.md)
   before installing the preview. [PR #23][pr23]
 
 ### Added — development and operations
