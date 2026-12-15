@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.1.1"
-date: "2026-12-14"
-reason: "Update the baseline commit URL after the repository rename."
+version: "1.2.0"
+date: "2026-12-15"
+reason: "Document how the release script selects the migration baseline and checks a candidate."
 tags: [technical, wiki, plugins]
 ---
 
@@ -16,14 +16,13 @@ publication. Ordinary merges and manual checks never publish. Direct
 pushes do not trigger this workflow.
 Installation on a pilot or another host is a separate operator action.
 
-## First release
+## Migration baseline
 
-The last historical pilot is **0.3.0**. Its two local builds have different
-user card layouts. Use the [final pilot commit][baseline] (`8ca49fb`) as
-the initial migration baseline. It includes migrations 001–007. Leave
-historical pilots untagged. For a release that includes workspace transfers,
-the feature increment is **0.4.0**. Keep the current package version until
-the release PR. Recheck the [baseline and publication settings](publication.md)
+The [release script](../../ops/wiki-release.mjs) compares the candidate with
+the highest stable `wiki-v*` tag other than the candidate. Without one it uses the
+[pilot commit][baseline] (`8ca49fb`, version `0.3.0`). Migrations 001–007
+are part of that baseline. Keep the commit and tags available in the checkout
+and preserve the original SQL files. See [repository publication](publication.md)
 before moving the repository or changing its history.
 
 ## Version decisions
@@ -81,23 +80,25 @@ version alone is insufficient to identify a compatible installation.
    [pilot checks](../development/host-check.md#pilot-checks)
    on an isolated installation, including permissions and attachment access.
    Record the commit, host revision, package SHA-256 and results in the PR.
-   Only the owner should merge when ready to publish. Use a merge commit or
-   squash merge.
+   Only the owner should merge when ready to publish. Follow the
+   [develop handoff](../development/commands.md#prepare-a-pr-into-develop)
+   and use **Squash and merge**.
 
-The following excerpt illustrates the required structure. Replace the
-example date, release notes and operator instructions with the reviewed
-candidate details.
+Use this template for the reviewed candidate. Replace the version, date,
+change summary and operator instructions before validation. Under **Compatibility**,
+put the tested host’s full 40-character lowercase commit SHA immediately after
+`usekaneo/kaneo@`, as in the pinned build below.
 
 ```markdown
 ## Unreleased
 
 _No pending changes._
 
-## 0.4.0 - 2026-12-14
+## X.Y.Z - YYYY-MM-DD
 
 ### Added
 
-- Administrators can transfer a project Wiki between workspaces.
+- Describe the user-visible change.
 
 ### Compatibility
 
@@ -105,7 +106,7 @@ Tested with usekaneo/kaneo@91e5d74fee1be5693c86c91e1328d32a2369b928.
 
 ### Upgrade
 
-Back up both databases and objects. Apply migration 008 using the packaged migrator.
+List the required backups, migrations and verification steps.
 
 ### Rollback
 

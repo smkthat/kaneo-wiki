@@ -2,9 +2,9 @@
 title: "Preparing public access"
 description: "Review rights, history, community support and CI before opening the repository."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Separate private preparation, public access, package publication and installation."
+version: "1.0.1"
+date: "2026-12-15"
+reason: "Include working branches in the visibility review and verify the develop check at opening."
 tags: [technical, wiki, plugins]
 ---
 
@@ -20,6 +20,7 @@ work is complete. A [package release](releases.md) and an
 - **Open the current repository** to preserve pull requests, commit links
   and the original upgrade baseline. Review every reachable branch, tag,
   issue, PR, discussion, log and artifact that may become visible.
+  Include `.work/` in branch history and PR diffs, even if `develop` is clean.
 - **Create a separate repository** when the owner wants a curated history.
   Review the selected files and provenance. Update repository links, issue
   forms, CODEOWNERS and workflow repository and owner checks. Keep a
@@ -54,8 +55,11 @@ SQL files and checksums before accepting a replacement.
 ## At the approved opening
 
 Check available [repository rules][rules]. Protect `develop` from force
-pushes and deletion, require a PR and the actual **check** status. Verify
-review routing on an external PR. Avoid requiring a second maintainer who
+pushes and deletion. Require a PR and the **check** job from **Wiki checks**.
+Verify that a failed check blocks merging and that the
+[develop handoff](../development/commands.md#prepare-a-pr-into-develop)
+uses squash. Verify review routing on an external PR.
+Avoid requiring a second maintainer who
 cannot review. Protect existing `wiki-v*` tags from changes or deletion.
 Confirm that the authorized release workflow can create a tag using an
 isolated rehearsal, without issuing a real release.

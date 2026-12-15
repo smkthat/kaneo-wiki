@@ -2,9 +2,9 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Make safety, compatibility and review requirements reproducible for contributors."
+version: "1.1.1"
+date: "2026-12-15"
+reason: "Keep local notes out of the persistent development and release directories."
 tags: [development, plugins]
 ---
 
@@ -14,6 +14,19 @@ Use these rules for the whole workspace. Read any closer instructions,
 the [contribution guide](CONTRIBUTING.md) and the [relevant guide](docs/README.md)
 before editing. An agent's operator remains responsible for the change.
 
+## Branch materials
+
+Read [the branch workflow](docs/development/commands.md#branch-materials) before planning.
+Use `.work/<full-branch-name>/` for shared specs and plans, even when a skill suggests
+`docs/superpowers/`. Read inherited context and edit only your own folder.
+Keep private files in `output/<full-branch-name>/`. If the first component is `dev` or
+`wiki-release` (any case), use `output/.branches/<full-branch-name>/` to avoid overwriting
+local development or release files. Never commit secrets or raw exports.
+
+Document current behavior in `docs/` with the change. Keep future work in the tracker.
+Do not link published guides to working files. Before a PR into `develop`, verify the full
+result with `make check-develop` and use squash merge only after explicit approval.
+
 ## Rules for each change
 
 1. Inspect the worktree and branch. Preserve unrelated work. Keep parallel
@@ -21,7 +34,7 @@ before editing. An agent's operator remains responsible for the change.
    history without explicit authorization.
 2. Agree on the outcome and acceptance checks first. Discuss architecture,
    storage and significant interface changes before implementing them.
-   Work from `develop` on a focused branch. Write English documentation,
+   Branch from `develop` or the agreed parent of a stacked PR. Write English documentation,
    Conventional Commits and PRs. Keep translation catalogs localized.
 3. Keep changes inside the plugin boundary. Use the supported Plugin API
    and SDK. Do not patch Kaneo core. Record each compatibility workaround,

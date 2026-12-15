@@ -2,9 +2,9 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Give contributors a reproducible setup independent of operator data and credentials."
+version: "1.1.1"
+date: "2026-12-15"
+reason: "Point branch drafts to their own directory when a branch matches a service path."
 tags: [technical, wiki, plugins]
 ---
 
@@ -26,19 +26,24 @@ declared source revision too.
 
 ## Repository map
 
-| Location | Ownership |
+| Path | Contents |
 | --- | --- |
-| [plugins/wiki](../../plugins/wiki) | Plugin source, immutable migrations, build scripts and tests |
-| [vendor](../../vendor) | Pinned upstream SDK and editor with [provenance](licensing.md#source-provenance) |
-| [ops](../../ops) | Compose files and operator scripts. The Makefile keeps the supported commands stable. |
-| [docs](../README.md) | Current guides, implementation decisions and archived plans |
-| [workflows](../../.github/workflows) | PR verification and release automation |
-| `output/` | Ignored packages, local evidence and development credentials |
-| `ops/runtime/` | Ignored installation mounted by the operator's Compose pilot |
+| [plugins/wiki/src](../../plugins/wiki/src) | Plugin entry points, domain logic, server and web UI |
+| [plugins/wiki/tests](../../plugins/wiki/tests) | User flows, storage and permission checks |
+| [plugins/wiki/migrations](../../plugins/wiki/migrations) | Ordered SQL files. Preserve applied files and their checksums. |
+| [plugins/wiki/scripts](../../plugins/wiki/scripts) | Build, license, migration and legacy import tools |
+| [vendor](../../vendor) | Pinned SDK and editor with [provenance](licensing.md#source-provenance) |
+| [ops](../../ops) | Compose files, host checks, pilot controls and release scripts |
+| [.github/workflows](../../.github/workflows) | PR verification and release automation |
+| [docs](../README.md) | Current guides and integration decisions |
+| `.work/<branch>/` | Shared notes for a [working branch](commands.md#branch-materials) |
+| `output/<branch>/` | Ignored drafts and test evidence. Check [reserved paths](commands.md#branch-materials) first. |
+| `output/dev/` | Persistent development configuration and credentials |
+| `output/wiki-release/` | Local packages and checksums |
+| `ops/runtime/` | Ignored installation mounted by the operator’s Compose pilot |
 
-Keep package-specific code and tests under `plugins/<id>/`. Existing
-operator script paths and the migration baseline remain stable across
-documentation moves. Never clean the entire output tree as a build step.
+Keep package-specific code and tests under `plugins/<id>/`. Never clean the
+entire `output/` tree as a build step.
 
 ## Build
 
@@ -125,19 +130,6 @@ test database before running `pnpm test`. For file scenarios, also set
 `WIKI_TEST_S3_ENDPOINT`, `WIKI_TEST_S3_BUCKET`, `WIKI_TEST_S3_ACCESS_KEY`
 and `WIKI_TEST_S3_SECRET_KEY` for disposable test storage. Check the skipped
 test count before reporting coverage.
-
-## Repository layout
-
-| Path | Contents |
-| --- | --- |
-| `plugins/wiki/src/` | Plugin entry points, domain logic, server and web UI |
-| `plugins/wiki/tests/` | Vitest suites for user flows, storage and permissions |
-| `plugins/wiki/migrations/` | Ordered SQL files. Preserve applied files and their checksums. |
-| `plugins/wiki/scripts/` | Build, license, migration and legacy import tools |
-| `vendor/` | Pinned SDK and editor code with upstream provenance and licenses |
-| `ops/` | Compose files, host checks, pilot controls and release scripts |
-| `docs/` | [Current guides and archived decisions](../README.md) |
-| `output/` | Ignored packages, evidence, temporary fixtures and persistent development state |
 
 ## Related documents
 

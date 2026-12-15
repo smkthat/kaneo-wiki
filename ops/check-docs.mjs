@@ -4,6 +4,7 @@ import { dirname, relative, resolve } from "node:path";
 import GithubSlugger from "github-slugger";
 import { load } from "js-yaml";
 import MarkdownIt from "markdown-it";
+import { parseFragment } from "parse5";
 
 const md = new MarkdownIt({ html: true });
 const files = globSync(["*.md", "docs/**/*.md", ".github/PULL_REQUEST_TEMPLATE.md"]);
@@ -24,6 +25,20 @@ const anchors = new Map();
 const links = [];
 const overview = new Map([["README.md", "en"], ["README.ru.md", "ru"]]);
 const media = new Map();
+function collectHtmlLinks(file, html) {
+  const nodes = [...parseFragment(html, { scriptingEnabled: false }).childNodes];
+  for (const node of nodes) {
+    // Template descendants live in a separate document fragment.
+    for (const child of node.content?.childNodes ?? node.childNodes ?? []) nodes.push(child);
+    for (const { name, value } of node.attrs ?? []) {
+      if (!["href", "src", "srcset"].includes(name)) continue;
+      const url = value.trim();
+      if (name === "srcset") assert(url && !/\s|^,|,$/.test(url), `${file}: use one URL per srcset`);
+      links.push({ file, url });
+    }
+  }
+}
+
 for (const file of files) {
   let source = readFileSync(file, "utf8");
   // Keep the overview's metadata out of the visible GitHub presentation.
@@ -53,12 +68,7 @@ for (const file of files) {
     }
     for (const t of [token, ...(token.children ?? [])]) {
       if (t.type === "html_inline" || t.type === "html_block") {
-        // The overview uses one URL per attribute, including picture sources.
-        for (const [tag] of t.content.matchAll(/<(?:a|img|source)\b[^>]*>/gi)) {
-          for (const [, , url] of tag.matchAll(/\s(?:href|src|srcset)\s*=\s*(["'])(.*?)\1/gi)) {
-            links.push({ file, url });
-          }
-        }
+        collectHtmlLinks(file, t.content);
       }
       const url = t.attrGet("href") ?? t.attrGet("src");
       if (url !== null) links.push({ file, url });
@@ -75,6 +85,7 @@ for (const { file, url } of links) {
   const path = decodeURIComponent(pathWithQuery.split("?")[0]);
   const anchor = fragment && decodeURIComponent(fragment);
   const target = path ? relative(".", resolve(dirname(file), path)) : file;
+  assert(!/^(?:\.work|output)(?:[\\/]|$)/i.test(target), `${file}: link to working material ${url}`);
   const locale = overview.get(file);
   if (locale && target.startsWith("docs/assets/readme/") && /\.(?:webp|mp4)$/i.test(target)) {
     const prefix = `docs/assets/readme/${locale}/`;

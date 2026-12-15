@@ -2,9 +2,9 @@
 title: "Contributing to Wiki"
 description: "Plan a change, verify it locally and submit it for review."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Give contributors a tool-independent development and review process."
+version: "1.1.1"
+date: "2026-12-15"
+reason: "Keep the agreed target for dependent PRs through review."
 tags: [development, wiki, plugins]
 ---
 
@@ -21,7 +21,10 @@ coding. Explain the problem, who is affected, the intended result and a
 way to verify it. Use a GitHub issue for accepted work when available.
 A self-contained PR is enough for a focused fix.
 
-Create a branch from `develop`, for example `fix/keep-page-selection`.
+Start from `develop`, for example on `fix/keep-page-selection`. For a dependent change,
+confirm the parent branch and target it in your PR. Follow the
+[branch workflow](docs/development/commands.md#branch-materials) for shared notes and
+local files. Update the relevant guides to describe the behavior in the same PR.
 Use English Conventional Commits such as `fix(wiki): keep the selected page after reload`.
 Keep the SDK boundary, server authorization, migration history and stored
 files intact. The [project rules](AGENTS.md) also apply to AI-assisted changes.
@@ -45,8 +48,10 @@ personal credentials or access to a live installation.
 
 ## Submit for review
 
-Open a PR into `develop`. Explain the change and include test results,
-skips and remaining risks. Include synthetic screenshots for visual changes,
+Open the PR against the agreed parent branch or follow the
+[handoff for `develop`](docs/development/commands.md#prepare-a-pr-into-develop).
+Explain the change and include test results, skips and remaining risks.
+Include synthetic screenshots for visual changes,
 an upgrade and rollback plan for data changes, and an English
 [Unreleased entry](CHANGELOG.md#unreleased) for changes users will see.
 Update linked guides. Resolve review comments before requesting a merge.

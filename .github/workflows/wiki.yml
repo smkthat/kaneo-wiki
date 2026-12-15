@@ -1,7 +1,7 @@
 name: Wiki checks
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, edited, closed]
   workflow_dispatch:
 concurrency:
   group: wiki-${{ github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.number || github.run_id }}

@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-14"
-reason: "Distinguish the tested Kaneo source build from releases that cannot load Wiki."
+version: "1.0.1"
+date: "2026-12-15"
+reason: "Identify the tested source revision and the limits of the installation package."
 tags: [reference, wiki, plugins]
 ---
 
@@ -33,8 +33,8 @@ Check the source revision of the image you run. The tested host reports
 | [Source commit 91e5d74f][host] | 0.3.0 | The project pilot ran this build with Plugin API v1. | Tested on the pilot |
 | Other builds | 0.3.0 | [Check the exact build and package together](../development/host-check.md). | Unverified |
 
-Last reviewed on 14 December 2026. A successful pilot establishes that the
-tested combination runs. Assess security, capacity and recovery separately.
+The pilot verifies this combination of source and package. Assess security,
+capacity and recovery separately.
 
 ## Prepare the server
 
@@ -82,8 +82,8 @@ that the target supports the existing Kaneo database schema. Never run an
 older writer against an incompatible schema. A
 [snapshot rollback](installation.md#rollback) loses subsequent writes.
 
-A bundled Kaneo image and automated migration in either direction are under
-consideration. This preview does not include them.
+The Wiki package includes neither a Kaneo image nor an automated migration
+between host builds.
 
 ## Related documents
 
