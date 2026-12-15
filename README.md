@@ -1,11 +1,11 @@
 <!--
 ---
 title: "Wiki for Kaneo"
-description: "Write project pages together, link live Kaneo tasks and review changes in context."
+description: "Write project guides together and embed live Kaneo task cards."
 status: PREVIEW
-version: "0.5.1"
-date: "2026-12-14"
-reason: "Link to the renamed kaneo-wiki repository."
+version: "0.6.0"
+date: "2026-12-15"
+reason: "Show how pages and tasks work together and separate proposals from current features."
 tags: [wiki, plugins]
 ---
 -->
@@ -19,7 +19,8 @@ tags: [wiki, plugins]
 
 # <picture><img src="docs/assets/readme/badges/book.svg" width="30" alt=""></picture> Wiki for Kaneo
 
-From a quick note to a shared knowledge base. Write together and review changes.
+Wiki is an optional plugin for Kaneo. Record team decisions, write guides together
+and add task cards that show the latest status right on the page.
 
 [![Experimental preview](docs/assets/readme/badges/preview.svg)](docs/operations/compatibility.md)
 [![Plugin API v1](docs/assets/readme/badges/api.svg)](docs/decisions/host-integration.md)
@@ -29,7 +30,7 @@ From a quick note to a shared knowledge base. Write together and review changes.
 [Under the hood](#under-the-hood) · [Ideas](#ideas-for-the-future-of-wiki) ·
 [Contribute](#help-shape-wiki)
 
-![Wiki in Kaneo with a release handbook open in the project tree](docs/assets/readme/en/cover.webp)
+![Keep project knowledge close to the work. The release handbook is open in the Wiki tree.](docs/assets/readme/en/cover.webp)
 
 > [!WARNING]
 > **Experimental preview · Wiki cannot run on [Kaneo v2.52.0][release].**
@@ -42,8 +43,8 @@ From a quick note to a shared knowledge base. Write together and review changes.
 
 ## Wiki in action
 
-Follow a team preparing a release, from the first checklist item to checking the
-release date in the page history.
+Watch a team add DOC-24 to a release checklist, agree on a release date together
+and compare revisions to see what changed.
 
 <a href="docs/assets/readme/en/promo.mp4?raw=true">
 <picture>
@@ -54,7 +55,7 @@ release date in the page history.
 </picture>
 </a>
 
-Click the preview to watch the full tour.
+[Watch the full video](docs/assets/readme/en/promo.mp4?raw=true)
 
 ## Ways to use Wiki
 
@@ -62,12 +63,12 @@ Click the preview to watch the full tour.
 <tr>
 <td width="50%" valign="top">
 
-![A note with the formatting toolbar open](docs/assets/readme/en/use-1.webp)
+![DOC-24 is in progress and due June 19](docs/assets/readme/en/use-5.webp)
 
-**[Personal notes&#8239;↗](docs/user/editor.md#write-and-arrange-blocks)**
+**[Docs and tasks&#8239;↗](docs/user/editor.md#references-and-media)**
 
-Capture an idea, highlight what matters and add a checklist. Fold away the details
-until you need them.
+Add a task card to a guide to see its status and due date. Select the card
+to open the task in Kaneo.
 
 </td>
 <td width="50%" valign="top">
@@ -76,44 +77,12 @@ until you need them.
 
 **[Meeting notes&#8239;↗](docs/user/editor.md#live-editing-and-recovery)**
 
-Take notes together. Mention owners with `@` and put each task next to the decision
-that prompted it.
+Take notes together. Mention the owner with `@` and place the Kaneo task
+next to the decision that prompted it.
 
 </td>
 </tr>
 <tr>
-<td width="50%" valign="top">
-
-![A support page and its attachments](docs/assets/readme/en/use-2.webp)
-
-**[Knowledge base&#8239;↗](docs/user/editor.md#navigation-and-links)**
-
-Organize guides into sections. Search the page tree for a guide, then jump to the
-answer from its table of contents.
-
-</td>
-<td width="50%" valign="top">
-
-![A first-week checklist with a mentor](docs/assets/readme/en/use-6.webp)
-
-**[On&shy;boarding&#8239;↗](docs/user/editor.md#references-and-media)**
-
-Turn the first week into a series of nested lessons. Add a mentor’s profile card
-beside the exercises.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-![DOC-24 in progress with three of five checklist items done](docs/assets/readme/en/use-5.webp)
-
-**[Product develop&shy;ment&#8239;↗](docs/user/editor.md#card-display)**
-
-Keep tasks next to requirements. Choose which fields to show on each card and arrange
-the status, due date, assignee and labels in the order you prefer.
-
-</td>
 <td width="50%" valign="top">
 
 ![Commands in a versioned guide](docs/assets/readme/en/use-4.webp)
@@ -122,6 +91,16 @@ the status, due date, assignee and labels in the order you prefer.
 
 Write in Markdown or build a page with blocks. Add code with syntax highlighting,
 equations and tables.
+
+</td>
+<td width="50%" valign="top">
+
+![A support page and its attachments](docs/assets/readme/en/use-2.webp)
+
+**[Project knowledge base&#8239;↗](docs/user/editor.md#navigation-and-links)**
+
+Group guides by topic. Search the page tree for a guide, then jump to the
+step you need from its table of contents.
 
 </td>
 </tr>
@@ -138,12 +117,34 @@ accepted. Compare revisions in the page history.
 </td>
 <td width="50%" valign="top">
 
+![A first-week checklist with a mentor](docs/assets/readme/en/use-6.webp)
+
+**[On&shy;boarding&#8239;↗](docs/user/editor.md#references-and-media)**
+
+Give new teammates a first-week checklist with links to guides and a card
+for their mentor.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![A note with the formatting toolbar open](docs/assets/readme/en/use-1.webp)
+
+**[Personal notes&#8239;↗](docs/user/editor.md#write-and-arrange-blocks)**
+
+Jot down an idea or make your own checklist on a project page.
+Anyone with read access to the project can see the notes too.
+
+</td>
+<td width="50%" valign="top">
+
 ![The release handbook’s attachments and export options](docs/assets/readme/en/highlight-8.webp)
 
-**[Handing work over&#8239;↗](docs/user/editor.md#navigation-and-links)**
+**[Handing work over&#8239;↗](docs/user/editor.md#export-materials)**
 
-Share an article with its files and links. Wiki packages the Markdown, attachments and
-a list of related materials in a single ZIP file.
+Export a ZIP with the guide’s Markdown, available attachments referenced in
+the text and links to related documents.
 
 </td>
 </tr>
@@ -153,6 +154,7 @@ a list of related materials in a single ZIP file.
 <summary>Explore all tools</summary>
 
 [Page tree](docs/user/editor.md#navigation-and-links) ·
+[Link a task](docs/user/editor.md#link-a-task) ·
 [Editor](docs/user/editor.md#write-and-arrange-blocks) ·
 [Attachments and mentions](docs/user/editor.md#references-and-media) ·
 [Card display](docs/user/editor.md#card-display) ·
@@ -188,17 +190,23 @@ Kaneo language preference. English and Russian are available.
 **Ideas under consideration.** These features are not available in the preview.
 We’d love to hear which of them would help you most.
 
-### From first draft to publication
+### From meeting notes to a task
 
-Imagine moving a guide to review on a board of pages. A rule notifies the
-editor. If you enable AI, it also drafts a summary of the changes for the
-editor to check. Readers keep seeing the last approved version until the
-next one is ready.
+The team agrees to check a backup. Imagine selecting the action item in the
+meeting notes, choosing **Create task** and checking the assignee and due date.
+Once you confirm, Kaneo creates the task and its card appears in the notes.
 
-![Concept for a page board with an optional AI summary](docs/assets/readme/en/future-1.webp)
+You could also ask AI to suggest wording based on the selected text.
 
-A client could review just the agreed version through a temporary link,
-without access to internal notes or tasks.
+![Concept for creating a task from meeting notes](docs/assets/readme/en/future-3.webp)
+
+### From a task to a guide
+
+Once the backup check is complete, you could turn the task description, checklist
+items and selected comments into a draft recovery guide. Review the steps and
+save the page with a link to the original task.
+
+![Concept for turning completed task DOC-25 into a draft guide](docs/assets/readme/en/future-4.webp)
 
 ### Documentation that follows a Git branch
 
@@ -208,25 +216,31 @@ suggest edits in Wiki and send the reviewed changes back through a pull request.
 
 ![Concept for switching Git branches and creating a PR](docs/assets/readme/en/future-2.webp)
 
-### From meeting notes to a task
+### From first draft to publication
 
-*Concept only. AI tools are not available in the preview.*
+Teams that want to see which articles are ready for review could turn on
+an optional editorial board. It would show the same pages as the Wiki tree,
+each as a card.
 
-The team agrees to check a backup. Imagine highlighting the action item in the meeting
-notes and choosing **Create task** from the AI menu. Wiki suggests a title, an
-assignee and a due date. You review the draft and confirm it. A live task card appears
-in the notes.
+Imagine dragging a page card into **In Review**, just as you would on Kaneo’s
+task board. The editor opens the card and compares the draft with the published
+version to see what changed. Readers keep seeing the latest published version
+throughout the review.
 
-![Concept for creating a task from selected text](docs/assets/readme/en/future-3.webp)
+Teams could also set up a rule to notify the editor and optionally enable AI
+to summarize the changes.
 
-**From a task to a guide.** Once you’ve checked the backup, you could turn the task
-description, checklist and selected comments into a draft page. AI would put the steps
-in order and flag missing details. You could then edit the guide, choose where to save
-it in Wiki and link it back to the original task.
+![Concept for a page board with an optional AI summary](docs/assets/readme/en/future-1.webp)
+
+### Client review
+
+A temporary link could give a client access to a specific revision of a guide.
+Internal notes and tasks would stay private to the team.
 
 ## Help shape Wiki
 
-What would make Wiki more useful to your team? [Suggest a feature or report a bug](SUPPORT.md),
+Read the [product principles](docs/product-principles.md) we use to evaluate ideas.
+[Suggest a feature or report a bug](SUPPORT.md),
 help translate the interface or [improve the docs](CONTRIBUTING.md). We’d love to
 hear from you, even if you’ve never opened a pull request.
 
