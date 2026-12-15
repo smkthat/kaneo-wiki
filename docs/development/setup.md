@@ -2,9 +2,9 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.1.0"
+version: "1.1.1"
 date: "2026-12-15"
-reason: "Give one repository map for plugin code, shared branch notes and local data."
+reason: "Point branch drafts to their own directory when a branch matches a service path."
 tags: [technical, wiki, plugins]
 ---
 
@@ -37,7 +37,7 @@ declared source revision too.
 | [.github/workflows](../../.github/workflows) | PR verification and release automation |
 | [docs](../README.md) | Current guides and integration decisions |
 | `.work/<branch>/` | Shared notes for a [working branch](commands.md#branch-materials) |
-| `output/<branch>/` | Ignored drafts and test evidence |
+| `output/<branch>/` | Ignored drafts and test evidence. Check [reserved paths](commands.md#branch-materials) first. |
 | `output/dev/` | Persistent development configuration and credentials |
 | `output/wiki-release/` | Local packages and checksums |
 | `ops/runtime/` | Ignored installation mounted by the operator’s Compose pilot |

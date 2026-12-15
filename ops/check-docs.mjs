@@ -4,6 +4,7 @@ import { dirname, relative, resolve } from "node:path";
 import GithubSlugger from "github-slugger";
 import { load } from "js-yaml";
 import MarkdownIt from "markdown-it";
+import { parseFragment } from "parse5";
 
 const md = new MarkdownIt({ html: true });
 const files = globSync(["*.md", "docs/**/*.md", ".github/PULL_REQUEST_TEMPLATE.md"]);
@@ -24,6 +25,20 @@ const anchors = new Map();
 const links = [];
 const overview = new Map([["README.md", "en"], ["README.ru.md", "ru"]]);
 const media = new Map();
+function collectHtmlLinks(file, html) {
+  const nodes = [...parseFragment(html).childNodes];
+  for (const node of nodes) {
+    if (node.childNodes) nodes.push(...node.childNodes);
+    if (!["a", "img", "source"].includes(node.tagName)) continue;
+    for (const { name, value } of node.attrs) {
+      if (!["href", "src", "srcset"].includes(name)) continue;
+      const url = value.trim();
+      if (name === "srcset") assert(!/[,\s]/.test(url), `${file}: use one URL per srcset`);
+      links.push({ file, url });
+    }
+  }
+}
+
 for (const file of files) {
   let source = readFileSync(file, "utf8");
   // Keep the overview's metadata out of the visible GitHub presentation.
@@ -53,12 +68,7 @@ for (const file of files) {
     }
     for (const t of [token, ...(token.children ?? [])]) {
       if (t.type === "html_inline" || t.type === "html_block") {
-        // The overview uses one URL per attribute, including picture sources.
-        for (const [tag] of t.content.matchAll(/<(?:a|img|source)\b[^>]*>/gi)) {
-          for (const [, , url] of tag.matchAll(/\s(?:href|src|srcset)\s*=\s*(["'])(.*?)\1/gi)) {
-            links.push({ file, url });
-          }
-        }
+        collectHtmlLinks(file, t.content);
       }
       const url = t.attrGet("href") ?? t.attrGet("src");
       if (url !== null) links.push({ file, url });

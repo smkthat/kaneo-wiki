@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.5.0"
+version: "0.5.1"
 date: "2026-12-15"
-reason: "Explain how a task finds a page and which links are included in exported Markdown."
+reason: "Show where to attach files and how to recover files skipped in a ZIP download."
 tags: [guide, wiki, plugins]
 ---
 
@@ -62,9 +62,14 @@ files the export could not include. For pages with related documents, Wiki appen
 to the page’s `relatedDocuments` entry in the manifest. The saved source
 stays unchanged. Manual task links are absent from this list and manifest.
 
-Use `+` in **Attachments** to attach a file. **Download attachments ZIP**
-downloads the current page’s uploaded files, including those without links
-in the body. The button is disabled when the list is empty.
+To attach a file to a saved page, choose **Edit**, then `+` in **Attachments**.
+**Download attachments ZIP** also includes uploads without links in the page
+body. The button is disabled when the list is empty.
+
+Check **Files skipped** after either download. Wiki skips unreadable files and
+attachments over the [5 MiB export limit](../operations/installation.md#storage).
+The attachments-only ZIP has no manifest. If you still have read access, try
+downloading any skipped files individually from **Attachments**.
 
 ## Interface language
 
@@ -185,8 +190,9 @@ finish saving. If two people rename the page, compare the titles and choose
   only the changes still needed.
 - **Access changed** or **Save rejected** means the server did not accept
   the save. Download the draft and check permissions, size and formatting.
-  The draft contains the Markdown body. Save the title separately and use
-  [Download attachments ZIP](#export-materials) for saved files.
+  The draft contains the Markdown body. Save the title separately. If you
+  still have read access, [download saved attachments](#export-materials)
+  and check **Files skipped** before leaving.
 
 ## Markdown source
 
