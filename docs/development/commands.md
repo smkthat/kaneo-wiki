@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.3.0"
+version: "1.3.1"
 date: "2026-12-15"
-reason: "Explain how to share branch notes and prepare a clean PR into develop."
+reason: "Document the link check that keeps published guides independent of working files."
 tags: [technical, wiki, plugins]
 ---
 
@@ -49,7 +49,8 @@ as needed. For example, on `feat/page-links` use the following locations.
 - `output/feat/page-links/` holds ignored prototypes, test evidence and local drafts.
   Copy anything you need before removing the worktree. Leave other output folders alone.
 - `docs/` describes current behavior and constraints. Include the relevant guidance
-  in the same change. The changelog records shipped and pending user-visible changes.
+  in the same change. `make docs-check` rejects links to `.work/` and `output/`,
+  even when the files exist locally. Use the changelog for user-visible changes.
 
 ### Prepare a PR into develop
 

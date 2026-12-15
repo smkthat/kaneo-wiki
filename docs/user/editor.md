@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.4.0"
-date: "2026-12-13"
-reason: "Bring page navigation, materials and exports together with editing and recovery."
+version: "0.5.0"
+date: "2026-12-15"
+reason: "Explain how a task finds a page and which links are included in exported Markdown."
 tags: [guide, wiki, plugins]
 ---
 
@@ -31,24 +31,40 @@ workspace and restores the previous width. The browser remembers both settings
 per user and workspace. On mobile, the **Pages** button opens a drawer on the
 left. The button in the tree header collapses or expands all nested branches.
 
-Use the `+` button in the header to add items to the task and attachment
-cards. **Related documents** appears as a separate list. Its `+` button opens
-fields for the document name and URL. The plugin stores document links
-separately from the page Markdown and leaves existing inline links in place.
-A page can have up to 100 related documents. URLs can be internal paths
-starting with `/` or HTTP(S) links without credentials. External links open
-in a new tab. Removing a link leaves the document intact. Document links
-are scoped to the source page’s workspace and project. The server does
-not fetch external documents. Exports include their links in the Markdown
-and in the page’s `relatedDocuments` entry in `manifest.json`.
+**Materials** appears in the table of contents even when the page has no
+headings. Select it to reach the tasks, documents and attachments for this
+page. The table of contents highlights your position as you scroll.
 
-**Materials** always appears in the table of contents, even when the page
-body has no headings. The active entry is highlighted as you scroll.
-**Export ZIP** in the page menu exports the Markdown, related materials,
-and manifest. **Download attachments ZIP** in the attachments section
-downloads only the current page’s uploaded files, including files
-without links in the page body. The button is disabled when the file
-list is empty.
+### Link a task
+
+To make this page appear under **Linked Wiki pages** in a task, choose
+`+` in **Linked tasks**, select a task from this project and choose **Link**.
+The picker omits tasks already linked to this page. Choose **Unlink** to
+remove the connection. The task and any [cards in the text](#references-and-media)
+stay in place. Inserting a card or typing a mention alone leaves the task’s
+list of pages unchanged.
+
+### Link a document
+
+Choose `+` in **Related documents** and enter a name and URL. Use an
+internal path starting with a single `/` or an HTTP(S) URL without credentials.
+Each page accepts up to 100 distinct document URLs. External links open in
+a new tab. Wiki stores the links with the page, separately from its Markdown.
+The server does not fetch external documents. Removing a link leaves the
+document and any inline links intact.
+
+### Export materials
+
+**Export ZIP** in the page menu includes Markdown and the available attachments
+referenced in the page body. Check `skipped` in `manifest.json` for referenced
+files the export could not include. For pages with related documents, Wiki appends a
+**Related documents** list to the exported Markdown and writes the links
+to the page’s `relatedDocuments` entry in the manifest. The saved source
+stays unchanged. Manual task links are absent from this list and manifest.
+
+Use `+` in **Attachments** to attach a file. **Download attachments ZIP**
+downloads the current page’s uploaded files, including those without links
+in the body. The button is disabled when the list is empty.
 
 ## Interface language
 
@@ -113,8 +129,7 @@ members available to you in this workspace.
 References resolve with the viewer's permissions. A task card shows current
 details and opens Kaneo's task view for edits. An unavailable target may
 have been deleted or restricted. Text you write yourself remains visible to
-page readers. Adding a task card to the body and adding a manual task link
-under **Materials** are separate actions.
+page readers. To find the page from the task, [link the task](#link-a-task).
 
 Paste or drop files into a saved page, or choose **Upload file**. Supported
 Wiki attachments can preview immediately. Files require configured storage
@@ -138,8 +153,8 @@ the Wiki panel also lets you select an accessible project.
 - Tasks show up to two labels and two selected custom fields with values.
   Each group has its own **+N** list. Switch the preview to **Completed** to
   check whether your secondary fields will remain visible after completion.
-  Open the task in Kaneo to change its values. Cards refresh on focus and
-  periodically, so a change can take up to 30 seconds to appear.
+  Open the task in Kaneo to change its values. Wiki checks for updates on focus
+  and every 30 seconds while the tab is active.
 - Personal changes apply immediately across tabs in this browser. Each user,
   workspace and project has separate preferences. If browser storage is
   blocked, changes last until reload. Reset an individual field, the order,
@@ -171,7 +186,7 @@ finish saving. If two people rename the page, compare the titles and choose
 - **Access changed** or **Save rejected** means the server did not accept
   the save. Download the draft and check permissions, size and formatting.
   The draft contains the Markdown body. Save the title separately and use
-  [ZIP export](#navigation-and-links) for saved files.
+  [Download attachments ZIP](#export-materials) for saved files.
 
 ## Markdown source
 
