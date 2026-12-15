@@ -2,9 +2,9 @@
 title: "Contributing to Wiki"
 description: "Plan a change, verify it locally and submit it for review."
 status: ACTIVE
-version: "1.1.0"
+version: "1.1.1"
 date: "2026-12-15"
-reason: "Explain how stacked contributions keep working material out of develop."
+reason: "Keep the agreed target for dependent PRs through review."
 tags: [development, wiki, plugins]
 ---
 
@@ -48,8 +48,10 @@ personal credentials or access to a live installation.
 
 ## Submit for review
 
-Open a PR into `develop`. Explain the change and include test results,
-skips and remaining risks. Include synthetic screenshots for visual changes,
+Open the PR against the agreed parent branch or follow the
+[handoff for `develop`](docs/development/commands.md#prepare-a-pr-into-develop).
+Explain the change and include test results, skips and remaining risks.
+Include synthetic screenshots for visual changes,
 an upgrade and rollback plan for data changes, and an English
 [Unreleased entry](CHANGELOG.md#unreleased) for changes users will see.
 Update linked guides. Resolve review comments before requesting a merge.

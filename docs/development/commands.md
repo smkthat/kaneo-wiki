@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.3.0"
+version: "1.3.2"
 date: "2026-12-15"
-reason: "Explain how to share branch notes and prepare a clean PR into develop."
+reason: "Reserve service directories for tooling and clarify which documentation links are checked."
 tags: [technical, wiki, plugins]
 ---
 
@@ -47,9 +47,14 @@ as needed. For example, on `feat/page-links` use the following locations.
   starting commit in the spec. Read inherited notes in place. Keep your own files in
   the child folder. A PR into another working branch can carry both folders.
 - `output/feat/page-links/` holds ignored prototypes, test evidence and local drafts.
+  Reserve `output/dev/` for the local host and `output/wiki-release/` for the release tools.
+  If the first component of a branch name is `dev` or `wiki-release` (any case), put its
+  files under `output/.branches/<full-branch-name>/`. For example, on `wiki-release` use
+  `output/.branches/wiki-release/pull-request.md` so `make release-prepare` cannot overwrite it.
   Copy anything you need before removing the worktree. Leave other output folders alone.
 - `docs/` describes current behavior and constraints. Include the relevant guidance
-  in the same change. The changelog records shipped and pending user-visible changes.
+  in the same change. `make docs-check` rejects Markdown and HTML links to `.work/` and
+  `output/`, even when the files exist locally. Use the changelog for user-visible changes.
 
 ### Prepare a PR into develop
 

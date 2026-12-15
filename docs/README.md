@@ -2,21 +2,24 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.2.0"
+version: "1.3.0"
 date: "2026-12-15"
-reason: "Direct contributors to the branch workflow and remove links to superseded drafts."
+reason: "Link the product principles for contributors evaluating Wiki proposals."
 tags: [wiki, plugins, reference]
 ---
 
 # Wiki documentation
 
 Start with the [project overview](../README.md) for a preview of Wiki in
-Kaneo. Choose a guide below for the task you want to complete.
+Kaneo. The [product principles](product-principles.md) explain how to decide
+which features belong in Wiki.
 
 ## Use Wiki
 
-- [Navigate pages and export materials](user/editor.md#navigation-and-links)
-  or [choose a language](user/editor.md#interface-language).
+- [Navigate pages](user/editor.md#navigation-and-links) or
+  [choose a language](user/editor.md#interface-language).
+- [Link a task](user/editor.md#link-a-task), [add a document](user/editor.md#link-a-document)
+  or [export materials](user/editor.md#export-materials).
 - [Write with blocks](user/editor.md#write-and-arrange-blocks),
   [edit Markdown](user/editor.md#markdown-source) and
   [configure live cards](user/editor.md#card-display).
