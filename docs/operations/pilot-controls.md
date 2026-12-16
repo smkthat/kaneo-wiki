@@ -2,9 +2,9 @@
 title: "Compose pilot backups and updates"
 description: "Check the original pilot, take a cold backup, update Wiki and test recovery."
 status: ACTIVE
-version: "1.1.4"
+version: "1.1.5"
 date: "2026-12-16"
-reason: "Explain how to finish interrupted MinIO policy creation or attachment without replacing a key."
+reason: "Link the five required pilot secrets to their template and definitions."
 tags: [technical, wiki, plugins]
 ---
 
@@ -22,6 +22,7 @@ tar, realpath and shasum. Run commands from the original checkout’s root.
 ## Pilot credentials
 
 The original pilot reads five independent secrets from the ignored `ops/.env`.
+See the [template](../../ops/.env.example) and [variable definitions](../reference/environment.md#original-pilot).
 Keep it private (mode `0600`). Use hexadecimal values so passwords work in
 database URLs. Clear any exported overrides for those five variables first.
 The [local preview](installation.md) manages its own credentials.

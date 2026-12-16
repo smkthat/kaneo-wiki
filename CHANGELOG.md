@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.11"
+version: "1.5.12"
 date: "2026-12-16"
-reason: "Record the email option for private reports without a repository invitation."
+reason: "Announce the configuration reference and private file templates."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,11 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Added — configuration
+
+- [Find environment variables](docs/reference/environment.md) and templates for
+  preview storage and the original Compose pilot.
 
 ### Added — local preview
 

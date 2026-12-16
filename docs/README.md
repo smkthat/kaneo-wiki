@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.3"
+version: "1.4.4"
 date: "2026-12-16"
-reason: "Link the installation checks and recovery steps for interrupted pilot storage setup."
+reason: "Index the environment reference for all three launch modes."
 tags: [wiki, plugins, reference]
 ---
 
@@ -38,6 +38,8 @@ tags: [wiki, plugins, reference]
 - [Review licenses and provenance](development/licensing.md).
 
 ## Operate and release
+
+- [Find environment variables and templates](reference/environment.md).
 
 - [Check compatibility](operations/compatibility.md) and
   [verify the installed plugin](operations/maintenance.md#check-the-installed-plugin).

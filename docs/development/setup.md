@@ -2,9 +2,9 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.1.3"
+version: "1.1.4"
 date: "2026-12-16"
-reason: "Document build history, development volumes and isolated test requirements."
+reason: "Link generated credentials and optional development settings."
 tags: [technical, wiki, plugins]
 ---
 
@@ -78,6 +78,7 @@ make dev
 3. Open **Wiki**, create a page and save it. Stop with `make dev-stop`.
    Restart with `make dev` and check the saved page. Use `make dev-logs` for logs.
 
+See the [development variables](../reference/environment.md#development).
 Keep `output/dev/.env` private. It holds credentials for this checkout's
 persistent volumes. If the file is lost, restore it before restarting.
 MinIO uses port 43883. Set `WIKI_DEV_MINIO_IMAGE` to a trusted compatible

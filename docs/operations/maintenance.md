@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.0.2"
+version: "1.0.3"
 date: "2026-12-16"
-reason: "Check the selected host configuration and migrate the Wiki database before a manual start."
+reason: "Point preview operators to the storage template and shared variable definitions."
 tags: [technical, wiki, plugins]
 ---
 
@@ -151,16 +151,10 @@ and slow reads time out with HTTP 408.
 
 S3 is optional for reading, editing and collaboration. For attachments and ZIP export,
 use a private bucket with credentials scoped to Wiki. In the preview, run `./wiki stop`,
-put one `KEY=value` per line in the private `.wiki-local/storage.env` and restart
-with `./wiki`.
-
-| Setting | Value |
-| --- | --- |
-| `WIKI_S3_BUCKET` | Required bucket name |
-| `WIKI_S3_ACCESS_KEY_ID`, `WIKI_S3_SECRET_ACCESS_KEY` | Required credentials for reading, writing and cleanup |
-| `WIKI_S3_ENDPOINT` | Custom endpoint reachable from the container |
-| `WIKI_S3_PUBLIC_ENDPOINT` | Browser endpoint if different from the server endpoint |
-| `WIKI_S3_REGION`, `WIKI_S3_PREFIX` | Defaults are `us-east-1` and `wiki` |
+use the [storage template](storage.env.example) to create a private
+`.wiki-local/storage.env` or edit the existing file. Fill the required
+[storage settings](../reference/environment.md#wiki-database-and-storage)
+one per line, then restart with `./wiki`.
 
 Download URLs expire after 120 seconds. For ZIP downloads, allow GET from the
 web app’s origin in bucket CORS. Uploads and individual files in ZIP exports
