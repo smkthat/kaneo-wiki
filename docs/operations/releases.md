@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.2"
+version: "1.2.3"
 date: "2026-12-16"
-reason: "Distinguish local host checks, PR checks and the owner’s publication trigger."
+reason: "Document release branch matching, numbered migration checks and selective notice verification."
 tags: [technical, wiki, plugins]
 ---
 
@@ -22,6 +22,11 @@ The [release script](../../ops/wiki-release.mjs) selects the highest stable
 [pilot commit 8ca49fb][baseline] (0.3.0, migrations 001–007). Keep the commit,
 tags and original SQL files available. See [repository publication](publication.md)
 before moving the repository or changing its history.
+
+Keep existing migrations byte-identical and append new files in filename order.
+Start each filename with a number, as in `009_add_index.sql`. Use only ASCII
+letters, digits, underscores or hyphens before the `.sql` extension. PR and
+package checks reject unnumbered files that the migrator would skip.
 
 ## Version decisions
 
@@ -53,10 +58,10 @@ recovery. The pilot supports a [specific host build](compatibility.md).
    entry with a PR link and any operator action. Group outcomes by
    [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) category.
 2. Branch from `develop` in the same repository as `release/wiki-<ticket>-vX.Y.Z`,
-   for example `release/wiki-31-v0.4.0`. Use a positive issue number. Bump the
-   plugin manifest once and update installation examples. Identify earlier builds
-   by commit and checksum. Reserve `-rc.1`, `-rc.2`, etc. for separately identified
-   tests. Automatic publication accepts stable versions only.
+   for example `release/wiki-31-v0.4.0`. Match the case exactly and use a positive
+   issue number. Bump the plugin manifest once and update installation examples.
+   Identify earlier builds by commit and checksum. Reserve `-rc.1`, `-rc.2`, etc.
+   for separately identified tests. Automatic publication accepts stable versions only.
 3. Move pending changes to the first versioned section. Use the actual release date,
    the empty marker and the three operator headings below. Include at least one
    change. Use absolute links and compare with the previous tag when available.
@@ -125,7 +130,10 @@ preview Unreleased changes. Manual and release runs retain artifacts for seven d
 
 The [workflow](../../.github/workflows/wiki.yml) checks migration order, plugin
 version and documentation on open PRs. Ordinary code PRs also run type checks,
-lint and fast tests. Ordinary PRs produce no artifact.
+lint and fast tests. Changes to package manifests, the pnpm lockfile or workspace,
+vendored code, licenses, notices or their build inputs also trigger a Wiki build
+to [verify third-party notices](../development/licensing.md#verify-the-package).
+Ordinary PRs produce no artifact.
 
 Release PRs, qualifying merges and manual runs build and pack Wiki, check types
 and lint, and test with disposable PostgreSQL 16 and Moto S3. The

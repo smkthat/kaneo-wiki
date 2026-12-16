@@ -49,6 +49,9 @@ jobs:
       - name: Check metadata, types, lint and unit tests
         if: env.CANDIDATE != 'true' && steps.scope.outputs.code == 'true'
         run: make typecheck lint test
+      - name: Build Wiki and verify bundled notices with the SDK from typecheck
+        if: env.CANDIDATE != 'true' && steps.scope.outputs.notices == 'true'
+        run: pnpm --filter @local/kaneo-wiki build
       - name: Build, inventory and rehearse the release package
         if: env.CANDIDATE == 'true'
         run: |

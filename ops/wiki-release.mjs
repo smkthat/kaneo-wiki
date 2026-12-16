@@ -7,8 +7,9 @@ const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const pilot = "8ca49fb3e1f0729aa9f06924f21551ef9986a8a9";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
-function branchVersion(branch) {
-  if (!branch?.startsWith("release/wiki-")) return null;
+export function branchVersion(branch) {
+  // Actions selects candidates case-insensitively. Reject near matches instead of previewing them.
+  if (!branch?.toLowerCase().startsWith("release/wiki-")) return null;
   const version = /^release\/wiki-[1-9]\d*-v(.+)$/.exec(branch)?.[1];
   assert(stable.test(version), "Expected release/wiki-<ticket>-vX.Y.Z");
   return version;

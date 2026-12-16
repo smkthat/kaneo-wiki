@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sha256 } from "./license-inputs.mjs";
+import { migrationName } from "./migration-name.mjs";
 
 const root = dirname(import.meta.dirname);
 const notices = "THIRD_PARTY_NOTICES.txt";
@@ -180,7 +181,7 @@ function checkArchive(archive, files) {
   const tar = (flags, ...args) => execFileSync("tar", [flags, resolve(archive), ...args],
     { maxBuffer: 32 * 1024 * 1024 });
   const members = tar("-tzf").toString().trim().split("\n");
-  const migrations = list("migrations").filter((file) => file.endsWith(".sql")).map((file) => `migrations/${file}`);
+  const migrations = list("migrations").map((file) => `migrations/${migrationName(file)}`);
   const expected = ["package.json", "LICENSE", notices, ...files, ...migrations];
   assert.deepEqual([...members].sort(), expected.map((file) => `package/${file}`).sort(),
     "Review missing or unexpected archive members");

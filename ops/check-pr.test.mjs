@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { checkChange, codeChanged } from "./check-pr.mjs";
+import { checkChange, codeChanged, noticesChanged } from "./check-pr.mjs";
 
 test("documentation checks keep running and source moves still require code checks", () => {
   assert.equal(codeChanged(["docs/user/editor.md", "README.md", ".github/ISSUE_TEMPLATE/bug.yml"]), false);
@@ -12,24 +12,52 @@ test("documentation checks keep running and source moves still require code chec
   assert.equal(codeChanged([".github/workflows/wiki.yml"]), true);
 });
 
-test("PRs preserve applied migrations and reserve version bumps for releases", () => {
-  const base = { version: "0.3.0", sql: ["one", "two"] };
-  checkChange(base, { ...base, sql: [...base.sql, "three"] }, false);
-  for (const sql of [["one"], ["changed", "two"], ["one", "extra", "two"]]) {
-    assert.throws(() => checkChange(base, { ...base, sql }, true), /append/);
+test("notice checks cover dependencies, licenses and build inputs without rebuilding for docs or ordinary edits", () => {
+  for (const path of [
+    "pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "LICENSE",
+    "vendor/kaneo-sdk/packages/plugin-sdk/package.json", "vendor/kaneo-editor/LICENSE",
+    "vendor/kaneo-editor/NOTICE.md", "vendor/kaneo-sdk/packages/plugin-sdk/LICENSE.md",
+    "plugins/wiki/package.json", "plugins/wiki/LICENSE", "plugins/wiki/THIRD_PARTY_NOTICES.txt",
+    "plugins/wiki/scripts/licenses.mjs", "plugins/wiki/scripts/license-inputs.mjs",
+    "plugins/wiki/scripts/licenses/prism.txt", "plugins/wiki/scripts/build-migrator.mjs",
+    "plugins/wiki/vite.config.ts",
+  ]) {
+    assert(codeChanged([path]), path);
+    assert(noticesChanged(["README.md", path]), path);
   }
+  assert(!noticesChanged(["README.md", "docs/development/licensing.md", "vendor/kaneo-sdk/UPSTREAM.md", "plugins/wiki/src/file.ts"]));
+});
+
+const release = "release/wiki-31-v0.4.0";
+const base = { version: "0.3.0", sql: ["100644 blob a\t001.sql", "100644 blob b\t002_pages.sql"] };
+
+test("PRs preserve applied migrations and only append numbered SQL files", () => {
+  checkChange(base, { ...base, sql: [...base.sql, "100644 blob c\t003_index.sql"] });
+  for (const sql of [base.sql.slice(1), ["changed", base.sql[1]], [base.sql[0], "extra", base.sql[1]]]) {
+    assert.throws(() => checkChange(base, { ...base, sql }), /append/);
+  }
+  const sql = [...base.sql, "100644 blob c\tadd_index.sql"];
+  assert.throws(() => checkChange(base, { ...base, sql }), /numbered/);
+});
+
+test("only a matching, case-sensitive release branch into develop can bump the version", () => {
   const bumped = { ...base, version: "0.4.0" };
-  assert.throws(() => checkChange(base, bumped, false), /release PR/);
-  checkChange(base, bumped, true);
+  assert.throws(() => checkChange(base, bumped), /release PR/);
+  for (const ref of ["Release/wiki-31-v0.4.0", "release/Wiki-31-v0.4.0", "release/wiki-0-v0.4.0", "release/wiki-31-v0.4.0-rc.1"]) {
+    assert.throws(() => checkChange(base, bumped, ref, "develop"), /Expected release/);
+  }
+  assert.throws(() => checkChange(base, bumped, release, "Develop"), /develop/);
+  assert.throws(() => checkChange(base, base, release, "develop"), /versions differ/);
+  checkChange(base, bumped, release, "develop");
 });
 
 test("nested PRs inherit work notes but develop requires a clean result, even on release PRs", () => {
   const clean = { version: "0.3.0", sql: ["one"], hasWork: false };
   const inherited = { ...clean, hasWork: true };
-  checkChange(clean, inherited, false, "feat/parent");
-  checkChange(inherited, clean, false, "develop");
-  for (const release of [false, true]) {
-    assert.throws(() => checkChange(inherited, inherited, release, "develop"), /\.work/);
+  checkChange(clean, inherited, null, "feat/parent");
+  checkChange(inherited, clean, null, "develop");
+  for (const ref of [null, release]) {
+    assert.throws(() => checkChange(inherited, inherited, ref, "develop"), /\.work/);
   }
 });
 
@@ -57,11 +85,12 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   git("init", "-b", "develop");
   git("config", "user.name", "Wiki test");
   git("config", "user.email", "wiki@example.invalid");
-  for (const dir of ["ops", "plugins/wiki/migrations", ".work/feat/parent", ".work/feat/child"]) {
+  for (const dir of ["ops", "plugins/wiki/migrations", "plugins/wiki/scripts", ".work/feat/parent", ".work/feat/child"]) {
     mkdirSync(join(cwd, dir), { recursive: true });
   }
-  copyFileSync(new URL("../Makefile", import.meta.url), join(cwd, "Makefile"));
-  copyFileSync(new URL("./check-pr.mjs", import.meta.url), join(cwd, "ops/check-pr.mjs"));
+  for (const file of ["Makefile", "ops/check-pr.mjs", "ops/wiki-release.mjs", "plugins/wiki/scripts/migration-name.mjs"]) {
+    copyFileSync(new URL(`../${file}`, import.meta.url), join(cwd, file));
+  }
   write("plugins/wiki/package.json", '{"version":"0.3.0"}');
   write("plugins/wiki/migrations/001.sql", "SELECT 1;");
   git("add", "Makefile", "ops", "plugins");
