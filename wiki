@@ -114,8 +114,8 @@ if [[ -z $token ]]; then
 fi
 compose config --quiet
 if [[ -z $existing ]]; then
-  sha=91e5d74fee1be5693c86c91e1328d32a2369b928
-  host=kaneo-wiki-host:91e5d74f
+  sha=ed9a40fb66dfc2a756e1023b294033dfd0b57017
+  host=kaneo-wiki-host:ed9a40fb
   cached=$(docker image ls --quiet "$host")
   if [[ -z $cached ]]; then
     docker build -f Dockerfile.kaneo --label "org.opencontainers.image.revision=$sha" \

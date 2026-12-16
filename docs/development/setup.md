@@ -2,9 +2,9 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.1.4"
-date: "2026-12-16"
-reason: "Link generated credentials and optional development settings."
+version: "1.1.6"
+date: "2026-12-17"
+reason: "Align development and preview with the verified pilot revision."
 tags: [technical, wiki, plugins]
 ---
 
@@ -15,8 +15,9 @@ data in both. To try Wiki, use the [Docker preview](../operations/installation.m
 
 ## Compatibility
 
-Use [Kaneo at 91e5d74f][host] with Plugin API v1. Verify the
-[image revision](host-check.md#build-the-host). The [manifest](../../plugins/wiki/package.json)
+The preview, development host, pilot and standard checks use [`ed9a40fb`][host] from
+[Kaneo core `main`](https://github.com/usekaneo/kaneo/tree/main) with Plugin API v1.
+Verify the [image revision](host-check.md#build-the-host). The [manifest](../../plugins/wiki/package.json)
 sets `engines.kaneo` to the host's internal version, `2.50.0`. For other builds, check
 [compatibility](../operations/compatibility.md#check-compatibility-first).
 
@@ -129,4 +130,4 @@ test count before reporting coverage.
 [Host integration](../decisions/host-integration.md) · [Contributing](../../CONTRIBUTING.md) ·
 [Releases](../operations/releases.md)
 
-[host]: https://github.com/usekaneo/kaneo/tree/91e5d74fee1be5693c86c91e1328d32a2369b928
+[host]: https://github.com/usekaneo/kaneo/tree/ed9a40fb66dfc2a756e1023b294033dfd0b57017

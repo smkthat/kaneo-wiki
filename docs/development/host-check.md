@@ -2,9 +2,9 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.2"
-date: "2026-12-16"
-reason: "Keep test logins in a fresh branch directory and distinguish automated and manual checks."
+version: "1.1.4"
+date: "2026-12-17"
+reason: "Use the same pinned Kaneo image for all local hosts and checks."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,23 +18,24 @@ running scripts. Use only trusted packages. Plugins run with Kaneo's privileges.
 
 Use Docker with Compose v2, Bash, npm, OpenSSL, shasum, tar, realpath,
 curl 7.71 or later and the [project toolchain](setup.md#build).
-From the root of a separate, clean [Kaneo checkout][host], verify the commit
-and build the labeled image.
+Use a separate, clean checkout of [Kaneo core](https://github.com/usekaneo/kaneo/tree/main).
+Check out [`ed9a40fb`][host] from `main` for the preview, development, pilot and
+[package checks](#verify-the-package). Run this from the checkout root.
 
 ```bash
 (
   set -euo pipefail
-  sha=91e5d74fee1be5693c86c91e1328d32a2369b928
+  sha=ed9a40fb66dfc2a756e1023b294033dfd0b57017
   test "$(git rev-parse HEAD)" = "$sha"
   test -z "$(git status --porcelain --untracked-files=all)"
   git archive "$sha" | docker build -f Dockerfile.kaneo \
     --label "org.opencontainers.image.revision=$sha" \
-    -t kaneo-wiki-host:91e5d74f -
+    -t "kaneo-wiki-host:${sha:0:8}" -
 )
 ```
 
-The [startup check](../../ops/check-image.sh) compares the declared revision
-with the target SHA. Verify provenance separately for images from other operators.
+The [standard check](../../ops/check-image.sh) requires the `ed9a40fb` image and
+checks its revision label. Verify provenance separately for images from other operators.
 
 ## Verify the package
 
@@ -113,4 +114,4 @@ an offline tab.
 [Transfer approval](../operations/transfer.md#source-approval) ·
 [Release checks](../operations/releases.md#prepare-a-release)
 
-[host]: https://github.com/usekaneo/kaneo/tree/91e5d74fee1be5693c86c91e1328d32a2369b928
+[host]: https://github.com/usekaneo/kaneo/commit/ed9a40fb66dfc2a756e1023b294033dfd0b57017

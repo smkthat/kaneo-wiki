@@ -39,7 +39,7 @@ services:
       MINIO_ROOT_PASSWORD: ${CHECK_SECRET:?}
     volumes: [pilot-objects:/data]
   kaneo:
-    image: kaneo-wiki-host:91e5d74f
+    image: kaneo-wiki-host:ed9a40fb
     environment:
       KANEO_CLIENT_URL: http://localhost:5173
       DATABASE_URL: postgresql://kaneo:${CHECK_SECRET:?}@postgres/kaneo
@@ -129,7 +129,7 @@ tar -czf output/incomplete.tgz -C output package
 PILOT_ARCHIVE=output/incomplete.tgz PILOT_SHA256=$(shasum -a 256 output/incomplete.tgz | cut -d' ' -f1) refuses update
 grep -q "Installed migrations" output/refusal.log
 for source in "type=bind,src=$PWD/ops/runtime" "type=volume,src=${PILOT_PROJECT}_pilot-pg" "type=volume,src=${PILOT_PROJECT}_pilot-objects"; do
-  consumer=$(docker create --pull never --network none --mount "$source,dst=/shared,readonly" kaneo-wiki-host:91e5d74f)
+  consumer=$(docker create --pull never --network none --mount "$source,dst=/shared,readonly" kaneo-wiki-host:ed9a40fb)
   refuses update
   grep -q "must be exclusive" output/refusal.log
   docker rm -v "$consumer" >/dev/null

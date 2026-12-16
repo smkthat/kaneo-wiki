@@ -2,9 +2,9 @@
 title: "Compose pilot backups and updates"
 description: "Check the original pilot, take a cold backup, update Wiki and test recovery."
 status: ACTIVE
-version: "1.1.5"
-date: "2026-12-16"
-reason: "Link the five required pilot secrets to their template and definitions."
+version: "1.1.6"
+date: "2026-12-17"
+reason: "Identify the pilot image and link to its verified build instructions."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,11 @@ plugins, use the [manual procedure](maintenance.md#upgrade-an-existing-pilot).
 
 Use a local Docker Engine with Compose, Node.js 24.22.3, GNU Make, Bash, npm,
 tar, realpath and shasum. Run commands from the original checkout’s root.
+
+The [pilot image](../../ops/compose.yml) uses Kaneo core `ed9a40fb` from
+[`main`](https://github.com/usekaneo/kaneo/tree/main). Check the
+[verified package](compatibility.md#wiki-pilot) and
+[build the matching host](../development/host-check.md#build-the-host) before recreating it.
 
 ## Pilot credentials
 

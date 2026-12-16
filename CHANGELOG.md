@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.12"
-date: "2026-12-16"
-reason: "Announce the configuration reference and private file templates."
+version: "1.5.14"
+date: "2026-12-17"
+reason: "Record the shared core revision for local builds and the pilot."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,12 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Changed — local Kaneo builds
+
+- New previews, the development environment, host checks and the pilot now use
+  [Kaneo core `ed9a40fb`](docs/operations/compatibility.md#check-compatibility-first)
+  from `main`. Existing previews keep their cached image.
 
 ### Added — configuration
 

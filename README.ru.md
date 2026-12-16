@@ -23,8 +23,9 @@
 
 > [!WARNING]
 > **Экспериментальная версия · Нужна сборка Kaneo с поддержкой плагинов.**
-> Вики проверена на сборке из [коммита 91e5d74f][host]. В версиях
-> [v2.52.0][release] и [v2.53.0][release53] нет Plugin Host для загрузки Вики.
+> Новые сборки превью (`./wiki`), окружение разработки (`make dev`) и пилот
+> используют ядро Kaneo из [ветки `main`][core], [коммит `ed9a40fb`][host].
+> В версиях [v2.52.0][release] и [v2.53.0][release53] нет Plugin Host для загрузки Вики.
 >
 > В рабочей среде вы используете Вики на свой риск. Плагин поставляется без гарантий.
 > Перед миграцией проверьте установку и восстановление из резервной копии на отдельном стенде.
@@ -237,7 +238,8 @@ HTTP-маршруты Kaneo с проверкой доступа. Плагин �
 [Документация](docs/README.md) · [Как помочь](CONTRIBUTING.md) · [Поддержка](SUPPORT.md) ·
 [Безопасность](SECURITY.md) · [История изменений](CHANGELOG.md) · [Лицензия MIT](LICENSE)
 
-[host]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
+[core]: https://github.com/usekaneo/kaneo/tree/main
+[host]: https://github.com/usekaneo/kaneo/commit/ed9a40fb66dfc2a756e1023b294033dfd0b57017
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
 [release53]: https://github.com/usekaneo/kaneo/releases/tag/v2.53.0
 [install]: docs/operations/installation.md

@@ -24,7 +24,7 @@ services:
     volumes:
       - objects:/data
   kaneo:
-    image: kaneo-wiki-host:91e5d74f
+    image: kaneo-wiki-host:ed9a40fb
     environment:
       KANEO_CLIENT_URL: http://127.0.0.1:43881
       KANEO_CONFIG: /kaneo/kaneo.config.mjs

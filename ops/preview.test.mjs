@@ -56,3 +56,18 @@ test("invalid storage settings block startup but allow stop", t => {
   assert.match(run("start").stderr, /WIKI_S3/);
   assert.equal(run("stop").status, 0);
 });
+
+test("preview, development and pilot checks use the same Kaneo revision", () => {
+  const source = file => readFileSync(new URL(file, import.meta.url), "utf8");
+  const check = source("check-image.sh");
+  const [, revision] = check.match(/^sha=([a-f0-9]{40})$/m);
+  const image = "kaneo-wiki-host:" + revision.slice(0, 8);
+  for (const file of ["check-image.sh", "../wiki", "preview.Dockerfile", "compose.dev.yml",
+    "compose.yml", "pilot-control-check.sh"]) {
+    const text = source(file);
+    const images = text.match(/kaneo-wiki-host:[a-f0-9]+/g) ?? [];
+    assert.deepEqual([...new Set(images)], [image], file);
+  }
+  assert.ok(source("../wiki").includes("sha=" + revision));
+  assert.ok(source("preview.Dockerfile").includes('app.kaneo.host.revision="' + revision + '"'));
+});

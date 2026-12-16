@@ -31,7 +31,7 @@ services:
       - pilot-objects:/data
       - ./minio-policy.json:/etc/wiki-policy.json:ro
   kaneo:
-    image: kaneo-wiki-host:91e5d74f
+    image: kaneo-wiki-host:ed9a40fb
     environment:
       KANEO_CLIENT_URL: http://127.0.0.1:41871
       DATABASE_URL: postgresql://kaneo:${PILOT_KANEO_DB_PASSWORD:?Set the pilot credentials in ops/.env}@postgres/kaneo

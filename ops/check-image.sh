@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-host=kaneo-wiki-host:91e5d74f
-sha=91e5d74fee1be5693c86c91e1328d32a2369b928
+host=kaneo-wiki-host:ed9a40fb
+sha=ed9a40fb66dfc2a756e1023b294033dfd0b57017
 revision=$(docker image inspect "$host" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
 if [[ "$revision" != "$sha" ]]; then
   echo "Rebuild $host from the pinned source with the revision label. See docs/development/host-check.md." >&2

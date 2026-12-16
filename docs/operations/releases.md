@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.3"
-date: "2026-12-16"
-reason: "Document release branch matching, numbered migration checks and selective notice verification."
+version: "1.2.4"
+date: "2026-12-17"
+reason: "Include the upstream branch and verified pilot revision in the release example."
 tags: [technical, wiki, plugins]
 ---
 
@@ -77,7 +77,8 @@ recovery. The pilot supports a [specific host build](compatibility.md).
 
 Replace the version, date, summary and operator instructions in this template.
 Under **Compatibility**, follow `usekaneo/kaneo@` with the tested host’s full
-40-character lowercase commit SHA.
+40-character lowercase commit SHA. Record the source branch as well. Replace the
+example below with the revision tested for that release.
 
 ```markdown
 ## Unreleased
@@ -92,7 +93,7 @@ _No pending changes._
 
 ### Compatibility
 
-Tested with usekaneo/kaneo@91e5d74fee1be5693c86c91e1328d32a2369b928.
+Tested with usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017 (main).
 
 ### Upgrade
 

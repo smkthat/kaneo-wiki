@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.6"
-date: "2026-12-16"
-reason: "Require a successful plugin check and database migration before starting Wiki on an existing host."
+version: "1.0.8"
+date: "2026-12-17"
+reason: "Record preview and development checks on the same core revision as the pilot."
 tags: [reference, wiki, plugins]
 ---
 
@@ -21,18 +21,44 @@ For an existing server, check the exact Kaneo source revision before installing 
 
 ## Check compatibility first
 
-Wiki 0.3.0 needs [Kaneo Plugin Host][plugins] and Plugin API v1. The tested host
+Wiki 0.3.0 needs [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested host
 reports `2.50.0` internally. Matching the [manifest](../../plugins/wiki/package.json)
 version alone cannot establish compatibility.
 
 | Kaneo build | Wiki 0.3.0 | Evidence |
 | --- | --- | --- |
-| [Source commit 91e5d74f][host] | Tested | [Local Compose checks](#local-compose-checks) and project pilot |
+| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested | [Pilot](#wiki-pilot), [preview and development](#local-compose-checks) |
+| [`91e5d74f`][preview] | Previously tested | [Earlier preview](#local-compose-checks) |
 | [v2.52.0][release] | Incompatible | No Plugin Host |
 | [v2.53.0][release53] | Incompatible | [Release source check][guard53] excludes Plugin Host and the plugin loader |
 | Other builds | Unverified | [Test the exact build and package together](../development/host-check.md) |
 
+## Wiki pilot
+
+On 2026-12-17 the [Compose pilot](../../ops/compose.yml) moved from `91e5d74f` to
+[`ed9a40fb`][host] on the [`main` branch of usekaneo/kaneo][core]. Pin the exact commit
+when rebuilding. Later commits on `main` need their own compatibility check.
+
+- Kaneo core commit: `ed9a40fb66dfc2a756e1023b294033dfd0b57017`.
+- Wiki 0.3.0 archive SHA-256: `97d50f077518c1f4174074858a23de6e4e2c641209e7456e26b49ad3abd70165`.
+
+The upgrade rehearsal restored both databases, object storage and the plugin runtime.
+After Kaneo migration `0081` and Wiki migration `008`, checksums matched for pages,
+revisions, task links, permissions and attachment contents. Separate tests on a fresh
+installation covered two editors, a mobile reader and ZIP downloads.
+
 ## Local Compose checks
+
+On 2026-12-17 a fresh `./wiki` preview and the existing `make dev` environment ran
+on [`ed9a40fb`][host]. Both passed the health and plugin checks and served the Wiki
+client. The preview also passed a second launch. Its Wiki 0.3.0 archive SHA-256 was
+`e6366ef3ef6766f36786c799a93f174382ea2d160cfd674ef8308d9a722b6e33`.
+
+Existing previews reuse their local Docker image. Updating the checkout alone
+does not upgrade them. [Back up the preview](maintenance.md#back-up-the-local-preview)
+before changing the image or migrating data.
+
+### Previous preview
 
 On 2026-12-16 two isolated Linux ARM64 projects used the
 [preview build](../../ops/preview.Dockerfile). Without S3, Wiki activated and
@@ -86,7 +112,9 @@ A [snapshot rollback](maintenance.md#rollback) loses subsequent writes.
 [Documentation index](../README.md) · [Development setup](../development/setup.md) ·
 [Pilot controls](pilot-controls.md) · [Project overview](../../README.md)
 
-[host]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
+[core]: https://github.com/usekaneo/kaneo/tree/main
+[host]: https://github.com/usekaneo/kaneo/commit/ed9a40fb66dfc2a756e1023b294033dfd0b57017
+[preview]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
 [release53]: https://github.com/usekaneo/kaneo/releases/tag/v2.53.0
 [guard53]: https://github.com/usekaneo/kaneo/blob/784f16fa3cf7535efecbfe4ed31d44e2f1a327f3/scripts/security/verify-release-source.mjs

@@ -22,8 +22,9 @@ and add task cards that show the latest status right on the page.
 
 > [!WARNING]
 > **Experimental preview · Requires a Kaneo build with Plugin Host.**
-> We tested [Kaneo commit 91e5d74f][host]. Releases [v2.52.0][release] and
-> [v2.53.0][release53] cannot load Wiki.
+> New local previews (`./wiki`), development (`make dev`) and the pilot use
+> Kaneo core at [`ed9a40fb`][host] from the [`main` branch][core].
+> Releases [v2.52.0][release] and [v2.53.0][release53] cannot load Wiki.
 >
 > Production use is at your own risk. Wiki is provided without warranty.
 > Test the installation and restore a backup on a separate instance before migrating.
@@ -234,7 +235,8 @@ Read the [product principles](docs/product-principles.md),
 [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) ·
 [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
-[host]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
+[core]: https://github.com/usekaneo/kaneo/tree/main
+[host]: https://github.com/usekaneo/kaneo/commit/ed9a40fb66dfc2a756e1023b294033dfd0b57017
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
 [release53]: https://github.com/usekaneo/kaneo/releases/tag/v2.53.0
 [install]: docs/operations/installation.md
