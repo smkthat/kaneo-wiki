@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.3.0"
-date: "2026-12-15"
-reason: "Link the product principles for contributors evaluating Wiki proposals."
+version: "1.4.0"
+date: "2026-12-16"
+reason: "Give contributors one starting point for the README visuals and bilingual film."
 tags: [wiki, plugins, reference]
 ---
 
@@ -31,8 +31,9 @@ which features belong in Wiki.
 
 - [Keep working notes separate](development/commands.md#branch-materials) from current guides.
 - [Set up a checkout](development/setup.md) and check the supported host.
-- [Look up a Make target](development/commands.md) and its prerequisites
-  or [check the bilingual overview](development/commands.md#check-the-project-overview).
+- [Look up a Make target](development/commands.md) and its prerequisites.
+- [Plan README visuals](media/README.md), follow the [film screenplay](media/screenplay.md)
+  or [check the bilingual overview](media/production.md#review-the-overview).
 - [Test the packed plugin](development/host-check.md) in a disposable host.
 - [Understand host integration](decisions/host-integration.md), SDK
   limitations and synchronization.

@@ -1,15 +1,3 @@
-<!--
----
-title: "Wiki for Kaneo"
-description: "Пишите инструкции вместе и добавляйте в них карточки задач Kaneo."
-status: PREVIEW
-version: "0.6.1"
-date: "2026-12-15"
-reason: "Показать одного исполнителя DOC-24 и описать открытие задачи с учётом прав читателя."
-tags: [wiki, plugins]
----
--->
-
 <!-- markdownlint-disable-next-line MD041 -->
 <p align="center">
   <a href="README.md"><img src="docs/assets/readme/badges/en.svg"
@@ -44,19 +32,20 @@ tags: [wiki, plugins]
 
 ## Вики в действии
 
-Команда готовит релиз. В чек-лист добавляют задачу DOC-24, вместе уточняют
-дату выпуска и сверяют изменения в истории страницы.
+В коротком превью показана карточка задачи. В полном ролике Миа и Алекс пишут
+спецификацию будущей функции — тегов страниц. Когда Алекс берётся за следующую
+задачу, одна правка в спецификации помогает ему заметить, какой проверки не хватает.
 
 <a href="docs/assets/readme/ru/promo.mp4?raw=true">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/ru/demo-still.webp">
   <source media="(max-width: 540px)" srcset="docs/assets/readme/ru/demo-small.webp">
   <img src="docs/assets/readme/ru/demo.webp"
-    alt="Смотреть промо. Участник команды добавляет задачу DOC-24 в чек-лист релиза.">
+    alt="Открыть полный ролик. В превью показана карточка DOC-24 в чек-листе релиза.">
 </picture>
 </a>
 
-[Посмотреть ролик целиком](docs/assets/readme/ru/promo.mp4?raw=true)
+[Посмотреть ролик целиком (2:24, MP4)](docs/assets/readme/ru/promo.mp4?raw=true)
 
 ## Как использовать Вики
 
