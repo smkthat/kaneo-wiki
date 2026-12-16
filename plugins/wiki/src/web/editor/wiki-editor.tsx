@@ -33,6 +33,7 @@ import {
 	wikiAssetPath,
 } from "./markdown.js";
 import { MediaProvider, MediaTools, mediaViews } from "./media/index.js";
+import { TaskItemWithCheckbox } from "./task-item.js";
 import { copySelection, pasteSelection } from "./wiki-clipboard.js";
 import { WikiEditorToolbar } from "./wiki-editor-toolbar.js";
 import "./wiki-editor.css";
@@ -75,6 +76,7 @@ function VisualEditor({
 		() =>
 			mediaViews([
 				...createWikiExtensions(undefined, {
+					taskItem: TaskItemWithCheckbox,
 					translate: (key, options) => labels.current.t(key, options),
 					entities: createEntityEditorExtensions((key) =>
 						labels.current.t(key),

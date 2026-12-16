@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.5.1"
-date: "2026-12-15"
-reason: "Show where to attach files and how to recover files skipped in a ZIP download."
+version: "0.5.2"
+date: "2026-12-16"
+reason: "Explain keyboard control and independent checklist states in reading and editing modes."
 tags: [guide, wiki, plugins]
 ---
 
@@ -117,6 +117,9 @@ below apply while focus is in the editor.
   emoji, code or inline and block LaTeX. Pick a language in a code block.
   In a table, insert or remove rows and columns, toggle headers, resize
   columns or merge and split cells.
+- In **Edit**, click a checkbox or focus it and press Space. Each item has
+  its own state. Checking a parent leaves open subitems unchecked and
+  readable. In reading mode, checkboxes are disabled.
 
 Wiki preserves rich selections when the clipboard retains its validated
 Wiki data. External HTML falls back to plain text. Use

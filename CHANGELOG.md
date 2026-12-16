@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.3"
+version: "1.5.4"
 date: "2026-12-16"
-reason: "Distinguish the existing README loop from the new bilingual feature design film."
+reason: "Link the checklist alignment fix to the reorganized editor guide."
 tags: [technical, wiki, plugins]
 ---
 
@@ -55,6 +55,12 @@ Releases. The document version in the header tracks edits to this log.
   and objects before transferring any data. [PR #21][pr21]
 - Run a [disposable host check](docs/development/host-check.md) with scoped keys,
   a project handoff and optional S3 emulation.
+
+### Fixed — checklists
+
+- [Checklist items](docs/user/editor.md#write-and-arrange-blocks) use Kaneo's
+  checkbox in reading and editing modes. Wrapped labels align with their
+  first line. Open subitems stay readable when a parent is checked. [PR #29][pr29]
 
 ### Fixed — access, collaboration and storage
 
@@ -257,3 +263,4 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr21]: https://github.com/smkthat/kaneo-wiki/pull/21
 [pr22]: https://github.com/smkthat/kaneo-wiki/pull/22
 [pr23]: https://github.com/smkthat/kaneo-wiki/pull/23
+[pr29]: https://github.com/smkthat/kaneo-wiki/pull/29

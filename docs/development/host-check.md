@@ -2,9 +2,9 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.0"
-date: "2026-12-13"
-reason: "Use a disposable host for browser checks and separate persistent data from test fixtures."
+version: "1.1.1"
+date: "2026-12-16"
+reason: "Verify checklist layout, keyboard focus, reader access and Markdown persistence."
 tags: [technical, wiki, plugins]
 ---
 
@@ -97,6 +97,7 @@ controls and shortcuts. Press Enter in the terminal when you finish.
 | Area | Check in separate browser sessions |
 | --- | --- |
 | Blocks | Use keyboard and touch, move a block, reopen and compare source. |
+| Checklists | In English and Russian, check wrapped labels and disabled boxes as a reader. In Edit, toggle a parent and subitem independently with Space. Verify focus stays on the checkbox, reopen the page and compare Markdown. |
 | References | Try four displays and a restricted target. Open a task. |
 | Cards | Reorder a field, refresh, reset it and try a stale default save. |
 | Media | Verify no external request precedes consent. Test file export. |

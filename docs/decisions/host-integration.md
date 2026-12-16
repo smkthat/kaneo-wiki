@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Document current trade-offs and checks separately from historical design proposals."
+version: "1.0.1"
+date: "2026-12-16"
+reason: "Record the checklist fallback, its regression checks and when to remove it."
 tags: [technical, wiki, plugins]
 ---
 
@@ -38,6 +38,20 @@ Replace it when the public SDK exposes priority icon style. Run the
 classic icons and malformed storage, then check both styles on task cards.
 If the SDK adds a board card, compare permission filtering, keyboard
 interaction and project-specific layouts before replacing the local view.
+
+### Checklist compatibility
+
+The [pinned SDK](../development/setup.md#compatibility) does not export a checkbox.
+Wiki bundles [Kaneo's Base UI checkbox](../../plugins/wiki/src/web/editor/kaneo-checkbox.tsx)
+with the original classes. The [task item view](../../plugins/wiki/src/web/editor/task-item.tsx)
+uses Wiki translations. The host strikes all paragraphs under a completed item, so
+[Wiki's styles](../../plugins/wiki/src/web/editor/wiki-editor.css) clear that decoration
+on the label of an open subitem.
+
+Switch to the host component when the SDK exports it. Remove the style override
+when the host handles nested states independently. Run the
+[editor tests](../../plugins/wiki/tests/wiki-editor-view.test.tsx) and repeat the
+[checklist checks](../development/host-check.md#pilot-checks) in English and Russian.
 
 ## Data ownership
 
