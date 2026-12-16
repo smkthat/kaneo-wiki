@@ -1,70 +1,104 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseEnv } from "node:util";
-import { CreateBucketCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import pg from "pg";
 
-// Use only the dedicated environment in ops/compose.yml with ports bound to loopback.
-const pilot = parseEnv(await readFile(new URL("../../../ops/.env", import.meta.url), "utf8"));
-assert(pilot.PILOT_WIKI_DB_PASSWORD && pilot.PILOT_MINIO_ROOT_PASSWORD, "Missing pilot credentials in ops/.env");
-const connectionString = `postgresql://wiki:${encodeURIComponent(pilot.PILOT_WIKI_DB_PASSWORD)}@127.0.0.1:41872/wiki`;
-const endpoint = "http://127.0.0.1:41873";
-const credentials = { accessKeyId: "wiki-pilot", secretAccessKey: pilot.PILOT_MINIO_ROOT_PASSWORD };
-const s3 = new S3Client({ endpoint, region: "us-east-1", credentials, forcePathStyle: true });
-const nonce = randomUUID().slice(0, 8);
-const sourceBucket = `wiki-legacy-smoke-${nonce}`;
-const workspaceId = `migration-fixture-${nonce}`;
-const projectId = `project-fixture-${nonce}`;
-const downloaded = Buffer.from("Sample attachment\n");
-await s3.send(new CreateBucketCommand({ Bucket: sourceBucket }));
-await s3.send(new PutObjectCommand({ Bucket: sourceBucket, Key: "legacy/readme.txt", Body: downloaded, ContentType: "text/plain" }));
-const stamp = "2026-01-02T03:04:05.000Z";
-const title = "Sample page";
-const content = "Attached [file](/api/wiki/assets/document).";
-const folder = await mkdtemp(join(tmpdir(), "wiki-import-fixture-"));
-const input = join(folder, "input.json"), manifest = join(folder, "manifest.json");
-await writeFile(input, JSON.stringify({
-  format: 1,
-  pages: [{ id: "root", workspace_id: workspaceId, project_id: projectId, parent_id: null, title, content, position: 0, revision: 1, author_id: null, updated_at: stamp, deleted_at: null, deletion_group_id: null }],
-  revisions: [{ page_id: "root", revision: 1, title, content, author_id: null, created_at: stamp }],
-  links: [{ page_id: "root", task_id: `task-${nonce}` }],
-  assets: [{ id: "document", page_id: "root", filename: "readme.txt", mime_type: "text/plain", size: downloaded.length, published_object_key: "legacy/readme.txt" }],
-}));
-await writeFile(manifest, JSON.stringify({ projects: [{ workspaceId, projectId }], tasks: [{ id: `task-${nonce}`, projectId }] }));
-const env = { ...process.env, WIKI_DATABASE_URL: connectionString, WIKI_S3_BUCKET: "wiki-pilot", LEGACY_WIKI_S3_BUCKET: sourceBucket };
+// check-local.sh owns both containers and removes them together on every exit.
+const [run, postgres, moto] = process.argv.slice(2);
+assert(/^[a-f0-9]{32}$/.test(run) && [postgres, moto].every(id => /^[a-f0-9]{64}$/.test(id)) && postgres !== moto,
+  "Run make ci to provision disposable import targets");
+execFileSync("bash", [fileURLToPath(new URL("../../../ops/check-engine.sh", import.meta.url))]);
+function address(id, port) {
+  const format = `{{index .Config.Labels "wiki.check"}} {{.State.Running}} {{json (index .NetworkSettings.Ports "${port}/tcp")}}`;
+  const [owner, running, bindings] = execFileSync("docker", ["container", "inspect", "--format", format, id],
+    { encoding: "utf8" }).trim().split(" ");
+  assert(owner === run && running === "true", "Container does not belong to this check");
+  const ports = JSON.parse(bindings);
+  assert(ports?.length === 1 && ports[0].HostIp === "127.0.0.1" && /^[1-9]\d{0,4}$/.test(ports[0].HostPort),
+    "Expected one loopback port");
+  return `127.0.0.1:${ports[0].HostPort}`;
+}
+
+const database = address(postgres, 5432);
+const endpoint = `http://${address(moto, 5000)}`;
+const password = URL.parse(process.env.WIKI_TEST_DATABASE_URL)?.password;
+const server = `postgresql://postgres:${password}@${database}`;
+assert(/^[a-f0-9]{48}$/.test(password) && process.env.WIKI_TEST_DATABASE_URL === `${server}/postgres` &&
+  process.env.WIKI_TEST_S3_ENDPOINT === endpoint, "Import targets do not match the disposable containers");
+
+const connectionString = `${server}/wiki_import`;
+const credentials = { accessKeyId: "wiki-import", secretAccessKey: run };
+const sourceBucket = "wiki-legacy-smoke";
+const targetBucket = "wiki-import-smoke";
+const env = { WIKI_DATABASE_URL: connectionString, WIKI_S3_BUCKET: targetBucket, LEGACY_WIKI_S3_BUCKET: sourceBucket };
 for (const prefix of ["WIKI_S3", "LEGACY_WIKI_S3"]) Object.assign(env, {
   [`${prefix}_ENDPOINT`]: endpoint, [`${prefix}_ACCESS_KEY_ID`]: credentials.accessKeyId,
   [`${prefix}_SECRET_ACCESS_KEY`]: credentials.secretAccessKey,
 });
-function execute(mode) {
-  const result = spawnSync(process.execPath, [fileURLToPath(new URL("./import-legacy.mjs", import.meta.url)), input, manifest, ...mode], { env, encoding: "utf8", timeout: 40_000 });
-  if (result.status !== 0) throw new Error(result.stderr || String(result.error));
-  return JSON.parse(result.stdout);
+function execute(script, ...args) {
+  return execFileSync(process.execPath, [fileURLToPath(new URL(script, import.meta.url)), ...args],
+    { env, encoding: "utf8", timeout: 40_000 });
 }
+
+await using fixture = await mkdtempDisposable(join(tmpdir(), "wiki-import-fixture-"));
+const input = join(fixture.path, "input.json"), manifest = join(fixture.path, "manifest.json");
+const workspaceId = "migration-fixture", projectId = "project-fixture";
+const downloaded = Buffer.from("Sample attachment\n");
+const stamp = "2026-01-02T03:04:05.000Z";
+const title = "Sample page";
+const content = "Attached [file](/api/wiki/assets/document).";
+await writeFile(input, JSON.stringify({
+  format: 1,
+  pages: [{ id: "root", workspace_id: workspaceId, project_id: projectId, parent_id: null, title, content, position: 0, revision: 2, author_id: null, updated_at: stamp, deleted_at: null, deletion_group_id: null }],
+  revisions: [
+    { page_id: "root", revision: 1, title, content: "Draft", author_id: null, created_at: stamp },
+    { page_id: "root", revision: 2, title, content, author_id: null, created_at: stamp },
+  ],
+  links: [{ page_id: "root", task_id: "task" }],
+  assets: [{ id: "document", page_id: "root", filename: "readme.txt", mime_type: "text/plain", size: downloaded.length, published_object_key: "legacy/readme.txt" }],
+}));
+await writeFile(manifest, JSON.stringify({ projects: [{ workspaceId, projectId }], tasks: [{ id: "task", projectId }] }));
+
+execute("./migrate.mjs");
+const s3 = new S3Client({ endpoint, region: "us-east-1", credentials, forcePathStyle: true });
 const db = new pg.Client({ connectionString });
-await db.connect();
 try {
-  assert.equal(execute([]).counts.assets, 1);
-  assert.equal((await db.query("SELECT 1 FROM wiki_page WHERE workspace_id=$1", [workspaceId])).rowCount, 0);
-  execute(["--apply"]);
-  execute(["--apply"]);
-  const pages = await db.query("SELECT content FROM wiki_page WHERE workspace_id=$1", [workspaceId]);
-  assert.equal(pages.rowCount, 1);
-  assert.match(pages.rows[0].content, /\/plugins\/wiki\/projects\/project-fixture-[0-9a-f]+\/pages\/root\/assets\/document\/download/);
-  assert.equal((await db.query("SELECT 1 FROM wiki_revision WHERE workspace_id=$1", [workspaceId])).rowCount, 1);
-  assert.equal((await db.query("SELECT 1 FROM wiki_page_task WHERE workspace_id=$1", [workspaceId])).rowCount, 1);
-  const files = await db.query("SELECT object_key, status FROM wiki_asset WHERE workspace_id=$1", [workspaceId]);
-  assert.equal(files.rowCount, 1);
-  assert.equal(files.rows[0].status, "ready");
-  const result = await s3.send(new GetObjectCommand({ Bucket: "wiki-pilot", Key: files.rows[0].object_key }));
-  assert.deepEqual(Buffer.from(await result.Body.transformToByteArray()), downloaded);
-  console.log("PASS: Dry run left the database unchanged. Import preserved the file and revision history, the second run was idempotent, and the file was readable.");
+  await db.connect();
+  for (const Bucket of [sourceBucket, targetBucket]) await s3.send(new CreateBucketCommand({ Bucket }));
+  await s3.send(new PutObjectCommand({ Bucket: sourceBucket, Key: "legacy/readme.txt", Body: downloaded, ContentType: "text/plain" }));
+  const files = async () => (await s3.send(new ListObjectsV2Command({ Bucket: targetBucket }))).Contents?.map(file => file.Key) ?? [];
+  const preview = JSON.parse(execute("./import-legacy.mjs", input, manifest));
+  assert.equal(preview.mode, "dry-run");
+  assert.deepEqual(preview.counts, { pages: 1, revisions: 2, links: 1, assets: 1 });
+  assert.equal((await db.query("SELECT 1 FROM wiki_page UNION ALL SELECT 1 FROM wiki_object_cleanup")).rowCount, 0);
+  assert.deepEqual(await files(), []);
+
+  const rewritten = "Attached [file](/api/plugins/wiki/projects/project-fixture/pages/root/assets/document/download).";
+  let originalKey;
+  for (let pass = 0; pass < 2; pass++) {
+    execute("./import-legacy.mjs", input, manifest, "--apply");
+    assert.deepEqual((await db.query("SELECT content FROM wiki_page")).rows, [{ content: rewritten }]);
+    assert.deepEqual((await db.query("SELECT revision, content FROM wiki_revision ORDER BY revision")).rows,
+      [{ revision: 1, content: "Draft" }, { revision: 2, content: rewritten }]);
+    assert.deepEqual((await db.query("SELECT revision, asset_ids, task_ids FROM wiki_revision_material")).rows,
+      [{ revision: 2, asset_ids: ["document"], task_ids: ["task"] }]);
+    assert.deepEqual((await db.query("SELECT task_id FROM wiki_page_task")).rows, [{ task_id: "task" }]);
+    const assets = await db.query("SELECT object_key, status FROM wiki_asset");
+    assert.equal(assets.rowCount, 1);
+    assert.equal(assets.rows[0].status, "ready");
+    originalKey ??= assets.rows[0].object_key;
+    assert.equal(assets.rows[0].object_key, originalKey);
+    assert.equal((await db.query("SELECT 1 FROM wiki_object_cleanup")).rowCount, 0);
+    assert.deepEqual(await files(), [originalKey]);
+    const result = await s3.send(new GetObjectCommand({ Bucket: targetBucket, Key: originalKey }));
+    assert.deepEqual(Buffer.from(await result.Body.transformToByteArray()), downloaded);
+  }
+  console.log("PASS: Legacy import dry run, replay, history and attachment download.");
 } finally {
-  await db.end();
   s3.destroy();
+  await db.end();
 }

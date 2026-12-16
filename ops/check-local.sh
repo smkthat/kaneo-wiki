@@ -22,7 +22,9 @@ git archive "$baseline" plugins/wiki/migrations | tar -xf - -C "$scratch"
 
 export POSTGRES_PASSWORD
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
-pg=$(docker run -d -e POSTGRES_PASSWORD --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 postgres:16-alpine)
+run=$(openssl rand -hex 16)
+pg=$(docker run -d --label "wiki.check=$run" -e POSTGRES_PASSWORD -e POSTGRES_DB=wiki_import \
+  --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 postgres:16-alpine)
 for attempt in {1..60}; do
   if docker exec "$pg" pg_isready -qh 127.0.0.1 -U postgres; then break; fi
   if [[ $attempt = 60 ]]; then echo "PostgreSQL did not start." >&2; exit 1; fi
@@ -32,12 +34,14 @@ address=$(docker port "$pg" 5432/tcp)
 export WIKI_TEST_DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@$address/postgres"
 unset POSTGRES_PASSWORD
 if [[ $1 = ci ]]; then
-  s3=$(docker run -d -p 127.0.0.1::5000 ghcr.io/getmoto/motoserver:5.2.7@sha256:9d6a02f85c40484818cece7a5f54cb27ca4a5eabcfe395c8da1462dcd4997219)
+  s3=$(docker run -d --label "wiki.check=$run" -p 127.0.0.1::5000 ghcr.io/getmoto/motoserver:5.2.7@sha256:9d6a02f85c40484818cece7a5f54cb27ca4a5eabcfe395c8da1462dcd4997219)
   address=$(docker port "$s3" 5000/tcp)
   export WIKI_TEST_S3_ENDPOINT="http://$address" WIKI_TEST_S3_BUCKET=wiki-test
   export WIKI_TEST_S3_ACCESS_KEY=wiki-test WIKI_TEST_S3_SECRET_KEY
   WIKI_TEST_S3_SECRET_KEY=$(openssl rand -hex 24)
-  curl -fsS --retry 20 --retry-all-errors --retry-delay 1 -X PUT "$WIKI_TEST_S3_ENDPOINT/$WIKI_TEST_S3_BUCKET"
+  curl -q --noproxy '*' -fsS --retry 20 --retry-all-errors --retry-delay 1 "$WIKI_TEST_S3_ENDPOINT/" -o /dev/null
+  node plugins/wiki/scripts/smoke-import.mjs "$run" "$pg" "$s3"
+  curl -q --noproxy '*' -fsS -X PUT "$WIKI_TEST_S3_ENDPOINT/$WIKI_TEST_S3_BUCKET"
   pnpm test
 fi
 

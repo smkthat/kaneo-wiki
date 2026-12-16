@@ -2,9 +2,9 @@
 title: "Migrating an existing Wiki"
 description: "Move project pages from the legacy Kaneo fork to the separate Wiki plugin database."
 status: DRAFT
-version: "0.3.3"
+version: "0.3.4"
 date: "2026-12-16"
-reason: "Distinguish a dry run from file checks and explain import retries and link rewrites."
+reason: "Document the isolated import rehearsal and its checks for files and history."
 tags: [technical, wiki, migration]
 ---
 
@@ -18,6 +18,13 @@ The fork and upstream use different migrations numbered 0046 and 0047. Rehearse
 restoring the standard Kaneo database separately from the Wiki import. Suspend
 writes, back up both sides and use authorized copies of PostgreSQL and object
 storage. Keep snapshots, mappings and reports private and out of Git.
+
+For a synthetic rehearsal, run [`make ci`](../development/setup.md#full-local-checks)
+from the repository root. The import check verifies the run label and loopback ports
+of both temporary containers before writing to PostgreSQL or Moto S3. It checks
+a dry run, two imports of the same snapshot, revision history and downloaded bytes.
+The runner removes its containers on success or failure. This check does not
+read pilot settings or test access to your own files.
 
 ## Inventory and target verification
 

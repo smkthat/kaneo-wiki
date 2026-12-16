@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.3.4"
+version: "1.3.5"
 date: "2026-12-16"
-reason: "Document checks on a retargeted PR and the prerequisites for local rehearsals."
+reason: "Point contributors to the isolated import rehearsal in the full test suite."
 tags: [technical, wiki, plugins]
 ---
 
@@ -92,7 +92,8 @@ files and verifies their language folders. For visual changes, start with the
   and the [migration baseline](../operations/releases.md#migration-baseline).
   It verifies repeat migrations and recovery on disposable databases only.
 - `make ci` runs the [full local suite](setup.md#full-local-checks), including
-  packaging, integration, migration, both host checks and Chromium. Run it only
+  packaging, integration, [legacy import](../operations/migration.md#inventory-and-target-verification),
+  migration, both host checks and Chromium. Run it only
   on trusted changes with local Docker.
 - Only `make pilot-status`, `make pilot-backup` and `make pilot-update` target
   an existing pilot. Follow the [operator instructions](../operations/pilot-controls.md)
