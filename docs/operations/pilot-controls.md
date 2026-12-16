@@ -2,9 +2,9 @@
 title: "Compose pilot backups and updates"
 description: "Check the original pilot, take a cold backup, update Wiki and test recovery."
 status: ACTIVE
-version: "1.1.3"
+version: "1.1.4"
 date: "2026-12-16"
-reason: "Require private pilot credentials and distinguish first setup from rotation on existing volumes."
+reason: "Explain how to finish interrupted MinIO policy creation or attachment without replacing a key."
 tags: [technical, wiki, plugins]
 ---
 
@@ -54,6 +54,32 @@ PostgreSQL runs [the initializer](../../ops/init-db.sql) on an empty volume.
 Set `PILOT_PROJECT` to the exact Compose project name. After starting its
 MinIO service, run `bash ops/provision-storage.sh` once to create the bucket,
 Wiki user and policy.
+
+### Finish an interrupted storage setup
+
+Use this only if that first run created `wiki-plugin-pilot` and then failed
+to create or attach its policy. Keep Kaneo stopped and prevent concurrent
+MinIO administration. Keep the same checkout, MinIO container and credentials.
+Confirm the local context, project and running MinIO service before continuing.
+
+```bash
+docker context show
+docker compose --env-file ops/.env -p "${PILOT_PROJECT:?Choose the original project}" -f ops/compose.yml ps minio
+```
+
+After correcting the cause of the failure, run the following command.
+
+```bash
+bash ops/provision-storage.sh --resume
+```
+
+The script checks the project volume, bucket and user credentials. It requires
+an enabled user with no groups or policies. It creates a missing policy or
+reuses an unassigned one matching [the Wiki policy](../../ops/minio-policy.json),
+then attaches it. It never recreates the user or replaces a key or policy.
+On refusal, stop and inspect the installation. Do not remove users or detach
+permissions to force a retry. If the policy was already attached, verify
+an upload and download in Wiki before opening access.
 
 ## Select the installation
 
