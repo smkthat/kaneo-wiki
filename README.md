@@ -31,9 +31,9 @@ and add task cards that show the latest status right on the page.
 
 ## Wiki in action
 
-The short preview shows a live task card. Open the full video to see Mia and Alex
-write a spec for a proposed feature, page tags. When Alex starts the next task,
-one change in the spec helps him spot a missing test case.
+The short preview shows a task card on a release checklist. In the full video,
+Mia and Alex write a spec for a proposed feature, page tags. Alex uses the
+revision history to find a missing test case in his next task.
 
 <a href="docs/assets/readme/en/promo.mp4?raw=true">
 <picture>
@@ -157,14 +157,14 @@ the text and links to related documents.
 ## Quick start
 
 Start Docker with Compose 2.24+ on macOS or Linux. Run the [local preview][install]
-from the repository root.
+from the repository root. Use test data only.
 
 ```bash
 ./wiki
 ```
 
-1. After `Open` appears, visit [Kaneo](http://127.0.0.1:45881) in a private window.
-   Sign up and create a workspace and project.
+1. In a private window, visit the address printed after `Open`
+   (default [127.0.0.1:45881](http://127.0.0.1:45881)). Sign up and create a workspace and project.
 2. In **Settings**, open **Plugins** under your workspace name and enable **Wiki**.
 3. Return to the workspace, open **Wiki** in the sidebar, select the project
    and click [New page](docs/user/editor.md#write-and-arrange-blocks).
@@ -175,7 +175,8 @@ Stop with `./wiki stop`. [Backups and maintenance](docs/operations/maintenance.m
 
 Tiptap 3 powers the block editor. Yjs syncs changes over authenticated HTTP
 inside Kaneo. Wiki runs in the Kaneo process with its own PostgreSQL database.
-S3-compatible storage enables attachments and ZIP export.
+[Optional S3-compatible storage](docs/operations/maintenance.md#storage) enables
+attachments and ZIP export.
 [How Wiki integrates with Kaneo](docs/decisions/host-integration.md)
 
 The [interface](docs/user/editor.md#interface-language) follows each participant’s
@@ -183,48 +184,38 @@ Kaneo language preference. English and Russian are available.
 
 ## Ideas for the future of Wiki
 
-**Ideas under consideration.** These features are not available in the preview.
-We’d love to hear which of them would help you most.
+**The following proposals are not available in the preview.**
 
 ### From meeting notes to a task
 
-The team agrees to check a backup. Imagine selecting the action item in the
-meeting notes, choosing **Create task** and checking the assignee and due date.
-Once you confirm, Kaneo creates the task and its card appears in the notes.
-
-You could also ask AI to suggest wording based on the selected text.
+For a selected action item, **Create task** could open a draft with an assignee
+and due date. After confirmation, Kaneo would create the task and Wiki would
+insert its card. An optional AI tool could suggest wording.
 
 ![Concept for creating a task from meeting notes](docs/assets/readme/en/future-3.webp)
 
 ### From a task to a guide
 
-Once the backup check is complete, you could turn the task description, checklist
-items and selected comments into a draft recovery guide. Review the steps and
-save the page with a link to the original task.
+After the backup check, you could turn the task description, checklist and
+selected comments into a draft recovery guide, review the steps and link
+the guide to the task.
 
 ![Concept for turning completed task DOC-25 into a draft guide](docs/assets/readme/en/future-4.webp)
 
 ### Documentation that follows a Git branch
 
-A separate repository view could build docs from the files at a branch or
-commit. Switch versions to see the instructions for a specific release,
-suggest edits in Wiki and send the reviewed changes back through a pull request.
+A repository view could show documentation from a branch or commit.
+You could suggest edits to a release guide in Wiki and send the reviewed
+changes back through a pull request.
 
 ![Concept for switching Git branches and creating a PR](docs/assets/readme/en/future-2.webp)
 
 ### From first draft to publication
 
-Teams that want to see which articles are ready for review could turn on
-an optional editorial board. It would show the same pages as the Wiki tree,
-each as a card.
-
-Imagine dragging a page card into **In Review**, just as you would on Kaneo’s
-task board. The editor opens the card and compares the draft with the published
-version to see what changed. Readers keep seeing the latest published version
-throughout the review.
-
-Teams could also set up a rule to notify the editor and optionally enable AI
-to summarize the changes.
+An optional editorial board could show each Wiki page as a card. Moving a
+card to **In Review** could notify an editor to compare the draft with the
+published version. Readers would still see the published page. Teams could
+enable AI summaries of the changes.
 
 ![Concept for a page board with an optional AI summary](docs/assets/readme/en/future-1.webp)
 
@@ -235,17 +226,11 @@ Internal notes and tasks would stay private to the team.
 
 ## Help shape Wiki
 
-Read the [product principles](docs/product-principles.md) we use to evaluate ideas.
-[Suggest a feature or report a bug](SUPPORT.md),
-help translate the interface or [improve the docs](CONTRIBUTING.md). We’d love to
-hear from you, even if you’ve never opened a pull request.
+Read the [product principles](docs/product-principles.md),
+[suggest a feature or report a bug](SUPPORT.md), or
+[contribute translations and documentation](CONTRIBUTING.md).
 
-One of our goals is to get Wiki listed in the [official Kaneo plugin catalog][catalog]
-so more teams can discover it.
-
-If Wiki has helped you or you like the idea, **[give it a star on GitHub][project]**.
-It’s a simple way to support the project and its author ❤️
-
+[Source on GitHub][project] · [Kaneo plugin catalog][catalog] ·
 [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) ·
 [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 

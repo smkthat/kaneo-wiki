@@ -2,17 +2,17 @@
 title: "Wiki for Kaneo film screenplay"
 description: "The bilingual script, shot sequence and timecodes for the feature specification film."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-16"
-reason: "Match all 17 chapters to the cut with live card preview and a continuous reorder."
+reason: "Keep shot IDs separate from bilingual chapter titles and match the Russian callout label."
 tags: [wiki, reference, development]
 ---
 
 # Wiki for Kaneo film screenplay
 
-Mia Kim and Alex Reed use Wiki to design a proposed Wiki feature. A seemingly adequate
-test would pass even with a broken filter. A change to one sentence prevents that mistake
-when Alex starts a different task. Page tags appear only as a proposal.
+Mia Kim and Alex Reed write a specification for page tags, a proposed Wiki feature.
+Their first test would pass even if the filter did nothing. In his next task, Alex
+checks the revision history and adds an example that the filter must exclude.
 
 Use this script to review or reproduce the [English film](../assets/readme/en/promo.mp4)
 and [Russian film](../assets/readme/ru/promo.mp4). The chapter names are editorial
@@ -66,7 +66,7 @@ references. The silent films and README have no chapter controls.
   with the second mention and settle on the names.
 - **Result** The reader knows the purpose, author and reviewer. Draft is part of the text.
 
-## 03 · 2.3 · Insert a task card / 2.3 · Вставка карточки
+## 03 · Insert a task card / Вставка карточки
 
 - **Time** EN `00:14:29–00:19:16` · RU `00:16:19–00:21:15`
 - **Shots** `2.3`
@@ -82,7 +82,7 @@ references. The silent films and README have no chapter controls.
 - **Result** Readers see live task details in context. The reverse link still needs a separate
   action.
 
-## 04 · 2.3 · Card display / 2.3 · Вид карточки
+## 04 · Card display / Вид карточек
 
 - **Time** EN `00:19:16–00:32:04` · RU `00:21:15–00:34:27`
 - **Shots** `2.3a`, `2.3b`, `2.3c`, `2.3d`, `2.3e`
@@ -121,7 +121,7 @@ references. The silent films and README have no chapter controls.
 - **Result** WIKI-2 now has a route back to the page. A support engineer needs one search across
   two sections.
 
-## 06 · Callout & table / Выноска и таблица
+## 06 · Callout & table / Примечание и таблица
 
 - **Time** EN `00:38:01–00:48:01` · RU `00:41:14–00:52:17`
 - **Shots** `3.2`, `3.2a`, `3.2b`, `3.2c`
@@ -213,7 +213,7 @@ references. The silent films and README have no chapter controls.
   back to reveal the two columns. Follow the same item across the move.
 - **Result** Mia understands the risk. The proposal is still pending.
 
-## 11 · 6.2 · Proposed edit / 6.2 · Текст правки
+## 11 · Proposed edit / Текст правки
 
 - **Time** EN `01:19:15–01:26:02` · RU `01:27:03–01:34:14`
 - **Shots** `6.2`, `6.3`
@@ -285,7 +285,7 @@ references. The silent films and README have no chapter controls.
 - **Result** The viewer can identify the baseline and current text. The two recordings have
   independent revision counters.
 
-## 15 · 8.4 · Compare revisions / 8.4 · Сравнение версий
+## 15 · Compare revisions / Сравнение версий
 
 - **Time** EN `01:54:12–01:57:06` · RU `02:05:00–02:08:03`
 - **Shots** `8.4`

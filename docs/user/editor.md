@@ -2,38 +2,42 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.5.3"
+version: "0.5.4"
 date: "2026-12-16"
-reason: "Locate the plugin under the workspace name and link to the new maintenance guide."
+reason: "Distinguish page and revision recovery, both ZIP exports and unsaved draft recovery."
 tags: [guide, wiki, plugins]
 ---
 
 # Editing and reviewing Wiki pages
 
 Open **Wiki** in the workspace menu and choose a project. You can also use
-**Open project Wiki** in the command palette or open a linked page from
-a task. Use **Edit** to publish as you work.
-Choose **Suggest changes** first if someone should review your edits before
-readers see them. Starting a suggestion cannot hide changes already saved.
+**Open project Wiki** in the command palette or follow a link from a task.
+**Edit** publishes live changes as you work. Choose **Suggest changes** before
+typing if you want a review first. Earlier saves stay visible.
 
-Project readers can read pages and browse history. Members who can update
-tasks in the project can also write, comment and decide suggestions.
-Administrators manage access in Kaneo and can restore a version in projects
-they can read. See the [permission checks](../operations/maintenance.md#access).
+Project readers can browse pages and history. Readers who can update project
+tasks can also edit, comment and accept or reject suggestions. Restoring a
+revision requires permission to manage workspace settings and read the project.
+See [access in Kaneo](../operations/maintenance.md#access).
 
 ## Navigation and links
 
-The pages panel is 240 px wide by default. On desktop, drag the panel divider
-or use the arrow keys to resize it. Double-click the divider to reset it.
-Use the round **Hide pages** button on the divider to collapse the panel.
-When the panel is hidden, **Show pages** sits on the left border of the
-workspace and restores the previous width. The browser remembers both settings
-per user and workspace. On mobile, the **Pages** button opens a drawer on the
-left. The button in the tree header collapses or expands all nested branches.
+Use **Search pages** to find text in page titles and bodies in this project.
+Clear the search to return to the tree. The button in the tree header collapses
+or expands all branches. On mobile, **Pages** opens the tree in a drawer.
 
-**Materials** appears in the table of contents even when the page has no
-headings. Select it to reach the tasks, documents and attachments for this
-page. The table of contents highlights your position as you scroll.
+On desktop, drag the divider or use the arrow keys to resize the panel.
+Double-click to reset it to 240 px. **Hide pages** collapses the panel.
+**Show pages** on the left restores its width. The browser remembers both
+settings per user and workspace.
+
+In **Page actions**, editors can choose **New child page** or **Move page**.
+**Move to trash** includes the page’s subpages. To recover the branch,
+open **Trash** and choose **Restore**. If the parent is also in the trash,
+restore it first or choose **Restore to project root**.
+
+**On this page** highlights your position as you scroll. Choose **Materials**
+to reach tasks, documents and attachments, even on a page without headings.
 
 ### Link a task
 
@@ -46,8 +50,8 @@ list of pages unchanged.
 
 ### Link a document
 
-Choose `+` in **Related documents** and enter a name and URL. Use an
-internal path starting with a single `/` or an HTTP(S) URL without credentials.
+In **Related documents**, choose `+`, enter a name and URL, then choose **Link**.
+Use an internal path starting with a single `/` or an HTTP(S) URL without credentials.
 Each page accepts up to 100 distinct document URLs. External links open in
 a new tab. Wiki stores the links with the page, separately from its Markdown.
 The server does not fetch external documents. Removing a link leaves the
@@ -55,21 +59,22 @@ document and any inline links intact.
 
 ### Export materials
 
-**Export ZIP** in the page menu includes Markdown and the available attachments
-referenced in the page body. Check `skipped` in `manifest.json` for referenced
-files the export could not include. For pages with related documents, Wiki appends a
-**Related documents** list to the exported Markdown and writes the links
-to the page’s `relatedDocuments` entry in the manifest. The saved source
-stays unchanged. Manual task links are absent from this list and manifest.
-
+Both downloads require [file storage](../operations/maintenance.md#storage).
 To attach a file to a saved page, choose **Edit**, then `+` in **Attachments**.
-**Download attachments ZIP** also includes uploads without links in the page
-body. The button is disabled when the list is empty.
+Choose **Insert link** to reference it in the page body.
+
+- **Page actions → Export ZIP** includes Markdown and available attachments
+  referenced in the body. Wiki appends **Related documents** links to the
+  exported Markdown and records them in `pages[].relatedDocuments` in
+  `manifest.json`. Manual task links appear in neither list. The saved source
+  stays unchanged. Check `skipped` in the manifest for missing files.
+- **Download attachments ZIP** in **Attachments** includes available files
+  even without links in the body. It has no manifest. The button is disabled
+  when the file list is empty.
 
 Check **Files skipped** after either download. Wiki skips unreadable files and
-attachments over the [5 MiB export limit](../operations/maintenance.md#storage).
-The attachments-only ZIP has no manifest. If you still have read access, try
-downloading any skipped files individually from **Attachments**.
+attachments over 5 MiB. If you still have read access, try downloading skipped
+files individually from **Attachments**.
 
 ## Interface language
 
@@ -79,16 +84,14 @@ and counters. Russian and English are available. Other languages fall
 back to English. The block menu also accepts English command names in
 the Russian interface.
 
-Each collaborator can use a different language on the same page. Changing
-the language preserves titles, Markdown, comments, file names and revision
-history. Project names and custom status values stay as supplied by Kaneo.
+Each collaborator can use a different language. Page content, comments,
+file names, revisions, project names and custom statuses stay unchanged.
 
 ## Write and arrange blocks
 
 Create a **New page**, give it a title and choose **Save** before adding
 files or inviting others to edit. The title occupies H1. Use H2 through H6
-for sections. Existing H1 blocks are preserved. **On this page** jumps to
-headings and materials.
+for sections. Existing H1 blocks are preserved.
 
 Use Ctrl on Windows or Linux and Command on macOS for `Mod`. The shortcuts
 below apply while focus is in the editor.
@@ -100,12 +103,10 @@ below apply while focus is in the editor.
   toolbar. Use **Move up** and **Move down** with a keyboard or touch.
   The menu also offers **Turn into…**, **Duplicate** and **Delete block**.
   Moving a top-level list or table moves the whole block.
-- Choose **Enter full screen** to use the whole window for the page.
-  While reading, look at the right end of the page details row. This control
-  is available even with read-only access. While editing, use the button at
-  the right edge of the formatting toolbar. Choose **Exit full screen** or
-  press Escape to return. Open menus and dialogs handle Escape first.
-  Your selection and undo history stay intact.
+- Choose **Enter full screen** at the right of the page details row
+  (including in read-only mode) or the formatting toolbar while editing.
+  Choose **Exit full screen** or press Escape to return. Escape closes
+  open menus and dialogs first. Your selection and undo history stay intact.
 - Select text for the floating toolbar. Press `Alt+F10` for the sticky toolbar
   or table controls and Escape to return. Use **Style and color** to change
   alignment, font, sizing, spacing and colors, add superscript, subscript or
@@ -113,7 +114,7 @@ below apply while focus is in the editor.
 - Use `Mod+K` for a link and `Mod+F` for find and replace. Search supports
   case, whole words and regular expressions. Use **Undo** and **Redo** for
   your own live edits.
-- Insert lists, tasks, quotes, callouts, collapsible sections, dividers,
+- Insert lists, checklists, quotes, callouts, collapsible sections, dividers,
   emoji, code or inline and block LaTeX. Pick a language in a code block.
   In a table, insert or remove rows and columns, toggle headers, resize
   columns or merge and split cells.
@@ -184,18 +185,18 @@ show the latest saved revision. Wait for **Saved** or choose **Done** to
 finish saving. If two people rename the page, compare the titles and choose
 **Use saved title** or **Keep my title**.
 
-- **Offline · retrying** keeps retrying while the tab stays open. Use
-  **Retry** after reconnecting. Pending changes are held in memory. Closing
-  or reloading the tab can lose them.
+If saving fails, use **Download draft** before leaving. It saves the Markdown
+body only. Copy the title separately. If you still have read access,
+[download saved attachments](#export-materials) and check **Files skipped**.
+
+- **Offline · retrying** means Wiki will reconnect automatically. Keep the tab
+  open or use **Retry** after reconnecting. Closing or reloading the tab can
+  lose pending edits held in memory.
 - **Page replaced** means the shared session changed, for example after a
-  restore. A clean session can reopen automatically. With pending edits, use
-  **Download draft** before leaving. Reopen the current page and reapply
-  only the changes still needed.
+  restore. A session with no pending edits can reopen automatically. Otherwise,
+  reopen the current page after saving your draft and reapply the changes you need.
 - **Access changed** or **Save rejected** means the server did not accept
-  the save. Download the draft and check permissions, size and formatting.
-  The draft contains the Markdown body. Save the title separately. If you
-  still have read access, [download saved attachments](#export-materials)
-  and check **Files skipped** before leaving.
+  the save. Check permissions, size and formatting.
 
 ## Markdown source
 
@@ -227,11 +228,9 @@ manual saving. Preserve the original before converting legacy content.
 
 ## Comments and suggestions
 
-The review tools are independent Wiki features. Ordinary typing in a live
-page publishes directly. Reviewers can see proposals and discussions.
-Use the checklist icon on the right of the page details to open **Review**.
-A dot indicates open comments or pending suggestions. Hover for the count.
-Read-only users see the published page.
+Only editors see proposals and discussions. Use the checklist icon on the
+right of the page details to open **Review**. A dot indicates open comments
+or pending suggestions. Hover for the count.
 
 1. Select text or a block and choose **Comment** or press `Mod+Alt+M`.
    Clear the selection to comment on the page. Use `@` to mention a member.
@@ -245,8 +244,8 @@ Read-only users see the published page.
    Edit text, formatting or blocks, use **Preview changes**, add an optional
    note and choose **Send suggestions**. The proposal excludes title and
    material changes. Use **Keep all edits in one suggestion** for a single
-   decision. Wiki can otherwise split independent top-level block changes.
-   Large changes and changes to the block count stay together.
+   decision. Wiki can otherwise split independent edits to 2–20 top-level
+   text blocks. Large changes and changes to the block count stay together.
 3. In **Review → Suggestions**, filter by author or status, inspect changes
    and discuss a proposal. Select text before opening review to narrow the
    list with **In selection**. Accept or reject one suggestion or select a

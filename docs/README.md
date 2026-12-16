@@ -2,17 +2,16 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.1"
+version: "1.4.2"
 date: "2026-12-16"
-reason: "Separate the local preview from pilot maintenance and optional file storage."
+reason: "Put first launch and the user guide before operator and contributor references."
 tags: [wiki, plugins, reference]
 ---
 
 # Wiki documentation
 
-Start with the [project overview](../README.md) for a preview of Wiki in
-Kaneo. The [product principles](product-principles.md) explain how to decide
-which features belong in Wiki.
+[Try Wiki locally](operations/installation.md) · [User guide](user/editor.md) ·
+[Project overview](../README.md) · [Product principles](product-principles.md)
 
 ## Use Wiki
 
@@ -29,23 +28,19 @@ which features belong in Wiki.
 
 ## Develop and test
 
-- [Keep working notes separate](development/commands.md#branch-materials) from current guides.
-- [Set up a checkout](development/setup.md) and check the supported host.
-- [Look up a Make target](development/commands.md) and its prerequisites.
+- [Set up a checkout](development/setup.md) and [run checks](development/commands.md).
+- [Contribute a change](../CONTRIBUTING.md), [manage branch notes](development/commands.md#branch-materials)
+  or [review the agent rules](../AGENTS.md).
 - [Plan README visuals](media/README.md), follow the [film screenplay](media/screenplay.md)
   or [check the bilingual overview](media/production.md#review-the-overview).
-- [Test the packed plugin](development/host-check.md) in a disposable host.
-- [Understand host integration](decisions/host-integration.md), SDK
-  limitations and synchronization.
-- [Review licenses and provenance](development/licensing.md) before
-  changing bundled dependencies.
-- [Contribute a change](../CONTRIBUTING.md) and record the checks you ran.
+- [Test the packed plugin](development/host-check.md) and
+  [check SDK and synchronization limits](decisions/host-integration.md).
+- [Review licenses and provenance](development/licensing.md).
 
 ## Operate and release
 
 - [Check compatibility and prerequisites](operations/compatibility.md) before choosing a build.
-- [Try Wiki locally](operations/installation.md) or
-  [back up the preview](operations/maintenance.md#back-up-the-local-preview).
+- [Back up the local preview](operations/maintenance.md#back-up-the-local-preview).
 - [Assign access](operations/maintenance.md#access)
   and [configure storage](operations/maintenance.md#storage).
 - [Back up a Compose pilot](operations/pilot-controls.md),
@@ -59,6 +54,5 @@ which features belong in Wiki.
 
 ## Related documents
 
-- [Support](../SUPPORT.md) explains how to ask questions and report bugs.
-- [Security](../SECURITY.md) covers private reporting.
-- [Code of conduct](../CODE_OF_CONDUCT.md) describes community expectations.
+[Support](../SUPPORT.md) · [Private security reports](../SECURITY.md) ·
+[Code of conduct](../CODE_OF_CONDUCT.md)

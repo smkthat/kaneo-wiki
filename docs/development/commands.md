@@ -2,18 +2,16 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.3.3"
+version: "1.3.4"
 date: "2026-12-16"
-reason: "Move the overview asset workflow and visual checks to the media guide."
+reason: "Document checks on a retargeted PR and the prerequisites for local rehearsals."
 tags: [technical, wiki, plugins]
 ---
 
 # Development commands
 
-Run GNU Make 3.81 or later at the repository root. Start with
-[development setup](setup.md) for Node, pnpm and the required host.
-Plain `make` prints help. Targets call the workspace tools and scripts in
-[ops](../../ops) so the same checks can run on macOS and Linux.
+Run GNU Make 3.81 or later at the repository root. Plain `make` prints help.
+See [setup](setup.md) for prerequisites and [ops](../../ops) for the scripts.
 
 ## Routine work
 
@@ -21,31 +19,30 @@ Plain `make` prints help. Targets call the workspace tools and scripts in
 | --- | --- |
 | `make help` | List targets and their purpose. |
 | `make doctor` | Check tools, Docker, the host image revision and local ports. Busy ports are informational. |
-| `make install` | Install the exact pnpm workspace lockfile. |
+| `make install` | Install dependencies from the frozen pnpm lockfile. |
 | `make build` | Build the SDK, plugin, OpenAPI contract and migrator. Verify bundled notices. |
 | `make typecheck` | Build SDK declarations and check the plugin. |
-| `make lint` | Run the project's Biome checks. |
-| `make test` | Run Node tests for tools and the plugin's fast Vitest suite without database credentials. |
+| `make lint` | Run Biome on the plugin and operations scripts. |
+| `make test` | Run Node tests for tools and fast Vitest tests for Wiki. Skip database and S3 scenarios. |
 | `make docs-check` | Check Markdown style, metadata, headings, links and issue forms. External URLs are syntax-checked only. |
 | `make prepare-develop` | Stage removal of tracked `.work/` files while keeping local copies. |
 | `make check-develop` | Verify that HEAD and the index contain no `.work/` entries. |
 | `make check` | Run documentation, type, lint and fast test checks together. |
 | `make pack` | Build and verify the archive. Print its SHA-256 and path under `output/wiki-release/`. |
 
-Use `make test TEST=tests/rich-content.test.ts` to focus the plugin run.
-Fast tests skip database and object-store scenarios. Use the full suite
-before handing off trusted runtime changes.
+Use `make test TEST=tests/rich-content.test.ts` to select one plugin test file.
+The Node tests still run.
 
 ## Branch materials
 
-Use the full branch name from `git branch --show-current`, including slashes. If HEAD is
-detached, switch to the intended branch before writing shared notes. Create files only
-as needed. For example, on `feat/page-links` use the following locations.
+Use the full name from `git branch --show-current`, including slashes. If HEAD is
+detached, switch to the intended branch before writing shared notes.
+For example, on `feat/page-links` create these files as needed.
 
 - `.work/feat/page-links/` holds optional specs, plans and review notes safe to share.
   Commit selected files explicitly. For a child branch, record the parent branch and
-  starting commit in the spec. Read inherited notes in place. Keep your own files in
-  the child folder. A PR into another working branch can carry both folders.
+  starting commit in the spec. Read inherited notes in place and edit only your own
+  folder. A PR into another working branch can carry both folders.
 - `output/feat/page-links/` holds ignored prototypes, test evidence and local drafts.
   Reserve `output/dev/` for the local host and `output/wiki-release/` for the release tools.
   If the first component of a branch name is `dev` or `wiki-release` (any case), put its
@@ -58,52 +55,52 @@ as needed. For example, on `feat/page-links` use the following locations.
 
 ### Prepare a PR into develop
 
-Review the complete diff against the target, including inherited changes. Keep anything
-private out of every commit. Pushed notes may remain available through the PR.
+Review the full diff, including inherited changes, before opening or retargeting
+a PR to `develop`. Keep private material out of every commit. Pushed notes can
+remain visible through a PR.
 
-1. Finish any staged work and review edits under `.work/`. Run `make prepare-develop`
-   on the source branch. This stages removal of the entire tracked `.work/` tree and
-   leaves the files on disk. It stops on staged changes or modified tracked notes.
-2. Review `git diff --cached --stat`. If files were removed from the index, commit that
-   change. Move any remaining local notes you need into the ignored branch directory
-   before switching branches. Avoid staging them again with a blanket add.
-3. Run `make check-develop` and `make check`. The PR check examines the proposed merged
-   tree when the target is `develop`. If the check fails, stop and correct the branch.
-   The check alone cannot prevent a direct push or enforce a merge method.
-4. After approval, use **Squash and merge** into `develop` so intermediate commits stay
-   out of its history. Squashing alone keeps files still present in the final tree.
+1. On the source branch, run `make prepare-develop`. It stages removal of all
+   tracked `.work/` files and leaves them on disk. It stops on staged changes
+   or modified tracked notes.
+2. Review `git diff --cached --stat` and commit any removals. Move notes you need
+   into the ignored branch directory before switching branches. A blanket add
+   can stage them again.
+3. Run `make check-develop` and `make check`. The first checks HEAD and the index.
+   The [PR workflow](../../.github/workflows/wiki.yml) checks the proposed merge
+   tree for `.work/` whenever the base is `develop`, including after a base change.
+   Fix failures before merging.
+4. After explicit approval, use **Squash and merge** to keep intermediate commits
+   out of `develop`. Squashing retains every file in the final tree. The check
+   cannot prevent direct pushes or enforce the merge method.
 
 ## Check the project overview
 
-Run `make docs-check` to check metadata, headings, Markdown and HTML links, and matching
-WebP and MP4 names in both languages. For visual changes, start with the
+For both READMEs, `make docs-check` also compares the names of linked WebP and MP4
+files and verifies their language folders. For visual changes, start with the
 [media guide](../media/README.md) and
 [review the overview](../media/production.md#review-the-overview).
 
 ## Environments
 
 - `make dev` builds the package and starts a [persistent workspace](setup.md#start-a-development-host)
-  with its own PostgreSQL and MinIO volumes. Use `make dev-logs` to inspect
-  recent logs. `make dev-stop` keeps the volumes. Preserve `output/dev/.env`
-  and the checkout path, which selects the development project.
-- `make smoke` tests the package without storage. `make smoke-files` adds
+  with PostgreSQL and optional MinIO. `make dev-logs` shows recent logs.
+  `make dev-stop` keeps volumes. Preserve `output/dev/.env` and the checkout path,
+  which determines the Compose project.
+- `make smoke` tests the package without object storage. `make smoke-files` adds
   an isolated Moto S3 service. Both require the [pinned image](host-check.md#build-the-host).
 - `make upgrade-check` uses temporary PostgreSQL 16, the packaged migrator
-  and the last release or pilot in Git history. It verifies repeat migrations
-  and database recovery. It does not back up a running installation.
-- `make ci` runs documentation, build, type, lint, packaging, integration,
-  migration and both host checks. Chromium verifies a task card, two editors
-  and a mobile reader. Use `WIKI_BROWSER_CHANNEL=chrome make ci` for installed
-  Chrome. Run this only on trusted changes with local Docker.
-- `make pilot-status`, `make pilot-backup` and `make pilot-update` are separate
-  operator actions. Follow the [cold backup instructions](../operations/pilot-controls.md)
-  before setting the project, archive, digest and backup variables. No
-  development or validation command targets the pilot.
+  and the [migration baseline](../operations/releases.md#migration-baseline).
+  It verifies repeat migrations and recovery on disposable databases only.
+- `make ci` runs the [full local suite](setup.md#full-local-checks), including
+  packaging, integration, migration, both host checks and Chromium. Run it only
+  on trusted changes with local Docker.
+- Only `make pilot-status`, `make pilot-backup` and `make pilot-update` target
+  an existing pilot. Follow the [operator instructions](../operations/pilot-controls.md)
+  for project, backup, archive and digest variables.
 
-Disposable checks use synthetic data and release their own containers on
-exit. Keep ports 42881 and 42883 free. To rehearse the offline operator
-procedure as a maintainer, pass a trusted package to the following script.
-It creates temporary Compose projects and requires a local MinIO image.
+To rehearse the offline operator procedure on synthetic data, pass a trusted
+archive to the script below. It creates temporary Compose projects and uses
+local PostgreSQL 16, MinIO and pinned Kaneo images.
 
 ```bash
 bash ops/pilot-control-check.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz

@@ -2,47 +2,37 @@
 title: "Wiki media guide"
 description: "Direct product films, stills, covers and README previews for Wiki for Kaneo."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-16"
-reason: "Give all Wiki visuals a common story, composition and interaction language."
+reason: "Tie the shot sequence to the filter test and distinguish edits, proposals and task links."
 tags: [wiki, concept, development]
 ---
 
 # Wiki media guide
 
-Use this guide to decide what a viewer should notice and how to stage it. It applies to
-the [English](../../README.md) and [Russian](../../README.ru.md) overviews and to feature
-illustrations. Pick the appropriate companion document before preparing a shot.
-
-| Decision | Owner |
-| --- | --- |
-| What should the viewer understand? What belongs in the frame? | This guide |
-| Who acts, what changes and when in the current film? | [Bilingual screenplay](screenplay.md) |
-| How do we capture, export and check the assets? | [Production and review](production.md) |
+Use this guide to frame shots for the [English](../../README.md) and
+[Russian](../../README.ru.md) overviews and feature illustrations. See the
+[bilingual screenplay](screenplay.md) for action and timing and
+[production and review](production.md) for capture, export and checks.
 
 ## Start with the next use
 
-**Keep project knowledge close to the work.** Show someone using a decision after the task
-that produced it has closed. A developer should be able to follow the example in silence.
-A new Kaneo user should see where to go to repeat it.
-
-Start with a task someone already has. Follow a link into Wiki, make one decision concrete,
-then show its consequence back in Kaneo. A reviewer who spots a test that can never fail
-gives the viewer a reason to care about comparing two versions.
+**Keep project knowledge close to the work.** Follow a link from a task to Wiki.
+Show a decision that someone uses in a later task. In the film, comparing two
+versions explains why Alex adds an untagged page to the filter test.
 
 - Give each shot one question. Define the starting state, the action and what visibly changes.
   Hold the result until the viewer can answer the question.
 - Keep assignment, status and dates in Kaneo. Let Wiki carry the problem, rationale, examples
   and decisions. Show one fact in two places only when a live card connects them.
-- Use real project language and synthetic participants. Leave secondary structure visible
-  for context. Open a menu only when the next choice matters.
+- Use realistic language and synthetic data. Show enough of the interface for a new
+  user to repeat the action without narration. Open menus only to show a choice.
 - Use a title when time or ownership changes. Let the interface explain routine actions.
   End on the consequence, then use the short brand line once.
 
 ## Frame the interface
 
-Use these dimensions as a starting point for the current landscape composition. Values are
-in design pixels at 1140 × 600. Double them for the video master.
+The landscape layout uses 1140 × 600 design pixels. Double the values for the video master.
 
 | Layer | Direction |
 | --- | --- |
@@ -97,11 +87,11 @@ and move right to the changed passage. Keep the same paragraph in view across bo
 
 ## Protect the product story
 
-Confirm behavior in the [editor guide](../user/editor.md) and a running build. A template
-is an ordinary page whose contents can be copied. Draft in the example is styled text.
-Inserting a card and linking a task in Materials are separate actions. Personal display
-settings affect the reader's view. Direct edits, proposals and accepted revisions each
-have different consequences.
+Confirm behavior in the [editor guide](../user/editor.md) and a running build.
+The example uses a copy of an ordinary page as a template and styled text for
+“Draft”. Inserting a card and [linking a task](../user/editor.md#link-a-task) in
+Materials are separate actions. Personal card settings change only the reader’s view.
+Live edits publish as you type. A suggestion changes the page only on acceptance.
 
 Label an unbuilt idea inside the illustration itself, keep its document context and
 never drive the cursor through its proposed controls. Apply the same rule to a still that
@@ -111,4 +101,3 @@ may circulate alone. Use the actual interface for every shipped feature.
 
 - [Documentation index](../README.md) for user and contributor guides.
 - [Product principles](../product-principles.md) for the boundary between Kaneo and Wiki.
-- [Screenplay](screenplay.md) for the current cut and [production](production.md) for delivery.

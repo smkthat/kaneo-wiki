@@ -2,17 +2,16 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.5"
+version: "1.5.6"
 date: "2026-12-16"
-reason: "Record the local Compose preview and its persistent databases."
+reason: "Link the installation and documentation changes to the pull requests that delivered them."
 tags: [technical, wiki, plugins]
 ---
 
 # Changelog
 
-This log covers `@local/kaneo-wiki`. Add changes for readers, editors and
-administrators under **Unreleased** in the PR that introduces them. Link
-the PR and flag any action required during an upgrade.
+Record user-visible changes to `@local/kaneo-wiki` under **Unreleased**.
+Link the PR and flag required upgrade steps.
 
 Versions 0.1.0 through 0.3.0 were local pilot builds. Dates below refer to
 Git history in Magadan (UTC+11). These builds had no release tags or GitHub
@@ -22,26 +21,23 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Added — local preview
 
-- [Start a separate Kaneo with Wiki](docs/operations/installation.md) using `./wiki`.
-  Docker builds both locally. The preview keeps its databases across restarts.
+- [Start a local preview](docs/operations/installation.md) with `./wiki`.
+  Docker builds Kaneo and Wiki locally. Both databases persist across restarts. [PR #31][pr31]
 
 ### Changed — repository
 
 - The repository is now [smkthat/kaneo-wiki](https://github.com/smkthat/kaneo-wiki).
-  Update the URL of your Git remote. The Wiki plugin ID and package name are unchanged.
+  Update the URL of your Git remote. The plugin ID and package name are unchanged. [PR #25][pr25]
 
 ### Added — documentation
 
-- Explore how project guides and meeting notes connect to Kaneo tasks in
-  the [English](README.md#ways-to-use-wiki) and
-  [Russian](README.ru.md#как-использовать-вики) galleries.
-  The [product principles](docs/product-principles.md) explain how we assess feature ideas.
-- The short release checklist preview and
-  [host compatibility warning](docs/operations/compatibility.md) appear in both overviews.
-  [PR #23][pr23]
-- Open the full video in [English](README.md#wiki-in-action) or
-  [Russian](README.ru.md#вики-в-действии) to see a team use a reviewed decision in a new task.
-  The [media guide](docs/media/README.md) covers the film and other README visuals.
+- The [English](README.md#ways-to-use-wiki) and [Russian](README.ru.md#как-использовать-вики)
+  overviews show how teams link guides and meeting notes to tasks. Both include
+  a short preview and [host compatibility](docs/operations/compatibility.md).
+  [PR #23][pr23] · [PR #28][pr28]
+- The full tour in [English](README.md#wiki-in-action) and [Russian](README.ru.md#вики-в-действии)
+  follows a decision from review to its use in a later task. [PR #30][pr30]
+- The [documentation index](docs/README.md) groups guides by task. [PR #27][pr27]
 
 ### Added — development and operations
 
@@ -82,9 +78,9 @@ Releases. The document version in the header tracks edits to this log.
 - Run database migrations directly from the installed package with Node.js.
   The archive includes `dist/migrate.mjs`, its PostgreSQL client and SQL
   files. Keep using a dedicated Wiki database.
-- Review release notes and checksums in GitHub Actions before merging a
-  release PR. The owner’s merge publishes the verified archive and
-  `SHA256SUMS` to the private repository. Deployment remains separate.
+- Review release notes and checksums before merging a [release PR](docs/operations/releases.md).
+  After the repository owner merges it, the workflow verifies the package and
+  publishes the archive and `SHA256SUMS`. Deployment is separate.
 
 ### Fixed — OpenAPI version
 
@@ -268,4 +264,9 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr21]: https://github.com/smkthat/kaneo-wiki/pull/21
 [pr22]: https://github.com/smkthat/kaneo-wiki/pull/22
 [pr23]: https://github.com/smkthat/kaneo-wiki/pull/23
+[pr25]: https://github.com/smkthat/kaneo-wiki/pull/25
+[pr27]: https://github.com/smkthat/kaneo-wiki/pull/27
+[pr28]: https://github.com/smkthat/kaneo-wiki/pull/28
 [pr29]: https://github.com/smkthat/kaneo-wiki/pull/29
+[pr30]: https://github.com/smkthat/kaneo-wiki/pull/30
+[pr31]: https://github.com/smkthat/kaneo-wiki/pull/31

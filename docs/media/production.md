@@ -2,23 +2,23 @@
 title: "Produce and verify Wiki media"
 description: "Capture real product states, assemble localized films and check README assets."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-16"
-reason: "Document the frontmatter exception for both root README files."
+reason: "Separate private capture files from shared notes and identify the applicable license."
 tags: [wiki, technical, development]
 ---
 
 # Produce and verify Wiki media
 
-Use this procedure for a new visual or a revision to the [current film](screenplay.md).
-Follow the [media guide](README.md) for composition. The repository holds the delivery
-files. The capture and editing steps below describe a workflow with local tools.
+Use this procedure to capture and verify a new visual or revise the
+[current film](screenplay.md). Follow the [media guide](README.md) for composition.
 
 ## Prepare a take
 
-1. Define the change, target languages, delivery files and files that must stay unchanged.
-   Use [branch materials](../development/commands.md#branch-materials) for working notes,
-   contact sheets, private sessions, render sources and intermediate exports.
+1. List the target languages and files to change. Follow the
+   [branch workflow](../development/commands.md#branch-materials). Keep sessions,
+   contact sheets, render sources and intermediate exports in the branch’s private
+   output directory. Commit only the requested assets and their documentation.
 2. Start a [disposable host](../development/host-check.md) with the plugin under review.
    Confirm the actual [editor behavior](../user/editor.md) and interface strings. Record
    the build, locale, font, viewport and initial state with the take.
@@ -29,7 +29,7 @@ files. The capture and editing steps below describe a workflow with local tools.
 4. Compose stills at the beginning, important action and end of each changed shot. Review
    them at README width. Time a rough silent cut with held stills before capturing every
    motion. Verify the English and Russian text separately.
-5. Check the [Kaneo license](../../plugins/wiki/LICENSE), [icon notices][icons] and
+5. Check the [Wiki package license](../../plugins/wiki/LICENSE), [third-party notices][icons] and
    [rights guide](../development/licensing.md). Retain source credits with reusable
    materials. Check font and icon licenses again before distributing editable files.
 
@@ -95,7 +95,7 @@ Expect one H.264 video stream at 30/1 and a clean decode. Match the frame count 
 text, fastest drag and comparison panes. Check for cropped menus, flicker, duplicate
 frames, accidental focus rings and a pointer that lags behind the object.
 
-Inspect both languages at normal speed with sound off. Ask a second viewer to identify
+Watch both films at normal speed. Ask a second viewer to identify
 who proposed the change, which task closed and why the third example matters. Record
 any missed cue before revising the cut. Keep a higher quality take locally if needed.
 
@@ -135,7 +135,6 @@ storyboard review. Record product behavior in the host.
 
 ## Related documents
 
-- [Media guide](README.md) for art direction and [screenplay](screenplay.md) for the cut.
 - [Overview checks](../development/commands.md#check-the-project-overview) for the Make target.
 - Storyboard method adapted for recorded UI and bilingual timing from
   [Visual Skills](https://github.com/smixs/visual-skills) by Serge Shima,

@@ -2,28 +2,23 @@
 title: "Product principles for Wiki"
 description: "Decide which features help teams keep project knowledge close to their Kaneo tasks."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-15"
-reason: "Define how to assess proposals for project documentation, task links and optional workflows."
+version: "1.0.1"
+date: "2026-12-16"
+reason: "Show how a guide and a linked task share context without duplicating updates."
 tags: [concept, wiki, plugins]
 ---
 
 # Product principles for Wiki
 
-Use these principles to evaluate proposals for Wiki. The goal is to keep
-project knowledge close to the work without asking the team to maintain a
-second tracking system.
+Use these questions to assess proposals for sharing project knowledge in Kaneo.
 
 ## What belongs in Wiki
 
-A release guide explains how to ship and why a step matters. A Kaneo task
-card can show who owns the step, when it is due and whether it is done.
-The team can reuse the guide for the next release without copying task updates
-into the text.
-
-Kaneo owns tasks, assignments and status changes. Wiki owns the explanation,
-the discussion around a passage and the history of the page. A reader should
-be able to open the original task from its card and act there.
+A release guide explains each step and why it matters. Wiki keeps the
+discussion and revision history. A task card shows the assignee, due date
+and status from Kaneo. Readers open the task from the card to update it.
+[Link the task in Materials](user/editor.md#link-a-task) so the next person
+can find the guide from the task.
 
 ## How to assess a proposal
 
@@ -41,12 +36,10 @@ be able to open the original task from its card and act there.
 
 ## Example — one guide, two readers
 
-A release manager needs the due date and assignee on each task card.
-A developer reading the same guide wants to see the status first.
-Each reader can [choose and arrange card fields](user/editor.md#card-display)
-without changing the page or creating another revision. When the assignee
-updates the task in Kaneo, both readers see the new status on their next
-card refresh if they display that field.
+A release manager puts the due date and assignee first. A developer puts
+the status first. Both can [arrange card fields](user/editor.md#card-display)
+without creating a page revision. When the assignee updates the status in
+Kaneo, the next refresh updates every card that shows it.
 
 ## Related documents
 

@@ -2,39 +2,36 @@
 title: "Migrating an existing Wiki"
 description: "Move project pages from the legacy Kaneo fork to the separate Wiki plugin database."
 status: DRAFT
-version: "0.3.2"
+version: "0.3.3"
 date: "2026-12-16"
-reason: "Point to the separate Wiki maintenance and recovery guide."
+reason: "Distinguish a dry run from file checks and explain import retries and link rewrites."
 tags: [technical, wiki, migration]
 ---
 
 # Migrating an existing Wiki
 
-This guide applies to Wiki data from the old Kaneo branch with migrations
-`0046_parched_marvel_boy` and `0047_wiki_search`. For a new installation,
-follow the [installation guide](installation.md).
-To update a running plugin, use the
-[pilot upgrade](maintenance.md#upgrade-an-existing-pilot) instead.
+Use this guide for the legacy fork with migrations `0046_parched_marvel_boy` and
+`0047_wiki_search`. For a new instance, use the [quick start](installation.md).
+For a running plugin, follow the [upgrade procedure](maintenance.md#upgrade-an-existing-pilot).
 
-Use authorized copies of PostgreSQL and object storage. The snapshot contains
-private content and identifiers. Keep it out of Git. Before migrating, schedule
-a window to suspend writes to the source Wiki and save backups. The legacy
-fork and upstream use different migrations numbered `0046/0047`. Rehearse
-restoring the standard Kaneo database separately from the Wiki import.
+The fork and upstream use different migrations numbered 0046 and 0047. Rehearse
+restoring the standard Kaneo database separately from the Wiki import. Suspend
+writes, back up both sides and use authorized copies of PostgreSQL and object
+storage. Keep snapshots, mappings and reports private and out of Git.
 
 ## Inventory and target verification
 
-Run the following command from `plugins/wiki`. Set `LEGACY_WIKI_DATABASE_URL`
-to use an account with read-only access to the copy. The export creates a new
-file with permissions `0600`.
+[Install dependencies](../development/setup.md#build) and run these commands
+from `plugins/wiki` in the same shell. Set `LEGACY_WIKI_DATABASE_URL` to a read-only
+account on the source copy. The export creates a new file with permissions `0600`.
 
 ```bash
-node scripts/export-legacy.mjs /tmp/wiki-approved-snapshot.json
+snapshot=$(mktemp -d "$HOME/wiki-migration.XXXXXXXX")
+node scripts/export-legacy.mjs "${snapshot:?}/wiki.json"
 ```
 
-Build `target-map.json` from the target Kaneo instance’s project and task
-lists. The import preserves IDs and requires matching workspaces, projects,
-and tasks in the new installation. Use the following structure for the map.
+Build `$snapshot/target-map.json` from the target’s projects and tasks. IDs must match.
+The importer checks this map without querying Kaneo.
 
 ```json
 {
@@ -43,61 +40,52 @@ and tasks in the new installation. Use the following structure for the map.
 }
 ```
 
+Preview the import without database or object writes.
+
 ```bash
-node scripts/import-legacy.mjs /tmp/wiki-approved-snapshot.json \
-  /tmp/target-map.json
+node scripts/import-legacy.mjs "${snapshot:?}/wiki.json" "$snapshot/target-map.json"
 ```
 
-The dry run reports counts and skipped records. It skips shared Wiki pages,
-projects without a mapping, and tasks belonging to a different project.
-Review the `skipped` section, including child pages that will be imported
-into the project root because their original parent is unavailable.
-`reviewLegacyMarkup` lists pages containing HTML for manual review.
+Check counts and `skipped`. Workspace-wide pages, unmapped projects and task
+links outside the mapped project are skipped. Pages with missing or out-of-project
+parents move to the project root. `reviewLegacyMarkup` lists pages with HTML.
+The dry run does not verify file access.
 
 ## Import and retry
 
-Before running with `--apply`, set `WIKI_DATABASE_URL` to the dedicated
-target and apply all [packaged migrations](maintenance.md#migrations).
-If the snapshot contains attachments, configure
-both `LEGACY_WIKI_S3_*` and `WIKI_S3_*`. These support `BUCKET`, `ENDPOINT`,
-`REGION`, `ACCESS_KEY_ID`, and `SECRET_ACCESS_KEY`. The source configuration
-requires read-only access to the copy. The destination requires read and
-write access to a separate bucket. The importer checks the copied object’s
-size and SHA-256 checksum before publishing its metadata. Set
-`LEGACY_WIKI_ORIGIN` to rewrite old absolute links. Links to other sites
-are preserved. Each object has its own key and a pending cleanup record
-in case the import is interrupted.
+Set `WIKI_DATABASE_URL` to the dedicated target and apply the
+[packaged migrations](maintenance.md#migrations). For attachments, set
+`BUCKET`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` with both `LEGACY_WIKI_S3_`
+and `WIKI_S3_` prefixes. Set `ENDPOINT` and `REGION` as needed. Use read-only
+source access and a separate writable target bucket with read access.
+Match [Wiki’s storage prefix](maintenance.md#storage).
+
+The importer rewrites recognized page and attachment paths in imported Markdown.
+Set `LEGACY_WIKI_ORIGIN` to include absolute links to the old site. Links to other
+sites remain unchanged.
 
 ```bash
-node scripts/import-legacy.mjs /tmp/wiki-approved-snapshot.json \
-  /tmp/target-map.json --apply
+node scripts/import-legacy.mjs "${snapshot:?}/wiki.json" "$snapshot/target-map.json" --apply
 ```
 
-The metadata write is atomic. Rerunning the import with the same snapshot
-skips identical records. If an existing page conflicts, the transaction
-stops before overwriting it. After importing, check the tree, Markdown,
-revisions, trash, and task links, and download a sample of attachments
-and ZIP exports. Old direct page URLs move to the plugin route. Page
-IDs are preserved.
+The importer checks each file’s size (up to 25 MiB) and SHA-256 before committing
+metadata. It queues new objects for cleanup in case of interruption.
 
-The importer snapshots the materials of each imported page's current revision.
-If that revision is missing, it creates one from the page. It cannot infer
-what files and manual links belonged to earlier revisions. A retry that
-would change existing revision materials fails. See
-[history and restore](../user/editor.md#history-and-restore) before
-testing a restore.
+Metadata commits in one transaction. Retrying the same snapshot skips identical
+records and stops on conflicts. The importer records materials for the current
+revision, creating that revision from the page if missing. It cannot reconstruct
+earlier file and task memberships. See [history limits](../user/editor.md#history-and-restore).
+
+Verify page IDs, the tree, Markdown, revisions, trash and task links. Download
+sample attachments and ZIPs before allowing writes.
 
 ## Rollback
 
-Disable Wiki in the workspace. If needed, restore the Wiki database snapshot
-along with the corresponding state of its bucket. Manage the source Wiki and
-its copies separately. Obtain explicit authorization before deleting data
-from the current schema.
+Disable Wiki and preserve any later changes. Restore the Wiki database and
+matching bucket together. Keep the source and its copies separate. Obtain
+explicit authorization before deleting data.
 
 ## Related documents
 
-- [Documentation index](../README.md) lists all Wiki guides.
-- [Maintenance](maintenance.md) covers upgrades,
-  migrations, object storage and how to disable Wiki.
-- [Project transfer](transfer.md) moves an existing plugin project between
-  workspaces on the same host.
+[Documentation index](../README.md) · [Maintenance](maintenance.md) ·
+[Project transfer](transfer.md)

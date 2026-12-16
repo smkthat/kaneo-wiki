@@ -2,17 +2,16 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.2.0"
+version: "1.2.1"
 date: "2026-12-16"
-reason: "Route visual work to the media guide, production checks and bilingual screenplay."
+reason: "Require one source for each procedure and verify instructions against the implementation."
 tags: [development, plugins]
 ---
 
 # Working on Kaneo plugins
 
-Use these rules for the whole workspace. Read any closer instructions,
-the [contribution guide](CONTRIBUTING.md) and the [relevant guide](docs/README.md)
-before editing. An agent's operator remains responsible for the change.
+Before editing, read the nearest instructions, [contribution guide](CONTRIBUTING.md)
+and [relevant project guide](docs/README.md). The operator is responsible for the change.
 
 ## Branch materials
 
@@ -23,9 +22,16 @@ Keep private files in `output/<full-branch-name>/`. If the first component is `d
 `wiki-release` (any case), use `output/.branches/<full-branch-name>/` to avoid overwriting
 local development or release files. Never commit secrets or raw exports.
 
-Document current behavior in `docs/` with the change. Keep future work in the tracker.
-Do not link published guides to working files. Before a PR into `develop`, verify the full
-result with `make check-develop` and use squash merge only after explicit approval.
+Before a PR into `develop`, run `make check-develop` on the full result.
+Squash merge only after explicit approval.
+
+## Documentation
+
+Document current behavior with the change. Verify commands, results and limits against
+the implementation. Keep each procedure in one guide, link it from the
+[index](docs/README.md) and point other guides to it. Keep plans in the tracker
+and working files out of published links. Preserve recovery steps and compatibility
+limits. Keep both root READMEs aligned and free of frontmatter. Run `make docs-check`.
 
 ## README and media
 

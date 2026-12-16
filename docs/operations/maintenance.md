@@ -1,191 +1,188 @@
 ---
 title: "Wiki maintenance and recovery"
-description: "Manage backups, access, storage and upgrades separately from the local quick start."
+description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-16"
-reason: "Keep operator procedures separate from a first launch."
+reason: "List preview backup contents, separate upgrade procedures and protect imported files."
 tags: [technical, wiki, plugins]
 ---
 
 # Wiki maintenance and recovery
 
-Use the [quick start](installation.md) for a new local preview. The older
-[three-service pilot](pilot-controls.md) uses different volumes and commands.
-Never point either setup at an existing Kaneo database.
+The [local preview](installation.md) and [original Compose pilot](pilot-controls.md)
+use different volumes and commands. Never point either at an existing Kaneo database.
 
 ## Back up the local preview
 
-Run `./wiki plan` to see the local resources without starting anything.
-If the port is busy before the first successful start, try `WIKI_PORT=45882 ./wiki`.
-To copy both databases and settings, save your work and run these in order.
+Run `./wiki plan` to see the project, address, image and volume without starting them.
+Before the first successful start, use `WIKI_PORT=45882 ./wiki` if port 45881 is busy.
+The launcher remembers the port after startup.
+
+Save your work, then run these commands from the same checkout.
 
 ```bash
 ./wiki stop
 ./wiki backup
 ```
 
-Keep the printed directory private. Save the matching image, source and PostgreSQL
-version. Copy any S3 objects before restarting with `./wiki`.
+The printed private directory contains `data.tar` (both PostgreSQL databases),
+`preview.env` and, if present, `storage.env`. Separately record the port and PostgreSQL
+version, save the matching source and Docker image, and copy any S3 objects before
+restarting with `./wiki`. Keep a protected copy outside the checkout.
 
 ### Test a restore
 
-Use an isolated engine with the same architecture and PostgreSQL version.
+Use an isolated local Docker Engine with the same architecture and PostgreSQL version.
 
-1. Restore `preview.env` to `.wiki-local/`. Point any restored `storage.env`
-   at a separate copy of the bucket before starting.
-2. Use the image tag and volume name from `./wiki plan`. Load the saved image.
-   Create an empty volume with labels `app.kaneo.wiki.preview` (saved `PREVIEW_ID`),
-   `com.docker.compose.project` (printed project) and `com.docker.compose.volume` (`data`).
+1. In a clean copy of the saved source, restore `preview.env` to `.wiki-local/`.
+   Point any restored `storage.env` at a separate copy of the bucket before startup.
+2. Run `./wiki plan` with the saved port. Load the saved image under the printed tag.
+   Create an empty volume with the printed name and these labels.
+
+   | Label | Value |
+   | --- | --- |
+   | `app.kaneo.wiki.preview` | `PREVIEW_ID` from the saved `preview.env` |
+   | `com.docker.compose.project` | Printed project name |
+   | `com.docker.compose.volume` | `data` |
+
 3. Extract `data.tar` at the volume root, preserving ownership. Stop if `PG_VERSION`
-   or `global/pg_control` is missing or empty. Run `./wiki`, sign in and check a page,
-   its history and attachments.
+   or `global/pg_control` is missing or empty. Start with `./wiki`, setting `WIKI_PORT`
+   again for a custom port. Sign in and check a page, its history and attachments.
 
 ## Upgrade an existing pilot
 
-**For the unmodified Compose pilot**, follow the [pilot controls](pilot-controls.md)
-for a cold backup and verified offline update. Stop Kaneo, PostgreSQL and
-MinIO for that workflow. Keep the previous archive, configuration and
-matching data available until you have tested recovery.
+For the **original Compose pilot**, follow [pilot controls](pilot-controls.md).
+Its cold backup requires Kaneo, PostgreSQL and MinIO to stop.
 
-**For a separately managed installation**, use the following procedure with
-your own backup tools. Logical dumps require a running database. Rehearse
-on a restored copy before changing the original.
+For a **separately managed installation**, rehearse this procedure on a restored
+copy first. Logical dumps need a running database.
 
-1. Schedule downtime. Ask editors to finish saving or download pending drafts.
-   Suspend all writers and stop the Kaneo host. Keep PostgreSQL and the object
-   store available to the backup tools.
-2. Back up the Kaneo and Wiki databases, the matching private bucket including
-   objects referenced only by history, and the runtime configuration. Record
-   the installed version and preserve the matching package. Verify the backup
-   by restoring it in isolation. A page ZIP contains current materials only.
-3. Verify the target host, release archive and checksums. Verify the plugin name,
-   version and configuration with the [host CLI](../development/host-check.md).
-   Keep the existing configuration and database. Apply the [migrations](#migrations).
-   Stop on any error. Restart only the intended host.
-4. Check health, the installed version, an existing page, its history and
-   an attachment before resuming writes. Use the
-   [browser checklist](../development/host-check.md#pilot-checks) on a copy
-   to verify permissions, task links and recovery.
+1. Schedule downtime. Ask editors to save or download pending drafts. Suspend all
+   writers and stop Kaneo. Keep PostgreSQL and object storage available for backup.
+2. Back up both databases, configuration and the private bucket, including files
+   retained only by history. Record the installed version and preserve its package.
+   Verify the backup by restoring it in isolation. A page ZIP lacks revision history.
+3. [Check host compatibility](compatibility.md), [verify the package](releases.md#verify-a-download)
+   and install it with the existing configuration. Check the plugin name, version and
+   status with the [host CLI](../development/host-check.md#verify-the-package).
+   Apply the [migrations](#migrations) to the existing Wiki database. Stop on any error.
+4. Restart only the intended host. Check health, the installed version, an existing
+   page, its history and an attachment before resuming writes. Verify permissions,
+   task links and recovery on a copy with the
+   [browser checklist](../development/host-check.md#pilot-checks).
 
 ### Rollback
 
-Keep writes paused. If any have resumed, preserve new work separately.
-Stop the host, reinstall the previous package and configuration, and restore
-both databases and matching objects from the same backup. Restart and
-repeat the health and content checks. A snapshot rollback loses later edits.
-Never run an old writer against an upgraded schema.
+A snapshot rollback loses later edits. Pause writes and preserve any new work
+separately. Stop the host, reinstall the previous package and configuration,
+and restore both databases and matching objects from the same backup. Restart
+and repeat the health and content checks. Never run an old writer against an
+upgraded schema.
 
 ## Task links after a database outage
 
-On the tested host, a task move or deletion can finish while the Wiki database is
-unavailable. Restarting Kaneo does not replay the failed cleanup. Wiki hides
-unavailable tasks, but a link can reappear if the task returns to the original
-project. After an outage, check **Linked tasks** on affected pages against the
-current project. Remove unwanted links through the page controls. Replaying an old
-move can remove a link created after the task returned.
+Kaneo can move or delete a task while the Wiki database is unavailable.
+Restarting Kaneo does not replay the failed cleanup. Wiki hides unavailable tasks,
+but a link can reappear when a task returns to its original project. Check
+**Linked tasks** on affected pages and remove unwanted links there. Replaying
+an old move can remove a link created after the task returned.
 
 ## Migrations
 
-From the plugin runtime with the dedicated `WIKI_DATABASE_URL`, run the
-following command once per target database. Expect a line for each new SQL
-file. A second successful run has no pending migrations.
+The preview runs migrations on startup. For a manual upgrade, set
+`WIKI_DATABASE_URL` to the dedicated Wiki database and run this from the
+plugin runtime directory.
 
 ```bash
 node node_modules/@local/kaneo-wiki/dist/migrate.mjs
 ```
 
-The packed migrator includes `pg` and runs with Node.js. For older pilot
-archives without `dist/migrate.mjs`, use the matching source checkout with
-frozen dependencies and run `pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs`
-with the same database URL.
+The packed migrator includes `pg`. It checks SQL checksums and applies missing
+files in order in one transaction. Expect `Applying` for each new file and a
+successful exit. A second run should apply nothing. Never edit applied migrations.
 
-The migrator runs in one transaction. It checks applied SQL checksums and
-applies missing files in order. Migrations 001–003 cover pages, assets and
-document links. Migration 004 records materials for the current revision of
-each page. Migration 005 adds collaboration state. Migration 006 adds threads
-and suggestions. Migration 007 adds versioned card defaults per project and
-entity type. Migration 008 records workspace transfer approvals and receipts.
-It leaves existing documents and revisions intact. Do not edit an
-applied migration or run the old writer after migration.
-See [history limits](../user/editor.md#history-and-restore).
+For older archives without `dist/migrate.mjs`, use the matching source checkout,
+frozen dependencies and the same database URL. From the repository root, run
+`pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs`.
 
-For imports, use a copy of the source database and files.
-From `plugins/wiki`, `scripts/export-legacy.mjs` creates a read-only export
-of the source Wiki. `scripts/import-legacy.mjs` defaults to a dry run.
-Verify project IDs, skipped records and file access before applying the
-import. See the [migration guide](migration.md) for all options.
+| [Migration](../../plugins/wiki/migrations) | Data |
+| --- | --- |
+| 001–003 | Pages, assets and document links |
+| 004 | Materials for each page’s current revision. See [history limits](../user/editor.md#history-and-restore). |
+| 005–006 | Collaboration state, threads and suggestions |
+| 007 | Versioned card defaults per project and entity type |
+| 008 | Workspace transfer approvals and receipts |
+
+For data from the legacy fork, follow the [import guide](migration.md).
 
 ## Access
 
-Readers need `project:read`. Editors also need `task:update`. Linking or
-unlinking a task also requires `task:read` on that task in the same project.
-Restoring revisions and saving shared card defaults require `project:read` and
-`workspace:manage_settings`. Administrators grant access through Kaneo roles
-and project membership. The plugin checks these permissions on each request,
-including requests made with scoped API keys. The project access response
-reports `canWrite` and `canRestore` separately.
+Grant permissions through Kaneo roles and project membership. The server checks
+each request, including scoped API keys. The project access response reports
+`canWrite` and `canRestore` separately.
 
-Before moving a project to another workspace, follow the
-[transfer procedure](transfer.md#before-moving-the-project).
-Wiki data stays in the source scope until both sides authorize a handoff.
-UI writes include the expected workspace to reject stale tabs after a move.
-JSON requests have endpoint-specific byte limits before parsing. Oversized
-bodies return HTTP 413 and slow reads time out with HTTP 408.
+| Action | Required permissions |
+| --- | --- |
+| Read | `project:read` |
+| Edit | `project:read`, `task:update` |
+| Link or unlink a task | Edit permissions plus `task:read` on that task in the same project |
+| Restore a revision or save shared card defaults | `project:read`, `workspace:manage_settings` |
+
+Before moving a project, [approve the transfer](transfer.md#before-moving-the-project).
+Wiki data stays in the source workspace until both sides authorize the move.
+UI writes include the expected workspace to reject stale tabs. JSON requests
+have endpoint-specific byte limits before parsing. Oversized bodies return HTTP 413
+and slow reads time out with HTTP 408.
 
 ## Storage
 
-For the local preview, stop it with `./wiki stop`. Put the following S3
-settings in `.wiki-local/storage.env`, one `KEY=value` per line. Keep the
-file private and restart with `./wiki`. The server endpoint must be reachable
-from the container.
+S3 is optional for reading, editing and collaboration. For attachments and ZIP export,
+use a private bucket with credentials scoped to Wiki. In the preview, run `./wiki stop`,
+put one `KEY=value` per line in the private `.wiki-local/storage.env` and restart
+with `./wiki`.
 
-S3 is optional. To enable attachments and ZIP export, set
-`WIKI_S3_BUCKET`, `WIKI_S3_ACCESS_KEY_ID`, and `WIKI_S3_SECRET_ACCESS_KEY`.
-Set `WIKI_S3_ENDPOINT` as needed, and use `WIKI_S3_PUBLIC_ENDPOINT` for a
-browser-accessible address. `WIKI_S3_REGION` defaults to `us-east-1` and
-`WIKI_S3_PREFIX` to `wiki`. Use a separate bucket or credentials restricted
-to a dedicated prefix. The plugin issues short-lived URLs.
-For ZIP downloads, configure bucket CORS to allow GET requests from the
-web app’s origin. The browser fetches the archive bytes before handing
-the file to the download manager. The size limit for uploads and for
-each attachment in an export is 5 MiB. Imports support files up to
-25 MiB. Files larger than 5 MiB appear in the ZIP export’s skipped-file
-list and remain available in Wiki. Pages can be read and edited without
-object storage. Disabling the plugin preserves its database and files.
+| Setting | Value |
+| --- | --- |
+| `WIKI_S3_BUCKET` | Required bucket name |
+| `WIKI_S3_ACCESS_KEY_ID`, `WIKI_S3_SECRET_ACCESS_KEY` | Required credentials for reading, writing and cleanup |
+| `WIKI_S3_ENDPOINT` | Custom endpoint reachable from the container |
+| `WIKI_S3_PUBLIC_ENDPOINT` | Browser endpoint if different from the server endpoint |
+| `WIKI_S3_REGION`, `WIKI_S3_PREFIX` | Defaults are `us-east-1` and `wiki` |
 
-The cleanup job runs every five minutes and processes up to 64 objects
-with four concurrent operations. Its warning includes the number due,
-oldest overdue age in seconds, processed, failed, protected and remaining
-due counts. Investigate repeated failures or a growing backlog. A protected
-row refers to a ready file and may be required by history. Uncertain writes
-are swept again daily. A fallback bucket expiry policy must target only
-`<prefix>/exports/` (default `wiki/exports/`). Never expire `assets/`.
+Download URLs expire after 120 seconds. For ZIP downloads, allow GET from the
+web app’s origin in bucket CORS. Uploads and individual files in ZIP exports
+are limited to 5 MiB. [Legacy imports](migration.md#import-and-retry) allow 25 MiB.
+Imported files over 5 MiB remain downloadable individually. Check **Files skipped**
+in the export panel for omissions.
+
+Cleanup runs every five minutes with up to 64 objects per run and four concurrent
+operations. Warnings report `due`, `oldestOverdueSeconds`, `processed`, `failed`,
+`protected` and `backlog`. Investigate repeated failures or a growing backlog.
+Protected files may still belong to history. Cleanup retries uncertain writes daily.
+Limit any fallback expiry policy to `<prefix>/exports/` (default `wiki/exports/`).
+Never expire `assets/` or `import/`.
 
 ## Disable Wiki or stop the pilot
 
-For the older Compose pilot, [select the exact installation](pilot-controls.md#select-the-installation)
-and follow the stop steps for that project. Keep its volumes.
-
-- **One workspace.** Wait for editors to finish saving, then turn Wiki off in the
-  workspace settings. Keep the database, objects and configuration for reactivation.
-- **One server.** Back up the configuration, remove the Wiki entry and restart the host.
-  For emergency startup, `DISABLE_PLUGINS=true` affects all plugins. Check other
-  plugins before resuming work.
+- **Compose pilot.** [Select the installation](pilot-controls.md#select-the-installation)
+  and follow its stop steps. Keep the volumes.
+- **Workspace.** Wait for editors to save, then disable Wiki in workspace
+  settings. Keep the database, objects and configuration for reactivation.
+- **Server.** Back up the configuration, remove the Wiki entry and restart.
+  For emergency startup, `DISABLE_PLUGINS=true` affects all plugins. Check
+  other plugins before resuming work.
 - **Return to stock Kaneo.** Rehearse the
   [host change](compatibility.md#move-an-existing-instance-or-switch-back) on a copy.
-  Check login, project membership, tasks and other plugins after the switch.
-  Stop if the target cannot read the existing schema. Keep Wiki data and the matching
-  archive. When re-enabling, repeat the [pilot checks](../development/host-check.md#pilot-checks).
+  Stop if the target cannot read the existing schema. Check login, membership,
+  tasks and other plugins after switching. Keep Wiki data and the matching archive.
+  Repeat the [pilot checks](../development/host-check.md#pilot-checks) on reactivation.
 
-None of these procedures requires a purge. Kaneo's purge clears plugin storage and
-settings held in core. The external database and bucket have separate lifecycles.
+No purge is required. Kaneo’s purge clears plugin storage and settings held in core.
+The external database and bucket have separate lifecycles.
 
 ## Related documents
 
-- [Host compatibility](compatibility.md) lists tested combinations and known limits.
-- [Documentation index](../README.md) lists all Wiki guides.
-- [Host integration](../decisions/host-integration.md#operating-limits) covers
-  synchronization and storage limits.
-- [Pilot controls](pilot-controls.md) cover offline backup and update checks.
-- [Release process](releases.md) describes verification and recovery.
+[Documentation index](../README.md) ·
+[Host integration](../decisions/host-integration.md#operating-limits) ·
+[Release process](releases.md)

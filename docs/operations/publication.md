@@ -2,86 +2,79 @@
 title: "Preparing public access"
 description: "Review rights, history, community support and CI before opening the repository."
 status: ACTIVE
-version: "1.0.1"
-date: "2026-12-15"
-reason: "Include working branches in the visibility review and verify the develop check at opening."
+version: "1.0.2"
+date: "2026-12-16"
+reason: "Separate private review, visibility approval and checks from an outside account."
 tags: [technical, wiki, plugins]
 ---
 
 # Preparing public access
 
-Use this checklist before inviting external contributors. Preparation is
-private. Publication requires an explicit owner decision after critical
-work is complete. A [package release](releases.md) and an
-[installation](installation.md) are separate operations.
+Keep the repository private until the owner explicitly approves public access.
+[Package releases](releases.md) and [installation](installation.md) require
+separate decisions.
 
 ## Choose a repository
 
-- **Open the current repository** to preserve pull requests, commit links
-  and the original upgrade baseline. Review every reachable branch, tag,
-  issue, PR, discussion, log and artifact that may become visible.
-  Include `.work/` in branch history and PR diffs, even if `develop` is clean.
-- **Create a separate repository** when the owner wants a curated history.
-  Review the selected files and provenance. Update repository links, issue
-  forms, CODEOWNERS and workflow repository and owner checks. Keep a
-  verifiable previous migration baseline. A source snapshot without the
-  referenced commit cannot run the current upgrade check.
+- **Current repository.** Preserve PRs, commit links and the upgrade baseline.
+  Review every branch, tag, issue, PR, discussion, log and artifact that could
+  become visible. Include `.work/` in branch history and PR diffs, even when
+  `develop` is clean.
+- **Separate repository.** Review the selected files and provenance. Update
+  repository links, issue forms, CODEOWNERS and workflow repository and owner
+  checks. A source snapshot alone cannot run the upgrade check. Preserve a
+  verifiable [migration baseline](releases.md#migration-baseline) and compare
+  original SQL files and checksums before accepting a replacement.
 
-Preserve Git authorship. Confirm the intended public scope of contributor
-metadata with the owner before changing access. Never rewrite historical
-commits as a side effect of preparation. Check the first release baseline
-in [the release script](../../ops/wiki-release.mjs) and compare the original
-SQL files and checksums before accepting a replacement.
+Preserve Git authorship. Confirm with the owner which contributor metadata may
+become public. Never rewrite historical commits as part of preparation.
 
 ## Preflight in private
 
-1. Confirm [source and package rights](../development/licensing.md).
-   Review bundled dependencies and fonts, then inspect the verified tarball.
-2. Scan all candidate refs and the working tree for secrets. Manually review
-   fixtures, URLs, generated reports, screenshots and old reviews. Investigate
-   findings privately. Rotate exposed credentials before any disclosure.
-3. Rehearse a full checkout with the documented toolchain, run `make ci`,
-   inspect the candidate and rehearse recovery. Keep private evidence outside
-   the source tree. Record the trusted commit, tested host and package hash.
-4. Review the [workflow](../../.github/workflows/wiki.yml), pinned actions
-   and permissions. Require review of external workflows and use hosted,
-   disposable runners for fork PRs. Never pass secrets to PR code or run
-   untrusted changes on a personal runner.
+1. Confirm [source and package rights](../development/licensing.md), including
+   bundled dependencies and fonts. Inspect the verified tarball.
+2. Scan all candidate refs and the working tree for secrets. Review fixtures,
+   URLs, reports, screenshots and old reviews manually. Investigate privately
+   and rotate exposed credentials before disclosure.
+3. Run [`make ci`](../development/setup.md#full-local-checks) from a full trusted
+   checkout. Rehearse recovery. Keep the tested commit, host revision, package
+   hash and private evidence outside the source tree.
+4. Review the [workflow](../../.github/workflows/wiki.yml), pinned actions and
+   permissions. Require review of external workflow changes. Use disposable
+   hosted runners for fork PRs. Keep secrets and personal runners away from
+   untrusted code.
 5. Confirm the maintainer, private reporting route, conduct contact and
    [supported versions](../../SECURITY.md). Check [support](../../SUPPORT.md),
-   [contribution rules](../../CONTRIBUTING.md) and issue forms. No private
-   tracker or personal address is required to participate.
+   [contribution rules](../../CONTRIBUTING.md) and issue forms. Contributors
+   should need no private tracker or personal contact address.
 
 ## At the approved opening
 
-Check available [repository rules][rules]. Protect `develop` from force
-pushes and deletion. Require a PR and the **check** job from **Wiki checks**.
-Verify that a failed check blocks merging and that the
-[develop handoff](../development/commands.md#prepare-a-pr-into-develop)
-uses squash. Verify review routing on an external PR.
-Avoid requiring a second maintainer who
-cannot review. Protect existing `wiki-v*` tags from changes or deletion.
-Confirm that the authorized release workflow can create a tag using an
-isolated rehearsal, without issuing a real release.
-
-Enable Issues and Discussions together. Enable and verify
-[private vulnerability reporting][reports] and a private conduct channel
-before announcing support. Verify as an outside contributor that reporting,
-templates, ordinary PRs and documentation-only checks work and publication
-is skipped. Check secret scanning and dependency alerts where available.
-Review old logs and downloads as an outsider. If unexpected data is visible,
-restrict access, rotate credentials and notify affected people privately.
-Changing visibility cannot retrieve copies already downloaded.
+- Check available [repository rules][rules]. Protect `develop` from force pushes
+  and deletion. Require a PR and the **check** job from **Wiki checks**. Verify
+  that failure blocks merging and that the
+  [develop handoff](../development/commands.md#prepare-a-pr-into-develop)
+  uses squash. Check review routing without requiring unavailable reviewers.
+- Protect existing `wiki-v*` tags from changes and deletion. Rehearse tag creation
+  by the authorized workflow in isolation without issuing a release.
+- Enable Issues, Discussions, [private vulnerability reporting][reports] and a
+  private conduct channel before announcing support. Check secret scanning and
+  dependency alerts where available.
+- From an outside account, verify reporting, templates, PR routing and checks
+  for both code and documentation. Confirm ordinary PRs skip publication. Review
+  visible logs and downloads. If private data appears, restrict access, rotate
+  credentials and notify affected people privately. Copies may already exist.
 
 ## After opening
 
-Triage questions and proposals in Discussions. Move reproducible problems
-and agreed work into Issues with acceptance checks. Ask for a minimal
-example before diagnosing. Handle sensitive reports privately and document
-fixed versions. Measure ordinary PR and release minutes separately. Revisit
-the [support policy](../../SUPPORT.md) before promising maintenance branches.
+Triage questions and proposals in Discussions. Move reproducible problems and
+agreed work into Issues with acceptance checks. Handle sensitive reports privately
+and document fixed versions. Track ordinary PR and release minutes separately.
+Review the [support policy](../../SUPPORT.md) before promising maintenance branches.
 
-See the [documentation index](../README.md) and [repository visibility guidance][visibility].
+## Related documents
+
+[Documentation index](../README.md) · [Repository visibility guidance][visibility]
 
 [rules]: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets
 [reports]: https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability

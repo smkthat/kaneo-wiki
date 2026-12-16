@@ -2,42 +2,43 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.0.2"
+version: "1.0.3"
 date: "2026-12-16"
-reason: "Point to the separate Wiki maintenance and recovery guide."
+reason: "Document export scope, concurrency and synchronization limits."
 tags: [technical, wiki, plugins]
 ---
 
 # How Wiki integrates with Kaneo
 
-Wiki runs inside the existing Kaneo process through Plugin API v1. The
-[server](../../plugins/wiki/src/server.ts) registers routes, events and
-cleanup. The [web entry point](../../plugins/wiki/src/web.tsx) contributes
-navigation, task links and settings. This keeps installation to one package
-and gives it the host process's privileges. Review every build before
-installing it.
+Wiki runs as one package inside Kaneo through Plugin API v1. Review each
+build before installation because it inherits the host process's privileges.
+The [server](../../plugins/wiki/src/server.ts) registers routes, events and
+cleanup. The [web entry point](../../plugins/wiki/src/web.tsx) adds navigation,
+task links and settings.
 
 ## Host and UI dependencies
 
-The [supported host](../development/setup.md#compatibility) determines which
-modules the plugin can share with Kaneo. The build uses
-the [vendored SDK](../../vendor/kaneo-sdk/UPSTREAM.md) because npm did not carry
-the SDK for the target revision. The bundle includes Tiptap 3.32.0 and the
-[editor source](../../vendor/kaneo-editor/UPSTREAM.md) and uses the host’s
-standard React and TanStack Query. Wiki gets buttons, inputs, loading
-indicators, and other available components from `@kaneo/plugin-sdk/ui`.
-Menus, selection lists, editor tabs, and dialogs use the same Base UI
-version and theme tokens as the target Kaneo build. Field sorting uses
-the same dnd-kit packages as the board. The SDK has no board card export.
-Wiki adapts the host's card styling and reads only the priority icon style
-from the browser's `user-preferences` entry. It falls back to marks.
+The [supported host](../development/setup.md#compatibility) supplies
+[React, React DOM and TanStack Query][shared].
+Wiki bundles Tiptap 3.32.0 and the [Kaneo editor](../../vendor/kaneo-editor/UPSTREAM.md).
+The build uses the [vendored SDK](../../vendor/kaneo-sdk/UPSTREAM.md) because npm
+lacked this revision.
 
-Keep that preference read in the [adapter](../../plugins/wiki/src/web/cards/personal.ts).
-Replace it when the public SDK exposes priority icon style. Run the
+Buttons, inputs and loading indicators come from `@kaneo/plugin-sdk/ui`.
+Menus, selection lists, editor tabs and dialogs use Kaneo's Base UI version
+and theme tokens. Field sorting uses the board's dnd-kit packages.
+
+### Task cards
+
+The SDK has no board card export. Wiki adapts the host styling. If the SDK
+adds a card, compare permission filtering, keyboard interaction and project
+layouts before switching.
+
+The [adapter](../../plugins/wiki/src/web/cards/personal.ts) reads only the
+priority icon style from `user-preferences` and defaults to marks. Replace
+this read when the SDK exposes the setting. Run the
 [preference tests](../../plugins/wiki/tests/card-preferences.test.ts) for
 classic icons and malformed storage, then check both styles on task cards.
-If the SDK adds a board card, compare permission filtering, keyboard
-interaction and project-specific layouts before replacing the local view.
 
 ### Checklist compatibility
 
@@ -55,47 +56,61 @@ when the host handles nested states independently. Run the
 
 ## Data ownership
 
-Kaneo supplies identity, workspace membership, permissions and live task
-details. Wiki stores pages, collaboration state, comments, suggestions and
-revision materials in its own PostgreSQL database. The dedicated database
-keeps plugin migrations separate from host migrations. Operators must
-[back up databases and files together](../operations/maintenance.md#upgrade-an-existing-pilot).
+Kaneo supplies identity, workspace membership, permissions and live task data.
+Wiki stores pages, collaboration state, comments, suggestions and revision
+materials in a separate PostgreSQL database with its own migrations.
+[Back up databases and files together](../operations/maintenance.md#upgrade-an-existing-pilot).
 A revision can still refer to files that no longer appear on the current page.
 
-Routes below are relative to `/api/plugins/wiki`. When calling
-`POST /projects/{projectId}/exports`, use the optional
-`mode` field. The default `page` mode preserves the existing contract.
-The `attachments` mode requires `pageId` and exports only files from that
-page. Both modes use the same access checks and export limits.
+### ZIP exports
+
+`POST /api/plugins/wiki/projects/{projectId}/exports` requires project read access
+and [object storage](../operations/maintenance.md#storage). The
+[export route](../../plugins/wiki/src/server/storage/routes.ts) allows one export
+at a time per process. Concurrent requests return HTTP 429.
+
+- `mode: "page"` (default) includes Markdown, a manifest and referenced files.
+  Supply `pageId` for one page. Omitting it exports all active pages in the project.
+- `mode: "attachments"` requires `pageId` and includes only that page's attachments,
+  even those without a link in its text. An empty list returns HTTP 400.
+
+The [archive builder](../../plugins/wiki/src/server/storage/archive.ts) accepts
+up to 1,200 pages, 256 files and 32 MiB of input. Check `skipped` in the
+response for unavailable files and files over 5 MiB.
 
 ## Operating limits
 
-The plugin exchanges Yjs updates and state vectors through authenticated
-HTTP POST requests. Under `/projects/{projectId}/pages/{pageId}`, editors
-open a session at `/sync/open` and exchange updates at `/sync`. PostgreSQL
-stores the collaborative state, readable Markdown and revision together.
-There is no separate socket server.
+Under `/api/plugins/wiki/projects/{projectId}/pages/{pageId}`, editors open
+a session at `/sync/open` and exchange Yjs updates and state vectors at `/sync`.
+Both routes use authenticated HTTP POST. PostgreSQL stores the collaborative
+state, readable Markdown and revision together. No socket server is required.
 
-- Local changes schedule a sync within about 400 ms. Idle editors poll about
-  every 550 ms with peers, 1.2 seconds alone or 5 seconds in a hidden tab.
-  Retry delays grow to 15 seconds. Active readers poll roughly every
-  1.5 seconds. The closed review panel requests counts and anchor positions
-  every 25 seconds. Opening it loads discussions and proposals. Every eight
-  seconds it checks their change markers and refreshes affected lists.
-  Page revisions also refresh mapped discussions and the lists of linked
-  materials. These intervals exclude network time and browser throttling.
-- Presence is temporary and local to one Kaneo process. It expires after
-  20 seconds without updates and tracks up to 64 clients per session and
-  512 active sessions. A restart clears presence.
-- A title takes 1–300 characters. The Markdown body, including directives,
-  allows 200,000 characters. Sync requests allow 1,600,000 bytes, including
-  up to 1,500,000 base64 characters per update. Stored collaborative state
-  is limited to 4,000,000 bytes and its state vector to 48,000 bytes.
+| Activity | Interval, excluding network delays and browser throttling |
+| --- | --- |
+| [Editor](../../plugins/wiki/src/web/live/session.ts) | Sync within 400 ms of a local change when idle. Send pending edits 350 ms after a successful exchange. Retry delays grow to 15 s. |
+| Idle editor | 550 ms with peers, 1.2 s alone, 5 s in a hidden tab. |
+| Active reader | 1.5 s. |
+| [Closed review panel](../../plugins/wiki/src/web/review/data.ts) | Fetch counts and anchor positions every 25 s. |
+| Open review panel | Load discussions and suggestions. Check for changes every 8 s and refresh affected lists. |
+
+Page revisions also refresh mapped discussions and linked materials.
+[Presence](../../plugins/wiki/src/server/collaboration/presence.ts) tracks up to
+64 clients per session and 512 sessions per process. It expires after 20 seconds
+without updates and clears on restart.
+
+| Data | Limit |
+| --- | --- |
+| Trimmed title | 1–300 characters. |
+| Markdown including directives | 200,000 characters. |
+| `/sync/open` and `/sync` bodies | 1,024 and 1,600,000 bytes respectively. |
+| [Base64 input](../../plugins/wiki/src/server/collaboration/protocol.ts) | 1,500,000 characters per update and 64,000 per state vector. |
+| [Stored Yjs data](../../plugins/wiki/src/server/collaboration/document.ts) | 4,000,000 bytes for the document and 48,000 for its state vector. |
 
 ## Related documents
 
-- [Documentation index](../README.md) lists all Wiki guides.
-- [Host checks](../development/host-check.md) exercise a packed plugin.
-- [Dependency licensing](../development/licensing.md) covers bundled code and fonts.
-- [User guide](../user/editor.md#live-editing-and-recovery) covers draft recovery.
-- [Operations](../operations/maintenance.md#access) describes authorization and storage.
+[Documentation index](../README.md) · [Host checks](../development/host-check.md) ·
+[Bundled licenses](../development/licensing.md) ·
+[Draft recovery](../user/editor.md#live-editing-and-recovery) ·
+[Access](../operations/maintenance.md#access)
+
+[shared]: ../../vendor/kaneo-sdk/packages/plugin-sdk/src/shared-modules.ts

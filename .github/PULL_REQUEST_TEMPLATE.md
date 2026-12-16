@@ -1,16 +1,16 @@
 # Change summary
 
-Explain the problem and what changed. Link the issue or describe the agreed scope.
+Describe the problem and the change. Link the issue or summarize the agreed scope.
 
 ## How to verify
 
-Give steps, expected behavior, commands run and any skipped checks.
-For integration work include the commit, host revision and package checksum.
-For visible changes include synthetic screenshots and note keyboard, mobile and reader checks.
+List steps, expected results, commands and checks that passed, failed or were skipped.
+For integration changes, include the commit, host revision and package SHA-256.
+For UI changes, include synthetic screenshots and keyboard, mobile and reader results.
 
 ## Compatibility and recovery
 
-Describe risks to old content, access and upgrades. Include rollback steps for storage changes.
+Describe risks to existing content and access. Include upgrade and rollback steps for data changes.
 
 - [ ] I reviewed all submitted work, including generated code, and can contribute it under MIT.
 - [ ] Third-party notices and provenance are preserved.

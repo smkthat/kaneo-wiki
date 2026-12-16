@@ -2,38 +2,35 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.1"
+version: "1.2.2"
 date: "2026-12-16"
-reason: "Point to the separate Wiki maintenance and recovery guide."
+reason: "Distinguish local host checks, PR checks and the owner’s publication trigger."
 tags: [technical, wiki, plugins]
 ---
 
 # Wiki versioning and releases
 
-This guide covers GitHub Releases for `@local/kaneo-wiki`.
-The repository owner's merge of a **release PR** into `develop` approves
-publication. Ordinary merges and manual checks never publish. Direct
-pushes do not trigger this workflow.
-Installation on a pilot or another host is a separate operator action.
+The owner’s merge of a **release PR** into `develop` triggers GitHub publication
+of `@local/kaneo-wiki` after checks pass. Obtain explicit release approval before
+merging. Ordinary merges and manual checks never publish. Direct pushes do not
+trigger this workflow. Deployment requires separate authorization.
 
 ## Migration baseline
 
-The [release script](../../ops/wiki-release.mjs) compares the candidate with
-the highest stable `wiki-v*` tag other than the candidate. Without one it uses the
-[pilot commit][baseline] (`8ca49fb`, version `0.3.0`). Migrations 001–007
-are part of that baseline. Keep the commit and tags available in the checkout
-and preserve the original SQL files. See [repository publication](publication.md)
+The [release script](../../ops/wiki-release.mjs) selects the highest stable
+`wiki-v*` tag excluding the release candidate’s version. Without one it uses
+[pilot commit 8ca49fb][baseline] (0.3.0, migrations 001–007). Keep the commit,
+tags and original SQL files available. See [repository publication](publication.md)
 before moving the repository or changing its history.
 
 ## Version decisions
 
-Read the plugin version from [package.json](../../plugins/wiki/package.json).
-Use independent tags such as `wiki-v0.3.1` so other plugins can ship on
-their own schedules. Keep document revisions, SQL migration numbers,
-Kaneo compatibility and Plugin API v1 independent of the plugin version.
+Read [package.json](../../plugins/wiki/package.json) and tag Wiki independently
+as `wiki-vX.Y.Z`. Document versions, SQL migration numbers, host compatibility and
+Plugin API versions have separate numbering.
 
-Apply [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the
-following explicit convention during initial development.
+Use [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the following
+pre-1.0 convention. Choose the largest bump required by pending changes.
 
 | Change | Before 1.0 | From 1.0 |
 | --- | --- | --- |
@@ -42,52 +39,40 @@ following explicit convention during initial development.
 | Incompatible change | 0.3.0 → 0.4.0 | 1.2.0 → 2.0.0 |
 | Documentation, tests or internal cleanup only | Keep version | Keep version |
 
-Choose the largest applicable bump across all pending changes. Call out
-incompatible changes explicitly under **Breaking changes** and include a
-migration example. An additive SQL migration can accompany a compatible
-feature. Removing support for an existing Markdown directive, changing a
-required HTTP field or dropping a supported host is a compatibility change.
+An additive SQL migration can accompany a compatible feature. For incompatible
+changes, such as removing a Markdown directive, changing a required HTTP field
+or dropping a supported host, include **Breaking changes** and a migration example.
 
-Move to **1.0.0** when the team can commit to supporting a documented
-host range, HTTP API, configuration, stored Markdown and export formats,
-and a tested upgrade and recovery path. The current pilot targets the
-[pinned host build](../development/setup.md#compatibility). The host's internal `2.50.0`
-version alone is insufficient to identify a compatible installation.
+Use **1.0.0** when the team can support a documented host range, HTTP API,
+configuration, stored Markdown and export formats with tested upgrades and
+recovery. The pilot supports a [specific host build](compatibility.md).
 
 ## Prepare a release
 
-1. Add an English entry to [Unreleased](../../CHANGELOG.md#unreleased) in
-   each user-visible PR. Group changes by outcome using
-   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categories.
-   Link the PR and describe any operator action.
-2. When changes are ready, branch from `develop` using
-   `release/wiki-<ticket>-vX.Y.Z`, for example `release/wiki-31-v0.4.0`.
-   Use a positive issue number. Increase the plugin manifest
-   version once and update installation examples. Keep earlier builds
-   identifiable by commit and checksum. Reserve `-rc.1`, `-rc.2` and so on
-   for separately identified test candidates. Automatic publication accepts
-   stable versions only.
-3. Move pending changes into the first versioned section. Use the actual
-   release date. Keep the empty marker and the three operator headings
-   shown below. Include at least one change and a link to the previous tag
-   comparison once a tag exists. Use absolute links in release notes.
-   For the first release include a short overview of the pilot features.
-4. [Rehearse the candidate](#rehearse-without-publishing) and prepare the
-   PR description locally. Open the PR into `develop` when authorized.
-   Review the dry run in **Wiki checks** and
-   download the candidate artifact. Run the
+1. Each user-visible PR adds an English [Unreleased](../../CHANGELOG.md#unreleased)
+   entry with a PR link and any operator action. Group outcomes by
+   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) category.
+2. Branch from `develop` in the same repository as `release/wiki-<ticket>-vX.Y.Z`,
+   for example `release/wiki-31-v0.4.0`. Use a positive issue number. Bump the
+   plugin manifest once and update installation examples. Identify earlier builds
+   by commit and checksum. Reserve `-rc.1`, `-rc.2`, etc. for separately identified
+   tests. Automatic publication accepts stable versions only.
+3. Move pending changes to the first versioned section. Use the actual release date,
+   the empty marker and the three operator headings below. Include at least one
+   change. Use absolute links and compare with the previous tag when available.
+   For the first release, summarize the pilot features.
+4. [Rehearse locally](#rehearse-without-publishing) and prepare the PR description.
+   When authorized, follow the [develop handoff](../development/commands.md#prepare-a-pr-into-develop)
+   and open the PR into `develop`.
+5. Review **Wiki checks** and download the candidate artifact. Run the
    [packed host check](../development/host-check.md#verify-the-package) and
-   [pilot checks](../development/host-check.md#pilot-checks)
-   on an isolated installation, including permissions and attachment access.
-   Record the commit, host revision, package SHA-256 and results in the PR.
-   Only the owner should merge when ready to publish. Follow the
-   [develop handoff](../development/commands.md#prepare-a-pr-into-develop)
-   and use **Squash and merge**.
+   [pilot checks](../development/host-check.md#pilot-checks) in isolation, including
+   permissions and attachment access. Record commit, host revision, archive SHA-256
+   and results in the PR. Only the owner should **Squash and merge** when ready to publish.
 
-Use this template for the reviewed candidate. Replace the version, date,
-change summary and operator instructions before validation. Under **Compatibility**,
-put the tested host’s full 40-character lowercase commit SHA immediately after
-`usekaneo/kaneo@`, as in the pinned build below.
+Replace the version, date, summary and operator instructions in this template.
+Under **Compatibility**, follow `usekaneo/kaneo@` with the tested host’s full
+40-character lowercase commit SHA.
 
 ```markdown
 ## Unreleased
@@ -113,101 +98,88 @@ List the required backups, migrations and verification steps.
 Restore the previous package, configuration, databases and object backup.
 ```
 
-If `develop` contains unrelated features, prepare an urgent patch from
-the last Wiki tag on a separate maintenance branch. Automatic publication
-only targets `develop`. Review the maintenance release separately and
-bring the fix and changelog back to `develop`.
+If `develop` contains unrelated features, prepare an urgent patch from the last
+Wiki tag on a separate maintenance branch. Review that release separately.
+Automatic publication only targets `develop`. Bring the fix and changelog back
+to `develop`.
 
 ## Rehearse without publishing
 
 Use a full checkout with tags and the
 [local toolchain and browser](../development/setup.md#full-local-checks).
-Run the following from the repository root on the release branch.
+Run both targets together from the repository root on the release branch.
 
 ```bash
 make release-check release-prepare
 ```
 
-The check runs the full local suite and previews the candidate from
-the branch, manifest, migrations and changelog. Running both targets together
-uses one package for the checks and the draft. Review `pull-request.md`,
+The full local suite and PR draft use the same package. Review `pull-request.md`,
 the archive, `SHA256SUMS` and `notes.md` under `output/wiki-release/`.
-Neither target requires GitHub credentials, opens a PR or publishes a package.
+Neither target needs GitHub credentials, opens a PR or publishes.
 
-For a separate remote rehearsal, use **Actions → Wiki checks → Run workflow**
-on the branch under review. Manual runs skip publication. The summary shows
-the commit, version, SHA-256 and notes. On an ordinary branch it previews
-Unreleased changes. Manual and release runs keep the artifact for seven days.
+For a remote rehearsal, select **Actions → Wiki checks → Run workflow** on the
+branch. The summary shows the commit, version, SHA-256 and notes. Ordinary branches
+preview Unreleased changes. Manual and release runs retain artifacts for seven days.
 
 ## Checks and publication
 
-The [workflow](../../.github/workflows/wiki.yml) runs a single fast check
-for ordinary PRs. These PRs do not produce a release artifact. Run
-[the full suite locally](../development/setup.md#full-local-checks) on
-trusted changes before reporting integration results.
+The [workflow](../../.github/workflows/wiki.yml) checks migration order, plugin
+version and documentation on open PRs. Ordinary code PRs also run type checks,
+lint and fast tests. Ordinary PRs produce no artifact.
 
-Release PRs, qualifying release merges and manual runs retain the full
-release checks with isolated PostgreSQL 16 and Moto S3 storage. The
-workflow builds, checks types, lints, tests and packs the candidate.
-[Release preparation](../../ops/wiki-release.mjs) verifies the packed manifest
-and OpenAPI version. Release PRs also require a matching branch version,
-a version increase and a dated changelog section with operator notes.
+Release PRs, qualifying merges and manual runs build and pack Wiki, check types
+and lint, and test with disposable PostgreSQL 16 and Moto S3. The
+[upgrade check](../../ops/check-wiki-upgrade.mjs) covers a fresh install,
+an upgrade from the baseline, repeat migrations and database restoration.
+It compares SQL checksums, page history, file metadata, task links, collaboration
+state and card defaults using synthetic records. Run [host and browser checks
+locally](../development/setup.md#full-local-checks) and back up real objects separately.
 
-The [upgrade check](../../ops/check-wiki-upgrade.mjs) extracts the archive into
-a temporary directory. It uses disposable databases for a fresh install,
-an upgrade from the previous Wiki tag or pilot, repeat migrations and
-backup restoration. It checks SQL checksums, page history, file metadata,
-task links, collaboration state and project defaults. This rehearsal uses
-synthetic records. Back up real objects and rehearse the host upgrade
-separately before deploying.
+[Release preparation](../../ops/wiki-release.mjs) compares the packed manifest
+and OpenAPI version. Release PRs require a matching branch version, a version
+increase and dated notes with operator instructions.
 
-Only a merged release PR triggers the publication path. The
-`pull_request.closed` run checks the event against the GitHub API by PR
-number, source repository, owner, branch and merge SHA. The release must
-come from the same repository and match the merge commit into `develop`.
-A separate [publisher](../../ops/publish-wiki.mjs) receives the checked files
-by artifact ID. Only this job has `contents: write` on `GITHUB_TOKEN`.
-It runs no code from the package. Runs for a version are serialized.
+On `pull_request.closed`, the release check confirms the PR number, source
+repository, owner, branch and merge SHA against GitHub. Only an owner-merged
+release PR from the same repository into `develop` qualifies. The separate
+[publisher](../../ops/publish-wiki.mjs) receives verified files by artifact ID.
+Only this job has `contents: write`. It runs no package code. Publication runs
+for the same version are serialized.
 
-The publisher creates a draft for `wiki-vX.Y.Z` at that SHA, attaches the
-archive and checksums, verifies both downloads and publishes. It checks
-the tag and files again after publication. Link the release from the PR.
-No npm publishing or deployment runs in this workflow.
+The publisher creates a `wiki-vX.Y.Z` draft at the merge SHA, attaches the archive
+and checksums, verifies both downloads and publishes. It rechecks the tag and
+files after publication. Link the release from the PR. The workflow never publishes
+to npm or deploys.
 
 ## Verify a download
 
-Download both assets from the corresponding GitHub Release into
-one clean directory. On Linux, run the following there and expect
-`local-kaneo-wiki-X.Y.Z.tgz: OK`. On macOS use `shasum -a 256 -c SHA256SUMS`.
+Download both assets from the corresponding GitHub Release into a clean directory.
+On Linux, run the following there. On macOS use `shasum -a 256 -c SHA256SUMS`.
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
 
-Use the verified file for the [host upgrade](maintenance.md#upgrade-an-existing-pilot).
+Expect `local-kaneo-wiki-X.Y.Z.tgz: OK` before using the archive for a
+[host upgrade](maintenance.md#upgrade-an-existing-pilot).
 
 ## Recover a failed run
 
-- If checks fail, inspect the logs and correct the cause before publishing.
-  A manual workflow run only previews the result.
-- If an upload stops, rerun the **failed jobs** on the original merge run while
-  the artifact is available. The publisher checks the draft commit, notes
-  and existing bytes, then uploads missing files. It can replace an empty
-  GitHub `starter` left by an interrupted upload in that draft. An identical
-  published release is verified without changes.
-- A different tag target, changed file or inconsistent draft stops the run.
-  Inspect the draft and original artifact before retrying. Never move a
-  published tag or replace an asset. For a faulty published build, notify
-  operators, preserve later edits, follow the
-  [rollback instructions](maintenance.md#rollback) and
-  prepare a corrected version.
+- **Failed checks.** Inspect logs and correct the cause. Manual reruns through
+  **Run workflow** only preview the result.
+- **Interrupted upload.** Rerun **failed jobs** on the original merge run while
+  the artifact is available. The publisher checks the draft commit, notes and
+  existing files, then uploads missing files. It can replace an empty GitHub
+  `starter` in that draft. An identical published release is verified unchanged.
+- **Conflicting tag, file or draft.** Inspect the draft and original artifact
+  before retrying. Never move a published tag or replace an asset. For a faulty
+  release, notify operators, preserve later edits, follow the
+  [rollback instructions](maintenance.md#rollback) and prepare a corrected version.
 
 ## Related documents
 
-- [Documentation index](../README.md) lists all Wiki guides.
-- [Wiki changelog](../../CHANGELOG.md) contains the change history.
-- [Legacy migration guide](migration.md) covers imports from the fork.
-- [Licensing](../development/licensing.md) covers notices in the archive.
-- [Repository publication](publication.md) covers distribution decisions.
+[Documentation index](../README.md) · [Changelog](../../CHANGELOG.md) ·
+[Legacy migration](migration.md) · [Licensing](../development/licensing.md) ·
+[Repository publication](publication.md)
 
 [baseline]: https://github.com/smkthat/kaneo-wiki/commit/8ca49fb3e1f0729aa9f06924f21551ef9986a8a9

@@ -2,29 +2,28 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.1"
+version: "1.1.2"
 date: "2026-12-16"
-reason: "Verify checklist layout, keyboard focus, reader access and Markdown persistence."
+reason: "Keep test logins in a fresh branch directory and distinguish automated and manual checks."
 tags: [technical, wiki, plugins]
 ---
 
 # Verify Wiki on a disposable Kaneo host
 
-Use this check before recommending a package or upgrading a pilot. It runs
-the installed plugin in the Kaneo process with temporary PostgreSQL data.
-Only use a trusted build on a local Docker engine. Review third-party changes
-before running any scripts. A plugin has the host process's privileges.
+Before recommending a package or upgrading a pilot, test it with temporary
+PostgreSQL data on a local Docker engine. Review third-party changes before
+running scripts. Use only trusted packages. Plugins run with Kaneo's privileges.
 
 ## Build the host
 
-Use Git, Docker with Compose v2, Bash, npm, OpenSSL, shasum, tar, curl 7.71
-or later and the [project toolchain](setup.md#build). Use a separate, clean checkout of
-[the pinned Kaneo revision][host]. From that checkout's root, verify the
-exact commit and label the resulting image.
+Use Docker with Compose v2, Bash, npm, OpenSSL, shasum, tar, realpath,
+curl 7.71 or later and the [project toolchain](setup.md#build).
+From the root of a separate, clean [Kaneo checkout][host], verify the commit
+and build the labeled image.
 
 ```bash
 (
-  set -eu
+  set -euo pipefail
   sha=91e5d74fee1be5693c86c91e1328d32a2369b928
   test "$(git rev-parse HEAD)" = "$sha"
   test -z "$(git status --porcelain --untracked-files=all)"
@@ -34,76 +33,72 @@ exact commit and label the resulting image.
 )
 ```
 
-The check compares the image label with the target SHA before startup.
-A label records the declared source. Build the image yourself or verify its
-provenance separately when accepting it from another operator.
+The [startup check](../../ops/check-image.sh) compares the declared revision
+with the target SHA. Verify provenance separately for images from other operators.
 
 ## Verify the package
 
-Return to the plugin repository. Follow the [build steps](setup.md#build)
-to produce an archive, or use the verified candidate from the release PR.
-Replace the example filename with that archive. Run the two modes in sequence.
+Return to the plugin repository. Substitute the archive from
+[`make pack`](setup.md#build) or the verified release PR candidate.
+Run both modes in sequence.
 
 ```bash
 bash ops/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz
 bash ops/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
 ```
 
-Each command creates a new Compose project, installs the package, applies
-the SQL migrations, runs `kaneo plugin check` and starts the host on loopback
-port 42881. Expect zero plugin failures and PASS messages covering sessions,
-scoped keys, history, retained data and workspace handoff. The key check
-narrows the permissions of newly issued test keys only in the temporary
-database. No operator credentials or persistent pilot volumes are needed.
+Each run creates a Compose project, installs the package, applies migrations,
+runs `kaneo plugin check` and starts Kaneo on loopback port 42881. Expect zero
+plugin failures and PASS messages for sessions, scoped keys, history, retention
+and workspace transfer. The [access check](../../ops/check-host-access.mjs)
+restricts the permissions of new test keys only in the temporary database.
 
-The second mode runs the same digest-pinned Moto emulator used by CI on
-port 42883. It checks attachment and ZIP downloads and browser access headers.
-Use only synthetic files. This emulator does not establish access control
-or durability for a real bucket. Rehearse the operator's own storage policy
-and backup restoration separately.
+`--files` starts the same digest-pinned Moto emulator as CI on port 42883.
+It checks attachment bytes, ZIP downloads and CORS headers. Use synthetic
+files. Test real bucket permissions, durability and backup restoration separately.
 
-To inspect the host before shutdown, prepend `WIKI_CHECK_PAUSE=1` to a
-command. Open the address printed by the script and sign up a test account.
-For several roles, use the [browser checks](#pilot-checks). Press Enter to stop.
-Exiting tears down only that run's containers, network and temporary runtime.
-Temporary database and object data are discarded. The optional
-`WIKI_CHECK_FIXTURE` path creates a new private file of synthetic logins for
-browser automation. Keep it outside version control and outside the mount.
+To inspect the host, prepend `WIKI_CHECK_PAUSE=1`, open the printed address
+and register a test account. For multiple roles, use the [pilot checks](#pilot-checks).
+Press Enter to stop. Cleanup removes this run's containers, network, temporary
+runtime, database and objects.
 
-The [complete local suite](setup.md#full-local-checks) also runs the
-[Chromium check](../../ops/check-browser.mjs) with file storage enabled.
-It opens a task card page, checks that two editors see each other's changes
-and verifies the published text in a narrow, read-only view. This uses
-its own temporary accounts.
+The [full local suite](setup.md#full-local-checks) adds a
+[Chromium check](../../ops/check-browser.mjs) with storage enabled. It verifies
+a task card, edits in both directions between two accounts and saved text
+in a 390 px viewer session without an **Edit** button.
 
 ## Pilot checks
 
-Run these scenarios with synthetic pages and files on the disposable host.
-To create separate owner, editor and viewer accounts, run the file check
-again in interactive mode with a new fixture path. Replace the example archive
-with your candidate. The fixture contains credentials. Keep it private and
-out of shared logs.
+Run the interactive file check with synthetic data. Replace the example
+[branch directory](commands.md#branch-materials) and archive. `WIKI_CHECK_FIXTURE`
+writes owner, editor and viewer credentials to a new file and refuses to overwrite
+it. Keep this file private, outside Git, shared logs and the runtime mount.
 
 ```bash
-mkdir -p output/playwright
-WIKI_CHECK_PAUSE=1 WIKI_CHECK_FIXTURE="$PWD/output/playwright/wiki-accounts.json" \
-  bash ops/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
+(
+  set -eu
+  branch_dir="$PWD/output/feat/page-links"
+  mkdir -p "$branch_dir"
+  run_dir=$(mktemp -d "$branch_dir/host-check.XXXXXXXX")
+  printf 'Test accounts: %s\n' "$run_dir/wiki-accounts.json"
+  WIKI_CHECK_PAUSE=1 WIKI_CHECK_FIXTURE="$run_dir/wiki-accounts.json" \
+    bash ops/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
+)
 ```
 
-Open the host while the check is paused. Sign in with each role in a
-separate browser profile. See [the editor guide](../user/editor.md) for
-controls and shortcuts. Press Enter in the terminal when you finish.
+While paused, sign in with each role in a separate browser profile. See the
+[editor guide](../user/editor.md) for controls. Press Enter when finished.
 
 | Area | Check in separate browser sessions |
 | --- | --- |
 | Blocks | Use keyboard and touch, move a block, reopen and compare source. |
 | Checklists | In English and Russian, check wrapped labels and disabled boxes as a reader. In Edit, toggle a parent and subitem independently with Space. Verify focus stays on the checkbox, reopen the page and compare Markdown. |
-| References | Try four displays and a restricted target. Open a task. |
+| References | Try all four displays. Verify restricted details stay hidden. Open a task. |
 | Cards | Reorder a field, refresh, reset it and try a stale default save. |
 | Media | Verify no external request precedes consent. Test file export. |
-| Live | Type as two editors, disconnect one, rejoin and verify as viewer. |
+| Live | Edit as two users, disconnect one and reconnect. Verify both edits in both sessions and as a reader. |
 | Review | Comment, remove a target, reject one proposal and accept a group. |
-| History | Compare two old revisions. Test stale and unauthorized restores. |
+| History | Compare old revisions. Verify that stale and unauthorized restores fail. |
 | Files | Unlink and restore a file. Check its bytes and both link lists. |
 
 Repeat navigation, focus and toolbar checks on mobile and desktop in both
@@ -113,11 +108,9 @@ an offline tab.
 
 ## Related documents
 
-- [Documentation index](../README.md) lists all Wiki guides.
-- [Local setup](setup.md) describes the persistent development project.
-- [Installation](../operations/installation.md) covers the operator instance.
-- [Project transfer](../operations/transfer.md#source-approval) covers consent.
-- [Release process](../operations/releases.md#prepare-a-release) lists the
-  evidence required for the release PR.
+[Documentation index](../README.md) · [Local setup](setup.md) ·
+[Docker preview](../operations/installation.md) ·
+[Transfer approval](../operations/transfer.md#source-approval) ·
+[Release checks](../operations/releases.md#prepare-a-release)
 
 [host]: https://github.com/usekaneo/kaneo/tree/91e5d74fee1be5693c86c91e1328d32a2369b928

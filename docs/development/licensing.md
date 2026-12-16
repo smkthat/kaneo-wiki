@@ -2,15 +2,14 @@
 title: "Wiki licenses and attribution"
 description: "Check source provenance and reproduce the notices for a packed Wiki plugin."
 status: ACTIVE
-version: "1.1.0"
-date: "2026-12-13"
-reason: "Document upstream fragments embedded in dependencies and the limits of module attribution."
+version: "1.1.1"
+date: "2026-12-16"
+reason: "Distinguish archive verification from manual review of embedded sources and notices."
 tags: [technical, wiki, plugins]
 ---
 
 # Wiki licenses and attribution
 
-Use this guide when reviewing a dependency change or preparing a package.
 The [root MIT license](../../LICENSE) covers original work by smkthat.
 Upstream material retains its own terms. The [package license](../../plugins/wiki/LICENSE)
 includes Andrej Acevski's 2024 notice. Distribute it together with
@@ -20,7 +19,8 @@ includes Andrej Acevski's 2024 notice. Distribute it together with
 
 The [editor](../../vendor/kaneo-editor/UPSTREAM.md) and
 [SDK](../../vendor/kaneo-sdk/UPSTREAM.md) come from the same
-[Kaneo revision][kaneo]. Preserve both provenance records, the
+[Kaneo revision][kaneo]. The [checkbox](../../plugins/wiki/src/web/editor/kaneo-checkbox.tsx)
+also comes from this revision. Preserve both provenance records, the
 [editor license](../../vendor/kaneo-editor/LICENSE), the
 [SDK license](../../vendor/kaneo-sdk/LICENSE) and the separate notices for
 [plugin-sdk](../../vendor/kaneo-sdk/packages/plugin-sdk/LICENSE) and
@@ -35,20 +35,19 @@ After [installing dependencies](setup.md#build), run this at the repository root
 make pack
 ```
 
-The [build hook](../../plugins/wiki/scripts/license-inputs.mjs) records
-the module IDs and output digests for the server, web and migrator builds
-under the ignored `plugins/wiki/.cache/` directory. The
-[checker](../../plugins/wiki/scripts/licenses.mjs) verifies the output bytes
-and compares the generated notices with the checked-in file. A successful
-pack also checks the archive members, the manifest license and the bytes
-of each other file, including migrations. It prints the archive path and
-checksum. These checks require no network access after setup.
+The [build hook](../../plugins/wiki/scripts/license-inputs.mjs) records module IDs
+and output digests for the server, web and migrator in `plugins/wiki/.cache/`.
+The [checker](../../plugins/wiki/scripts/licenses.mjs) verifies those digests,
+regenerates notices in memory and compares them with the committed file.
+It checks the archive file list, the manifest license and every other file
+byte for byte, including migrations. Expect the archive path and SHA-256.
 
 The inventory includes modules emitted from development dependencies,
 the Rolldown runtime and Vite's optional peer stub. It excludes the external
 React, React DOM and TanStack Query imports provided by the host. Identical
-license texts share a section, with separate versions and build targets.
-The package also carries these additional notices.
+license texts share a section with separate versions and build targets.
+
+### Package notices
 
 - AWS SDK and Smithy use [Apache 2.0][apache]. The server and its chunks
   identify the bundling changes, as does the browser entry. Keep the [Smithy][smithy] and
@@ -73,8 +72,7 @@ The package also carries these additional notices.
 
 ## Embedded sources
 
-The checker adds credits for known fragments inside bundled modules.
-Use these references when reviewing the corresponding package sources.
+The checker adds credits for known fragments in bundled modules.
 
 - Linkify's `stringToArray` credits [core-js at 2d69cf5][corejs].
   The `pg` escaping helpers credit [PostgreSQL 9.2.4][postgres].
@@ -90,25 +88,22 @@ Use these references when reviewing the corresponding package sources.
   [Base64][base64] patterns. The notices credit the original publications
   and link to their terms, using the [Stack Overflow revision dates][so].
 
-The check can detect changes to module paths and generated notices. It
-cannot establish the origin of uncredited code or decide which rights
-apply to adaptations. Review new sources and any unresolved terms before
-redistribution.
+Module IDs alone cannot identify uncredited code or establish rights to
+adaptations. Review new sources and unresolved terms before redistribution.
 
 ## Review a change
 
-1. Run `make build` with the updated lockfile. A stale notices error leaves
-   the new build inputs available for review. Investigate any other error
-   before regenerating.
+1. Run `make install` with the updated lockfile, then `make build`.
+   A stale notices error leaves the build inputs available. Investigate other
+   errors before regenerating.
 2. Check new code and data sources against the installed packages and the
    corresponding upstream revisions. Look for embedded third-party works,
    source headers, added or changed NOTICE files and local modifications.
-   Module IDs alone cannot identify every work copied into a dependency.
    For changed fonts, inspect SFNT name records 0, 13 and 14 for each
    format and verify the reserved names before changing the digest.
-3. Update the supplemental texts, sources and checker as needed. Run the
-   following commands to refresh the file, inspect the diff and verify a
-   fresh package. Commit the reviewed notices with the dependency change.
+3. Update supplemental texts, sources and the checker as needed. Regenerate
+   notices, inspect the diff and verify a fresh package. Commit the reviewed
+   notices with the dependency change.
 
 ```bash
 node plugins/wiki/scripts/licenses.mjs --write
@@ -118,10 +113,9 @@ make pack
 
 ## Related documents
 
-- [Documentation index](../README.md) lists the available guides.
-- [Host integration](../decisions/host-integration.md#host-and-ui-dependencies)
-  explains how the plugin shares modules with Kaneo.
-- [Release procedure](../operations/releases.md) covers release checks and publication.
+[Documentation index](../README.md) ·
+[Shared modules](../decisions/host-integration.md#host-and-ui-dependencies) ·
+[Release checks](../operations/releases.md)
 
 [kaneo]: https://github.com/usekaneo/kaneo/tree/91e5d74fee1be5693c86c91e1328d32a2369b928
 [apache]: https://www.apache.org/licenses/LICENSE-2.0#redistribution

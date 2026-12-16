@@ -1,28 +1,28 @@
 ---
 title: "Compose pilot backups and updates"
-description: "Check a local pilot, take a cold snapshot, verify a candidate and recover on a separate installation."
+description: "Check the original pilot, take a cold backup, update Wiki and test recovery."
 status: ACTIVE
-version: "1.1.1"
+version: "1.1.2"
 date: "2026-12-16"
-reason: "Point to the separate Wiki maintenance and recovery guide."
+reason: "Check pilot identity before stopping services and require an empty recovery project."
 tags: [technical, wiki, plugins]
 ---
 
 # Compose pilot backups and updates
 
-These commands operate on the [original Compose pilot](../../ops/compose.yml).
-For the new `./wiki` preview, use [preview backups](maintenance.md#back-up-the-local-preview).
+Use these commands only for the [original Compose pilot](../../ops/compose.yml)
+with its three containers, dedicated named volumes and local runtime.
+For `./wiki`, follow [preview backups](maintenance.md#back-up-the-local-preview).
+For a custom host, remote engine, external database, shared storage or additional
+plugins, use the [manual procedure](maintenance.md#upgrade-an-existing-pilot).
 
-The pilot commands require a local Docker Engine, the
-original three containers, dedicated named volumes, a dedicated runtime,
-Node.js 24.22.3, Bash, npm, tar and shasum. Use the
-[manual procedure](maintenance.md#upgrade-an-existing-pilot) for a custom
-host, remote engine, external database, shared storage or additional plugins.
+Use a local Docker Engine with Compose, Node.js 24.22.3, GNU Make, Bash, npm,
+tar, realpath and shasum. Run commands from the original checkout’s root.
 
 ## Select the installation
 
-Run from the repository root. Set `PILOT_PROJECT` to the exact Compose
-project name after confirming the installation and Docker context.
+Confirm the Docker context and exact Compose project. Set `PILOT_PROJECT`
+to that name before running the status check.
 
 ```bash
 docker context show
@@ -31,139 +31,138 @@ export PILOT_PROJECT="${PILOT_PROJECT:?Choose the existing pilot project}"
 make pilot-status
 ```
 
-Status reads the installed Wiki version and Docker service states. MinIO
-has no health check by default. Confirm downloads separately. The controls
-check Compose provenance, the runtime mount, PostgreSQL and MinIO volumes,
-and database and storage destinations. They never select a default pilot.
-Backup and update require exclusive mounts. Another container using the
-same runtime path or either named volume blocks these operations even
-when stopped. Investigate the other installation before proceeding.
+Status checks the Compose files, mounts, database and storage destinations.
+It prints the installed Wiki version and service states. MinIO has no default
+health check. Verify downloads separately. Backup and update refuse shared
+mounts, even if the other container is stopped.
 
 ## Back up a stopped pilot
 
-Schedule exclusive downtime. Ask editors to save or download drafts,
-block traffic and suspend all writers. Keep the same Compose files for
-every command. For split origins use both files in `COMPOSE_FILE` as
-shown in the commented example.
+Schedule exclusive downtime. Ask editors to save or download drafts, block
+traffic and suspend all writers. Keep the same project and Compose files
+throughout. For split origins, use both files as shown in the comment.
 
 ```bash
-export COMPOSE_PROJECT_NAME="$PILOT_PROJECT"
+export COMPOSE_PROJECT_NAME="${PILOT_PROJECT:?Choose the existing pilot project}"
 export COMPOSE_FILE=ops/compose.yml
-# For split origins use the following value instead
+# For split origins use this instead
 # export COMPOSE_FILE=ops/compose.yml:ops/compose.split.yml
-docker compose stop kaneo
-docker compose stop postgres minio
 export PILOT_BACKUP="$HOME/wiki-backup-$(date -u +%Y%m%dT%H%M%SZ)"
-make pilot-backup
+make pilot-status &&
+  docker compose -p "$PILOT_PROJECT" stop kaneo &&
+  docker compose -p "$PILOT_PROJECT" stop postgres minio &&
+  make pilot-backup
 ```
 
-Stop on any error. The backup needs a **new directory** under an existing
-private directory outside the checkout or directly under `output/`.
-Use an absolute physical path. All three services stay stopped.
+Stop on any error. All three containers must exit cleanly. Choose a **new
+directory** by absolute physical path under an existing private directory
+outside the checkout or directly under `output/`.
 
 | File | Contents |
 | --- | --- |
-| `postgres.tar` | PostgreSQL data directory, including roles and both databases |
-| `minio.tar` | Entire MinIO data volume, including metadata and history-only files |
+| `postgres.tar` | PostgreSQL data directory, roles and both databases |
+| `minio.tar` | Entire MinIO volume, including metadata and history-only files |
 | `kaneo.tar` | Runtime with installed packages and host configuration |
 | `manifest.json` | Project, container and image IDs, stop times, timestamp and SHA-256 digests |
 
-The script writes the manifest last after comparing each archive with a
-second read of its stopped mount. Discard incomplete backups from the
-recovery plan. Preserve the Compose files, image versions and credentials
-separately. Encrypt backups and keep a protected copy off the machine.
-These physical snapshots require compatible images and architecture.
+The [script](../../ops/pilot-control.mjs) rereads each stopped mount and compares
+its digest with the archive before writing the manifest. Exclude incomplete backups
+from recovery. Save the Compose files, matching images and credentials separately.
+Encrypt the backups and keep a protected copy off the machine.
 
-For backup alone, resume the unchanged services in order after the checks.
-For an update, leave them stopped.
+**For an update, leave all services stopped.** For backup alone, resume the
+unchanged services after verification.
 
 ```bash
-docker compose start --wait postgres minio
-docker compose start --wait kaneo
-make pilot-status
+make pilot-status &&
+  docker compose -p "$PILOT_PROJECT" start --wait postgres minio &&
+  docker compose -p "$PILOT_PROJECT" start --wait kaneo &&
+  make pilot-status
 ```
 
 ## Apply a verified update
 
-Rehearse [recovery](#recover-on-an-isolated-copy) and the update on a
-separate copy. Set `PILOT_ARCHIVE` to the trusted package path and
-`PILOT_SHA256` to the independently [verified digest](releases.md#verify-a-download).
-Keep traffic blocked. Use the same project and backup variables as above.
+Rehearse [recovery](#recover-on-an-isolated-copy) and the update on an isolated
+copy first. Keep traffic blocked. Use the same project and backup variables.
+Set `PILOT_ARCHIVE` to the trusted tarball and `PILOT_SHA256` to its independently
+[verified digest](releases.md#verify-a-download).
 
 ```bash
 export PILOT_ARCHIVE="${PILOT_ARCHIVE:?Choose the verified Wiki tarball}"
 export PILOT_SHA256="${PILOT_SHA256:?Supply the expected lowercase SHA-256}"
-make pilot-update
-make pilot-status
+make pilot-update && make pilot-status
 ```
 
-Updates require a backup made within the last hour during the same
-uninterrupted stop. The script compares the package checksum, manifest,
-all three archives and current mount contents before staging. After any
-restart, data change or expiration, take a new backup in a new directory.
-The time limit only affects update eligibility.
+Both backup creation and the update’s backup check must finish within one hour
+of starting the backup, during the same uninterrupted stop. The script compares
+the manifest, archives and live mount contents. After a restart, data change or
+expiry, take a fresh backup in a new directory. Older backups remain usable for recovery.
 
-The candidate must have the same or a newer stable version. It must
-preserve every installed SQL migration byte for byte in the original
-order. Only new migrations at the end are allowed. The script compares
-the files while the stores are offline. The packed migrator checks the
-database ledger after startup.
+The candidate must match or exceed the installed stable version and include
+the packed migrator. It may only append SQL migrations. The script checks
+the archive digest, migration order and exact SQL bytes while the stores are
+offline. It then stages the package under `output/pilot-*/`, starts the stores
+and runs the migrator against the database ledger.
 
-The installer stages the candidate under `output/pilot-*/`, starts the
-stores and runs the packed migrator. It preserves the previous runtime in
-`previous/` inside the staging directory, switches the runtime, starts the
-original host and checks health and plugin loading. Check a page, history,
-permissions and a historical download before reopening access.
+The script moves the old runtime to `previous/` in the staging directory,
+switches runtimes, starts the original host and checks health and plugin loading.
+Check the installed version, a page, history, permissions and a historical
+download before reopening access.
 
 ## Recover on an isolated copy
 
-On failure keep traffic blocked. Check service states and stop any running
-host before investigating. If migration may have started, keep the old
-writer offline. Preserve later edits separately before restoring. Restore
-the entire set together. Reverting the package alone can leave incompatible
-data. Keep the original volumes untouched.
+On failure, keep traffic blocked and stop any running host. If migration may
+have started, keep the old writer offline. Preserve later edits separately.
+Restore all three archives together. Leave the original volumes untouched.
 
-1. On a separate, isolated Docker engine, prepare a clean checkout with
-   the original Compose configuration, secrets and exact images. Confirm
-   a new project name, empty volumes, an absent runtime and unused ports.
+1. On a separate local Docker Engine with compatible architecture, prepare a
+   clean checkout with the original Compose files, credentials and exact images.
+   Choose a new project name with unused ports, no existing volumes and no runtime.
    Verify all three archive hashes against the protected manifest.
-2. With `PILOT_BACKUP` pointing to the verified copy, set `COMPOSE_FILE`
-   as above and `COMPOSE_PROJECT_NAME` to the new recovery project.
-   Restore **only into the new, empty installation**. These commands
-   write raw data to its volumes and runtime.
+2. Set `PILOT_BACKUP` to the verified copy, `PILOT_PROJECT` to the original name,
+   `COMPOSE_FILE` as above and `COMPOSE_PROJECT_NAME` to the **new recovery project**.
+   These commands write raw data to the new volumes and runtime.
 
 ```bash
-mkdir ops/runtime
-tar -xf "$PILOT_BACKUP/kaneo.tar" -C ops/runtime
-docker compose create --pull never postgres minio
-docker cp -a - "$(docker compose ps -aq postgres):/var/lib/postgresql/data" < "$PILOT_BACKUP/postgres.tar"
-docker cp -a - "$(docker compose ps -aq minio):/data" < "$PILOT_BACKUP/minio.tar"
-docker compose up -d --wait --pull never postgres minio
-docker compose up -d --wait --pull never kaneo
-make pilot-status PILOT_PROJECT="$COMPOSE_PROJECT_NAME"
+(
+  set -eu
+  : "${PILOT_BACKUP:?}" "${COMPOSE_FILE:?}"
+  test "${COMPOSE_PROJECT_NAME:?}" != "${PILOT_PROJECT:?}"
+  export COMPOSE_FILE COMPOSE_PROJECT_NAME
+  containers=$(docker compose ps -aq)
+  volumes=$(docker volume ls -q --filter "name=^${COMPOSE_PROJECT_NAME}_pilot-")
+  test -z "$containers$volumes"
+  mkdir ops/runtime
+  tar -xf "$PILOT_BACKUP/kaneo.tar" -C ops/runtime
+  docker compose create --pull never postgres minio
+  docker cp -a - "$(docker compose ps -aq postgres):/var/lib/postgresql/data" < "$PILOT_BACKUP/postgres.tar"
+  docker cp -a - "$(docker compose ps -aq minio):/data" < "$PILOT_BACKUP/minio.tar"
+  docker compose up -d --wait --pull never postgres minio
+  docker compose up -d --wait --pull never kaneo
+  make pilot-status PILOT_PROJECT="$COMPOSE_PROJECT_NAME"
+)
 ```
 
-Check both databases, access, history and file downloads before
-switching traffic. Keep writers suspended until the restored state
-is accepted. For another update, take a fresh backup on that installation.
+Check both databases, access, history and file downloads before switching traffic.
+Keep writers suspended until the restored state is accepted. Take a new backup on
+this installation before updating it.
 
 ## Rehearse with synthetic data
 
-With the three pilot images already available locally, run the following
-from the repository root against a trusted package. The script creates
-two disposable projects without publishing ports. It checks refusals,
-restores the archives, verifies a history-only attachment, reinstalls
-the package and checks host health. To exercise a different baseline,
-pass its trusted archive as a second argument. It must include the packed
-migrator and support material history. Cleanup removes only the generated
-projects, their volumes and temporary files.
+With all three pilot images available locally, pass a trusted package to the
+[rehearsal script](../../ops/pilot-control-check.sh). It also needs OpenSSL.
 
 ```bash
 bash ops/pilot-control-check.sh "${PILOT_ARCHIVE:?Choose a trusted package}"
 ```
 
+The script creates two disposable projects without published ports, tests
+refusals, restores the data, verifies a history-only attachment, updates the
+package and checks host health. An optional second argument selects a trusted
+baseline archive with a packed migrator and material history. Cleanup removes
+the generated projects, volumes and temporary files.
+
 ## Related documents
 
-- [Maintenance](maintenance.md) covers configuration and migrations.
-- [Release verification](releases.md) explains how to check the package.
-- [Documentation index](../README.md) lists the available operator guides.
+[Documentation index](../README.md) · [Maintenance](maintenance.md) ·
+[Release verification](releases.md#verify-a-download)
