@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.6"
+version: "1.5.7"
 date: "2026-12-16"
-reason: "Link the installation and documentation changes to the pull requests that delivered them."
+reason: "Identify the third-party credits included in the Wiki archive."
 tags: [technical, wiki, plugins]
 ---
 
@@ -45,7 +45,8 @@ Releases. The document version in the header tracks edits to this log.
   rehearse releases with the [Make commands](docs/development/commands.md).
   The [pilot controls](docs/operations/pilot-controls.md) require an explicit
   installation and a verified cold backup before an update. [PR #22][pr22]
-- Include [third-party notices](docs/development/licensing.md) in the Wiki archive.
+- The Wiki archive includes [third-party notices](docs/development/licensing.md)
+  for bundled libraries, fonts, data and adapted code. [PR #22][pr22]
 
 ### Added — workspace transfers and host checks
 

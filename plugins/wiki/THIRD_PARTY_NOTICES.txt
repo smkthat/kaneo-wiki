@@ -2082,6 +2082,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+Linkify's top-level domain list comes from IANA: https://data.iana.org/TLD/tlds-alpha-by-domain.txt
+
 stringToArray adapts core-js internals/string-multibyte.js (MIT), revision 2d69cf5f99ab3ea3463c395df81e5a15b68f49d9.
 
 Copyright (c) 2014-2021 Denis Pushkarev
@@ -2231,7 +2233,7 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-The HTML tag lists follow the CommonMark Spec by John MacFarlane, formatted as arrays with the search element added.
+The HTML tag lists follow the CommonMark Spec by John MacFarlane. Compared with 0.30, the arrays add search and omit source. They match 0.31.2.
 https://spec.commonmark.org/0.30/#html-blocks
 https://spec.commonmark.org/0.31.2/#html-blocks
 Specification: https://creativecommons.org/licenses/by-sa/4.0/
@@ -2912,13 +2914,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Zod credits the following Stack Overflow sources for its adapted validation patterns.
+Sources for Zod's adapted validation patterns:
 
-ISO 8601 date and time: Brock Adams, https://stackoverflow.com/a/3143231
+ISO 8601: Brock Adams, answer to “Regex to match an ISO 8601 datetime string”, Stack Overflow, https://stackoverflow.com/a/3143231
+Zod added calendar and leap-year checks.
 Original answer: https://creativecommons.org/licenses/by-sa/2.5/
 
-Base64: Anders Tornblad, https://stackoverflow.com/a/7874175
+Base64: Zod cites “Determine if string is in base64 using JavaScript” on Stack Overflow. Its initial pattern matches Anders Tornblad's answer, https://stackoverflow.com/a/7874175
+The current pattern uses noncapturing groups and explicitly accepts empty input.
 Original answer: https://creativecommons.org/licenses/by-sa/3.0/
+
+E.164: Regular Expressions Cookbook by Jan Goyvaerts and Steven Levithan, https://blog.stevenlevithan.com/archives/validate-phone-number#r4-3
+Zod disallows spaces and requires a nonzero first digit.
 
 ------------------------------------------------------------
 

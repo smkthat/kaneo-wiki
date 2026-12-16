@@ -2,9 +2,9 @@
 title: "Preparing public access"
 description: "Review rights, history, community support and CI before opening the repository."
 status: ACTIVE
-version: "1.0.2"
+version: "1.0.3"
 date: "2026-12-16"
-reason: "Separate private review, visibility approval and checks from an outside account."
+reason: "Check historical downloads and credential reuse before opening a repository."
 tags: [technical, wiki, plugins]
 ---
 
@@ -32,10 +32,13 @@ become public. Never rewrite historical commits as part of preparation.
 ## Preflight in private
 
 1. Confirm [source and package rights](../development/licensing.md), including
-   bundled dependencies and fonts. Inspect the verified tarball.
+   bundled dependencies and fonts. Check the current tarball and every
+   downloadable build for the required licenses and notices.
 2. Scan all candidate refs and the working tree for secrets. Review fixtures,
-   URLs, reports, screenshots and old reviews manually. Investigate privately
-   and rotate exposed credentials before disclosure.
+   URLs, reports, screenshots and old reviews manually. Compare example
+   credentials, including historical values, with installation settings in
+   private. Rotate reused or exposed credentials and verify the old values
+   no longer work before disclosure.
 3. Run [`make ci`](../development/setup.md#full-local-checks) from a full trusted
    checkout. Rehearse recovery. Keep the tested commit, host revision, package
    hash and private evidence outside the source tree.

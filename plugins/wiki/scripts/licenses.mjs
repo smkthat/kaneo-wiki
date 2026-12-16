@@ -56,6 +56,7 @@ function inventory() {
 // Module IDs cover entire files. Keep separate credits for the sources named inside them.
 function embeddedCredits(name, modules) {
   if (name === "linkifyjs" && modules.has("dist/linkify.mjs")) return [
+    "Linkify's top-level domain list comes from IANA: https://data.iana.org/TLD/tlds-alpha-by-domain.txt",
     "stringToArray adapts core-js internals/string-multibyte.js (MIT), revision 2d69cf5f99ab3ea3463c395df81e5a15b68f49d9.",
     text("scripts/licenses/core-js.txt"),
   ];
@@ -73,12 +74,13 @@ function embeddedCredits(name, modules) {
     text("scripts/licenses/react-apache.txt"),
   ];
   if (name === "micromark-util-html-tag-name" && modules.has("index.js")) return [
-    "The HTML tag lists follow the CommonMark Spec by John MacFarlane, formatted as arrays with the search element added.\nhttps://spec.commonmark.org/0.30/#html-blocks\nhttps://spec.commonmark.org/0.31.2/#html-blocks\nSpecification: https://creativecommons.org/licenses/by-sa/4.0/",
+    "The HTML tag lists follow the CommonMark Spec by John MacFarlane. Compared with 0.30, the arrays add search and omit source. They match 0.31.2.\nhttps://spec.commonmark.org/0.30/#html-blocks\nhttps://spec.commonmark.org/0.31.2/#html-blocks\nSpecification: https://creativecommons.org/licenses/by-sa/4.0/",
   ];
   if (name === "zod" && modules.has("v4/core/regexes.js")) return [
-    "Zod credits the following Stack Overflow sources for its adapted validation patterns.",
-    "ISO 8601 date and time: Brock Adams, https://stackoverflow.com/a/3143231\nOriginal answer: https://creativecommons.org/licenses/by-sa/2.5/",
-    "Base64: Anders Tornblad, https://stackoverflow.com/a/7874175\nOriginal answer: https://creativecommons.org/licenses/by-sa/3.0/",
+    "Sources for Zod's adapted validation patterns:",
+    "ISO 8601: Brock Adams, answer to “Regex to match an ISO 8601 datetime string”, Stack Overflow, https://stackoverflow.com/a/3143231\nZod added calendar and leap-year checks.\nOriginal answer: https://creativecommons.org/licenses/by-sa/2.5/",
+    "Base64: Zod cites “Determine if string is in base64 using JavaScript” on Stack Overflow. Its initial pattern matches Anders Tornblad's answer, https://stackoverflow.com/a/7874175\nThe current pattern uses noncapturing groups and explicitly accepts empty input.\nOriginal answer: https://creativecommons.org/licenses/by-sa/3.0/",
+    "E.164: Regular Expressions Cookbook by Jan Goyvaerts and Steven Levithan, https://blog.stevenlevithan.com/archives/validate-phone-number#r4-3\nZod disallows spaces and requires a nonzero first digit.",
   ];
   return [];
 }
