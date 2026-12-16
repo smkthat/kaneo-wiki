@@ -2,9 +2,9 @@
 title: "Code of conduct"
 description: "Participation and moderation in project spaces."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-16"
-reason: "Separate private reporting instructions from moderation and appeals."
+reason: "Provide a private contact for people without a repository invitation."
 tags: [support, plugins]
 ---
 
@@ -19,9 +19,8 @@ disclosure of private information are unacceptable.
 
 ## Raise a concern
 
-Contact the maintainer privately through the invitation channel or another
-agreed contact. If you have no private contact, request one without posting
-names or incident details. Share only what the maintainer needs to investigate.
+Email the maintainer at `ya@smkthat.ru`. Share only what the maintainer
+needs to investigate. Keep names and incident details out of public threads.
 Use [security reporting](SECURITY.md) for product vulnerabilities.
 
 ## Moderation and appeals

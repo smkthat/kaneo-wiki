@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.10"
+version: "1.5.11"
 date: "2026-12-16"
-reason: "Note the removal of implicit pilot targets from two helper scripts."
+reason: "Record the email option for private reports without a repository invitation."
 tags: [technical, wiki, plugins]
 ---
 
@@ -26,6 +26,9 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Changed — repository
 
+- People without an invitation can email the maintainer about
+  [security issues](SECURITY.md#report-privately) or
+  [conduct concerns](CODE_OF_CONDUCT.md#raise-a-concern). [PR #32][pr32]
 - [Host checks and package installs](docs/development/commands.md#environments)
   no longer default to the pilot when run directly. [PR #22][pr22]
 - The original Compose pilot now requires [private credentials](docs/operations/pilot-controls.md#pilot-credentials)
@@ -280,3 +283,4 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr29]: https://github.com/smkthat/kaneo-wiki/pull/29
 [pr30]: https://github.com/smkthat/kaneo-wiki/pull/30
 [pr31]: https://github.com/smkthat/kaneo-wiki/pull/31
+[pr32]: https://github.com/smkthat/kaneo-wiki/pull/32

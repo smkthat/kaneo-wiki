@@ -2,9 +2,9 @@
 title: "Security policy"
 description: "Supported builds and the private reporting process for Wiki."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-16"
-reason: "Clarify the private reporting fallback when GitHub reporting is unavailable."
+reason: "Give reporters a direct email address when the GitHub form is unavailable."
 tags: [security, wiki]
 ---
 
@@ -16,9 +16,8 @@ Historical pilot snapshots have no separate maintenance stream.
 
 ## Report privately
 
-Use **Security → Report a vulnerability** if available, or contact the
-maintainer through the private channel used to grant access. Otherwise,
-request a private channel without disclosing the subject or any details.
+Use **Security → Report a vulnerability** on GitHub if available.
+If you cannot use the form, email the maintainer at `ya@smkthat.ru`.
 Keep reports out of issues, discussions, pull requests and public logs.
 
 Include affected versions, expected access or behavior, observed impact
