@@ -2,9 +2,9 @@
 title: "Getting help"
 description: "Where to ask questions, report bugs and request features."
 status: ACTIVE
-version: "1.0.2"
+version: "1.0.3"
 date: "2026-12-16"
-reason: "Match support channels to the available issue forms and private access."
+reason: "Direct conduct concerns to the private reporting instructions."
 tags: [support, wiki]
 ---
 
@@ -24,6 +24,7 @@ There is no guaranteed response time or long-term maintenance branch.
   See [Contributing](CONTRIBUTING.md) to submit a fix.
 - **Possible vulnerabilities.** Follow the [private reporting process](SECURITY.md).
   Keep reports, account details and private documents out of public threads.
+- **Conduct concerns.** [Contact the maintainer privately](CODE_OF_CONDUCT.md#raise-a-concern).
 
 For a failed upgrade, stop writes and review the
 [recovery guide](docs/operations/maintenance.md#rollback) before retrying.

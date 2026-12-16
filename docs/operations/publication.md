@@ -2,9 +2,9 @@
 title: "Preparing public access"
 description: "Review rights, history, community support and CI before opening the repository."
 status: ACTIVE
-version: "1.0.3"
+version: "1.0.4"
 date: "2026-12-16"
-reason: "Check historical downloads and credential reuse before opening a repository."
+reason: "Verify the reporting mailbox before opening access and the GitHub form afterwards."
 tags: [technical, wiki, plugins]
 ---
 
@@ -46,10 +46,11 @@ become public. Never rewrite historical commits as part of preparation.
    permissions. Require review of external workflow changes. Use disposable
    hosted runners for fork PRs. Keep secrets and personal runners away from
    untrusted code.
-5. Confirm the maintainer, private reporting route, conduct contact and
-   [supported versions](../../SECURITY.md). Check [support](../../SUPPORT.md),
-   [contribution rules](../../CONTRIBUTING.md) and issue forms. Contributors
-   should need no private tracker or personal contact address.
+5. Confirm the maintainer and [supported versions](../../SECURITY.md). Verify
+   that the mailbox for [security reports](../../SECURITY.md#report-privately)
+   and [conduct concerns](../../CODE_OF_CONDUCT.md#raise-a-concern) can receive
+   a test message and reply. Check [support](../../SUPPORT.md),
+   [contribution rules](../../CONTRIBUTING.md) and issue forms.
 
 ## At the approved opening
 
@@ -60,8 +61,8 @@ become public. Never rewrite historical commits as part of preparation.
   uses squash. Check review routing without requiring unavailable reviewers.
 - Protect existing `wiki-v*` tags from changes and deletion. Rehearse tag creation
   by the authorized workflow in isolation without issuing a release.
-- Enable Issues, Discussions, [private vulnerability reporting][reports] and a
-  private conduct channel before announcing support. Check secret scanning and
+- Enable Issues, Discussions and [private vulnerability reporting][reports]
+  before announcing support. Check secret scanning and
   dependency alerts where available.
 - From an outside account, verify reporting, templates, PR routing and checks
   for both code and documentation. Confirm ordinary PRs skip publication. Review
