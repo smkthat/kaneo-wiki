@@ -4,7 +4,8 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: kaneo
-      POSTGRES_PASSWORD: local-kaneo-pilot
+      POSTGRES_PASSWORD: ${PILOT_KANEO_DB_PASSWORD:?Set the pilot credentials in ops/.env}
+      PILOT_WIKI_DB_PASSWORD: ${PILOT_WIKI_DB_PASSWORD:?Set the pilot credentials in ops/.env}
       POSTGRES_DB: kaneo
     ports:
       - "127.0.0.1:41872:5432"
@@ -21,8 +22,9 @@ services:
     command: server /data
     environment:
       MINIO_API_CORS_ALLOW_ORIGIN: http://127.0.0.1:41871
+      PILOT_WIKI_S3_SECRET: ${PILOT_WIKI_S3_SECRET:?Set the pilot credentials in ops/.env}
       MINIO_ROOT_USER: wiki-pilot
-      MINIO_ROOT_PASSWORD: wiki-minio-local-pilot
+      MINIO_ROOT_PASSWORD: ${PILOT_MINIO_ROOT_PASSWORD:?Set the pilot credentials in ops/.env}
     ports:
       - "127.0.0.1:41873:9000"
     volumes:
@@ -32,15 +34,15 @@ services:
     image: kaneo-wiki-host:91e5d74f
     environment:
       KANEO_CLIENT_URL: http://127.0.0.1:41871
-      DATABASE_URL: postgresql://kaneo:local-kaneo-pilot@postgres/kaneo
-      WIKI_DATABASE_URL: postgresql://wiki:local-wiki-pilot@postgres/wiki
-      AUTH_SECRET: wiki-local-pilot-only-0000000000000000000
+      DATABASE_URL: postgresql://kaneo:${PILOT_KANEO_DB_PASSWORD:?Set the pilot credentials in ops/.env}@postgres/kaneo
+      WIKI_DATABASE_URL: postgresql://wiki:${PILOT_WIKI_DB_PASSWORD:?Set the pilot credentials in ops/.env}@postgres/wiki
+      AUTH_SECRET: ${PILOT_AUTH_SECRET:?Set the pilot credentials in ops/.env}
       DISABLE_EMAIL_OTP_SIGN_IN: "true"
       WIKI_S3_ENDPOINT: http://minio:9000
       WIKI_S3_PUBLIC_ENDPOINT: http://127.0.0.1:41873
       WIKI_S3_BUCKET: wiki-pilot
       WIKI_S3_ACCESS_KEY_ID: wiki-plugin-pilot
-      WIKI_S3_SECRET_ACCESS_KEY: wiki-plugin-local-pilot-secret
+      WIKI_S3_SECRET_ACCESS_KEY: ${PILOT_WIKI_S3_SECRET:?Set the pilot credentials in ops/.env}
       KANEO_CONFIG: /kaneo/kaneo.config.mjs
       DISABLE_PLUGINS: ${WIKI_TEST_DISABLE_PLUGINS:-false}
     ports:

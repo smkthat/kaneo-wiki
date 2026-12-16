@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.7"
+version: "1.5.8"
 date: "2026-12-16"
-reason: "Identify the third-party credits included in the Wiki archive."
+reason: "Flag the credential file required before recreating the original Compose pilot."
 tags: [technical, wiki, plugins]
 ---
 
@@ -26,6 +26,9 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Changed — repository
 
+- The original Compose pilot now requires [private credentials](docs/operations/pilot-controls.md#pilot-credentials)
+  before recreating containers. Existing stores keep their credentials.
+  The `./wiki` preview is unchanged. [PR #22][pr22]
 - The repository is now [smkthat/kaneo-wiki](https://github.com/smkthat/kaneo-wiki).
   Update the URL of your Git remote. The plugin ID and package name are unchanged. [PR #25][pr25]
 

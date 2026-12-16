@@ -2,9 +2,9 @@
 title: "Compose pilot backups and updates"
 description: "Check the original pilot, take a cold backup, update Wiki and test recovery."
 status: ACTIVE
-version: "1.1.2"
+version: "1.1.3"
 date: "2026-12-16"
-reason: "Check pilot identity before stopping services and require an empty recovery project."
+reason: "Require private pilot credentials and distinguish first setup from rotation on existing volumes."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,42 @@ plugins, use the [manual procedure](maintenance.md#upgrade-an-existing-pilot).
 
 Use a local Docker Engine with Compose, Node.js 24.22.3, GNU Make, Bash, npm,
 tar, realpath and shasum. Run commands from the original checkout’s root.
+
+## Pilot credentials
+
+The original pilot reads five independent secrets from the ignored `ops/.env`.
+Keep it private (mode `0600`). Use hexadecimal values so passwords work in
+database URLs. Clear any exported overrides for those five variables first.
+The [local preview](installation.md) manages its own credentials.
+
+**Existing installation.** Supply the credentials for the existing stores
+before recreating containers. Changing the file alone leaves both PostgreSQL
+roles and the Wiki storage user unchanged. For rotation, schedule downtime,
+[back up the pilot](#back-up-a-stopped-pilot) and rehearse the change in isolation.
+With Kaneo stopped, change both database passwords, recreate the stores with
+the new settings and update the existing MinIO user without changing its
+policy. Check both database logins and read an object as the Wiki storage
+user. Recreate Kaneo and check an attachment in Wiki. A new `PILOT_AUTH_SECRET`
+may require users to sign in again. Verify the old credentials no longer work.
+
+**Empty stores only.** Generate the file once with OpenSSL. The shell refuses
+to overwrite an existing file.
+
+```bash
+(
+  set -eC
+  umask 077
+  for key in KANEO_DB_PASSWORD WIKI_DB_PASSWORD MINIO_ROOT_PASSWORD WIKI_S3_SECRET AUTH_SECRET; do
+    printf 'PILOT_%s=' "$key"
+    openssl rand -hex 20
+  done > ops/.env
+)
+```
+
+PostgreSQL runs [the initializer](../../ops/init-db.sql) on an empty volume.
+Set `PILOT_PROJECT` to the exact Compose project name. After starting its
+MinIO service, run `bash ops/provision-storage.sh` once to create the bucket,
+Wiki user and policy.
 
 ## Select the installation
 
@@ -116,7 +152,7 @@ have started, keep the old writer offline. Preserve later edits separately.
 Restore all three archives together. Leave the original volumes untouched.
 
 1. On a separate local Docker Engine with compatible architecture, prepare a
-   clean checkout with the original Compose files, credentials and exact images.
+   clean checkout with the original Compose files, matching `ops/.env` and exact images.
    Choose a new project name with unused ports, no existing volumes and no runtime.
    Verify all three archive hashes against the protected manifest.
 2. Set `PILOT_BACKUP` to the verified copy, `PILOT_PROJECT` to the original name,

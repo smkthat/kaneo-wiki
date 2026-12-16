@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 import { CreateBucketCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import pg from "pg";
 
 // Use only the dedicated environment in ops/compose.yml with ports bound to loopback.
-const connectionString = "postgresql://wiki:local-wiki-pilot@127.0.0.1:41872/wiki";
+const pilot = parseEnv(await readFile(new URL("../../../ops/.env", import.meta.url), "utf8"));
+assert(pilot.PILOT_WIKI_DB_PASSWORD && pilot.PILOT_MINIO_ROOT_PASSWORD, "Missing pilot credentials in ops/.env");
+const connectionString = `postgresql://wiki:${encodeURIComponent(pilot.PILOT_WIKI_DB_PASSWORD)}@127.0.0.1:41872/wiki`;
 const endpoint = "http://127.0.0.1:41873";
-const credentials = { accessKeyId: "wiki-pilot", secretAccessKey: "wiki-minio-local-pilot" };
+const credentials = { accessKeyId: "wiki-pilot", secretAccessKey: pilot.PILOT_MINIO_ROOT_PASSWORD };
 const s3 = new S3Client({ endpoint, region: "us-east-1", credentials, forcePathStyle: true });
 const nonce = randomUUID().slice(0, 8);
 const sourceBucket = `wiki-legacy-smoke-${nonce}`;
