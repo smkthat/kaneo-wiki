@@ -2,9 +2,9 @@
 title: "Getting help"
 description: "Where to ask questions, report bugs and request features."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-13"
-reason: "Route support requests without requiring access to personal tools."
+version: "1.0.1"
+date: "2026-12-16"
+reason: "Direct failed upgrades to the separate recovery procedure."
 tags: [support, wiki]
 ---
 
@@ -27,5 +27,5 @@ guaranteed response time or long-term maintenance branch.
   Keep reports, account details and private documents out of public threads.
 
 For a failed upgrade, stop writes and review the
-[recovery guide](docs/operations/installation.md#rollback) before retrying.
+[recovery guide](docs/operations/maintenance.md#rollback) before retrying.
 Keep backups private. Use only synthetic examples in screenshots and logs.

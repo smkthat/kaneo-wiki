@@ -2,9 +2,9 @@
 title: "Migrating an existing Wiki"
 description: "Move project pages from the legacy Kaneo fork to the separate Wiki plugin database."
 status: DRAFT
-version: "0.3.1"
-date: "2026-12-13"
-reason: "Require the current migration set and distinguish import from a package upgrade."
+version: "0.3.2"
+date: "2026-12-16"
+reason: "Point to the separate Wiki maintenance and recovery guide."
 tags: [technical, wiki, migration]
 ---
 
@@ -12,9 +12,9 @@ tags: [technical, wiki, migration]
 
 This guide applies to Wiki data from the old Kaneo branch with migrations
 `0046_parched_marvel_boy` and `0047_wiki_search`. For a new installation,
-follow the [installation guide](installation.md#install-the-package).
+follow the [installation guide](installation.md).
 To update a running plugin, use the
-[pilot upgrade](installation.md#upgrade-an-existing-pilot) instead.
+[pilot upgrade](maintenance.md#upgrade-an-existing-pilot) instead.
 
 Use authorized copies of PostgreSQL and object storage. The snapshot contains
 private content and identifiers. Keep it out of Git. Before migrating, schedule
@@ -57,7 +57,7 @@ into the project root because their original parent is unavailable.
 ## Import and retry
 
 Before running with `--apply`, set `WIKI_DATABASE_URL` to the dedicated
-target and apply all [packaged migrations](installation.md#migrations).
+target and apply all [packaged migrations](maintenance.md#migrations).
 If the snapshot contains attachments, configure
 both `LEGACY_WIKI_S3_*` and `WIKI_S3_*`. These support `BUCKET`, `ENDPOINT`,
 `REGION`, `ACCESS_KEY_ID`, and `SECRET_ACCESS_KEY`. The source configuration
@@ -97,7 +97,7 @@ from the current schema.
 ## Related documents
 
 - [Documentation index](../README.md) lists all Wiki guides.
-- [Installation and operations](installation.md) covers the package,
+- [Maintenance](maintenance.md) covers upgrades,
   migrations, object storage and how to disable Wiki.
 - [Project transfer](transfer.md) moves an existing plugin project between
   workspaces on the same host.

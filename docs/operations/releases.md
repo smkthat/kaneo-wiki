@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.0"
-date: "2026-12-15"
-reason: "Document how the release script selects the migration baseline and checks a candidate."
+version: "1.2.1"
+date: "2026-12-16"
+reason: "Point to the separate Wiki maintenance and recovery guide."
 tags: [technical, wiki, plugins]
 ---
 
@@ -184,7 +184,7 @@ one clean directory. On Linux, run the following there and expect
 sha256sum -c SHA256SUMS
 ```
 
-Use the verified file for the [host upgrade](installation.md#upgrade-an-existing-pilot).
+Use the verified file for the [host upgrade](maintenance.md#upgrade-an-existing-pilot).
 
 ## Recover a failed run
 
@@ -199,7 +199,7 @@ Use the verified file for the [host upgrade](installation.md#upgrade-an-existing
   Inspect the draft and original artifact before retrying. Never move a
   published tag or replace an asset. For a faulty published build, notify
   operators, preserve later edits, follow the
-  [rollback instructions](installation.md#rollback) and
+  [rollback instructions](maintenance.md#rollback) and
   prepare a corrected version.
 
 ## Related documents

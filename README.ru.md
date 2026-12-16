@@ -22,9 +22,9 @@
 ![Знания проекта рядом с задачами. В дереве Вики открыто руководство по релизу.](docs/assets/readme/ru/cover.webp)
 
 > [!WARNING]
-> **Экспериментальная версия · Вики не запустится на [Kaneo v2.52.0][release].**
-> В этом релизе нет Plugin Host — компонента, который загружает внешние плагины.
-> Вики проверена на сборке из [коммита Kaneo 91e5d74f][host].
+> **Экспериментальная версия · Нужна сборка Kaneo с поддержкой плагинов.**
+> Вики проверена на сборке из [коммита 91e5d74f][host]. В версиях
+> [v2.52.0][release] и [v2.53.0][release53] нет Plugin Host для загрузки Вики.
 >
 > В рабочей среде вы используете Вики на свой риск. Плагин поставляется без гарантий.
 > Перед миграцией проверьте установку и восстановление из резервной копии на отдельном стенде.
@@ -157,13 +157,20 @@
 
 ## Быстрый старт
 
-- **Авторам.** Откройте Вики в Kaneo, выберите проект и
-  [создайте страницу](docs/user/editor.md#write-and-arrange-blocks).
-- **Администраторам.** Перед установкой и миграцией проверьте
-  [совместимость версий](docs/operations/compatibility.md)
-  и [требования к серверу](docs/operations/installation.md).
-- **Разработчикам.** Подготовьте [локальную копию репозитория](docs/development/setup.md#build).
-  Выполните `make install`, чтобы установить зависимости, и `make check` для проверки проекта.
+Включите Docker с Compose 2.24+ на macOS или Linux. Запустите
+[локальную версию][install] из корня репозитория.
+
+```bash
+./wiki
+```
+
+1. Дождитесь `Open` и откройте [Kaneo](http://127.0.0.1:45881) в приватном окне.
+   Зарегистрируйтесь, создайте рабочую область и проект.
+2. В **Настройках** под названием рабочей области выберите **Плагины** и включите **Wiki**.
+3. Вернитесь в рабочую область, откройте **Вики** в боковой панели, выберите проект
+   и нажмите [Новая страница](docs/user/editor.md#write-and-arrange-blocks).
+
+Для остановки выполните `./wiki stop`. [Резервные копии и обслуживание](docs/operations/maintenance.md)
 
 ## Как устроена Вики
 
@@ -246,6 +253,8 @@ PostgreSQL. Для вложений и экспорта в ZIP подключа�
 
 [host]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
+[release53]: https://github.com/usekaneo/kaneo/releases/tag/v2.53.0
+[install]: docs/operations/installation.md
 [catalog]: https://kaneo.app/plugins
 [project]: https://github.com/smkthat/kaneo-wiki
 [compatibility]: docs/operations/compatibility.md

@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-16"
-reason: "Record the checklist fallback, its regression checks and when to remove it."
+reason: "Point to the separate Wiki maintenance and recovery guide."
 tags: [technical, wiki, plugins]
 ---
 
@@ -59,7 +59,7 @@ Kaneo supplies identity, workspace membership, permissions and live task
 details. Wiki stores pages, collaboration state, comments, suggestions and
 revision materials in its own PostgreSQL database. The dedicated database
 keeps plugin migrations separate from host migrations. Operators must
-[back up databases and files together](../operations/installation.md#upgrade-an-existing-pilot).
+[back up databases and files together](../operations/maintenance.md#upgrade-an-existing-pilot).
 A revision can still refer to files that no longer appear on the current page.
 
 Routes below are relative to `/api/plugins/wiki`. When calling
@@ -98,4 +98,4 @@ There is no separate socket server.
 - [Host checks](../development/host-check.md) exercise a packed plugin.
 - [Dependency licensing](../development/licensing.md) covers bundled code and fonts.
 - [User guide](../user/editor.md#live-editing-and-recovery) covers draft recovery.
-- [Operations](../operations/installation.md#access) describes authorization and storage.
+- [Operations](../operations/maintenance.md#access) describes authorization and storage.

@@ -7,6 +7,8 @@ dist/
 ops/runtime/
 coverage/
 /output/
+/.wiki-local/
+/.wiki-local.lock/
 .pnpm-store/
 .worktrees/
 .agents/skills/

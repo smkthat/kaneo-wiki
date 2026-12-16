@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.0"
+version: "1.4.1"
 date: "2026-12-16"
-reason: "Give contributors one starting point for the README visuals and bilingual film."
+reason: "Separate the local preview from pilot maintenance and optional file storage."
 tags: [wiki, plugins, reference]
 ---
 
@@ -44,11 +44,13 @@ which features belong in Wiki.
 ## Operate and release
 
 - [Check compatibility and prerequisites](operations/compatibility.md) before choosing a build.
-- [Install Wiki](operations/installation.md), [assign access](operations/installation.md#access)
-  and [configure storage](operations/installation.md#storage).
+- [Try Wiki locally](operations/installation.md) or
+  [back up the preview](operations/maintenance.md#back-up-the-local-preview).
+- [Assign access](operations/maintenance.md#access)
+  and [configure storage](operations/maintenance.md#storage).
 - [Back up a Compose pilot](operations/pilot-controls.md),
-  [upgrade an installation](operations/installation.md#upgrade-an-existing-pilot)
-  or [roll back](operations/installation.md#rollback).
+  [upgrade an installation](operations/maintenance.md#upgrade-an-existing-pilot)
+  or [roll back](operations/maintenance.md#rollback).
 - [Move a project between workspaces](operations/transfer.md) or
   [import data from the legacy fork](operations/migration.md).
 - [Prepare and verify a release](operations/releases.md), check the

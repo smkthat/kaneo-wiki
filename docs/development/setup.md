@@ -2,15 +2,16 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.1.1"
-date: "2026-12-15"
-reason: "Point branch drafts to their own directory when a branch matches a service path."
+version: "1.1.2"
+date: "2026-12-16"
+reason: "Distinguish local development from the Docker preview and identify workspace settings."
 tags: [technical, wiki, plugins]
 ---
 
 # Develop Wiki locally
 
-Start here to build the plugin from source. Use the persistent development
+To try Wiki, use the [Docker preview](../operations/installation.md).
+Start here to develop the plugin from source. Use the persistent development
 project for everyday work and disposable checks for a clean test run. Both
 use synthetic data and stay separate from the operator's installation.
 
@@ -79,8 +80,8 @@ make dev
 
 Use a separate browser profile for local development. Cookies can be shared
 across ports on the same host. Open the address printed by `make dev` on
-loopback port 43881. Create a test
-workspace and project, and enable Wiki under **Settings → Workspace → Plugins**.
+loopback port 43881. Create a test workspace and project. In **Settings**,
+select **Plugins** under the workspace name and enable Wiki.
 Open **Wiki**, create a page and save it. Inspect startup with `make dev-logs`.
 Stop with `make dev-stop`. Restart with `make dev` and check the saved page.
 

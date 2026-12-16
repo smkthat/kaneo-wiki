@@ -2,19 +2,21 @@
 title: "Compose pilot backups and updates"
 description: "Check a local pilot, take a cold snapshot, verify a candidate and recover on a separate installation."
 status: ACTIVE
-version: "1.1.0"
-date: "2026-12-13"
-reason: "Reject shared mounts, older packages and incompatible migration histories before an update."
+version: "1.1.1"
+date: "2026-12-16"
+reason: "Point to the separate Wiki maintenance and recovery guide."
 tags: [technical, wiki, plugins]
 ---
 
 # Compose pilot backups and updates
 
-These commands operate on the [local Compose pilot](installation.md#fresh-compose-pilot)
-created from this checkout. They require a local Docker Engine, the
+These commands operate on the [original Compose pilot](../../ops/compose.yml).
+For the new `./wiki` preview, use [preview backups](maintenance.md#back-up-the-local-preview).
+
+The pilot commands require a local Docker Engine, the
 original three containers, dedicated named volumes, a dedicated runtime,
 Node.js 24.22.3, Bash, npm, tar and shasum. Use the
-[manual procedure](installation.md#upgrade-an-existing-pilot) for a custom
+[manual procedure](maintenance.md#upgrade-an-existing-pilot) for a custom
 host, remote engine, external database, shared storage or additional plugins.
 
 ## Select the installation
@@ -162,6 +164,6 @@ bash ops/pilot-control-check.sh "${PILOT_ARCHIVE:?Choose a trusted package}"
 
 ## Related documents
 
-- [Installation](installation.md) covers configuration and migrations.
+- [Maintenance](maintenance.md) covers configuration and migrations.
 - [Release verification](releases.md) explains how to check the package.
 - [Documentation index](../README.md) lists the available operator guides.

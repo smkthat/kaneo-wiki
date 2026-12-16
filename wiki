@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+umask 077
+fail() { echo "$*" >&2; exit 1; }
+action=${1:-start}
+case "$action" in start|plan|stop|backup) ;; *) fail "Usage: ./wiki [plan|stop|backup]" ;; esac
+bash ops/check-engine.sh
+
+project="wiki-preview-$(pwd -P | cksum | cut -d' ' -f1)"
+image="$project:local"
+state="$PWD/.wiki-local"
+config="$state/preview.env"
+unset PREVIEW_ID PREVIEW_ADMIN PREVIEW_KANEO PREVIEW_WIKI PREVIEW_AUTH PREVIEW_STORAGE
+unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES COMPOSE_PROFILES
+compose() { docker compose -p "$project" -f ops/compose.preview.yml --env-file "$config" "$@"; }
+
+for path in "$state" "$config" "$state/ready" "$state/storage.env"; do
+  [[ ! -L $path ]] || fail "Refusing linked settings."
+done
+if [[ $action != plan ]]; then
+  mkdir "$state.lock" 2>/dev/null || fail "Preview operation in progress. Check .wiki-local.lock."
+  trap 'rmdir "$state.lock"' EXIT
+fi
+token=
+if [[ -f $config ]]; then
+  token=$(sed -n 's/^PREVIEW_ID=//p' "$config")
+  [[ $token =~ ^[a-f0-9]{64}$ ]] || fail "Restore the original preview.env."
+elif [[ -f $state/ready || $action == stop || $action == backup ]]; then
+  fail "Missing preview.env in this checkout."
+fi
+
+# Only remember a port once startup succeeds. A failed build can retry on a free port.
+port=${WIKI_PORT:-45881}
+if [[ -f $state/ready ]]; then
+  read -r port < "$state/ready"
+  [[ $action != start || ${WIKI_PORT:-$port} == "$port" ]] || fail "Preview already uses port $port."
+fi
+[[ $port =~ ^[1-9][0-9]{3,4}$ ]] && (( port >= 1024 && port <= 65535 )) || fail "Invalid port."
+export PREVIEW_PORT="$port"
+url="http://127.0.0.1:$port"
+echo "Experimental preview — test data only. Project $project at $url"
+
+# Compose can reuse existing resources. Refuse even a single foreign owner.
+owner=app.kaneo.wiki.preview
+format="owner={{.Label \"$owner\"}}"
+check_owner() {
+  local line
+  [[ -n $2 ]] || return 0
+  while IFS= read -r line; do
+    [[ -n $token && $line == "owner=$token" ]] || fail "Conflicting $1 for $project."
+  done <<< "$2"
+}
+volumes=$(docker volume ls --filter "name=^${project}_data$" --format "$format")
+networks=$(docker network ls --filter "name=^${project}_default$" --format "$format")
+containers=$(docker ps -a --filter "label=com.docker.compose.project=$project" --format "$format")
+named=$(docker ps -a --filter "name=^/${project}[-_]" --format "$format")
+check_owner volume "$volumes"
+check_owner network "$networks"
+check_owner container "$containers"
+check_owner container "$named"
+if [[ $action == stop ]]; then
+  PREVIEW_STORAGE=/dev/null compose stop
+  exit
+fi
+[[ ! -f $state/ready || -n $volumes ]] || fail "Missing database volume. Restore the backup."
+if [[ -f $state/storage.env ]]; then
+  awk '/^#/ || /^$/ {next}
+       !/^WIKI_S3_(ENDPOINT|PUBLIC_ENDPOINT|BUCKET|REGION|PREFIX|ACCESS_KEY_ID|SECRET_ACCESS_KEY)=/ {exit 1}
+  ' "$state/storage.env" || fail "Only WIKI_S3_* settings are supported in storage.env."
+fi
+if [[ $action == backup ]]; then
+  [[ -f $state/ready ]] || fail "No initialized database to back up."
+  running=$(docker ps --filter "volume=${project}_data" -q)
+  [[ -z $running ]] || fail "Run ./wiki stop before backup."
+  backup=$(mktemp -d "$state/backup.XXXXXXXX")
+  compose run --rm --no-deps -T --entrypoint sh postgres -ec '
+    cd /var/lib/postgresql/data
+    test -s PG_VERSION && test -s global/pg_control || { echo "Invalid PostgreSQL data" >&2; exit 1; }
+    exec tar -cf - .
+  ' > "$backup/data.partial"
+  cp "$config" "$backup/"
+  if [[ -f $state/storage.env ]]; then cp "$state/storage.env" "$backup/"; fi
+  mv "$backup/data.partial" "$backup/data.tar"
+  echo "Private backup: $backup. Save external files separately."
+  exit
+fi
+
+published=$(docker ps --filter "publish=$port" --format "$format")
+check_owner port "$published"
+own=$(docker ps --filter "label=$owner=$token" --filter "label=com.docker.compose.service=kaneo" -q)
+if [[ -z $own ]] && (: > /dev/tcp/127.0.0.1/"$port") 2>/dev/null; then
+  fail "Port $port is busy. For a first start, try WIKI_PORT=45882 ./wiki"
+fi
+existing=$(docker image ls --quiet "$image")
+if [[ -n $existing ]]; then
+  label=$(docker image inspect "$image" --format "owner={{index .Config.Labels \"$owner\"}}")
+  check_owner image "$label"
+elif [[ -f $state/ready ]]; then
+  fail "Missing preview image. Restore the original image."
+fi
+echo "Local image $image, volume ${project}_data, separate Kaneo and Wiki databases."
+[[ $action != plan ]] || exit 0
+
+if [[ -z $token ]]; then
+  mkdir -p "$state"
+  tmp=$(mktemp "$state/config.XXXXXXXX")
+  for key in ID ADMIN KANEO WIKI AUTH; do
+    value=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+    echo "PREVIEW_$key=$value" >> "$tmp"
+  done
+  mv "$tmp" "$config"
+  token=$(sed -n 's/^PREVIEW_ID=//p' "$config")
+fi
+compose config --quiet
+if [[ -z $existing ]]; then
+  sha=91e5d74fee1be5693c86c91e1328d32a2369b928
+  host=kaneo-wiki-host:91e5d74f
+  cached=$(docker image ls --quiet "$host")
+  if [[ -z $cached ]]; then
+    docker build -f Dockerfile.kaneo --label "org.opencontainers.image.revision=$sha" \
+      -t "$host" "https://github.com/usekaneo/kaneo.git#$sha" ||
+      fail "Kaneo build failed. Check Docker's network access, then retry with ./wiki."
+  fi
+  bash ops/check-image.sh
+  base=$(docker image inspect --format '{{.Id}}' "$host")
+  docker build --build-arg HOST_ID="$base" --build-arg PREVIEW_ID="$token" \
+    -f ops/preview.Dockerfile -t "$image" .
+fi
+if [[ ! -f $state/ready ]]; then
+  compose up -d --wait --wait-timeout 120 postgres
+  compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres < ops/preview-init.sql
+fi
+compose up -d --wait --wait-timeout 180
+if [[ ! -f $state/ready ]]; then echo "$port" > "$state/ready"; fi
+echo "Open $url in a private window. Stop with ./wiki stop."

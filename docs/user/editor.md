@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.5.2"
+version: "0.5.3"
 date: "2026-12-16"
-reason: "Explain keyboard control and independent checklist states in reading and editing modes."
+reason: "Locate the plugin under the workspace name and link to the new maintenance guide."
 tags: [guide, wiki, plugins]
 ---
 
@@ -19,7 +19,7 @@ readers see them. Starting a suggestion cannot hide changes already saved.
 Project readers can read pages and browse history. Members who can update
 tasks in the project can also write, comment and decide suggestions.
 Administrators manage access in Kaneo and can restore a version in projects
-they can read. See the [permission checks](../operations/installation.md#access).
+they can read. See the [permission checks](../operations/maintenance.md#access).
 
 ## Navigation and links
 
@@ -67,7 +67,7 @@ To attach a file to a saved page, choose **Edit**, then `+` in **Attachments**.
 body. The button is disabled when the list is empty.
 
 Check **Files skipped** after either download. Wiki skips unreadable files and
-attachments over the [5 MiB export limit](../operations/installation.md#storage).
+attachments over the [5 MiB export limit](../operations/maintenance.md#storage).
 The attachments-only ZIP has no manifest. If you still have read access, try
 downloading any skipped files individually from **Attachments**.
 
@@ -150,8 +150,8 @@ external link to open it separately.
 
 Use **Card display** in the article toolbar to choose a card type and toggle
 its fields. Choose **All settings** to arrange them. The gear next to the
-project picker opens the same settings. In **Settings → Workspace → Plugins**,
-the Wiki panel also lets you select an accessible project.
+project picker opens the same settings. In **Settings**, select **Plugins**
+under the workspace name. The Wiki panel lets you choose an accessible project.
 
 - Drag the dots with a mouse or finger. Swipe outside the handle to scroll.
   Tap the dots for move options, or focus them and press an arrow, Home or
@@ -282,8 +282,8 @@ or attachments.
 ## Related documents
 
 - [Documentation index](../README.md) lists all Wiki guides.
-- [Access](../operations/installation.md#access) explains which Kaneo rights
+- [Access](../operations/maintenance.md#access) explains which Kaneo rights
   control editing, review and recovery.
-- [Storage](../operations/installation.md#storage) explains file size limits
+- [Storage](../operations/maintenance.md#storage) explains file size limits
   and how an administrator enables attachments and ZIP export.
 - [Legacy migration](../operations/migration.md) covers importing older pages.
