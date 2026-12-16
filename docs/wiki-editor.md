@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Write, review and restore a Wiki page, recover a draft and verify the local pilot."
 status: LOCAL_PILOT
-version: "0.3.1"
-date: "2026-12-13"
-reason: "Explain discussion deletion, review polling and remote material updates."
+version: "0.3.2"
+date: "2026-12-15"
+reason: "Document keyboard controls and independent completion of nested checklist items."
 tags: [technical, wiki, plugins]
 ---
 
@@ -65,6 +65,9 @@ below apply while focus is in the editor.
   emoji, code or inline and block LaTeX. Pick a language in a code block.
   In a table, insert or remove rows and columns, toggle headers, resize
   columns or merge and split cells.
+- In **Edit**, click a checkbox or focus it and press Space. Each item has
+  its own state. Checking a parent leaves open subitems unchecked and
+  readable. In reading mode, checkboxes are disabled.
 
 Wiki preserves rich selections when the clipboard retains its validated
 Wiki data. External HTML falls back to plain text. Use
@@ -264,6 +267,7 @@ WIKI_PILOT_FILES=1 node ops/pilot.mjs output/playwright/wiki-accounts.json
 | Area | Check in separate browser sessions |
 | --- | --- |
 | Blocks | Use keyboard and touch, move a block, reopen and compare source. |
+| Checklists | Check wrapped labels and disabled boxes as a reader. As an editor, toggle a parent and a subitem separately, then reopen the Markdown. |
 | References | Try four displays and a restricted target. Open a task. |
 | Cards | Reorder a field, refresh, reset it and try a stale default save. |
 | Media | Verify no external request precedes consent. Test file export. |
@@ -276,6 +280,20 @@ Repeat navigation, focus and toolbar checks on mobile and desktop in both
 themes. Include an older revision without material history and verify that
 the current files survive a restore. Check draft recovery before closing
 an offline tab.
+
+### Checklist compatibility
+
+The pinned plugin SDK does not export a checkbox. Wiki bundles
+[Kaneo's Base UI checkbox](../plugins/wiki/src/web/editor/kaneo-checkbox.tsx)
+from the [host revision](../README.md#build) with its original classes.
+The [task item view](../plugins/wiki/src/web/editor/task-item.tsx) uses Wiki
+translations. The host strikes all paragraphs under a completed item, so
+Wiki clears that style on the label of an open subitem.
+
+Switch to the host component when the SDK exports it. Remove the style
+override when the host handles nested states independently. Run the
+[editor tests](../plugins/wiki/tests/wiki-editor-view.test.tsx) and repeat
+the checklist checks above in English and Russian.
 
 ## Related documents
 

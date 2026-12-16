@@ -100,6 +100,15 @@
 	overflow-wrap: anywhere;
 }
 
+/* Kaneo strikes every paragraph below a checked item, including open subtasks. */
+.wiki-editor-content li[data-checked="true"] li[data-checked="false"]
+	> [data-node-view-content]
+	> div
+	> p {
+	color: inherit;
+	text-decoration: none;
+}
+
 .wiki-editor-editable .wiki-editor-prose .wiki-editor-content {
 	min-height: 11rem;
 	padding-block: 0.25rem 0.5rem;

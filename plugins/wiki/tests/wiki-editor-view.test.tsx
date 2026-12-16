@@ -184,6 +184,56 @@ it("expands the same page editor, respects nested Escape and restores navigation
 	expect(nav.inert).toBe(false);
 });
 
+it("renders disabled Kaneo checkboxes for readers, including nested items", async () => {
+	const value =
+		"- [x] Release\n  - [ ] Проверить сборку\n- [ ] Сообщить команде";
+	const changed = vi.fn();
+	await act(async () =>
+		root.render(
+			<WikiEditor editable={false} value={value} onChange={changed} />,
+		),
+	);
+	const boxes = host.querySelectorAll<HTMLElement>(
+		'li[data-type="taskItem"] > .kaneo-task-item-checkbox > [data-slot="checkbox"][role="checkbox"]',
+	);
+	expect(boxes).toHaveLength(3);
+	expect(Array.from(boxes, (box) => box.getAttribute("aria-checked"))).toEqual([
+		"true",
+		"false",
+		"false",
+	]);
+	expect(boxes[1].closest("ul ul")).not.toBeNull();
+	expect(boxes[0].getAttribute("aria-label")).toBe(
+		"Task item checkbox for Release",
+	);
+	for (const box of boxes) {
+		expect(box.hasAttribute("data-disabled")).toBe(true);
+		await act(async () => box.click());
+	}
+	expect(boxes[0].getAttribute("aria-checked")).toBe("true");
+	expect(changed).not.toHaveBeenCalled();
+});
+
+it("toggles a Kaneo checkbox and reopens the corresponding Markdown", async () => {
+	const changed = vi.fn();
+	const original = "- [x] Ready\n- [ ] Notify the team";
+	await act(async () =>
+		root.render(<Draft original={original} onChange={changed} />),
+	);
+	const checkbox = () =>
+		host.querySelector<HTMLElement>(
+			'[role="checkbox"][aria-label="Task item checkbox for Notify the team"]',
+		);
+	expect(checkbox()).toBeTruthy();
+	await act(async () => checkbox()?.click());
+	const saved = "- [x] Ready\n- [x] Notify the team";
+	expect(changed).toHaveBeenLastCalledWith(saved);
+	await act(async () =>
+		root.render(<WikiEditor editable={false} value={saved} />),
+	);
+	expect(checkbox()?.getAttribute("aria-checked")).toBe("true");
+});
+
 it("switches the language of node controls without modifying the draft", async () => {
 	const original = [
 		"- [ ] Pending",
@@ -219,9 +269,9 @@ it("switches the language of node controls without modifying the draft", async (
 	expect(surface.querySelector("aside")?.getAttribute("aria-label")).toBe(
 		t("editorNote"),
 	);
-	expect(surface.querySelector("input")?.getAttribute("aria-label")).toBe(
-		t("editorTaskCheckboxTitle", { title: "Pending" }),
-	);
+	expect(
+		surface.querySelector('[role="checkbox"]')?.getAttribute("aria-label"),
+	).toBe(t("editorTaskCheckboxTitle", { title: "Pending" }));
 	expect(surface.contains(toggle)).toBe(true);
 	expect(toggle?.getAttribute("aria-label")).toBe(t("editorCollapseDetails"));
 	await act(async () => toggle?.click());
