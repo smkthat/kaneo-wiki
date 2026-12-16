@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.4"
+version: "1.5.5"
 date: "2026-12-16"
-reason: "Link the checklist alignment fix to the reorganized editor guide."
+reason: "Record the local Compose preview and its persistent databases."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,6 +19,11 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Added — local preview
+
+- [Start a separate Kaneo with Wiki](docs/operations/installation.md) using `./wiki`.
+  Docker builds both locally. The preview keeps its databases across restarts.
 
 ### Changed — repository
 
@@ -232,7 +237,7 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 
 ## Related documents
 
-- [Installation and upgrades](docs/operations/installation.md#upgrade-an-existing-pilot) covers
+- [Maintenance](docs/operations/maintenance.md#upgrade-an-existing-pilot) covers
   backups, migrations, verification and rollback.
 - [Editor guide](docs/user/editor.md) explains the features listed here.
 - [Wiki releases](docs/operations/releases.md) describes the version policy

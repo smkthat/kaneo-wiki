@@ -21,9 +21,9 @@ and add task cards that show the latest status right on the page.
 ![Keep project knowledge close to the work. The release handbook is open in the Wiki tree.](docs/assets/readme/en/cover.webp)
 
 > [!WARNING]
-> **Experimental preview · Wiki cannot run on [Kaneo v2.52.0][release].**
-> That release lacks Plugin Host, the component that loads external plugins.
-> We tested Wiki on a build from [Kaneo commit 91e5d74f][host].
+> **Experimental preview · Requires a Kaneo build with Plugin Host.**
+> We tested [Kaneo commit 91e5d74f][host]. Releases [v2.52.0][release] and
+> [v2.53.0][release53] cannot load Wiki.
 >
 > Production use is at your own risk. Wiki is provided without warranty.
 > Test the installation and restore a backup on a separate instance before migrating.
@@ -156,13 +156,20 @@ the text and links to related documents.
 
 ## Quick start
 
-- **Use Wiki.** Open Wiki in Kaneo, select a project and
-  [create a page](docs/user/editor.md#write-and-arrange-blocks).
-- **Install Wiki.** Check [host compatibility](docs/operations/compatibility.md)
-  and the [operator guide](docs/operations/installation.md) before choosing a build
-  or migrating data.
-- **Develop locally.** Follow [setup](docs/development/setup.md#build).
-  Run `make install` for dependencies and `make check` to verify your checkout.
+Start Docker with Compose 2.24+ on macOS or Linux. Run the [local preview][install]
+from the repository root.
+
+```bash
+./wiki
+```
+
+1. After `Open` appears, visit [Kaneo](http://127.0.0.1:45881) in a private window.
+   Sign up and create a workspace and project.
+2. In **Settings**, open **Plugins** under your workspace name and enable **Wiki**.
+3. Return to the workspace, open **Wiki** in the sidebar, select the project
+   and click [New page](docs/user/editor.md#write-and-arrange-blocks).
+
+Stop with `./wiki stop`. [Backups and maintenance](docs/operations/maintenance.md)
 
 ## Under the hood
 
@@ -244,5 +251,7 @@ It’s a simple way to support the project and its author ❤️
 
 [host]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
+[release53]: https://github.com/usekaneo/kaneo/releases/tag/v2.53.0
+[install]: docs/operations/installation.md
 [catalog]: https://kaneo.app/plugins
 [project]: https://github.com/smkthat/kaneo-wiki
