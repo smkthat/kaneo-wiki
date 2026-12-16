@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.2"
-date: "2026-12-15"
-reason: "Record the revised bilingual overview and the new Wiki product principles."
+version: "1.5.3"
+date: "2026-12-16"
+reason: "Distinguish the existing README loop from the new bilingual feature design film."
 tags: [technical, wiki, plugins]
 ---
 
@@ -31,9 +31,12 @@ Releases. The document version in the header tracks edits to this log.
   the [English](README.md#ways-to-use-wiki) and
   [Russian](README.ru.md#как-использовать-вики) galleries.
   The [product principles](docs/product-principles.md) explain how we assess feature ideas.
-- Watch a team prepare a release in [English](README.md#wiki-in-action) or
-  [Russian](README.ru.md#вики-в-действии). [Check host compatibility](docs/operations/compatibility.md)
-  before installing the preview. [PR #23][pr23]
+- The short release checklist preview and
+  [host compatibility warning](docs/operations/compatibility.md) appear in both overviews.
+  [PR #23][pr23]
+- Open the full video in [English](README.md#wiki-in-action) or
+  [Russian](README.ru.md#вики-в-действии) to see a team use a reviewed decision in a new task.
+  The [media guide](docs/media/README.md) covers the film and other README visuals.
 
 ### Added — development and operations
 

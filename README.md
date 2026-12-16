@@ -1,15 +1,3 @@
-<!--
----
-title: "Wiki for Kaneo"
-description: "Write project guides together and embed live Kaneo task cards."
-status: PREVIEW
-version: "0.6.1"
-date: "2026-12-15"
-reason: "Show one assignee on the DOC-24 task card and describe it in both languages."
-tags: [wiki, plugins]
----
--->
-
 <!-- markdownlint-disable-next-line MD041 -->
 <p align="center">
   <a href="README.md"><img src="docs/assets/readme/badges/en-current.svg"
@@ -43,19 +31,20 @@ and add task cards that show the latest status right on the page.
 
 ## Wiki in action
 
-Watch a team add DOC-24 to a release checklist, agree on a release date together
-and compare revisions to see what changed.
+The short preview shows a live task card. Open the full video to see Mia and Alex
+write a spec for a proposed feature, page tags. When Alex starts the next task,
+one change in the spec helps him spot a missing test case.
 
 <a href="docs/assets/readme/en/promo.mp4?raw=true">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/en/demo-still.webp">
   <source media="(max-width: 540px)" srcset="docs/assets/readme/en/demo-small.webp">
   <img src="docs/assets/readme/en/demo.webp"
-    alt="Watch the tour. A teammate adds task DOC-24 to the release checklist.">
+    alt="Open the full video. The preview shows DOC-24 on a release checklist.">
 </picture>
 </a>
 
-[Watch the full video](docs/assets/readme/en/promo.mp4?raw=true)
+[Watch the full video (2:12, MP4)](docs/assets/readme/en/promo.mp4?raw=true)
 
 ## Ways to use Wiki
 

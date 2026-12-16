@@ -40,15 +40,13 @@ function collectHtmlLinks(file, html) {
 }
 
 for (const file of files) {
-  let source = readFileSync(file, "utf8");
-  // Keep the overview's metadata out of the visible GitHub presentation.
+  const source = readFileSync(file, "utf8");
   const locale = overview.get(file);
-  if (locale) {
-    source = source.replace(/^<!--\r?\n(---\r?\n[\s\S]*?\r?\n---)\r?\n-->(?=\r?\n)/, "$1");
-    media.set(locale, new Set());
-  }
   const header = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(source);
-  if (!file.startsWith(".github/")) {
+  if (locale) {
+    assert.doesNotMatch(source, /^(?:<!--\s*)?---\r?\n/, `${file}: omit frontmatter`);
+    media.set(locale, new Set());
+  } else if (!file.startsWith(".github/")) {
     assert(header, `${file}: missing frontmatter`);
     const meta = load(header[1]);
     for (const key of ["title", "description", "status", "version", "date", "reason", "tags"]) {
@@ -74,7 +72,7 @@ for (const file of files) {
       if (url !== null) links.push({ file, url });
     }
   }
-  if (header) assert.equal(titles, 1, `${file}: expected one H1`);
+  if (locale || header) assert.equal(titles, 1, `${file}: expected one H1`);
 }
 for (const { file, url } of links) {
   if (/^https?:\/\//.test(url)) {

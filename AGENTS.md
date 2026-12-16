@@ -2,9 +2,9 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.1.1"
-date: "2026-12-15"
-reason: "Keep local notes out of the persistent development and release directories."
+version: "1.2.0"
+date: "2026-12-16"
+reason: "Route visual work to the media guide, production checks and bilingual screenplay."
 tags: [development, plugins]
 ---
 
@@ -26,6 +26,14 @@ local development or release files. Never commit secrets or raw exports.
 Document current behavior in `docs/` with the change. Keep future work in the tracker.
 Do not link published guides to working files. Before a PR into `develop`, verify the full
 result with `make check-develop` and use squash merge only after explicit approval.
+
+## README and media
+
+Start with the [media guide](docs/media/README.md) for illustrations, covers and video.
+For a tour edit, update the affected chapters in the [screenplay](docs/media/screenplay.md)
+and verify both languages against the [production checks](docs/media/production.md).
+Keep the short preview and full film as separate deliverables. Change only the requested
+assets. Keep recording sessions, raw frames and render intermediates out of published files.
 
 ## Rules for each change
 
