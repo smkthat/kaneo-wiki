@@ -1,0 +1,124 @@
+---
+title: "Development commands"
+description: "Choose a Make target, understand its data boundary and locate its output."
+status: ACTIVE
+version: "1.3.6"
+date: "2026-12-16"
+reason: "Document how host checks and package installs select their targets."
+tags: [technical, wiki, plugins]
+---
+
+# Development commands
+
+Run GNU Make 3.81 or later at the repository root. Plain `make` prints help.
+See [setup](setup.md) for prerequisites and [ops](../../ops) for the scripts.
+
+## Routine work
+
+| Command | Result |
+| --- | --- |
+| `make help` | List targets and their purpose. |
+| `make doctor` | Check tools, Docker, the host image revision and local ports. Busy ports are informational. |
+| `make install` | Install dependencies from the frozen pnpm lockfile. |
+| `make build` | Build the SDK, plugin, OpenAPI contract and migrator. Verify bundled notices. |
+| `make typecheck` | Build SDK declarations and check the plugin. |
+| `make lint` | Run Biome on the plugin and operations scripts. |
+| `make test` | Run Node tests for tools and fast Vitest tests for Wiki. Skip database and S3 scenarios. |
+| `make docs-check` | Check Markdown style, metadata, headings, links and issue forms. External URLs are syntax-checked only. |
+| `make prepare-develop` | Stage removal of tracked `.work/` files while keeping local copies. |
+| `make check-develop` | Verify that HEAD and the index contain no `.work/` entries. |
+| `make check` | Run documentation, type, lint and fast test checks together. |
+| `make pack` | Build and verify the archive. Print its SHA-256 and path under `output/wiki-release/`. |
+
+Use `make test TEST=tests/rich-content.test.ts` to select one plugin test file.
+The Node tests still run.
+
+## Branch materials
+
+Use the full name from `git branch --show-current`, including slashes. If HEAD is
+detached, switch to the intended branch before writing shared notes.
+For example, on `feat/page-links` create these files as needed.
+
+- `.work/feat/page-links/` holds optional specs, plans and review notes safe to share.
+  Commit selected files explicitly. For a child branch, record the parent branch and
+  starting commit in the spec. Read inherited notes in place and edit only your own
+  folder. A PR into another working branch can carry both folders.
+- `output/feat/page-links/` holds ignored prototypes, test evidence and local drafts.
+  Reserve `output/dev/` for the local host and `output/wiki-release/` for the release tools.
+  If the first component of a branch name is `dev` or `wiki-release` (any case), put its
+  files under `output/.branches/<full-branch-name>/`. For example, on `wiki-release` use
+  `output/.branches/wiki-release/pull-request.md` so `make release-prepare` cannot overwrite it.
+  Copy anything you need before removing the worktree. Leave other output folders alone.
+- `docs/` describes current behavior and constraints. Include the relevant guidance
+  in the same change. `make docs-check` rejects Markdown and HTML links to `.work/` and
+  `output/`, even when the files exist locally. Use the changelog for user-visible changes.
+
+### Prepare a PR into develop
+
+Review the full diff, including inherited changes, before opening or retargeting
+a PR to `develop`. Keep private material out of every commit. Pushed notes can
+remain visible through a PR.
+
+1. On the source branch, run `make prepare-develop`. It stages removal of all
+   tracked `.work/` files and leaves them on disk. It stops on staged changes
+   or modified tracked notes.
+2. Review `git diff --cached --stat` and commit any removals. Move notes you need
+   into the ignored branch directory before switching branches. A blanket add
+   can stage them again.
+3. Run `make check-develop` and `make check`. The first checks HEAD and the index.
+   The [PR workflow](../../.github/workflows/wiki.yml) checks the proposed merge
+   tree for `.work/` whenever the base is `develop`, including after a base change.
+   Fix failures before merging.
+4. After explicit approval, use **Squash and merge** to keep intermediate commits
+   out of `develop`. Squashing retains every file in the final tree. The check
+   cannot prevent direct pushes or enforce the merge method.
+
+## Check the project overview
+
+For both READMEs, `make docs-check` also compares the names of linked WebP and MP4
+files and verifies their language folders. For visual changes, start with the
+[media guide](../media/README.md) and
+[review the overview](../media/production.md#review-the-overview).
+
+## Environments
+
+- `make dev` builds the package and starts a [persistent workspace](setup.md#start-a-development-host)
+  with PostgreSQL and optional MinIO. `make dev-logs` shows recent logs.
+  `make dev-stop` keeps volumes. Preserve `output/dev/.env` and the checkout path,
+  which determines the Compose project.
+- `make smoke` tests the package without object storage. `make smoke-files` adds
+  an isolated Moto S3 service. Both require the [pinned image](host-check.md#build-the-host).
+- `make upgrade-check` uses temporary PostgreSQL 16, the packaged migrator
+  and the [migration baseline](../operations/releases.md#migration-baseline).
+  It verifies repeat migrations and recovery on disposable databases only.
+- `make ci` runs the [full local suite](setup.md#full-local-checks), including
+  packaging, integration, [legacy import](../operations/migration.md#inventory-and-target-verification),
+  migration, both host checks and Chromium. Run it only
+  on trusted changes with local Docker.
+- Only `make pilot-status`, `make pilot-backup` and `make pilot-update` target
+  an existing pilot. Follow the [operator instructions](../operations/pilot-controls.md)
+  for project, backup, archive and digest variables.
+
+Use the Make targets above for host checks. The fixture script
+`ops/pilot.mjs` requires `WIKI_CHECK_HOST=1` and uses only the test ports.
+`ops/install-packed.sh` requires the same flag and an explicit `CHECK_RUNTIME`
+directory. It writes the config and package there.
+
+To rehearse the offline operator procedure on synthetic data, pass a trusted
+archive to the script below. It creates temporary Compose projects and uses
+local PostgreSQL 16, MinIO and pinned Kaneo images.
+
+```bash
+bash ops/pilot-control-check.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz
+```
+
+## Release rehearsal
+
+`make release-prepare` writes a local checklist and draft PR body to
+`output/wiki-release/pull-request.md`. `make release-check` runs the full
+local suite and prints the notes and checksum. On an ordinary branch it
+previews Unreleased changes. A [release branch](../operations/releases.md#prepare-a-release)
+requires the matching manifest version and changelog. Neither target pushes
+commits, creates tags, opens PRs, deploys or publishes.
+
+Return to the [documentation index](../README.md) for operator procedures.

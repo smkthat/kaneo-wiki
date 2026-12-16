@@ -7,8 +7,9 @@ const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const pilot = "8ca49fb3e1f0729aa9f06924f21551ef9986a8a9";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
-function branchVersion(branch) {
-  if (!branch?.startsWith("release/wiki-")) return null;
+export function branchVersion(branch) {
+  // Actions selects candidates case-insensitively. Reject near matches instead of previewing them.
+  if (!branch?.toLowerCase().startsWith("release/wiki-")) return null;
   const version = /^release\/wiki-[1-9]\d*-v(.+)$/.exec(branch)?.[1];
   assert(stable.test(version), "Expected release/wiki-<ticket>-vX.Y.Z");
   return version;
@@ -114,7 +115,13 @@ function main() {
   const checksum = createHash("sha256").update(readFileSync(file)).digest("hex");
   const summary = `Wiki ${version} · ${sha}\n\n${checksum}  ${archive}\n\n${notes}\n`;
   console.log(summary);
-  writeFileSync("output/wiki-release/SHA256SUMS", `${checksum}  ${archive}\n`);
+  const sums = "output/wiki-release/SHA256SUMS";
+  const expected = `${checksum}  ${archive}\n`;
+  if (publish || process.argv.includes("--verify")) {
+    assert.equal(readFileSync(sums, "utf8"), expected, "The tested archive changed after packing");
+  } else {
+    writeFileSync(sums, expected);
+  }
   writeFileSync("output/wiki-release/notes.md", `${notes}\n\nCommit: ${sha}\n`);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary);
   if (env.GITHUB_OUTPUT) {

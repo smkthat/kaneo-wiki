@@ -1,0 +1,42 @@
+name: Bug report
+description: Show how to reproduce a problem in Wiki.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, follow the [private reporting guide](https://github.com/smkthat/kaneo-wiki/blob/develop/SECURITY.md).
+        Use synthetic data. Omit private URLs, real documents, secrets and raw logs.
+  - type: input
+    id: versions
+    attributes:
+      label: Wiki version or commit and Kaneo host revision
+      description: Include the full host revision when available.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, OS, interface language and whether file storage is enabled.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Include the user's role and a small synthetic example.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include any known working version and whether a workaround exists.
+    validations:
+      required: true

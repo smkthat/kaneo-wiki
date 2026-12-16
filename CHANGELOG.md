@@ -2,17 +2,16 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.2.1"
-date: "2026-12-15"
-reason: "Record the checklist alignment fix for readers and editors."
+version: "1.5.10"
+date: "2026-12-16"
+reason: "Note the removal of implicit pilot targets from two helper scripts."
 tags: [technical, wiki, plugins]
 ---
 
 # Changelog
 
-This log covers `@local/kaneo-wiki`. Add changes for readers, editors and
-administrators under **Unreleased** in the PR that introduces them. Link
-the PR and flag any action required during an upgrade.
+Record user-visible changes to `@local/kaneo-wiki` under **Unreleased**.
+Link the PR and flag required upgrade steps.
 
 Versions 0.1.0 through 0.3.0 were local pilot builds. Dates below refer to
 Git history in Magadan (UTC+11). These builds had no release tags or GitHub
@@ -20,21 +19,59 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
-### Fixed — checklists
+### Added — local preview
 
-- [Checklist items](docs/wiki-editor.md#write-and-arrange-blocks) use Kaneo's
-  checkbox in reading and editing modes. Wrapped labels align with their
-  first line. Open subitems stay readable when a parent is checked. (WIKI-78)
+- [Start a local preview](docs/operations/installation.md) with `./wiki`.
+  Docker builds Kaneo and Wiki locally. Both databases persist across restarts. [PR #31][pr31]
+
+### Changed — repository
+
+- [Host checks and package installs](docs/development/commands.md#environments)
+  no longer default to the pilot when run directly. [PR #22][pr22]
+- The original Compose pilot now requires [private credentials](docs/operations/pilot-controls.md#pilot-credentials)
+  before recreating containers. Existing stores keep their credentials.
+  The `./wiki` preview is unchanged. [PR #22][pr22]
+- The repository is now [smkthat/kaneo-wiki](https://github.com/smkthat/kaneo-wiki).
+  Update the URL of your Git remote. The plugin ID and package name are unchanged. [PR #25][pr25]
+
+### Added — documentation
+
+- The [English](README.md#ways-to-use-wiki) and [Russian](README.ru.md#как-использовать-вики)
+  overviews show how teams link guides and meeting notes to tasks. Both include
+  a short preview and [host compatibility](docs/operations/compatibility.md).
+  [PR #23][pr23] · [PR #28][pr28]
+- The full tour in [English](README.md#wiki-in-action) and [Russian](README.ru.md#вики-в-действии)
+  follows a decision from review to its use in a later task. [PR #30][pr30]
+- The [documentation index](docs/README.md) groups guides by task. [PR #27][pr27]
+
+### Added — development and operations
+
+- [Resume interrupted MinIO setup](docs/operations/pilot-controls.md#finish-an-interrupted-storage-setup)
+  without replacing the Wiki account or its key. [PR #22][pr22]
+- `make ci` checks [legacy imports](docs/operations/migration.md#inventory-and-target-verification)
+  on temporary PostgreSQL and S3 instances. [PR #22][pr22]
+- Start an isolated development host, run the full suite locally and
+  rehearse releases with the [Make commands](docs/development/commands.md).
+  The [pilot controls](docs/operations/pilot-controls.md) require an explicit
+  installation and a verified cold backup before an update. [PR #22][pr22]
+- The Wiki archive includes [third-party notices](docs/development/licensing.md)
+  for bundled libraries, fonts, data and adapted code. [PR #22][pr22]
 
 ### Added — workspace transfers and host checks
 
 - Moving a project retains its Wiki and current task links in the source
-  workspace. Administrators can [transfer the Wiki](docs/wiki-transfer.md)
+  workspace. Administrators can [transfer the Wiki](docs/operations/transfer.md)
   using a short-lived approval and explicit destination acceptance.
   Apply migration 008 before starting this build. Back up the database
   and objects before transferring any data. [PR #21][pr21]
-- Run a [disposable host check](docs/wiki-host-check.md) with scoped keys,
+- Run a [disposable host check](docs/development/host-check.md) with scoped keys,
   a project handoff and optional S3 emulation.
+
+### Fixed — checklists
+
+- [Checklist items](docs/user/editor.md#write-and-arrange-blocks) use Kaneo's
+  checkbox in reading and editing modes. Wrapped labels align with their
+  first line. Open subitems stay readable when a parent is checked. [PR #29][pr29]
 
 ### Fixed — access, collaboration and storage
 
@@ -51,9 +88,9 @@ Releases. The document version in the header tracks edits to this log.
 - Run database migrations directly from the installed package with Node.js.
   The archive includes `dist/migrate.mjs`, its PostgreSQL client and SQL
   files. Keep using a dedicated Wiki database.
-- Review release notes and checksums in GitHub Actions before merging a
-  release PR. The owner’s merge publishes the verified archive and
-  `SHA256SUMS` to the private repository. Deployment remains separate.
+- Review release notes and checksums before merging a [release PR](docs/operations/releases.md).
+  After the repository owner merges it, the workflow verifies the package and
+  publishes the archive and `SHA256SUMS`. Deployment is separate.
 
 ### Fixed — OpenAPI version
 
@@ -175,7 +212,7 @@ This build was part of [PR #16][pr16]. The same PR brought 0.2.4 to
 Apply migrations `004` through `006` for revision materials, collaboration
 and review. Only the current revision gets a material snapshot at upgrade.
 Restoring an older revision with unknown membership keeps today's files
-and links. See [history and restore](docs/wiki-editor.md#history-and-restore).
+and links. See [history and restore](docs/user/editor.md#history-and-restore).
 
 [Pilot checks #10][pr10] · [Editor and upgrade guide #13][pr13]
 
@@ -206,32 +243,40 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 
 ## Related documents
 
-- [Installation and upgrades](README.md#upgrade-an-existing-pilot) covers
+- [Maintenance](docs/operations/maintenance.md#upgrade-an-existing-pilot) covers
   backups, migrations, verification and rollback.
-- [Editor guide](docs/wiki-editor.md) explains the features listed here.
-- [Wiki releases](docs/wiki-releases.md) describes the version policy
+- [Editor guide](docs/user/editor.md) explains the features listed here.
+- [Wiki releases](docs/operations/releases.md) describes the version policy
   and publication steps.
 
-[initial]: https://github.com/smkthat/kaneo-plugins/commit/786725f3ba7d42888be3e4e432bd92d33c463c44
-[reader]: https://github.com/smkthat/kaneo-plugins/commit/1e83b63316449daa40f4e6a83c10dd4384f3b6fd
-[trash]: https://github.com/smkthat/kaneo-plugins/commit/33d45bdbe81683d27294fec4e4d7af136800b188
-[pr1]: https://github.com/smkthat/kaneo-plugins/pull/1
-[pr2]: https://github.com/smkthat/kaneo-plugins/pull/2
-[pr3]: https://github.com/smkthat/kaneo-plugins/pull/3
-[pr4]: https://github.com/smkthat/kaneo-plugins/pull/4
-[pr5]: https://github.com/smkthat/kaneo-plugins/pull/5
-[pr6]: https://github.com/smkthat/kaneo-plugins/pull/6
-[pr7]: https://github.com/smkthat/kaneo-plugins/pull/7
-[pr8]: https://github.com/smkthat/kaneo-plugins/pull/8
-[pr9]: https://github.com/smkthat/kaneo-plugins/pull/9
-[pr10]: https://github.com/smkthat/kaneo-plugins/pull/10
-[pr11]: https://github.com/smkthat/kaneo-plugins/pull/11
-[pr12]: https://github.com/smkthat/kaneo-plugins/pull/12
-[pr13]: https://github.com/smkthat/kaneo-plugins/pull/13
-[pr14]: https://github.com/smkthat/kaneo-plugins/pull/14
-[pr15]: https://github.com/smkthat/kaneo-plugins/pull/15
-[pr16]: https://github.com/smkthat/kaneo-plugins/pull/16
-[pr17]: https://github.com/smkthat/kaneo-plugins/pull/17
-[pr18]: https://github.com/smkthat/kaneo-plugins/pull/18
-[pr20]: https://github.com/smkthat/kaneo-plugins/pull/20
-[pr21]: https://github.com/smkthat/kaneo-plugins/pull/21
+[initial]: https://github.com/smkthat/kaneo-wiki/commit/786725f3ba7d42888be3e4e432bd92d33c463c44
+[reader]: https://github.com/smkthat/kaneo-wiki/commit/1e83b63316449daa40f4e6a83c10dd4384f3b6fd
+[trash]: https://github.com/smkthat/kaneo-wiki/commit/33d45bdbe81683d27294fec4e4d7af136800b188
+[pr1]: https://github.com/smkthat/kaneo-wiki/pull/1
+[pr2]: https://github.com/smkthat/kaneo-wiki/pull/2
+[pr3]: https://github.com/smkthat/kaneo-wiki/pull/3
+[pr4]: https://github.com/smkthat/kaneo-wiki/pull/4
+[pr5]: https://github.com/smkthat/kaneo-wiki/pull/5
+[pr6]: https://github.com/smkthat/kaneo-wiki/pull/6
+[pr7]: https://github.com/smkthat/kaneo-wiki/pull/7
+[pr8]: https://github.com/smkthat/kaneo-wiki/pull/8
+[pr9]: https://github.com/smkthat/kaneo-wiki/pull/9
+[pr10]: https://github.com/smkthat/kaneo-wiki/pull/10
+[pr11]: https://github.com/smkthat/kaneo-wiki/pull/11
+[pr12]: https://github.com/smkthat/kaneo-wiki/pull/12
+[pr13]: https://github.com/smkthat/kaneo-wiki/pull/13
+[pr14]: https://github.com/smkthat/kaneo-wiki/pull/14
+[pr15]: https://github.com/smkthat/kaneo-wiki/pull/15
+[pr16]: https://github.com/smkthat/kaneo-wiki/pull/16
+[pr17]: https://github.com/smkthat/kaneo-wiki/pull/17
+[pr18]: https://github.com/smkthat/kaneo-wiki/pull/18
+[pr20]: https://github.com/smkthat/kaneo-wiki/pull/20
+[pr21]: https://github.com/smkthat/kaneo-wiki/pull/21
+[pr22]: https://github.com/smkthat/kaneo-wiki/pull/22
+[pr23]: https://github.com/smkthat/kaneo-wiki/pull/23
+[pr25]: https://github.com/smkthat/kaneo-wiki/pull/25
+[pr27]: https://github.com/smkthat/kaneo-wiki/pull/27
+[pr28]: https://github.com/smkthat/kaneo-wiki/pull/28
+[pr29]: https://github.com/smkthat/kaneo-wiki/pull/29
+[pr30]: https://github.com/smkthat/kaneo-wiki/pull/30
+[pr31]: https://github.com/smkthat/kaneo-wiki/pull/31

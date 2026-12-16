@@ -24,6 +24,8 @@ test("only the owner's merged release PR at this commit is eligible", () => {
   assert.equal(candidate(pr, repo, sha), "0.3.1");
   assert.equal(candidate(null, repo, sha), null);
   assert.equal(candidate({ ...pr, head: { ref: "feat/wiki-20" } }, repo, sha), null);
+  assert.throws(() => candidate({ ...pr, head: { ...pr.head, ref: "Release/wiki-31-v0.3.1" } }, repo, sha),
+    /Expected release/);
   for (const change of [
     { merged: false }, { merged_by: { login: "other" } }, { merge_commit_sha: "b".repeat(40) },
     { base: { ...pr.base, ref: "main" } }, { head: { ...pr.head, repo: { full_name: "fork/plugins" } } },

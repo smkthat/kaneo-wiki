@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
+import { checkAccess, checkTransfer } from "./check-host-access.mjs";
 
-const isolated = process.env.WIKI_CHECK_HOST === "1";
-const base = isolated ? "http://127.0.0.1:42881" : "http://127.0.0.1:41871";
+if (process.env.WIKI_CHECK_HOST !== "1") {
+  throw new Error("Run ops/check-host.sh to set WIKI_CHECK_HOST=1 for the disposable host.");
+}
+const base = "http://127.0.0.1:42881";
 const nonce = randomUUID().slice(0, 7);
 const linkedTitle = "Training release procedure";
 
@@ -130,8 +133,7 @@ await api("PUT", `${path}/${first.id}`, undefined, [200, 204]);
 assert.equal((await api("GET", path, undefined, [200]))[0]?.id, first.id);
 if (process.env.WIKI_PILOT_FILES === "1") {
   function download(url) {
-    const storage = isolated ? "http://127.0.0.1:42883" : "http://127.0.0.1:41873";
-    if (new URL(url).origin !== storage) throw new Error("Expected local pilot storage");
+    if (new URL(url).origin !== "http://127.0.0.1:42883") throw new Error("Expected disposable host storage");
     return fetch(url, { headers: { origin: base }, redirect: "error", signal: AbortSignal.timeout(10_000) });
   }
   const bytes = Buffer.from("Sample attachment for verification");
@@ -156,11 +158,8 @@ await api("GET", page, undefined, [404]);
 await api("PUT", `/plugins/wiki/workspace/${workspace.id}`, { enabled: true }, [200]);
 assert.equal((await api("GET", page, undefined, [200])).title, linkedTitle);
 
-if (isolated) {
-  const { checkAccess, checkTransfer } = await import("./check-host-access.mjs");
-  await checkAccess({ api, session, projectPath, page, task, path, first });
-  await checkTransfer({ api, other, workspace });
-}
+await checkAccess({ api, session, projectPath, page, task, path, first });
+await checkTransfer({ api, other, workspace });
 
 if (process.argv[2]) {
   const fixture = {
