@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.5"
+version: "1.0.6"
 date: "2026-12-16"
-reason: "Separate the tested preview build from requirements for an existing server."
+reason: "Require a successful plugin check and database migration before starting Wiki on an existing host."
 tags: [reference, wiki, plugins]
 ---
 
@@ -52,17 +52,21 @@ Review [bundled licenses](../development/licensing.md) before redistribution.
 
 ## Prepare the server
 
-- **Host access.** The server operator installs a trusted package, adds Wiki to
-  [Kaneo’s configuration](../../ops/kaneo.config.mjs) and restarts the server.
-  Workspace administrators enable the installed plugin. For managed Kaneo Cloud,
-  ask the operator whether Wiki is available.
-- **Database.** Create a separate PostgreSQL database and user for Wiki on the
-  same or another server. Set `WIKI_DATABASE_URL` for Kaneo and the
-  [migration job](maintenance.md#migrations).
-- **File storage.** Only attachments and ZIP export require a
-  [private S3-compatible bucket](maintenance.md#storage) and browser access.
-  Collaboration uses [authenticated HTTP](../decisions/host-integration.md#operating-limits)
-  inside Kaneo without a separate synchronization service.
+For managed Kaneo Cloud, ask the operator whether Wiki is available.
+For a first installation on an existing server, follow these steps as the operator.
+
+1. Create a separate PostgreSQL database and user for Wiki. Set the same
+   `WIKI_DATABASE_URL` for the migration job and the Kaneo server.
+2. Install the verified package in the target project. Add [Wiki’s entry](../../ops/kaneo.config.mjs)
+   to the existing plugin list, preserving other plugins and settings.
+3. [Check the installed plugin](maintenance.md#check-the-installed-plugin) and
+   [apply migrations](maintenance.md#migrations). Stop on any error.
+4. Restart the server only after both checks pass. A workspace administrator
+   can then enable Wiki in **Settings → Plugins**.
+
+Only attachments and ZIP export require a [private S3-compatible bucket](maintenance.md#storage)
+and browser access. Collaboration uses [authenticated HTTP](../decisions/host-integration.md#operating-limits)
+inside Kaneo without a separate synchronization service.
 
 ## Move an existing instance or switch back
 

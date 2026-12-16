@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.8"
+version: "1.5.9"
 date: "2026-12-16"
-reason: "Flag the credential file required before recreating the original Compose pilot."
+reason: "Document recovery after interrupted storage setup and the isolated import check."
 tags: [technical, wiki, plugins]
 ---
 
@@ -44,6 +44,10 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Added — development and operations
 
+- [Resume interrupted MinIO setup](docs/operations/pilot-controls.md#finish-an-interrupted-storage-setup)
+  without replacing the Wiki account or its key. [PR #22][pr22]
+- `make ci` checks [legacy imports](docs/operations/migration.md#inventory-and-target-verification)
+  on temporary PostgreSQL and S3 instances. [PR #22][pr22]
 - Start an isolated development host, run the full suite locally and
   rehearse releases with the [Make commands](docs/development/commands.md).
   The [pilot controls](docs/operations/pilot-controls.md) require an explicit

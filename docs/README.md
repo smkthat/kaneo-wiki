@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.2"
+version: "1.4.3"
 date: "2026-12-16"
-reason: "Put first launch and the user guide before operator and contributor references."
+reason: "Link the installation checks and recovery steps for interrupted pilot storage setup."
 tags: [wiki, plugins, reference]
 ---
 
@@ -39,13 +39,15 @@ tags: [wiki, plugins, reference]
 
 ## Operate and release
 
-- [Check compatibility and prerequisites](operations/compatibility.md) before choosing a build.
+- [Check compatibility](operations/compatibility.md) and
+  [verify the installed plugin](operations/maintenance.md#check-the-installed-plugin).
 - [Back up the local preview](operations/maintenance.md#back-up-the-local-preview).
 - [Assign access](operations/maintenance.md#access)
   and [configure storage](operations/maintenance.md#storage).
 - [Back up a Compose pilot](operations/pilot-controls.md),
   [upgrade an installation](operations/maintenance.md#upgrade-an-existing-pilot)
   or [roll back](operations/maintenance.md#rollback).
+- [Finish an interrupted MinIO setup](operations/pilot-controls.md#finish-an-interrupted-storage-setup).
 - [Move a project between workspaces](operations/transfer.md) or
   [import data from the legacy fork](operations/migration.md).
 - [Prepare and verify a release](operations/releases.md), check the

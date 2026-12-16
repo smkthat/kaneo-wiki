@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-16"
-reason: "List preview backup contents, separate upgrade procedures and protect imported files."
+reason: "Check the selected host configuration and migrate the Wiki database before a manual start."
 tags: [technical, wiki, plugins]
 ---
 
@@ -64,8 +64,7 @@ copy first. Logical dumps need a running database.
    retained only by history. Record the installed version and preserve its package.
    Verify the backup by restoring it in isolation. A page ZIP lacks revision history.
 3. [Check host compatibility](compatibility.md), [verify the package](releases.md#verify-a-download)
-   and install it with the existing configuration. Check the plugin name, version and
-   status with the [host CLI](../development/host-check.md#verify-the-package).
+   and install it with the existing configuration. [Check the installed plugin](#check-the-installed-plugin).
    Apply the [migrations](#migrations) to the existing Wiki database. Stop on any error.
 4. Restart only the intended host. Check health, the installed version, an existing
    page, its history and an attachment before resuming writes. Verify permissions,
@@ -88,11 +87,24 @@ but a link can reappear when a task returns to its original project. Check
 **Linked tasks** on affected pages and remove unwanted links there. Replaying
 an old move can remove a link created after the task returned.
 
+## Check the installed plugin
+
+Run this in the target Kaneo project with the server’s environment.
+Set `KANEO_CONFIG` to the absolute path of its active configuration file.
+
+```bash
+kaneo plugin check --project "$PWD" --config "${KANEO_CONFIG:?Set the target configuration path}"
+```
+
+Expect zero failures and `ok` for `wiki` with the intended package version.
+This check does not apply migrations. The [package rehearsal](../development/host-check.md#verify-the-package)
+uses a separate temporary host.
+
 ## Migrations
 
-The preview runs migrations on startup. For a manual upgrade, set
-`WIKI_DATABASE_URL` to the dedicated Wiki database and run this from the
-plugin runtime directory.
+The `./wiki` preview runs migrations on startup. For a manual installation or
+upgrade, verify that `WIKI_DATABASE_URL` points to the dedicated Wiki database.
+Run this from the plugin runtime directory before starting Kaneo.
 
 ```bash
 node node_modules/@local/kaneo-wiki/dist/migrate.mjs

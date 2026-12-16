@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.5.4"
+version: "0.5.5"
 date: "2026-12-16"
-reason: "Distinguish page and revision recovery, both ZIP exports and unsaved draft recovery."
+reason: "Explain how task visibility affects links when restoring an older revision."
 tags: [guide, wiki, plugins]
 ---
 
@@ -275,8 +275,9 @@ documents where recorded. Task details and external documents remain live.
 Unlinking a file can break current body links. Earlier revisions keep their
 files. At upgrade or import, only the then-current revision has known
 materials. Restoring an older revision with no recorded material history
-leaves current materials in place. A recorded empty set restores no links
-or attachments.
+leaves current materials in place. A recorded empty set clears attachments,
+related documents and task links you can see. For tasks you cannot access,
+Wiki keeps current links and skips missing links from the older revision.
 
 ## Related documents
 
