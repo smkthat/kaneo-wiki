@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.3.5"
+version: "1.3.6"
 date: "2026-12-16"
-reason: "Point contributors to the isolated import rehearsal in the full test suite."
+reason: "Document how host checks and package installs select their targets."
 tags: [technical, wiki, plugins]
 ---
 
@@ -98,6 +98,11 @@ files and verifies their language folders. For visual changes, start with the
 - Only `make pilot-status`, `make pilot-backup` and `make pilot-update` target
   an existing pilot. Follow the [operator instructions](../operations/pilot-controls.md)
   for project, backup, archive and digest variables.
+
+Use the Make targets above for host checks. The fixture script
+`ops/pilot.mjs` requires `WIKI_CHECK_HOST=1` and uses only the test ports.
+`ops/install-packed.sh` requires the same flag and an explicit `CHECK_RUNTIME`
+directory. It writes the config and package there.
 
 To rehearse the offline operator procedure on synthetic data, pass a trusted
 archive to the script below. It creates temporary Compose projects and uses

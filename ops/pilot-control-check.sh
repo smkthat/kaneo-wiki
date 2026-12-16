@@ -88,7 +88,7 @@ assert_history() {
   ' | grep -qx historical
 }
 
-bash ops/install-packed.sh "$baseline"
+WIKI_CHECK_HOST=1 CHECK_RUNTIME="$scratch/ops/runtime" bash ops/install-packed.sh "$baseline"
 pilot up -d --wait --pull never postgres minio
 pilot exec -T postgres psql -U kaneo -v ON_ERROR_STOP=1 <<SQL
 CREATE ROLE wiki LOGIN PASSWORD '$CHECK_SECRET';

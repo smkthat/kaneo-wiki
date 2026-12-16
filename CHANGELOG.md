@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.9"
+version: "1.5.10"
 date: "2026-12-16"
-reason: "Document recovery after interrupted storage setup and the isolated import check."
+reason: "Note the removal of implicit pilot targets from two helper scripts."
 tags: [technical, wiki, plugins]
 ---
 
@@ -26,6 +26,8 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Changed — repository
 
+- [Host checks and package installs](docs/development/commands.md#environments)
+  no longer default to the pilot when run directly. [PR #22][pr22]
 - The original Compose pilot now requires [private credentials](docs/operations/pilot-controls.md#pilot-credentials)
   before recreating containers. Existing stores keep their credentials.
   The `./wiki` preview is unchanged. [PR #22][pr22]
