@@ -6,7 +6,7 @@ import { EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { act, type ButtonHTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, assert, beforeEach, expect, it, vi } from "vitest";
 import {
 	MediaProvider,
 	MediaTools,
@@ -129,8 +129,8 @@ it("keeps all third-party content inert until the user consents to the shown dom
 	const t = translate(locale);
 	const consentButton = (label: string) => {
 		const button = buttons.find((item) => item.textContent === label);
-		expect(button).toBeDefined();
-		return button!;
+		assert.isDefined(button, label);
+		return button;
 	};
 	await act(async () =>
 		consentButton(t("mediaLoadImage", { host: "images.example" })).click(),
