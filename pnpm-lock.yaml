@@ -7,8 +7,8 @@ settings:
 catalogs:
   default:
     vite:
-      specifier: 8.1.6
-      version: 8.1.6
+      specifier: 8.1.7
+      version: 8.1.7
     vite-plus:
       specifier: 1.6.0
       version: 1.6.0
@@ -17,6 +17,7 @@ catalogs:
       version: 4.1.12
 
 overrides:
+  micromark-extension-math@3.1.0>katex: 0.18.10
   '@effect/platform-node@4.0.7>@effect/platform-node-shared': 4.0.7
 
 importers:
@@ -124,7 +125,7 @@ importers:
         version: 3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/extension-text-style@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0)))(@tiptap/pm@3.32.0)
       '@tiptap/extension-mathematics':
         specifier: 3.32.0
-        version: 3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)(katex@0.18.11)
+        version: 3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)(katex@0.18.10)
       '@tiptap/extension-node-range':
         specifier: 3.32.0
         version: 3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)
@@ -229,7 +230,7 @@ importers:
         version: 30.0.1
       katex:
         specifier: ^0.18.10
-        version: 0.18.11
+        version: 0.18.10
       lowlight:
         specifier: 3.3.0
         version: 3.3.0
@@ -259,10 +260,10 @@ importers:
         version: 7.0.2
       vite:
         specifier: 'catalog:'
-        version: 8.1.6(@types/node@24.19.5)
+        version: 8.1.7(@types/node@24.19.5)
       vitest:
         specifier: 'catalog:'
-        version: 4.1.12(@types/node@24.19.5)(jsdom@30.0.1)(vite@8.1.6(@types/node@24.19.5))
+        version: 4.1.12(@types/node@24.19.5)(jsdom@30.0.1)(vite@8.1.7(@types/node@24.19.5))
       y-protocols:
         specifier: 1.0.7
         version: 1.0.7(yjs@13.6.33)
@@ -368,7 +369,7 @@ importers:
         version: 7.0.2
       vite:
         specifier: 'catalog:'
-        version: 8.1.6(@types/node@26.6.12)
+        version: 8.1.7(@types/node@26.6.12)
       vite-plus:
         specifier: 'catalog:'
         version: 1.6.0(@types/node@26.6.12)(@vitest/ui@5.1.0(vitest@5.1.0))(jsdom@30.0.1)(playwright@1.66.0)(typescript@7.0.2)
@@ -2259,10 +2260,6 @@ packages:
     resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
 
-  commander@8.3.0:
-    resolution: {integrity: sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==}
-    engines: {node: '>= 12'}
-
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
 
@@ -2473,13 +2470,8 @@ packages:
     resolution: {integrity: sha512-p/nXbhSEcu3pZRdkW1OfJhpsVtW1gd4Wa1fnQc9YLiTfAjn0312eMKimbdIQzuZl9aa9xUGaRlP9T/CJE/ditQ==}
     engines: {node: '>=0.10.0'}
 
-  katex@0.16.47:
-    resolution: {integrity: sha512-Eeo8Ys1doU1z+x8AZsPpQu+p/QcZBI5PeOo7QGQdy2x2m0MU/hYagBbGOmXwr5KVbEfVuWv9LpnQWeehogurjg==}
-    hasBin: true
-
-  katex@0.18.11:
-    resolution: {integrity: sha512-yvyz/2VMKqoho/35Hat5w37wIEdWJ5ElVMidTAlWrxr5uW4aBGsEpveTmKh18/zw08v/7lGswCPon4OhqmqrTA==}
-    deprecated: Accidentally published with breaking changes. Use 0.19.0 instead.
+  katex@0.18.10:
+    resolution: {integrity: sha512-/B6p9eY9DX7aHBfpkHdpirDTZ5QH9xTwL9y837PWuzuv41O5jFdqNQwVQEQsimY0/iVNkwBY4+4hMfhQ7d4Dbw==}
     hasBin: true
 
   lib0@0.2.121:
@@ -3111,8 +3103,8 @@ packages:
       playwright:
         optional: true
 
-  vite@8.1.6:
-    resolution: {integrity: sha512-aRAHIxx5SW5zc1sMqFwJU/t5qaFfXb5Hj0J7W0VXihu/X99+346tz6080tO1T1xVIJORX/b3zVTXGFqUXh35uw==}
+  vite@8.1.7:
+    resolution: {integrity: sha512-VUfShUOzJPHXz1o6YpAy92kkbuke3SWfEnHzFKg6oIc+tfXHgSiIz36RhKR4UP0FvJaY8Ku/NPFjMRodAccWWg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -4490,11 +4482,11 @@ snapshots:
       '@tiptap/core': 3.32.0(@tiptap/pm@3.32.0)
       '@tiptap/pm': 3.32.0
 
-  '@tiptap/extension-mathematics@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)(katex@0.18.11)':
+  '@tiptap/extension-mathematics@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)(katex@0.18.10)':
     dependencies:
       '@tiptap/core': 3.32.0(@tiptap/pm@3.32.0)
       '@tiptap/pm': 3.32.0
-      katex: 0.18.11
+      katex: 0.18.10
 
   '@tiptap/extension-node-range@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)':
     dependencies:
@@ -4851,13 +4843,13 @@ snapshots:
       chai: 6.3.0
       tinyrainbow: 3.2.1
 
-  '@vitest/mocker@4.1.12(vite@8.1.6(@types/node@24.19.5))':
+  '@vitest/mocker@4.1.12(vite@8.1.7(@types/node@24.19.5))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.1.6(@types/node@24.19.5)
+      vite: 8.1.7(@types/node@24.19.5)
 
   '@vitest/mocker@5.1.0(@voidzero-dev/vite-plus-core@1.6.0(@types/node@26.6.12)(typescript@7.0.2))':
     dependencies:
@@ -5040,8 +5032,6 @@ snapshots:
   character-reference-invalid@2.0.1: {}
 
   commander@15.1.0: {}
-
-  commander@8.3.0: {}
 
   convert-source-map@2.0.0: {}
 
@@ -5229,11 +5219,7 @@ snapshots:
 
   jsonpointer@5.0.1: {}
 
-  katex@0.16.47:
-    dependencies:
-      commander: 8.3.0
-
-  katex@0.18.11:
+  katex@0.18.10:
     dependencies:
       commander: 15.1.0
 
@@ -5451,7 +5437,7 @@ snapshots:
     dependencies:
       '@types/katex': 0.16.8
       devlop: 1.1.0
-      katex: 0.16.47
+      katex: 0.18.10
       micromark-factory-space: 2.1.0
       micromark-util-character: 2.1.1
       micromark-util-symbol: 2.0.1
@@ -6058,7 +6044,7 @@ snapshots:
       - vue-tsc
       - yaml
 
-  vite@8.1.6(@types/node@24.19.5):
+  vite@8.1.7(@types/node@24.19.5):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -6069,7 +6055,7 @@ snapshots:
       '@types/node': 24.19.5
       fsevents: 2.3.3
 
-  vite@8.1.6(@types/node@26.6.12):
+  vite@8.1.7(@types/node@26.6.12):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -6080,10 +6066,10 @@ snapshots:
       '@types/node': 26.6.12
       fsevents: 2.3.3
 
-  vitest@4.1.12(@types/node@24.19.5)(jsdom@30.0.1)(vite@8.1.6(@types/node@24.19.5)):
+  vitest@4.1.12(@types/node@24.19.5)(jsdom@30.0.1)(vite@8.1.7(@types/node@24.19.5)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@8.1.6(@types/node@24.19.5))
+      '@vitest/mocker': 4.1.12(vite@8.1.7(@types/node@24.19.5))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -6100,7 +6086,7 @@ snapshots:
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.1
-      vite: 8.1.6(@types/node@24.19.5)
+      vite: 8.1.7(@types/node@24.19.5)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 24.19.5

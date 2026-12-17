@@ -3,10 +3,12 @@ packages:
   - vendor/kaneo-sdk/packages/*
   - vendor/kaneo-editor
 catalog:
-  vite: 8.1.6
+  vite: 8.1.7
   vite-plus: 1.6.0
   vitest: 4.1.12
 overrides:
+  # Remove when micromark-extension-math supports a patched KaTeX release.
+  'micromark-extension-math@3.1.0>katex': 0.18.10
   '@effect/platform-node@4.0.7>@effect/platform-node-shared': 4.0.7
 onlyBuiltDependencies:
   - esbuild

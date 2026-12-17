@@ -2808,7 +2808,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ------------------------------------------------------------
 
-vite@8.1.6 (MIT) [server, migrator, document-backfill]
+vite@8.1.7 (MIT) [server, migrator, document-backfill]
 
 # Vite core license
 Vite is released under the MIT license:
