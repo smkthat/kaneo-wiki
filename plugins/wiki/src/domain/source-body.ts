@@ -7,6 +7,17 @@ export type WikiSourceBoundary = {
 	bodyStart: number;
 };
 
+// Empty and comment-only front matter represents an empty mapping.
+export function loadWikiHeader(yaml: string): unknown {
+	if (
+		yaml === "" ||
+		(yaml.endsWith("\n") &&
+			yaml.split("\n").every((line) => /^[ \t]*(?:#|\r?$)/.test(line)))
+	)
+		return {};
+	return load(yaml, { maxDepth: 32, maxAliases: 0 });
+}
+
 // An ambiguous prefix stays opaque until the author repairs the full source.
 export function splitWikiSource(source: string): WikiSourceBoundary {
 	const bom = source.charCodeAt(0) === 0xfeff ? 1 : 0;
@@ -25,9 +36,7 @@ export function splitWikiSource(source: string): WikiSourceBoundary {
 	if (close && close.index >= start - 1 && close.index - start <= 65536) {
 		const yaml = source.slice(start, close.index + 1);
 		try {
-			const mapping = /^(?:[ \t]*(?:#[^\n]*)?\r?\n)*$/.test(yaml)
-				? {}
-				: load(yaml, { maxDepth: 32, maxAliases: 0 });
+			const mapping = loadWikiHeader(yaml);
 			if (mapping && typeof mapping === "object" && !Array.isArray(mapping)) {
 				const bodyStart = delimiter.lastIndex;
 				return {

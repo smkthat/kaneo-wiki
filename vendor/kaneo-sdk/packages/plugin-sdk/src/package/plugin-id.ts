@@ -5,6 +5,6 @@ export function derivePluginId(packageName: string): string {
     .toLowerCase()
     .replace(/^@/, "")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/^-|-$/g, "")
     .slice(0, 64);
 }
