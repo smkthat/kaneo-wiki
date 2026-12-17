@@ -9,7 +9,7 @@ export async function showCompactMaterials(page) {
 }
 
 // Exercise the rendered browser layout, including CSS hiding and real focus movement.
-export async function checkBrowserMaterials(owner, pageUrl) {
+export async function checkBrowserMaterials(owner, pageUrl, pagePath) {
   const sections = owner.locator(".wiki-materials [data-material-kind]");
   const taskSection = owner.locator('.wiki-materials [data-material-kind="tasks"]');
   const documents = owner.locator('.wiki-materials [data-material-kind="documents"]');
@@ -166,7 +166,51 @@ export async function checkBrowserMaterials(owner, pageUrl) {
     await heading.waitFor();
     await files.getByRole("heading").waitFor();
     assert.ok(await preview.locator(".wiki-document-body").isVisible());
+    await checkCompactRecovery(preview, pagePath);
   } finally {
     await preview.close();
   }
+}
+
+// Simulate a blocked window and transient API failures only in this browser tab.
+async function checkCompactRecovery(page, pagePath) {
+  const assetsPath = pagePath + "/assets";
+  const downloadPath = assetsPath + "/example/download";
+  const fail = route => route.fulfill({ status: 503, json: { message: "Temporarily unavailable" } });
+  await page.route(url => url.pathname === pagePath, async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { ...data, content: `[Inline file](${downloadPath})` } });
+  });
+  const listRoute = url => url.pathname === assetsPath;
+  await page.route(listRoute, fail);
+  const downloadRoute = url => url.pathname === downloadPath;
+  await page.route(downloadRoute, route => route.fulfill({ json: { url: "https://example.test/download" } }));
+  await page.addInitScript(() => { window.open = () => null; });
+  await page.setViewportSize({width:390,height:844});
+  await page.reload();
+  const inline = page.locator(".wiki-document-body").getByRole("link", {name: "Inline file"});
+  await inline.click();
+  const fallback = page.getByRole("link", {name:"Download", exact:true});
+  await fallback.waitFor();
+  assert.equal(await fallback.getAttribute("href"), "https://example.test/download");
+  await page.route(downloadRoute, fail);
+  await inline.click();
+  await page.getByRole("alert").filter({hasText:"Could not prepare the download."}).waitFor();
+  assert.equal(await fallback.count(), 0);
+
+  await showCompactMaterials(page);
+  const group = page.locator('[data-material-kind="attachments"]');
+  const toggle = group.locator("h3 button");
+  const retry = group.getByRole("button", {name:"Try again",exact:true});
+  await retry.waitFor();
+  assert.ok(await toggle.isDisabled());
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  await page.unroute(listRoute, fail);
+  await retry.click();
+  await group.getByRole("button", {name:"release-notes.txt",exact:true}).waitFor();
+  assert.ok(await toggle.isEnabled());
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await group.locator(".wiki-material-body").isVisible(), false);
 }

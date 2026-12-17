@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.1"
+version: "0.7.2"
 date: "2026-12-17"
-reason: "Describe file metadata and download actions in attachment rows."
+reason: "Explain download recovery and disclosure while materials are loading."
 tags: [guide, wiki, plugins]
 ---
 
@@ -46,7 +46,8 @@ to reach tasks, documents and attachments, even on a page without headings.
 Populated sections also appear as children of **Materials**. Selecting one opens
 the section and moves focus to its heading. Select a section heading to toggle
 it, or use the icon beside **Materials** to collapse all sections when any are
-open and expand them when all are closed.
+open and expand them when all are closed. A section stays open while loading
+or showing a retry action. Its toggle becomes available once the list loads.
 
 ### Page labels
 
@@ -122,7 +123,9 @@ document and any inline links intact.
 Both downloads require [file storage](../operations/maintenance.md#storage).
 Editors can attach a file from `+` in **Attachments** on a saved page.
 Each attachment row shows the filename, MIME type and file size. Select the
-filename to download the file. In the editor, choose **Insert link** to reference it in the page body.
+filename to download the file. If the browser blocks the download window,
+use **Download** in the current view. In the editor, choose **Insert link** to
+reference the file in the page body.
 
 - **Page actions → Export ZIP** includes Markdown and available attachments
   referenced in the body. Wiki appends **Related documents** links to the

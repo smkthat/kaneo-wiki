@@ -77,8 +77,13 @@ it("keeps manual disclosure across async counts, bulk toggles and page navigatio
 				'[data-material-kind="documents"] .wiki-material-count',
 			),
 		).toBeNull();
-		await act(async () => toggle().click());
+		expect(toggle().getAttribute("aria-expanded")).toBe("true");
+		expect(toggle().disabled).toBe(true);
+		expect(content().hidden).toBe(false);
 		await render("first", 0);
+		expect(toggle().disabled).toBe(false);
+		expect(content().hidden).toBe(true);
+		await act(async () => toggle().click());
 		expect(toggle().getAttribute("aria-expanded")).toBe("true");
 		const field = element<HTMLInputElement>("input");
 		field.value = "unsaved";
@@ -99,6 +104,13 @@ it("keeps manual disclosure across async counts, bulk toggles and page navigatio
 		expect(content().hidden).toBe(true);
 		await render("first");
 		expect(content().hidden).toBe(false); // Retry/loading feedback remains reachable.
+		expect(toggle().getAttribute("aria-expanded")).toBe("true");
+		expect(toggle().disabled).toBe(true);
+		await act(async () => element<HTMLButtonElement>("[data-bulk]").click());
+		expect(content().hidden).toBe(false);
+		await render("first", 2);
+		expect(content().hidden).toBe(true); // The prior individual choice survives recovery.
+		await render("first");
 		expect(
 			host.querySelector(
 				'[data-material-kind="documents"] .wiki-material-count',

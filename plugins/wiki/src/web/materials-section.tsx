@@ -56,18 +56,24 @@ export function useMaterials(pageKey: string) {
 				},
 			},
 		}));
-	const anyOpen = materialKinds.some((kind) => materialOpen(sections[kind]));
-	const toggleAll = () =>
-		setState({
-			pageKey,
-			sections: Object.fromEntries(
-				materialKinds.map((kind) => [
-					kind,
-					{ ...sections[kind], open: !anyOpen },
-				]),
-			) as MaterialSections,
-		});
-	return { sections, report, setOpen, anyOpen, toggleAll };
+	const ready = materialKinds.filter(
+		(kind) => sections[kind].count !== undefined,
+	);
+	const anyOpen = ready.some((kind) => materialOpen(sections[kind]));
+	const toggleAll = () => {
+		const next = { ...sections };
+		for (const kind of ready)
+			next[kind] = { ...sections[kind], open: !anyOpen };
+		setState({ pageKey, sections: next });
+	};
+	return {
+		sections,
+		report,
+		setOpen,
+		anyOpen,
+		canToggleAll: ready.length > 0,
+		toggleAll,
+	};
 }
 
 /** Restore focus to a visible group control when its occurrence trigger is hidden. */
@@ -117,7 +123,10 @@ export function MaterialsSection({
 	useLayoutEffect(() => {
 		report?.(kind, count);
 	}, [report, kind, count]);
-	const open = controlled ? materialOpen(controlled.sections[kind]) : true;
+	const open =
+		!controlled ||
+		count === undefined ||
+		materialOpen(controlled.sections[kind]);
 	const body = useRef<HTMLDivElement>(null);
 	const heading = useRef<HTMLHeadingElement>(null);
 	const focused = useRef<HTMLElement | null>(null);
@@ -146,6 +155,7 @@ export function MaterialsSection({
 							className="wiki-material-toggle"
 							variant="ghost"
 							size="xs"
+							disabled={count === undefined}
 							aria-expanded={open}
 							aria-controls={contentId}
 							onClick={() => controlled.setOpen(kind, !open)}
@@ -186,7 +196,7 @@ export function MaterialsSection({
 				onFocusCapture={(event) => {
 					focused.current = event.target as HTMLElement;
 				}}
-				hidden={!!controlled && !open && count !== undefined}
+				hidden={!open}
 			>
 				{children}
 			</div>

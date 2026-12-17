@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.2"
+version: "1.6.3"
 date: "2026-12-17"
-reason: "Record MIME type and file size in attachment rows."
+reason: "Record reader download recovery and accessible disclosure during loading."
 tags: [technical, wiki, plugins]
 ---
 
@@ -24,7 +24,9 @@ Releases. The document version in the header tracks edits to this log.
 - Browse linked pages and tasks in one-line rows with their dates. Task rows
   include the ticket, priority, occurrence count and pin when available. Migration 011 adds
   optional target references to existing document links.
-- Attachment rows show the filename, MIME type and file size.
+- Attachment rows show the filename, MIME type and file size. Download errors
+  and the fallback link stay visible in the compact reader.
+- Loading and retry feedback remains available while a section toggle is disabled.
 - Expand or collapse materials sections individually or together. The contents
   menu links directly to populated sections. See [navigation](docs/user/editor.md#navigation-and-links).
 - Switch between **Page** and **Materials** on screens up to 390 px wide.

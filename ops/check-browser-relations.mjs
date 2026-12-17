@@ -214,7 +214,7 @@ export async function checkBrowserRelations({
   await pin.click();
   await row.locator("button[aria-pressed=true]").waitFor();
   await count(owner).filter({hasText: /^4$/}).waitFor();
-  await checkBrowserMaterials(owner, pageUrl);
+  await checkBrowserMaterials(owner, pageUrl, pagePath);
   const manual = panel.locator(".wiki-related-row").filter({
     has: owner.getByRole("button", { name: samples[0].title, exact: true }),
   });

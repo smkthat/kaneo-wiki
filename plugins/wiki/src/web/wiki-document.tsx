@@ -478,6 +478,7 @@ export function WikiDocument({
 			title={t(
 				materials.anyOpen ? "collapseAllMaterials" : "expandAllMaterials",
 			)}
+			disabled={!materials.canToggleAll}
 			onClick={materials.toggleAll}
 		>
 			{materials.anyOpen ? (
@@ -822,8 +823,8 @@ export function WikiDocument({
 								/>
 							</div>
 						</MaterialsContext.Provider>
-						{panel !== "history" && assets.downloadStatus}
 					</section>
+					{panel !== "history" && assets.downloadStatus}
 				</article>
 			</div>
 			<div className="wiki-reader-finder-layer" ref={setFinderLayer} />

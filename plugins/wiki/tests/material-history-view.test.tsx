@@ -38,6 +38,9 @@ const initial: WikiPage = {
 };
 const file = { id: "f", filename: "note.txt", size: 2, mimeType: "text/plain" };
 const api = { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() };
+const inlineFilePath =
+	"/api/plugins/wiki/projects/p/pages/one/assets/f/download";
+const inlineFileMarkdown = `[note.txt](${inlineFilePath})`;
 let page: WikiPage;
 let files: (typeof file)[];
 let host: HTMLElement;
@@ -90,13 +93,22 @@ vi.mock("../src/web/editor/wiki-editor.js", () => ({
 	WikiEditor: ({
 		value,
 		onChange,
+		onAssetClick,
 	}: {
 		value: string;
 		onChange?: (value: string) => void;
+		onAssetClick?: (path: string) => void;
 	}) => (
-		<button type="button" onClick={() => onChange?.(editedSource)}>
-			{value}
-		</button>
+		<>
+			<button type="button" onClick={() => onChange?.(editedSource)}>
+				{value}
+			</button>
+			{value === inlineFileMarkdown && (
+				<button type="button" onClick={() => onAssetClick?.(inlineFilePath)}>
+					Open article attachment
+				</button>
+			)}
+		</>
 	),
 }));
 vi.mock("../src/web/wiki-panel-controls.js", () => ({
@@ -1001,6 +1013,25 @@ it("groups the localized toggle with review on an empty page and releases naviga
 	await click(t("editorEnterFullScreen"));
 	await act(async () => root.render(null));
 	expect(nav?.inert).toBe(false);
+});
+
+it("keeps the compact reader download fallback and errors visible from the article", async () => {
+	page = { ...page, content: inlineFileMarkdown };
+	await renderDocument(false, true);
+	await click("Open article attachment");
+	const fallback = 'a[href="https://example.test/signed"]';
+	await until(() => !!host.querySelector(fallback));
+	expect(host.querySelector(fallback)?.closest("[hidden]")).toBeNull();
+
+	api.get.mockRejectedValueOnce(new Error("download unavailable"));
+	await click("Open article attachment");
+	await until(
+		() =>
+			host.querySelector('[role="alert"]')?.textContent ===
+			translations["en-US"].downloadFailed,
+	);
+	expect(host.querySelector('[role="alert"]')?.closest("[hidden]")).toBeNull();
+	expect(host.querySelector(fallback)).toBeNull();
 });
 
 it("keeps historical download fallback and errors inside the history dialog only", async () => {
