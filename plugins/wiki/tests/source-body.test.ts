@@ -31,6 +31,7 @@ describe("Wiki source boundary", () => {
 	});
 	it.each([
 		"---\nprose\n---\ntext",
+		"---\n# a comment\nnull\n---\ntext",
 		"---\ntags: [",
 		"---\na: 1\na: 2\n---\ntext",
 		"---\ntags: *missing\n---",

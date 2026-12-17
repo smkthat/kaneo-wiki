@@ -3,6 +3,11 @@ import { parsePluginPackage } from "./parse-plugin-package.js";
 import { derivePluginId } from "./plugin-id.js";
 
 describe("derivePluginId", () => {
+  it("trims collapsed separators before applying the length limit", () => {
+    expect(derivePluginId("..A---B___")).toBe("a-b");
+    expect(derivePluginId("@___")).toBe("");
+    expect(derivePluginId("a".repeat(63) + ".b")).toBe("a".repeat(63) + "-");
+  });
   it("turns scoped package names into url-safe ids", () => {
     expect(derivePluginId("@acme/kaneo-reports")).toBe("acme-kaneo-reports");
     expect(derivePluginId("kaneo-plugin-progress")).toBe(

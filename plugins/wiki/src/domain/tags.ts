@@ -1,5 +1,5 @@
-import { EVENT_ID, load, parseEvents } from "js-yaml";
-import { splitWikiSource } from "./source-body.js";
+import { EVENT_ID, parseEvents } from "js-yaml";
+import { loadWikiHeader, splitWikiSource } from "./source-body.js";
 
 const unsupported = () => new Error("wiki_tags_source_required");
 export const tagKey = (name: string) => name.trim().toLowerCase();
@@ -27,11 +27,7 @@ function metadata(source: string) {
 			: split.prefix.length;
 	const start = split.kind === "header" ? split.prefix.indexOf("\n") + 1 : end;
 	const yaml = source.slice(start, end);
-	const fields: Record<string, unknown> = /^(?:[ \t]*(?:#[^\n]*)?\r?\n)*$/.test(
-		yaml,
-	)
-		? {}
-		: (load(yaml, { maxDepth: 32, maxAliases: 0 }) as Record<string, unknown>);
+	const fields = loadWikiHeader(yaml) as Record<string, unknown>;
 	const names = uniqueTagNames(
 		Object.hasOwn(fields, "tags") ? (fields.tags ?? []) : [],
 	);

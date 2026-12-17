@@ -94,12 +94,13 @@ describe("wiki editor compatibility", () => {
 	});
 
 	it("delegates downloads only for valid internal attachment paths", () => {
-		const path =
-			"/api/plugins/wiki/projects/project-1/pages/page-1/assets/asset-1/download";
+		const assetPath = (pageId: string) =>
+			`/api/plugins/wiki/projects/project-1/pages/${pageId}/assets/asset-1/download`;
+		const path = assetPath("page-1");
 		expect(wikiAssetPath(path)).toBe(path);
 		expect(wikiAssetPath(`https://unrelated.example${path}`)).toBeNull();
 		expect(wikiAssetPath(`${path}?redirect=elsewhere`)).toBeNull();
-		expect(wikiAssetPath(path.replace("page-1", "%2F"))).toBeNull();
-		expect(wikiAssetPath(path.replace("page-1", ".."))).toBeNull();
+		expect(wikiAssetPath(assetPath("%2F"))).toBeNull();
+		expect(wikiAssetPath(assetPath(".."))).toBeNull();
 	});
 });

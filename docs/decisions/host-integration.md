@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.0"
-date: "2026-12-17"
-reason: "Clarify the fields and independent actions in material rows."
+version: "1.2.1"
+date: "2026-12-18"
+reason: "Record the SDK package ID compatibility check."
 tags: [technical, wiki, plugins]
 ---
 
@@ -22,7 +22,10 @@ The [supported host](../development/setup.md#compatibility) supplies
 [React, React DOM and TanStack Query][shared].
 Wiki bundles Tiptap 3.32.0 and the [Kaneo editor](../../vendor/kaneo-editor/UPSTREAM.md).
 The build uses the [vendored SDK](../../vendor/kaneo-sdk/UPSTREAM.md) because npm
-lacked this revision.
+lacked this revision. When updating the SDK, run the
+[package manifest tests](../../vendor/kaneo-sdk/packages/plugin-sdk/src/package/parse-plugin-package.test.ts).
+Drop the local ID normalization change once upstream trims the collapsed separators
+in a single pass and produces the same IDs.
 
 Buttons, inputs and loading indicators come from `@kaneo/plugin-sdk/ui`.
 Menus, selection lists, editor tabs and dialogs use Kaneo's Base UI version

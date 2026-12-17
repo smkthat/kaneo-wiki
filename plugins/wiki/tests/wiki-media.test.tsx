@@ -6,7 +6,7 @@ import { EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { act, type ButtonHTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, assert, beforeEach, expect, it, vi } from "vitest";
 import {
 	MediaProvider,
 	MediaTools,
@@ -126,20 +126,23 @@ it("keeps all third-party content inert until the user consents to the shown dom
 	expect(api.get).not.toHaveBeenCalled();
 	expect(host.querySelector("iframe,img,audio,video")).toBeNull();
 	const buttons = [...host.querySelectorAll("button")];
-	expect(buttons.map((b) => b.textContent).join(" ")).toContain(
-		"images.example",
-	);
+	const t = translate(locale);
+	const consentButton = (label: string) => {
+		const button = buttons.find((item) => item.textContent === label);
+		assert.isDefined(button, label);
+		return button;
+	};
 	await act(async () =>
-		buttons.find((b) => b.textContent?.includes("images.example"))?.click(),
+		consentButton(t("mediaLoadImage", { host: "images.example" })).click(),
 	);
 	expect(host.querySelector("img")?.src).toBe(
 		"https://images.example/file.png",
 	);
 	expect(host.querySelector("iframe,audio,video")).toBeNull();
 	await act(async () =>
-		buttons
-			.find((b) => b.textContent?.includes("youtube-nocookie.com"))
-			?.click(),
+		consentButton(
+			t("mediaLoadYouTube", { host: "www.youtube-nocookie.com" }),
+		).click(),
 	);
 	expect(host.querySelector("iframe")?.src).toBe(
 		"https://www.youtube-nocookie.com/embed/0123456789a",

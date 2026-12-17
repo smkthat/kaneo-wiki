@@ -90,7 +90,7 @@ it("resolves only canonical same-workspace reader URLs and explicit same origins
 		canonical.replace("w1", "w2"),
 		canonical + "&page=other",
 		canonical + "&project=p2",
-		canonical.replace("page%20one", "%00"),
+		"/dashboard/workspace/w1/plugin/wiki/docs#project=p1&page=%00",
 		"https://external.example" + canonical,
 		"/dashboard/wiki#project=p1&page=a",
 		"//wiki.example" + canonical,

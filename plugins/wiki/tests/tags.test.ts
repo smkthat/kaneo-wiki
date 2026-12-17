@@ -12,6 +12,12 @@ it("replaces a block sequence and removes only the owned entry", () => {
 	expect(readTags(next)).toEqual(["Док", "true", 'A "quote"']);
 	expect(patchTags(next, [])).toBe(prefix + "# retain\r\n" + body);
 });
+it.each(["\n", "\r\n"])("preserves blank and commented headers (%j)", (eol) => {
+	const source = ["---", "\t ", "  # first", "\t# second", "---", "Body"].join(eol);
+	expect(readTags(source)).toEqual([]);
+	expect(patchTags(patchTags(source, ["Ops"]), [])).toBe(source);
+});
+
 it("adds and removes a field without reserializing the envelope", () => {
 	const source = prefix + body;
 	expect(patchTags(patchTags(source, ["Ops"]), [])).toBe(source);
