@@ -3,7 +3,7 @@ packages:
   - vendor/kaneo-sdk/packages/*
   - vendor/kaneo-editor
 catalog:
-  vite: 8.1.6
+  vite: 8.1.7
   vite-plus: 1.6.0
   vitest: 4.1.12
 overrides:
