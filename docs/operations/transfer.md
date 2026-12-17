@@ -2,9 +2,9 @@
 title: "Transferring Wiki with a Kaneo project"
 description: "Approve a transfer, accept it in the new workspace and recover from conflicts."
 status: ACTIVE
-version: "1.0.3"
-date: "2026-12-16"
-reason: "Clarify the two approvals, ticket lifetime and recovery after a project move."
+version: "1.0.6"
+date: "2026-12-17"
+reason: "Document workspace checks for single pages, page excerpts and project access."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,10 @@ Review the destination audience first. The transfer includes trash, revisions,
 current and historical attachments, task and document links, collaboration state,
 comments, suggestions and shared card defaults. Personal preferences, external
 URLs and object keys stay unchanged.
+
+The transfer includes label definitions and ordered assignments. A destination
+with only a label directory already counts as occupied. The approval digest
+covers changes to the directory, assignments and historical label evidence.
 
 ## Before moving the project
 
@@ -33,7 +37,10 @@ URLs and object keys stay unchanged.
 Send `Content-Type: application/json` and use the actual IDs. Keep credentials
 and tickets out of URLs, logs, shell history and support reports. Like the Wiki UI,
 include the `expectedWorkspaceId` query parameter on writes. A mismatch returns
-HTTP 404. Clients that omit it operate on the current workspace.
+HTTP 404. Single pages (including page card excerpts), project access, page lists
+(including filtered lists), the label directory, label access
+and impact previews also accept this parameter. Clients that omit it on these
+reads operate on the current workspace.
 
 ## Source approval
 

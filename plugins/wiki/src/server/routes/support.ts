@@ -13,7 +13,15 @@ export const paging = z.strictObject({
 	limit: z.coerce.number().int().min(1).max(1000).default(1000),
 	offset: z.coerce.number().int().min(0).max(2147483647).default(0),
 });
-export const pageQuery = paging.extend({ q: z.string().max(512).default("") });
+export const workspaceQuery = z.strictObject({
+	expectedWorkspaceId: identifier.optional(),
+});
+export const pageQuery = paging.extend({
+	...workspaceQuery.shape,
+	tags: z.string().max(4096).optional(),
+	match: z.enum(["any", "all"]).default("any"),
+	q: z.string().max(512).default(""),
+});
 export const linkedTasksQuery = paging.extend({
 	cursor: z.literal("true").optional(),
 });

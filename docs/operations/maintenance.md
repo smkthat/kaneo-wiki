@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.0.3"
-date: "2026-12-16"
-reason: "Point preview operators to the storage template and shared variable definitions."
+version: "1.0.6"
+date: "2026-12-17"
+reason: "List the project label and task index migrations with their recovery procedures."
 tags: [technical, wiki, plugins]
 ---
 
@@ -81,11 +81,22 @@ upgraded schema.
 
 ## Task links after a database outage
 
-Kaneo can move or delete a task while the Wiki database is unavailable.
-Restarting Kaneo does not replay the failed cleanup. Wiki hides unavailable tasks,
-but a link can reappear when a task returns to its original project. Check
-**Linked tasks** on affected pages and remove unwanted links there. Replaying
-an old move can remove a link created after the task returned.
+Wiki retains manual links when a task moves. Its original project shows the link
+again if the task returns and the current user can read it. Move events never
+remove a new pin. Final task deletion removes pins in every project of the event
+workspace, including former projects. Each affected page records one revision. If the Wiki database
+was unavailable during deletion, Kaneo does not replay the failed cleanup.
+Check **Linked tasks** on affected pages after recovery.
+
+Migration 010 builds the task occurrence index from saved article bodies.
+The migrator commits batches independently. Run the same migrator again after
+an interruption or a direct legacy import. Reads inspect uncovered pages until
+the rebuild finishes. To rebuild covered pages too, pass `--rebuild-task-links`
+to the same migrator. This invalidates coverage and recomputes from saved source.
+An invalid label value or an unsupported body hides automatic matches and preserves
+manual links. The index contains task IDs, counts and order. The server checks
+the current reader's permissions on each request. Recover the previous package
+and its database from the pre-upgrade backup to roll back.
 
 ## Check the installed plugin
 
@@ -125,6 +136,8 @@ frozen dependencies and the same database URL. From the repository root, run
 | 005–006 | Collaboration state, threads and suggestions |
 | 007 | Versioned card defaults per project and entity type |
 | 008 | Workspace transfer approvals and receipts |
+| 009 | Project label directory, page assignments and revision labels. See the [label upgrade procedure](compatibility.md#upgrade-to-the-build-with-project-labels). |
+| 010 | Saved task occurrences and index coverage. See [task index recovery](#task-links-after-a-database-outage). |
 
 For data from the legacy fork, follow the [import guide](migration.md).
 

@@ -7,7 +7,7 @@ import {
 	wikiSelection,
 } from "../src/web/navigation.js";
 import { branchIds, pageForest } from "../src/web/page-tree.js";
-import { fetchPages } from "../src/web/wiki-data.js";
+import { fetchPages, fetchProjectPages } from "../src/web/wiki-data.js";
 
 const page = (
 	id: string,
@@ -102,4 +102,51 @@ describe("Wiki page listing", () => {
 			"/projects/p/pages?limit=1000&offset=1000&q=operator+%26+%7C",
 		]);
 	});
+});
+
+it.each([
+	{ change: "insert", search: "", tags: "x" },
+	{ change: "remove", search: "", tags: "x" },
+	{ change: "remove", search: "Payroll", tags: "" },
+])(
+	"reads a stable list across a first-page $change (q=$search, tags=$tags)",
+	async ({ change, search, tags }) => {
+		const items = Array.from({ length: 1001 }, (_, i) =>
+			page(String(i), null, i),
+		);
+		let requests = 0;
+		const get = async (path: string) => {
+			const q = new URL(path, "https://example.test").searchParams;
+			const offset = Number(q.get("offset"));
+			if (++requests === 2) {
+				if (change === "insert") items.unshift(page("new", null, -1));
+				else items.shift();
+			}
+			return items.slice(offset, offset + 1000);
+		};
+		expect(
+			await fetchProjectPages(
+				get,
+				{ projectId: "p", workspaceId: "w", userId: "u" },
+				search,
+				{ tags },
+			),
+		).toEqual(items);
+	},
+);
+
+it("reports an unstable label list instead of showing the same duplicated page twice", async () => {
+	const full = Array.from({ length: 1000 }, (_, i) => page(String(i), null, i));
+	const get = vi.fn(async (path: string) =>
+		path.includes("offset=1000") ? [full[999]] : full,
+	);
+	await expect(
+		fetchProjectPages(
+			get,
+			{ projectId: "p", workspaceId: "w", userId: "u" },
+			"",
+			{ tags: "x" },
+		),
+	).rejects.toThrow("wiki_label_list_changed");
+	expect(get.mock.calls.length).toBeLessThanOrEqual(6);
 });

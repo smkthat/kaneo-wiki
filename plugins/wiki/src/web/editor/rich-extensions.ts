@@ -1,3 +1,5 @@
+import { isChangeOrigin } from "@tiptap/extension-collaboration";
+import { Plugin } from "@tiptap/pm/state";
 import { Node } from "@tiptap/core";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import {
@@ -73,6 +75,19 @@ export function richExtensions(
 			},
 		}),
 		Emoji.extend({
+			addProseMirrorPlugins() {
+				return (this.parent?.() ?? []).map((plugin) => {
+					const append = plugin.spec.appendTransaction;
+					if (!append) return plugin;
+					return new Plugin({
+						...plugin.spec,
+						appendTransaction(transactions, before, after) {
+							if (transactions.some(isChangeOrigin)) return;
+							return append.call(plugin, transactions, before, after);
+						},
+					});
+				});
+			},
 			// Native glyphs only. No fallback image requests or canvas fingerprinting.
 			addStorage() {
 				return { emojis: this.options.emojis, isSupported: () => true };

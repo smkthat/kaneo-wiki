@@ -14,6 +14,7 @@ export const reviewChanges = z.object({
 	suggestions: z.string(),
 });
 export const reviewAnchor = z.strictObject({
+	format: z.literal("body-v1").optional(),
 	revision,
 	from: z.int().nonnegative(),
 	to: z.int().positive(),

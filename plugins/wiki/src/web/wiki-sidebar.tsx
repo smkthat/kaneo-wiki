@@ -166,6 +166,8 @@ type SidebarProps = ProjectPickerProps & {
 		nodes: PageNode[];
 		currentId: string | null;
 		search: string;
+		labelSearch?: React.ReactNode;
+		hasFilters?: boolean;
 		onSearch: (value: string) => void;
 		results: PageSummary[] | undefined;
 		loading: boolean;
@@ -285,19 +287,21 @@ export function WikiSidebar({
 						</div>
 					</div>
 					<div className="wiki-sidebar-content" id={id}>
-						<div className="wiki-search">
-							<WikiIcon name="search" />
-							<Input
-								aria-label={t("search")}
-								autoComplete="off"
-								maxLength={512}
-								name="wiki-search"
-								onChange={(event) => tree.onSearch(event.target.value)}
-								placeholder={t("search")}
-								type="search"
-								value={tree.search}
-							/>
-						</div>
+						{tree.labelSearch ?? (
+							<div className="wiki-search">
+								<WikiIcon name="search" />
+								<Input
+									aria-label={t("search")}
+									autoComplete="off"
+									maxLength={512}
+									name="wiki-search"
+									onChange={(event) => tree.onSearch(event.target.value)}
+									placeholder={t("search")}
+									type="search"
+									value={tree.search}
+								/>
+							</div>
+						)}
 						<nav aria-label={t("documentation")} className="wiki-tree">
 							{tree.loading || tree.error ? (
 								<LoadState
@@ -305,7 +309,7 @@ export function WikiSidebar({
 									retry={tree.retry}
 									skeleton="list"
 								/>
-							) : tree.search.trim() ? (
+							) : tree.search.trim() || tree.hasFilters ? (
 								<>
 									<p className="wiki-tree-label">{t("searchResults")}</p>
 									{tree.results?.length ? (

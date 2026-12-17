@@ -10,10 +10,27 @@ export const parent = identifier.nullable();
 const text = z.string().refine((s) => !s.includes("\0"));
 const title = text.transform((s) => s.trim()).pipe(z.string().min(1));
 export const documentInput = z.strictObject({ title, content: text });
+export const tagColors = z
+	.array(
+		z.strictObject({
+			id: identifier.optional(),
+			name: z.string().trim().min(1),
+			color: z.string().regex(/^#[\da-f]{6}$/i),
+		}),
+	)
+	.max(32768)
+	.refine((labels) => labels.filter((label) => !label.id).length <= 256)
+	.describe(
+		"Include the selected directory ID for existing labels. At most 256 new colors without IDs are allowed.",
+	)
+	.optional();
+export type LabelValue = NonNullable<z.infer<typeof tagColors>>[number];
 export const createInput = documentInput.extend({
+	tagColors,
 	parentId: parent.default(null),
 });
 export const updateInput = documentInput.extend({
+	tagColors,
 	expectedRevision: z.int().positive(),
 });
 export const moveInput = z.strictObject({
@@ -22,6 +39,7 @@ export const moveInput = z.strictObject({
 });
 export const restoreInput = z.strictObject({ parentId: parent.optional() });
 export const restoreRevisionInput = z.strictObject({
+	deletedTags: z.enum(["omit", "recreate"]).optional(),
 	expectedRevision: z.int().positive(),
 });
 export const historyQuery = z.strictObject({

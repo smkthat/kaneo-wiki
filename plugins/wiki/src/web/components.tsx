@@ -91,7 +91,11 @@ export function LoadState({
 					<WikiIcon name="warning" />
 					{t("loadError")}
 				</p>
-				{retry ? <WikiButton onClick={retry}>{t("retry")}</WikiButton> : null}
+				{retry ? (
+					<WikiButton type="button" onClick={retry}>
+						{t("retry")}
+					</WikiButton>
+				) : null}
 			</div>
 		);
 	}

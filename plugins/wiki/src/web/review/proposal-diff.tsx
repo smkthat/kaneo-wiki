@@ -34,7 +34,10 @@ export function ProposalDiff({
 			materials: null,
 			restoredFrom: null,
 		};
-		return compareRevisions(snapshot, { ...snapshot, content });
+		return compareRevisions(snapshot, {
+			...snapshot,
+			content,
+		});
 	}, [baseRevision, baseContent, content]);
 	const count = diff.changes.length;
 	useEffect(() => {

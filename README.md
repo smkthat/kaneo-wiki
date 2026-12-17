@@ -149,7 +149,7 @@ the text and links to related documents.
 [Attachments and mentions](docs/user/editor.md#references-and-media) ·
 [Card display](docs/user/editor.md#card-display) ·
 [Collaboration](docs/user/editor.md#live-editing-and-recovery) ·
-[Markdown](docs/user/editor.md#markdown-source) ·
+[Page labels](docs/user/editor.md#page-labels) · [Markdown](docs/user/editor.md#markdown-source) ·
 [Comments and suggestions](docs/user/editor.md#comments-and-suggestions) ·
 [History and restore](docs/user/editor.md#history-and-restore)
 

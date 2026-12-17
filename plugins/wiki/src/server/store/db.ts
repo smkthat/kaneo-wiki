@@ -6,6 +6,7 @@ export const scopeArgs = ({ workspaceId, projectId }: Scope) => [
 	workspaceId,
 	projectId,
 ];
+export const QUERY_TIMEOUT_MS = 15_000;
 export type GetPool = () => Pool;
 
 export function createPoolProvider(url?: string): GetPool {
@@ -18,7 +19,7 @@ export function createPoolProvider(url?: string): GetPool {
 				max: 8,
 				connectionTimeoutMillis: 3000,
 				idleTimeoutMillis: 30000,
-				statement_timeout: 15000,
+				statement_timeout: QUERY_TIMEOUT_MS,
 			});
 			// pg emits errors on idle clients as well as rejecting active queries.
 			pool.on("error", () =>

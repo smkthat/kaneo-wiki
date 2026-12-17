@@ -1,3 +1,5 @@
+import { readTags } from "../../domain/tags.js";
+import { splitWikiSource } from "../../domain/source-body.js";
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
 import { useEffect, useMemo, useState } from "react";
@@ -51,7 +53,7 @@ export function Propose({
 	useEffect(() => () => codec.destroy(), [codec]);
 	const original = useMemo(() => {
 		try {
-			return inspectWikiSource(codec, base.content);
+			return inspectWikiSource(codec, splitWikiSource(base.content).body);
 		} catch {
 			return null;
 		}
@@ -59,7 +61,8 @@ export function Propose({
 	const draft = useMemo(() => {
 		if (!original || content === base.content) return original;
 		try {
-			return inspectWikiSource(codec, content);
+			readTags(content);
+			return inspectWikiSource(codec, splitWikiSource(content).body);
 		} catch {
 			return null;
 		}
@@ -76,7 +79,9 @@ export function Propose({
 
 	const invalid =
 		!draft ||
-		!!original?.eq(draft) ||
+		(!!original?.eq(draft) &&
+			splitWikiSource(content).prefix ===
+				splitWikiSource(base.content).prefix) ||
 		Array.from(content).length > MAX_CONTENT_LENGTH;
 	function submit() {
 		if (review.pending || invalid) return;

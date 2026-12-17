@@ -79,7 +79,10 @@ function reversible(editor: Editor, doc: Node, source: string) {
 function tryNative(editor: Editor, doc: Node) {
 	requireValid(editor.markdown);
 	try {
-		const source = editor.markdown.serialize(doc.toJSON());
+		let source = editor.markdown.serialize(doc.toJSON());
+		// A leading "---" would be read as a YAML delimiter when the page reopens.
+		if (doc.firstChild?.type.name === "horizontalRule")
+			source = source.replace(/^---(?=\n|$)/, "***");
 		return reversible(editor, doc, source) ? source : null;
 	} catch {
 		return null;
@@ -114,6 +117,10 @@ export function serializeWikiMarkdown(
 	const separated = blocks.join("\n\n:::wiki break\n\n");
 	if (reversible(editor, doc, separated)) return separated;
 	// A literal, unterminated code fence can also consume a following separator.
+	return serializeWikiDirectives(editor, doc);
+}
+
+export function serializeWikiDirectives(editor: Editor, doc: Node) {
 	const directives = doc.content.content.map(writeDirective).join("\n\n");
 	requireValid(reversible(editor, doc, directives));
 	return directives;

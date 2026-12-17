@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { type CardKind, isCardKind } from "../card-preferences.js";
 
 export function wikiHref(
@@ -47,8 +47,13 @@ type PendingNavigation = {
 	trigger: HTMLElement | null;
 };
 
+export const WikiLocation = createContext<{ hash: string } | null>(null);
+
 export function useWikiNavigation(workspaceId: string) {
-	const [hash, setHash] = useState(() => window.location.hash);
+	const [location, setLocation] = useState(() => ({
+		hash: window.location.hash,
+	}));
+	const { hash } = location;
 	const [pending, setPending] = useState<PendingNavigation | null>(null);
 	const acceptedHash = useRef(hash);
 	const acceptedEntry = useRef(window.navigation?.currentEntry?.key);
@@ -78,7 +83,7 @@ export function useWikiNavigation(workspaceId: string) {
 		const acceptLocation = (nextHash: string) => {
 			acceptedHash.current = nextHash;
 			acceptedEntry.current = window.navigation?.currentEntry?.key;
-			setHash(nextHash);
+			setLocation({ hash: nextHash });
 		};
 		const onHashChange = () => {
 			const current = window.location;
@@ -162,8 +167,14 @@ export function useWikiNavigation(workspaceId: string) {
 					return;
 				const next = new URL(link.href);
 				const sameOrigin = next.origin === window.location.origin;
+				if (next.href === window.location.href) {
+					if (link.closest(".wiki-task-panel") && next.pathname === path) {
+						event.preventDefault();
+						confirmLeave(() => acceptLocation(next.hash), link);
+					}
+					return;
+				}
 				if (
-					next.href === window.location.href ||
 					(sameOrigin &&
 						/^\/api\/plugins\/wiki\/projects\/[^/]+\/pages\/[^/]+\/assets\/[^/]+\/download$/.test(
 							next.pathname,
@@ -204,6 +215,7 @@ export function useWikiNavigation(workspaceId: string) {
 	}, [confirmLeave, path]);
 
 	return {
+		location,
 		selection: wikiSelection(hash),
 		cardKind: cardSelection(hash),
 		guard,

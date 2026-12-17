@@ -15,11 +15,21 @@ import { ProjectPicker } from "../wiki-sidebar.js";
 export function useWikiProjects(
 	workspaceId: string,
 	userId: string | undefined,
+	requestedProjectId?: string | null,
 ) {
 	const api = useKaneoApi();
 	return useQuery({
 		...wikiFreshness,
 		enabled: !!userId,
+		refetchInterval: ({ state }) =>
+			requestedProjectId &&
+			!state.data?.some(
+				(project) =>
+					project.workspaceId === workspaceId &&
+					project.id === requestedProjectId,
+			)
+				? 5_000
+				: false,
 		queryKey: ["wiki", userId, workspaceId, "projects"],
 		queryFn: () =>
 			authorizedRead(

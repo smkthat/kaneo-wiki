@@ -1,3 +1,10 @@
+import { tagInput, editTagInput, confirmationInput } from "./routes/tags.js";
+import {
+	forwardQuery,
+	reverseQuery,
+	taskIdBatch,
+	taskScopeQuery,
+} from "./routes/task-relations.js";
 import { z } from "zod";
 import manifest from "../../package.json" with { type: "json" };
 import {
@@ -43,7 +50,12 @@ import {
 } from "./collaboration/protocol.js";
 import { cardDefaultInput, cardKind } from "./routes/card-defaults.js";
 import { suggestionQuery, threadQuery } from "./routes/review.js";
-import { linkedTasksQuery, pageQuery, paging } from "./routes/support.js";
+import {
+	linkedTasksQuery,
+	pageQuery,
+	paging,
+	workspaceQuery,
+} from "./routes/support.js";
 import {
 	transferAcceptance,
 	transferApproval,
@@ -71,6 +83,7 @@ const revisions = z.array(
 		content: z.string(),
 		authorId: z.string().nullable(),
 		createdAt: z.iso.datetime(),
+		missingTags: z.boolean().optional(),
 		restoredFrom: z.int().positive().nullable(),
 		materials: z
 			.object({
@@ -141,7 +154,67 @@ type Operation = {
 	optionalBody?: boolean;
 };
 
+const tags = project + "/tags";
+const tag = tags + "/{tagId}";
+const tagResult = tagInput.extend({
+	id: z.string(),
+	version: z.int().positive(),
+});
 const operations: Operation[] = [
+	{
+		path: tags + "/access",
+		method: "get",
+		id: "getWikiLabelAccess",
+		query: workspaceQuery,
+		result: z.object({
+			create: z.boolean(),
+			update: z.boolean(),
+			remove: z.boolean(),
+		}),
+	},
+	{
+		path: tags,
+		method: "get",
+		id: "listWikiLabels",
+		query: workspaceQuery,
+		result: z.array(tagResult.extend({ count: z.int() })),
+	},
+	{
+		path: tags,
+		method: "post",
+		id: "createWikiLabel",
+		request: tagInput,
+		result: tagResult,
+		status: 201,
+	},
+	{
+		path: tags + "/reconcile",
+		method: "post",
+		id: "reconcileWikiLabels",
+		request: z.strictObject({}),
+		status: 204,
+	},
+	{
+		path: tag + "/impact",
+		method: "get",
+		id: "previewWikiLabelChange",
+		query: workspaceQuery,
+		result: confirmationInput.extend({ count: z.int(), tag: tagResult }),
+	},
+	{
+		path: tag,
+		method: "put",
+		id: "updateWikiLabel",
+		request: editTagInput,
+		status: 204,
+	},
+	{
+		path: tag + "/remove",
+		method: "post",
+		id: "removeWikiLabel",
+		request: confirmationInput,
+		status: 204,
+	},
 	{
 		path: `${project}/transfer/approve`,
 		method: "post",
@@ -330,6 +403,7 @@ const operations: Operation[] = [
 		path: `${project}/access`,
 		method: "get",
 		id: "getWikiProjectAccess",
+		query: workspaceQuery,
 		result: z.object({ canWrite: z.boolean(), canRestore: z.boolean() }),
 	},
 	{
@@ -367,7 +441,13 @@ const operations: Operation[] = [
 		query: paging,
 		result: z.array(summary),
 	},
-	{ path: document, method: "get", id: "getWikiPage", result: page },
+	{
+		path: document,
+		method: "get",
+		id: "getWikiPage",
+		query: workspaceQuery,
+		result: page,
+	},
 	{
 		path: document,
 		method: "patch",
@@ -421,6 +501,43 @@ const operations: Operation[] = [
 		]),
 	},
 	{
+		path: `${document}/related-tasks`,
+		method: "get",
+		id: "listRelatedWikiTasks",
+		query: forwardQuery,
+		result: z.object({
+			items: z.array(
+				z.object({
+					taskId: z.string(),
+					manual: z.boolean(),
+					count: z.int().nonnegative(),
+				}),
+			),
+			nextOffset: z.int().nullable(),
+		}),
+	},
+	{
+		path: `${document}/readable-task-ids`,
+		method: "post",
+		id: "readableWikiTasks",
+		query: taskScopeQuery,
+		request: taskIdBatch,
+		result: z.array(z.string()),
+	},
+	{
+		path: `${project}/tasks/{taskId}/related-pages`,
+		method: "get",
+		id: "listRelatedWikiPages",
+		query: reverseQuery,
+		result: z.object({
+			items: z.array(
+				summary.extend({ manual: z.boolean(), count: z.int().nonnegative() }),
+			),
+			next: z.object({ title: z.string(), id: z.string() }).nullable(),
+		}),
+	},
+
+	{
 		path: linked,
 		method: "get",
 		id: "listTaskWikiPages",
@@ -467,12 +584,12 @@ export function generateWikiOpenApi() {
 			}),
 		);
 		if (op.query) {
-			const fields = jsonSchema(op.query).properties ?? {};
+			const { properties: fields = {}, required = [] } = jsonSchema(op.query);
 			parameters.push(
 				...Object.entries(fields).map(([name, schema]) => ({
 					in: "query",
 					name,
-					required: false,
+					required: required.includes(name),
 					schema,
 				})),
 			);
@@ -491,27 +608,34 @@ export function generateWikiOpenApi() {
 			"503": { description: "Wiki database or host unavailable" },
 		};
 		if (op.method !== "get") {
-			parameters.push({
-				in: "query",
-				name: "expectedWorkspaceId",
-				required: false,
-				schema: { type: "string", minLength: 1 },
-				description:
-					"Workspace in which the operation started. A moved project returns 404.",
-			});
+			if (!op.query?.shape.expectedWorkspaceId)
+				parameters.push({
+					in: "query",
+					name: "expectedWorkspaceId",
+					required: false,
+					schema: { type: "string", minLength: 1 },
+					description:
+						"Workspace in which the operation started. A moved project returns 404.",
+				});
 			responses["408"] = { description: "Request body timed out" };
 			responses["409"] = { description: "Revision or tree conflict" };
 			responses["413"] = { description: "Request body exceeds the byte limit" };
 		}
 		if (op.id === "saveWikiCardDefault")
 			responses["409"] = { description: "wiki_card_default_conflict" };
+		if (op.id === "saveWikiPage" || op.id === "createWikiPage")
+			responses["409"] = {
+				description:
+					"Revision or tree conflict, or wiki_label_selection_changed. Refresh the directory and reselect the changed label.",
+			};
 		if (op.id === "openWikiCollaboration")
 			responses["422"] = {
 				description: "This page requires Markdown source editing.",
 			};
 		if (op.id === "syncWikiCollaboration")
 			responses["409"] = {
-				description: "wiki_generation_conflict or wiki_title_conflict",
+				description:
+					"wiki_generation_conflict, wiki_title_conflict, wiki_label_conflict or wiki_label_selection_changed. For a label conflict, sync without labels to read the saved set. For a changed selection, refresh the directory and reselect the label.",
 			};
 		paths[op.path] ??= {};
 		paths[op.path][op.method] = {

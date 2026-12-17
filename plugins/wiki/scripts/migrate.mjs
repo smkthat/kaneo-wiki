@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import pg from "pg";
 
+const flags = process.argv.slice(2);
+if (flags.length && (flags.length !== 1 || flags[0] !== "--rebuild-task-links")) {
+  throw new Error("Usage: node dist/migrate.mjs [--rebuild-task-links]");
+}
 const databaseUrl = process.env.WIKI_DATABASE_URL;
 if (!databaseUrl || databaseUrl === process.env.DATABASE_URL) {
   throw new Error("Set WIKI_DATABASE_URL to a dedicated Wiki database URL");
@@ -28,10 +32,22 @@ try {
     await client.query("INSERT INTO wiki_migration (name, checksum) VALUES ($1, $2)", [file, checksum]);
     process.stdout.write(`Applying ${file}\n`);
   }
+  if (flags.includes("--rebuild-task-links")) {
+    await client.query("UPDATE wiki_task_projection SET parser_version=0");
+  }
   await client.query("COMMIT");
 } catch (error) {
   await client.query("ROLLBACK");
   throw error;
 } finally {
   await client.end();
+}
+
+// The packed server provides the same typed decoder as live saves and fallback reads.
+const { rebuildTaskProjection } = await import(new URL("../dist/server.js", import.meta.url).href);
+const pool = new pg.Pool({connectionString: databaseUrl});
+try {
+  await rebuildTaskProjection(pool);
+} finally {
+  await pool.end();
 }

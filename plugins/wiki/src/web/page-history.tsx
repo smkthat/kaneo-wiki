@@ -23,7 +23,11 @@ import { WikiConfirm } from "./wiki-panel-controls.js";
 import "./comparison/history.css";
 
 const REVISION_BATCH = 20;
-type Review = { source: number; expectedRevision: number };
+type Review = {
+	source: number;
+	expectedRevision: number;
+	deletedTags?: "omit" | "recreate";
+};
 export function PageHistory({
 	scope,
 	page,
@@ -44,6 +48,7 @@ export function PageHistory({
 	const kaneo = useKaneoApi();
 	const client = useQueryClient();
 	const [review, setReview] = useState<Review>();
+	const [choice, setChoice] = useState<"omit" | "recreate">();
 	const [from, setFrom] = useState<number>();
 	const [confirmation, setConfirmation] = useState<
 		(Review & { trigger: HTMLButtonElement }) | null
@@ -71,16 +76,22 @@ export function PageHistory({
 			batch.length === REVISION_BATCH ? batch.at(-1)?.revision : undefined,
 	});
 	const restore = useMutation({
-		mutationFn: ({ source, expectedRevision }: Review) =>
-			api.post<WikiPage>(`${path}/${source}/restore`, { expectedRevision }),
+		mutationFn: ({ source, expectedRevision, deletedTags }: Review) =>
+			api.post<WikiPage>(`${path}/${source}/restore`, {
+				expectedRevision,
+				deletedTags,
+			}),
 		onSuccess: async (current) => {
 			client.setQueryData([...key, "page", current.id], current);
 			await client.invalidateQueries({ queryKey: key });
 			onClose();
 		},
 		onError: (error) => {
-			if (isPluginApiError(error) && error.status === 409)
+			if (isPluginApiError(error) && error.status === 409) {
+				setConfirmation(null);
+				setChoice(undefined);
 				void client.invalidateQueries({ queryKey: key });
+			}
 		},
 	});
 	const revisions = history.data?.pages.flat() ?? [];
@@ -93,11 +104,18 @@ export function PageHistory({
 	const baseline = from
 		? alternatives.find((row) => row.revision === from)
 		: undefined;
+	const conflictMessage =
+		isPluginApiError(restore.error) && restore.error.status === 409
+			? restore.error.message
+			: null;
+	const nameTaken = conflictMessage?.includes("wiki_tag_name_taken");
+	const needsChoice =
+		nameTaken || conflictMessage?.includes("wiki_tag_restore_choice");
 	const stale = Boolean(
 		review &&
 			(review.expectedRevision !== page.revision ||
 				revisions[0]?.revision !== review.expectedRevision ||
-				(isPluginApiError(restore.error) && restore.error.status === 409)),
+				(conflictMessage !== null && !needsChoice)),
 	);
 	const canConfirm =
 		canRestore &&
@@ -119,6 +137,7 @@ export function PageHistory({
 		if (source === from) setFrom(selected?.revision);
 		setConfirmation(null);
 		restore.reset();
+		setChoice(undefined);
 		setReview({ source, expectedRevision: page.revision });
 	}
 	function toggleCompare() {
@@ -216,6 +235,11 @@ export function PageHistory({
 							<X size={16} aria-hidden="true" />
 						</Dialog.Close>
 					</header>
+					{nameTaken && !stale && (
+						<p role="alert" className="wiki-panel-error wiki-history-warning">
+							{t("labelRestoreNameTaken")}
+						</p>
+					)}
 					{showStale && (
 						<div role="alert" className="wiki-panel-error wiki-history-warning">
 							{t("restoreConflict")}
@@ -325,6 +349,22 @@ export function PageHistory({
 					) : (
 						<p className="wiki-history-state">{t("historyEmpty")}</p>
 					)}
+					{selected?.missingTags && review && (
+						<fieldset>
+							<legend>{t("labelMissing")}</legend>
+							{(["omit", "recreate"] as const).map((value) => (
+								<label key={value}>
+									<input
+										type="radio"
+										name="wiki-label-recovery"
+										checked={choice === value}
+										onChange={() => setChoice(value)}
+									/>
+									{t(value === "omit" ? "labelOmit" : "labelRecreate")}
+								</label>
+							))}
+						</fieldset>
+					)}
 					<WikiConfirm
 						confirmLabel={t("restoreRevision")}
 						description={
@@ -338,12 +378,12 @@ export function PageHistory({
 						error={restore.isError ? t("saveError") : undefined}
 						onConfirm={() => {
 							if (canConfirm && confirmation && !restore.isPending)
-								restore.mutate(confirmation);
+								restore.mutate({ ...confirmation, deletedTags: choice });
 						}}
 						onOpenChange={(open) => {
 							if (!open) setConfirmation(null);
 						}}
-						open={canConfirm}
+						open={canConfirm && (!selected?.missingTags || !!choice)}
 						pending={restore.isPending}
 						returnFocus={confirmation?.trigger}
 						title={t("restoreRevision")}

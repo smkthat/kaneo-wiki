@@ -67,10 +67,7 @@ function server(getPool: () => pg.Pool) {
 
 it("retains the original scope on host moves and requires explicit administrative consent", async () => {
 	const { ctx, post } = server(createPoolProvider());
-	expect(ctx.on.mock.calls.map(([name]) => name)).toEqual([
-		"task.deleted",
-		"task.moved",
-	]);
+	expect(ctx.on.mock.calls.map(([name]) => name)).toEqual(["task.deleted"]);
 	expect((await post("approve", { dryRun: true }, "reader")).status).toBe(403);
 	expect((await post("accept", {}, "admin-b")).status).toBe(403);
 	expect((await post("approve", {})).status).toBe(400);
@@ -121,6 +118,10 @@ async function setup() {
 				INSERT INTO wiki_revision (workspace_id,project_id,page_id,revision,title,content)
 				VALUES ('a','project','root',1,'Root','Body');
 				INSERT INTO wiki_page_task VALUES ('a','project','root','task');
+                INSERT INTO wiki_tag(workspace_id,project_id,id,name,name_key) VALUES('a','project','qa','QA','qa');
+                INSERT INTO wiki_page_tag VALUES('a','project','root','qa',0);
+				INSERT INTO wiki_task_projection VALUES ('a','project','root','fixture',1,true,true);
+				INSERT INTO wiki_task_occurrence VALUES ('a','project','root','task',2,0);
 				INSERT INTO wiki_document_link VALUES ('a','project','root','guide','Guide','/guide');
 				INSERT INTO wiki_asset (workspace_id,project_id,page_id,id,filename,mime_type,size,object_key,status,linked)
 				VALUES ('a','project','root','file','file.txt','text/plain',5,'assets/immutable','pending',false);
@@ -174,8 +175,11 @@ describe.skipIf(!dsn)("PostgreSQL Wiki project transfer", () => {
 			"UPDATE wiki_project_transfer SET expires_at=now()-interval '1 minute'",
 		);
 		expect((await post("accept", { ticket: expired })).status).toBe(409);
-		const changed = await approve();
+		const beforeCommentEdit = await approve();
 		await pool.query("UPDATE wiki_comment SET body='Edited'");
+		expect((await post("accept", { ticket: beforeCommentEdit })).status).toBe(409);
+		const changed = await approve();
+		await pool.query("UPDATE wiki_task_occurrence SET occurrences=3");
 		expect((await post("accept", { ticket: changed })).status).toBe(409);
 		const ticket = await approve();
 
@@ -187,6 +191,31 @@ describe.skipIf(!dsn)("PostgreSQL Wiki project transfer", () => {
 		expect(storage.set).not.toHaveBeenCalled();
 	});
 
+	it("blocks an occupied label-only destination and transfers a directory without pages", async () => {
+		const { pool, approve, post } = await setup();
+		await pool.query(
+			"DELETE FROM wiki_page WHERE workspace_id='a' AND project_id='project'",
+		);
+		await pool.query(
+			"DELETE FROM wiki_card_default WHERE workspace_id='a' AND project_id='project'",
+		);
+		const ticket = await approve();
+		await pool.query(
+			"INSERT INTO wiki_tag(workspace_id,project_id,name,name_key) VALUES ('b','project','Other','other')",
+		);
+		expect((await post("accept", { ticket })).status).toBe(409);
+		await pool.query(
+			"DELETE FROM wiki_tag WHERE workspace_id='b' AND project_id='project'",
+		);
+		expect((await post("accept", { ticket })).status).toBe(200);
+		expect(
+			(
+				await pool.query(
+					"SELECT workspace_id,id FROM wiki_tag WHERE project_id='project'",
+				)
+			).rows,
+		).toEqual([{ workspace_id: "b", id: "qa" }]);
+	});
 	it("respects active source edits and refuses a nonempty target", async () => {
 		const { pool, approve, post, schema } = await setup();
 		await pool.query("UPDATE wiki_asset SET status='ready'");

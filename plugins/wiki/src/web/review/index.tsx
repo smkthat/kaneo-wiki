@@ -85,6 +85,7 @@ export function ReviewTools(props: ReviewProps) {
 			const anchor =
 				selection && !selection.empty
 					? {
+							format: "body-v1" as const,
 							from: selection.from,
 							to: selection.to,
 							revision: head.revision,

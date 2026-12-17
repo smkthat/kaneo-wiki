@@ -1,3 +1,4 @@
+import { splitWikiSource } from "../../domain/source-body.js";
 import { Editor } from "@tiptap/core";
 import { ChangeSet, simplifyChanges } from "@tiptap/pm/changeset";
 import type { Node, Schema } from "@tiptap/pm/model";
@@ -203,7 +204,14 @@ export function compareRevisions(a: Revision, b: Revision, asSource = false) {
 			changes,
 			"Title",
 		);
-		if (asSource) {
+		const first = splitWikiSource(a.content),
+			second = splitWikiSource(b.content);
+		if (
+			asSource ||
+			first.prefix !== second.prefix ||
+			first.kind === "ambiguous" ||
+			second.kind === "ambiguous"
+		) {
 			[before.source, after.source] = compareText(
 				editor.schema,
 				a.content,
@@ -212,7 +220,7 @@ export function compareRevisions(a: Revision, b: Revision, asSource = false) {
 				"Markdown",
 			);
 		} else {
-			compareContent(editor, a.content, b.content, changes, before, after);
+			compareContent(editor, first.body, second.body, changes, before, after);
 		}
 	} finally {
 		editor.destroy();

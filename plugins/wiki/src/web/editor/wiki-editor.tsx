@@ -1,3 +1,6 @@
+import { editSource } from "../../domain/edit-source.js";
+import { joinWikiSource, splitWikiSource } from "../../domain/source-body.js";
+import { readTags } from "../../domain/tags.js";
 import { Tabs } from "@base-ui/react/tabs";
 import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
@@ -39,6 +42,15 @@ import { WikiEditorToolbar } from "./wiki-editor-toolbar.js";
 import "./wiki-editor.css";
 import "katex/dist/katex.min.css";
 import "./writing.css";
+
+function validLabelSource(value: string) {
+	try {
+		readTags(value);
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 type WikiEditorProps = {
 	value: string;
@@ -217,9 +229,19 @@ function VisualEditor({
 export function WikiEditor(props: WikiEditorProps) {
 	const { value, onChange, editable } = props;
 	const t = useT();
+	const split = useMemo(() => splitWikiSource(value), [value]);
+	const visual = {
+		...props,
+		value: split.body,
+		onChange: (body: string) => onChange?.(joinWikiSource(split.prefix, body)),
+	};
 	const sourceOnly = useMemo(
-		() => !props.session && requiresMarkdownSource(value),
-		[value, props.session],
+		() =>
+			!props.session &&
+			(split.kind === "ambiguous" ||
+				requiresMarkdownSource(split.body) ||
+				!validLabelSource(value)),
+		[value, split, props.session],
 	);
 	const [showSource, setShowSource] = useState(
 		sourceOnly || props.initialSource,
@@ -236,7 +258,7 @@ export function WikiEditor(props: WikiEditorProps) {
 	if (props.session)
 		return (
 			<div className="wiki-editor wiki-editor-editable">
-				<VisualEditor {...props} />
+				<VisualEditor {...visual} />
 			</div>
 		);
 	if (!editable) {
@@ -246,7 +268,7 @@ export function WikiEditor(props: WikiEditorProps) {
 				{sourceOnly ? (
 					<pre className="wiki-editor-source-readonly">{value}</pre>
 				) : (
-					<VisualEditor {...props} />
+					<VisualEditor {...visual} />
 				)}
 			</div>
 		);
@@ -274,7 +296,7 @@ export function WikiEditor(props: WikiEditorProps) {
 			</Tabs.List>
 			{notice}
 			<Tabs.Panel value="visual" className="wiki-editor-panel">
-				{!source && <VisualEditor {...props} />}
+				{!source && <VisualEditor {...visual} />}
 			</Tabs.Panel>
 			<Tabs.Panel value="source" className="wiki-editor-panel">
 				<Textarea
@@ -284,9 +306,15 @@ export function WikiEditor(props: WikiEditorProps) {
 					spellCheck={false}
 					onChange={(event) => {
 						setShowSource(true);
-						onChange?.(event.target.value);
+						onChange?.(
+							editSource(
+								value,
+								event.target.value,
+								event.target.selectionStart,
+							),
+						);
 					}}
-					value={value}
+					value={value.replace(/\r\n?/g, "\n")}
 				/>
 			</Tabs.Panel>
 		</Tabs.Root>

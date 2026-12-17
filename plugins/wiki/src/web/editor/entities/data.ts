@@ -5,7 +5,8 @@ import {
 	projectPath,
 	type WikiPage,
 } from "../../../contracts.js";
-import type { WikiScope } from "../../wiki-data.js";
+import { splitWikiSource } from "../../../domain/source-body.js";
+import { workspacePath, type WikiScope } from "../../wiki-data.js";
 import type { CardLabel, Progress, Recurrence } from "./card-data.js";
 import { cardExcerpt, checklistProgress } from "./card-text.js";
 import { type EntityKind, type EntityReference, readEntity } from "./schema.js";
@@ -93,7 +94,9 @@ function pageRecord(
 				kind: "page",
 				id: page.id,
 				title: page.title,
-				excerpt: page.content ? cardExcerpt(page.content) : undefined,
+				excerpt: page.content
+					? cardExcerpt(splitWikiSource(page.content).body)
+					: undefined,
 				updated: page.updatedAt,
 				revision: page.revision,
 				authorId: page.authorId ?? undefined,
@@ -285,6 +288,7 @@ export async function searchEntities(
 	switch (kind) {
 		case "page": {
 			const query = new URLSearchParams({
+				expectedWorkspaceId: scope.workspaceId,
 				limit: String(pageSize),
 				offset: "0",
 			});
@@ -309,7 +313,9 @@ export async function resolveEntity(
 	const { id } = entity;
 	switch (entity.kind) {
 		case "page": {
-			const page = await apis.wiki.get<WikiPage>(pagePath(scope.projectId, id));
+			const page = await apis.wiki.get<WikiPage>(
+				workspacePath(pagePath(scope.projectId, id), scope.workspaceId),
+			);
 			return validRecords([page.id === id ? pageRecord(page) : null]);
 		}
 		case "task": {

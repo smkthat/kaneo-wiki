@@ -1,3 +1,4 @@
+import { tagGuards } from "./tags.js";
 import type { PluginEnv } from "@kaneo/plugin-sdk/server";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -49,6 +50,7 @@ export function registerReviewRoutes(
 	getPool: GetPool,
 	page: string,
 ) {
+	const tagAuthority = tagGuards(guard);
 	const allowed = inExpectedWorkspace(guard.project("projectId", writeProject));
 	const smallBody = boundedBody(32 * 1024);
 	const review = `${page}/review`;
@@ -143,6 +145,6 @@ export function registerReviewRoutes(
 	);
 	routes.post(`${review}/decisions`, smallBody, allowed, async (c) => {
 		const input = await readBody(c, decisionInput);
-		return c.json(await run(c, (s) => decide(s, input)));
+		return c.json(await run(c, (s) => decide(s, input, tagAuthority(c))));
 	});
 }

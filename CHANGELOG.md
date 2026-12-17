@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.14"
+version: "1.5.24"
 date: "2026-12-17"
-reason: "Record the shared core revision for local builds and the pilot."
+reason: "Link label and task reference changes to the integration PR."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,49 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Added — project labels
+
+- [Assign and filter page labels](docs/user/editor.md#page-labels) using the
+  project directory or Markdown. Rename and remove labels across the project.
+  [PR #33][pr33]
+- Restoring a revision from before migration 009 can reuse existing labels by name.
+  Clearing labels in Markdown preserves the other metadata fields.
+- Live editors confirm label changes with **Done**. A conflict lets them compare
+  the saved and local labels while the body continues to sync. They can discard or
+  retry a refused label change, and download a pending draft if a reopened page
+  requires Markdown editing.
+- Wiki asks you to reselect a label if its directory entry changed before saving.
+  Concurrent selections of the same label ignore differences in case.
+- Combined search keeps the typed text when choosing a different label and drops
+  deleted labels after refresh. Independent review edits preserve Markdown line
+  endings. Bulk label changes retain legacy page titles.
+- Manual saves merge independent label and metadata edits. Reviewing a conflicting
+  draft retains independent edits and the selected label color. A refused save
+  refreshes label permissions. Matching label changes in manual edits and
+  suggestions preserve independent metadata after label names are normalized
+  or the last label is cleared. New label dialogs start with Stone.
+- Review uses surrounding text to locate edits to repeated words. Draft downloads
+  keep the original body for label-only changes. Visual edits can normalize
+  Markdown markers and line endings. A leading horizontal rule stays in the
+  body even when the following text looks like YAML.
+- Accepting a suggestion that changes both labels and text keeps independent edits
+  when its text is already present, including paragraphs appended after the edit.
+  If both changes are present, acceptance uses the current revision.
+- Before upgrading, follow the [migration 009 cutover](docs/operations/compatibility.md#upgrade-to-the-build-with-project-labels).
+
+### Added — task references
+
+- [Linked tasks](docs/user/editor.md#link-a-task) combine saved mentions and
+  manual pins in both directions. Use the count to navigate matching text and
+  cards, including matches inside collapsed blocks. A formatted task link counts
+  once, including a link with an inline code span. A code-only example is skipped.
+  Moving a task keeps its pins dormant until it returns. Final deletion clears
+  pins from its former projects in the same workspace. [PR #33][pr33]
+- Typing with the task finder open keeps your place in the article. If task details
+  fail to load, retry the affected row without leaving the page.
+- Apply migration 010 with the packaged migrator to build the
+  [task index](docs/operations/maintenance.md#task-links-after-a-database-outage).
 
 ### Changed — local Kaneo builds
 
@@ -295,3 +338,4 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr30]: https://github.com/smkthat/kaneo-wiki/pull/30
 [pr31]: https://github.com/smkthat/kaneo-wiki/pull/31
 [pr32]: https://github.com/smkthat/kaneo-wiki/pull/32
+[pr33]: https://github.com/smkthat/kaneo-wiki/pull/33

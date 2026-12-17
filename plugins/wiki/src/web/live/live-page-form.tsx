@@ -1,3 +1,7 @@
+import { readTags } from "../../domain/tags.js";
+import { PageLabels } from "../tags/labels.js";
+import { splitWikiSource } from "../../domain/source-body.js";
+import { PageRelations } from "../page-relations.js";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
 import { isPluginApiError, useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,21 +16,37 @@ import {
 } from "react";
 import { pagePath, type WikiPage } from "../../contracts.js";
 import type { SyncOpen, SyncResult } from "../../sync.js";
-import { serializeWikiMarkdown } from "../editor/markdown.js";
+import { downloadDraft, RetainedDraft } from "./retained-draft.js";
 import { inspectWikiSource } from "../editor/markdown-codec.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import { PageAssets, useAssetDownload } from "../page-assets.js";
 import { hasDraft, PageForm } from "../page-form.js";
 import { ReviewTools } from "../review/index.js";
 import { useMaterialRevision } from "../use-material-revision.js";
-import { useWorkspaceApi, wikiKey } from "../wiki-data.js";
+import {
+	labelAccessDenied,
+	labelSelectionChanged,
+	useWorkspaceApi,
+	wikiKey,
+} from "../wiki-data.js";
 import { WikiConfirm } from "../wiki-panel-controls.js";
 import { setCollaboratorNames } from "./extensions.js";
-import { LiveSession, validTitle } from "./session.js";
+import {
+	getPendingSession,
+	type Recovery,
+	LiveSession,
+	validTitle,
+} from "./session.js";
 import "./live.css";
 
 type Props = ComponentProps<typeof PageForm> & { page: WikiPage };
-type Connection = LiveSession | "source" | "loading" | "failed" | "denied";
+type Connection =
+	| LiveSession
+	| Recovery
+	| "source"
+	| "loading"
+	| "failed"
+	| "denied";
 
 export function LivePageForm(props: Props) {
 	useMaterialRevision(props.scope, props.page);
@@ -34,7 +54,7 @@ export function LivePageForm(props: Props) {
 	return (
 		<ConnectionForm
 			{...props}
-			key={attempt}
+			key={JSON.stringify([props.scope.userId, props.formKey, attempt])}
 			reload={() => restart((current) => current + 1)}
 		/>
 	);
@@ -51,15 +71,15 @@ function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 	const request = useRef(api);
 	request.current = api;
 	const { userId, workspaceId, projectId } = scope;
+	const draftKey = JSON.stringify([userId, formKey]);
 	useEffect(() => {
-		if (hasDraft(userId, formKey)) {
+		if (!getPendingSession(draftKey) && hasDraft(userId, formKey)) {
 			connect("source");
 			return;
 		}
 		let session: LiveSession | undefined;
 		let disposed = false;
 		const key = ["wiki", userId, workspaceId, projectId];
-		const draftKey = JSON.stringify([userId, formKey]);
 		const publish = (current: WikiPage) => {
 			client.setQueryData<WikiPage>([...key, "page", current.id], (previous) =>
 				!previous || previous.revision <= current.revision ? current : previous,
@@ -75,7 +95,21 @@ function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 				session = LiveSession.resume(
 					draftKey,
 					open,
-					(input) => origin.post<SyncResult>(path, input),
+					async (input) => {
+						try {
+							return await origin.post<SyncResult>(path, input);
+						} catch (error) {
+							if (input.labels && labelSelectionChanged(error))
+								void client.invalidateQueries({ queryKey: [...key, "labels"] });
+							if (
+								input.labels &&
+								isPluginApiError(error) &&
+								error.status === 403
+							)
+								labelAccessDenied(client, { userId, workspaceId, projectId });
+							throw error;
+						}
+					},
 					publish,
 				);
 				publish(open.page);
@@ -86,7 +120,7 @@ function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 				const code = isPluginApiError(error) ? error.status : 0;
 				connect(
 					code === 422
-						? "source"
+						? (getPendingSession(draftKey) ?? "source")
 						: [401, 403, 404].includes(code)
 							? "denied"
 							: "failed",
@@ -97,13 +131,23 @@ function ConnectionForm({ reload, ...props }: Props & { reload: () => void }) {
 			session?.retain(draftKey);
 			session?.leave();
 		};
-	}, [userId, workspaceId, projectId, formKey, path, client]);
+	}, [userId, workspaceId, projectId, formKey, draftKey, path, client]);
 
 	if (connection === "loading")
 		return (
 			<div className="wiki-sync" role="status">
 				<Spinner /> {t("liveOpening")}
 			</div>
+		);
+	if (typeof connection === "object" && "open" in connection)
+		return (
+			<RetainedDraft
+				draftKey={draftKey}
+				draft={connection}
+				guard={props.guard}
+				onLeave={props.onLeave}
+				onCancel={props.onCancel}
+			/>
 		);
 	if (connection === "source")
 		return (
@@ -163,6 +207,8 @@ function LiveDocument({
 	const t = useT();
 	const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
 	const { dirty, status, title, titleConflict, peers } = state;
+	const labels = state.labels;
+	const labelsDenied = state.labelConflict === "denied";
 	const assets = useAssetDownload(scope.projectId, page.id);
 	const [editor, setEditor] = useState<Editor | null>(null);
 	const [reviewBusy, setReviewBusy] = useState(false);
@@ -184,14 +230,17 @@ function LiveDocument({
 		useIsMutating({ mutationKey: [...wikiKey(scope), "assets", page.id] }) > 0;
 	const blocked =
 		status === "stale" || status === "denied" || status === "invalid";
+	const showLabelResolution =
+		state.labelConflict === "ready" || (labelsDenied && !blocked);
 	const canFinish =
 		!blocked &&
 		!busy &&
 		!reviewBusy &&
 		!uploading &&
 		validTitle(title) &&
-		!titleConflict;
-	const guarded = dirty || uploading || reviewBusy;
+		!titleConflict &&
+		!state.labelConflict;
+	const guarded = dirty || uploading || reviewBusy || !!labels;
 	const memberLabel = t("liveMember");
 	useEffect(() => {
 		setCollaboratorNames(
@@ -239,28 +288,28 @@ function LiveDocument({
 		setBusy(true);
 		try {
 			const saved = await session.flush();
-			if (session.getSnapshot().dirty) throw new Error();
+			if (labels) await client.invalidateQueries({ queryKey: wikiKey(scope) });
+			if (session.getSnapshot().dirty || session.getSnapshot().labels)
+				throw new Error();
 			guard.current = null;
 			void client.invalidateQueries({ queryKey: [...wikiKey(scope), "pages"] });
 			if (markdown) source();
 			else onSave(saved);
 		} catch {
-			setSaveFailed(true);
+			setSaveFailed(!session.getSnapshot().labelConflict);
 		} finally {
 			setBusy(false);
 		}
 	}
 	function download() {
 		if (!editor) return;
-		const text = serializeWikiMarkdown(editor);
-		const url = URL.createObjectURL(
-			new Blob([text], { type: "text/markdown;charset=utf-8" }),
+		downloadDraft(
+			editor,
+			editor.state.doc,
+			state.page.content,
+			labels?.source,
+			title || t("liveDraft"),
 		);
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = `${(title || t("liveDraft")).replace(/[^\p{L}\p{N} _-]/gu, "_").slice(0, 90)}.md`;
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(url), 2000);
 	}
 	function insert(markdown: string) {
 		if (!editor) return;
@@ -304,16 +353,16 @@ function LiveDocument({
 						scope={scope}
 						page={state.page}
 						editor={editor}
-						flush={session.flush}
+						flush={() => session.flush(false)}
 						onAccepted={() => void session.sync()}
-						unsaved={dirty}
+						unsaved={dirty || !!labels}
 						onBusyChange={setReviewBusy}
 					/>
 					<Button
 						size="sm"
 						type="button"
 						variant="ghost"
-						disabled={!canFinish}
+						disabled={!canFinish || !!labels}
 						aria-label={t("editorSource")}
 						title={t("editorSource")}
 						onClick={() => void finish(true)}
@@ -331,6 +380,73 @@ function LiveDocument({
 					</Button>
 				</div>
 			</div>
+			{state.labelConflict === "selection" && (
+				<div className="wiki-panel-notice">
+					<p role="alert">{t("labelSelectionChanged")}</p>
+					<Button
+						type="button"
+						size="sm"
+						disabled={blocked || busy}
+						onClick={() => session.resolveLabels(false)}
+					>
+						{t("liveDiscardLabels")}
+					</Button>
+				</div>
+			)}
+			{showLabelResolution && labels && (
+				<div className="wiki-panel-notice">
+					<p role="alert">
+						{t(labelsDenied ? "liveLabelsDenied" : "liveLabelsChanged")}
+					</p>
+					{!labelsDenied &&
+						[
+							["liveSavedLabels", state.page.content],
+							["liveLocalLabels", labels.source],
+						].map(([label, source]) => (
+							<div key={label}>
+								<p>{t(label)}</p>
+								{readTags(source).length ? (
+									<PageLabels
+										scope={scope}
+										source={source}
+										pending={
+											label === "liveLocalLabels" ? labels.colors : undefined
+										}
+									/>
+								) : (
+									<p>{t("liveNoLabels")}</p>
+								)}
+							</div>
+						))}
+					<Button
+						type="button"
+						size="sm"
+						disabled={blocked || busy}
+						onClick={() => session.resolveLabels(false)}
+					>
+						{t(labelsDenied ? "liveDiscardLabels" : "liveUseSavedLabels")}
+					</Button>
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						disabled={blocked || busy}
+						onClick={() => session.resolveLabels(true)}
+					>
+						{t(labelsDenied ? "liveRetryLabels" : "liveKeepLabels")}
+					</Button>
+					{!blocked && status !== "offline" && (
+						<Button
+							type="button"
+							size="sm"
+							variant="outline"
+							onClick={download}
+						>
+							{t("liveDownload")}
+						</Button>
+					)}
+				</div>
+			)}
 			{titleConflict && (
 				<div className="wiki-panel-notice">
 					<p role="alert">{t("liveRenamed", { title: state.page.title })}</p>
@@ -382,11 +498,14 @@ function LiveDocument({
 					</Button>
 				</div>
 			)}
-			{saveFailed && (
-				<p role="alert" className="wiki-panel-error">
-					{t("liveSaveFirst")}
-				</p>
-			)}
+			{saveFailed &&
+				!state.labelConflict &&
+				!blocked &&
+				status !== "offline" && (
+					<p role="alert" className="wiki-panel-error">
+						{t("liveSaveFirst")}
+					</p>
+				)}
 			<textarea
 				rows={1}
 				aria-label={t("liveTitle")}
@@ -404,6 +523,18 @@ function LiveDocument({
 					session.setTitle(event.target.value.replace(/[\r\n]+/g, " "))
 				}
 			/>
+			<PageLabels
+				scope={scope}
+				source={labels?.source ?? state.page.content}
+				pending={labels?.colors}
+				onChange={(source, colors) =>
+					session.setLabels({
+						base: labels?.base ?? splitWikiSource(state.page.content).prefix,
+						source,
+						colors,
+					})
+				}
+			/>
 			{!validTitle(title) && (
 				<p role="alert" className="wiki-panel-error">
 					{t("liveTitleLength")}
@@ -419,6 +550,7 @@ function LiveDocument({
 				pageId={page.id}
 				scope={scope}
 			/>
+			<PageRelations scope={scope} pageId={page.id} editor={editor} canWrite />
 			<PageAssets
 				scope={scope}
 				pageId={page.id}

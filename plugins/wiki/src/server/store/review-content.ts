@@ -1,13 +1,13 @@
+import { mergeSourceParts } from "../../domain/manual-source.js";
+import { splitWikiSource } from "../../domain/source-body.js";
+import { readTags } from "../../domain/tags.js";
 import { Editor } from "@tiptap/core";
 import { type Change, ChangeSet } from "@tiptap/pm/changeset";
-import type { Node, ResolvedPos } from "@tiptap/pm/model";
+import { Slice, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import type { WikiPage } from "../../contracts.js";
 import { changedBlocks, tokens } from "../../domain/comparison.js";
 import type { ReviewAnchor, ReviewSuggestion } from "../../review.js";
-import {
-	createWikiExtensions,
-	serializeWikiMarkdown,
-} from "../../web/editor/markdown.js";
+import { createWikiExtensions } from "../../web/editor/markdown.js";
 import { inspectWikiSource } from "../../web/editor/markdown-codec.js";
 import { conflict, invalid } from "./db.js";
 
@@ -28,9 +28,27 @@ function documentOf(source: string) {
 	}
 }
 
+function parts(source: string) {
+	const split = splitWikiSource(source);
+	if (split.kind === "ambiguous") throw invalid("wiki_tags_source_required");
+	return split;
+}
+
 export function validateProposals(base: string, contents: string[]) {
-	const original = documentOf(base);
-	if (contents.some((content) => original.eq(documentOf(content))))
+	const initial = parts(base);
+	const original = documentOf(initial.body);
+	if (
+		contents.some((content) => {
+			const next = parts(content);
+			try {
+				readTags(content);
+			} catch {
+				throw invalid("wiki_tags_source_required");
+			}
+			const tree = documentOf(next.body);
+			return initial.prefix === next.prefix && original.eq(tree);
+		})
+	)
 		throw invalid("No changes to review");
 }
 
@@ -100,8 +118,8 @@ function sameTarget(
 		const value = base.textBetween(left, right, "", "\uFFFC");
 		if (value) {
 			return (
-				findQuote(base, head, { from: left, to: right, quote: value }) ===
-					left + delta &&
+				contextOffset(base, head, left, right, before.start(), before.end()) ===
+					delta &&
 				base.slice(left, right).eq(head.slice(left + delta, right + delta))
 			);
 		}
@@ -118,35 +136,136 @@ function sameTarget(
 
 type Proposal = Pick<ReviewSuggestion, "content" | "baseContent">;
 export function mergeSuggestions(content: string, proposals: Proposal[]) {
-	try {
-		let head = documentOf(content);
-		for (const proposal of proposals) {
-			const next = documentOf(proposal.content);
-			if (content !== proposal.baseContent) {
-				const base = documentOf(proposal.baseContent);
-				const start = base.content.findDiffStart(next.content);
-				const end = base.content.findDiffEnd(next.content);
-				if (start === null || !end || base.eq(head)) throw new Error();
-				// The two diff scans may pass each other in repeated text.
-				const overlap = Math.max(0, start - end.a, start - end.b);
-				const to = end.a + overlap;
-				const delta = shiftFor(differences(base, head), start, to);
-				if (
-					delta === null ||
-					!base.slice(start, to).eq(head.slice(start + delta, to + delta)) ||
-					!sameTarget(base, head, start, to, delta)
-				)
-					throw new Error();
-				const change = next.slice(start, end.b + overlap);
-				if (!base.replace(start, to, change).eq(next)) throw new Error();
-				head = head.replace(start + delta, to + delta, change);
-				content = serializeWikiMarkdown(editor(), head);
-			} else {
-				content = proposal.content;
-				head = next;
+	for (const proposal of proposals) {
+		const base = parts(proposal.baseContent),
+			next = parts(proposal.content),
+			head = parts(content);
+		const body =
+			next.body === base.body
+				? head.body
+				: mergeBody(head.body, base.body, next.body);
+		const merged = mergeSourceParts(base, head, next, body);
+		if (merged === null) throw conflict("Wiki metadata conflict");
+		content = merged;
+	}
+	return content;
+}
+const contextRadius = 24;
+
+// If the full context changed, walk its maximal surviving windows. Adding a
+// character on the left can only shorten the matching right side.
+function contextOffset(
+	base: string | Node,
+	head: string | Node,
+	from: number,
+	to: number,
+	start: number,
+	end: number,
+) {
+	const min = Math.max(start, from - contextRadius);
+	let right = Math.min(end, to + contextRadius);
+	const span = (left: number) =>
+		typeof base === "string"
+			? base.slice(left, right)
+			: base.textBetween(left, right, "", "\uFFFC");
+
+	const full = span(min);
+	const complete = matches(head, full);
+	if (complete.length)
+		return complete.length === 1 && uniqueMatch(base, full) === min
+			? complete[0] - min
+			: null;
+
+	let offset: number | null = null;
+	for (let left = from; left >= min; left--) {
+		while (right >= to) {
+			const value = span(left);
+			if (!value) break;
+			const positions = matches(head, value);
+			if (positions.length) {
+				if (positions.length === 1 && uniqueMatch(base, value) === left) {
+					const candidate = positions[0] - left;
+					if (offset !== null && offset !== candidate) return null;
+					offset = candidate;
+				}
+				break;
 			}
+			right--;
 		}
-		return content;
+		if (right < to) break;
+	}
+	return offset;
+}
+
+// Map the exact Markdown edit onto unchanged source and verify the resulting tree below.
+function mergeSourceRange(base: string, head: string, next: string) {
+	let from = 0,
+		to = base.length,
+		end = next.length;
+	while (from < to && from < end && base[from] === next[from]) from++;
+	while (to > from && end > from && base[to - 1] === next[end - 1]) {
+		to--;
+		end--;
+	}
+	const offset = head.startsWith(base.slice(0, to))
+		? 0
+		: head.endsWith(base.slice(from))
+			? head.length - base.length
+			: contextOffset(base, head, from, to, 0, base.length);
+	if (offset === null) throw new Error();
+	return (
+		head.slice(0, from + offset) +
+		next.slice(from, end) +
+		head.slice(to + offset)
+	);
+}
+
+function mergeBody(content: string, original: string, proposed: string) {
+	try {
+		const next = documentOf(proposed);
+		if (content === original || content === proposed) return proposed;
+		const head = documentOf(content);
+		const base = documentOf(original);
+		// If only the Markdown spelling differs, keep the published body.
+		if (head.eq(next) || base.eq(next)) return content;
+		const start = base.content.findDiffStart(next.content);
+		const end = base.content.findDiffEnd(next.content);
+		if (start === null || !end) throw new Error();
+		// The two diff scans may pass each other in repeated text.
+		const overlap = Math.max(0, start - end.a, start - end.b);
+		const to = end.a + overlap;
+		// Only count a previously applied edit in the same unique paragraph.
+		const target = next.resolve(start);
+		const index = target.index(0);
+		if (
+			target.depth === 1 &&
+			target.parent.isTextblock &&
+			end.b + overlap <= target.end() &&
+			base.childCount === next.childCount &&
+			(head.childCount === base.childCount ||
+				next.content.content.every((node, i) =>
+					head.maybeChild(i)?.eq(node),
+				)) &&
+			head.child(index).eq(target.parent) &&
+			!head.content.content.some((node) => node.eq(base.child(index))) &&
+			uniqueBlock(head, target.parent) &&
+			uniqueBlock(next, target.parent)
+		)
+			return content;
+
+		const delta = shiftFor(differences(base, head), start, to);
+		if (
+			delta === null ||
+			!base.slice(start, to).eq(head.slice(start + delta, to + delta)) ||
+			!sameTarget(base, head, start, to, delta)
+		)
+			throw new Error();
+		const change = next.slice(start, end.b + overlap);
+		if (!base.replace(start, to, change).eq(next)) throw new Error();
+		const merged = mergeSourceRange(original, content, proposed);
+		if (!documentOf(merged).eq(head.replace(start + delta, to + delta, change)))
+			throw new Error();
+		return merged;
 	} catch {
 		throw conflict("The proposed changes conflict with the current document");
 	}
@@ -160,7 +279,9 @@ function quote(doc: Node, from: number, to: number) {
 }
 
 export function canonicalAnchor(content: string, anchor: ReviewAnchor) {
-	const doc = documentOf(content);
+	const doc = documentOf(
+		anchor.format === "body-v1" ? parts(content).body : content,
+	);
 	if (anchor.from >= anchor.to || anchor.to > doc.content.size)
 		throw invalid("Invalid discussion range");
 	return { ...anchor, quote: quote(doc, anchor.from, anchor.to) };
@@ -168,19 +289,29 @@ export function canonicalAnchor(content: string, anchor: ReviewAnchor) {
 
 // Only fall back to a text search for complete, unique inline quotes, e.g.
 // a moved paragraph. ProseMirror positions also count atom and block boundaries.
-function uniqueMatch(doc: Node, value: string) {
+function matches(doc: Node | string, value: string) {
 	const positions: number[] = [];
-	doc.descendants((node, pos) => {
-		if (positions.length > 1) return false;
-		if (!node.isTextblock) return;
-		const text = node.textBetween(0, node.content.size, "", "\uFFFC");
+	function scan(text: string, offset: number) {
 		let start = text.indexOf(value);
 		while (start >= 0 && positions.length < 2) {
-			positions.push(pos + 1 + start);
+			positions.push(offset + start);
 			start = text.indexOf(value, start + 1);
 		}
-		return false;
-	});
+	}
+	if (!value) return positions;
+	if (typeof doc === "string") scan(doc, 0);
+	else
+		doc.descendants((node, pos) => {
+			if (positions.length > 1) return false;
+			if (!node.isTextblock) return;
+			scan(node.textBetween(0, node.content.size, "", "\uFFFC"), pos + 1);
+			return false;
+		});
+	return positions;
+}
+
+function uniqueMatch(doc: Node | string, value: string) {
+	const positions = matches(doc, value);
 	return positions.length === 1 ? positions[0] : null;
 }
 
@@ -194,10 +325,10 @@ function findQuote(
 	// A repeated word needs a unique context on both sides of the edit.
 	const start = before.resolve(from);
 	if (!start.parent.isTextblock || to > start.end()) return null;
-	const left = Math.max(start.start(), from - 24);
+	const left = Math.max(start.start(), from - contextRadius);
 	const context = before.textBetween(
 		left,
-		Math.min(start.end(), to + 24),
+		Math.min(start.end(), to + contextRadius),
 		"",
 		"\uFFFC",
 	);
@@ -214,20 +345,107 @@ export function resolveAnchors(page: Pick<WikiPage, "content" | "revision">) {
 		source: string | null,
 	): ReviewAnchor | null => {
 		if (!anchor || source === null) return null;
-		if (source === page.content) return { ...anchor, revision: page.revision };
+
 		try {
-			head ??= documentOf(page.content);
+			const boundary = splitWikiSource(source);
+			if (!anchor.format && boundary.kind === "plain" && boundary.prefix) {
+				const legacy = documentOf(source);
+				const body = documentOf(boundary.body);
+				if (
+					anchor.to > legacy.content.size ||
+					quote(legacy, anchor.from, anchor.to) !== anchor.quote
+				)
+					return null;
+				// A plain BOM may be the first text character inside a paragraph.
+				// Remove it only when the rest of the original tree matches exactly.
+				const at = legacy.content.findDiffStart(body.content);
+				let shift = at === null ? 0 : 1;
+				if (
+					at !== null &&
+					(anchor.from <= at ||
+						legacy.textBetween(at, at + 1) !== "\uFEFF" ||
+						!legacy.replace(at, at + 1, Slice.empty).eq(body))
+				) {
+					// A BOM can change the first block's syntax. Trust only a unique quote in an identical block.
+					const { quote: value, from, to } = anchor;
+					if (
+						!value ||
+						value.length !== to - from ||
+						uniqueMatch(legacy, value) !== from
+					)
+						return null;
+					const mapped = uniqueMatch(body, value);
+					if (mapped === null) return null;
+					const oldBlock = legacy.childAfter(from),
+						newBlock = body.childAfter(mapped);
+					if (
+						!newBlock.node ||
+						!oldBlock.node?.eq(newBlock.node) ||
+						from - oldBlock.offset !== mapped - newBlock.offset
+					)
+						return null;
+					shift = from - mapped;
+				}
+				anchor = {
+					...anchor,
+					format: "body-v1",
+					from: anchor.from - shift,
+					to: anchor.to - shift,
+				};
+			} else if (!anchor.format && boundary.kind === "header") {
+				const legacy = documentOf(source),
+					body = documentOf(boundary.body);
+				const delta = legacy.content.size - body.content.size;
+				if (
+					delta < 0 ||
+					anchor.from < delta ||
+					anchor.to > legacy.content.size ||
+					!legacy.content.cut(delta).eq(body.content) ||
+					quote(legacy, anchor.from, anchor.to) !== anchor.quote
+				)
+					return null;
+				const block = body.childAfter(anchor.from - delta).node;
+				if (!block || !uniqueBlock(body, block)) return null;
+				anchor = {
+					...anchor,
+					format: "body-v1",
+					from: anchor.from - delta,
+					to: anchor.to - delta,
+				};
+			}
+			const headParts = splitWikiSource(page.content);
+			head ??= documentOf(
+				headParts.kind === "ambiguous" ? page.content : headParts.body,
+			);
 			let state = history.get(anchor.revision);
 			if (!state) {
-				const doc = documentOf(source);
+				const doc = documentOf(
+					boundary.kind === "ambiguous" ? source : boundary.body,
+				);
 				state = { doc };
 				history.set(anchor.revision, state);
 			}
 			const { from, to, quote: value } = anchor;
+			if (
+				from < 0 ||
+				from >= to ||
+				to > state.doc.content.size ||
+				quote(state.doc, from, to) !== value
+			)
+				return null;
+			if (
+				source === page.content ||
+				(anchor.format === "body-v1" && head.eq(state.doc))
+			)
+				return { ...anchor, revision: page.revision };
 			if (value && value.length === to - from && !value.includes("\n")) {
 				const at = findQuote(state.doc, head, anchor);
-				if (at !== null)
+				if (
+					at !== null &&
+					state.doc.slice(from, to).eq(head.slice(at, at + value.length))
+				)
 					return {
+						...anchor,
 						revision: page.revision,
 						from: at,
 						to: at + value.length,

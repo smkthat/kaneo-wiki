@@ -1,3 +1,7 @@
+import { splitWikiSource } from "../../domain/source-body.js";
+import type { LabelValue } from "../../domain/input.js";
+import { labelSelectionChanged } from "../wiki-data.js";
+import { patchTags, readTags } from "../../domain/tags.js";
 import { isPluginApiError } from "@kaneo/plugin-sdk/web";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
@@ -22,7 +26,14 @@ type Status =
 	| "stale"
 	| "denied"
 	| "invalid";
+type LabelDraft = {
+	base: string;
+	source: string;
+	colors: LabelValue[];
+};
 type Snapshot = {
+	labelConflict?: "refreshing" | "ready" | "denied" | "selection";
+	labels?: LabelDraft;
 	page: WikiPage;
 	status: Status;
 	title: string;
@@ -35,13 +46,19 @@ const remote = Symbol("remote");
 export const validTitle = (title: string) =>
 	!!title.trim() && Array.from(title.trim()).length <= MAX_TITLE_LENGTH;
 
-type Recovery = {
+export type Recovery = {
+	labelConflict?: Snapshot["labelConflict"];
+	labels?: LabelDraft;
 	open: SyncOpen;
 	title: string;
 	conflict: boolean;
 	titleInFlight: boolean;
 };
 const pending = new Map<string, Recovery>();
+export const getPendingSession = (key: string) => pending.get(key);
+export function discardPendingSession(key: string, draft: Recovery) {
+	if (pending.get(key) === draft) pending.delete(key);
+}
 export const hasPendingSession = (key: string) => pending.has(key);
 
 export class LiveSession {
@@ -92,8 +109,15 @@ export class LiveSession {
 	}
 	// Preserve unsent state across host remounts. Never store private content in browser storage.
 	retain(key: string) {
-		if (this.closed || this.discarded || !this.state.dirty) return;
+		if (
+			this.closed ||
+			this.discarded ||
+			(!this.state.dirty && !this.state.labels)
+		)
+			return;
 		pending.set(key, {
+			labels: this.state.labels,
+			labelConflict: this.state.labelConflict,
 			open: {
 				generation: this.opened.generation,
 				page: this.state.page,
@@ -125,6 +149,9 @@ export class LiveSession {
 		const edited =
 			draft.titleInFlight || draft.title.trim() !== draft.open.page.title;
 		session.notify({
+			labels: draft.labels,
+			labelConflict:
+				draft.labelConflict === "refreshing" ? "ready" : draft.labelConflict,
 			page: stale ? draft.open.page : open.page,
 			status: stale ? "stale" : "pending",
 			title: edited || stale ? draft.title : open.page.title,
@@ -135,6 +162,40 @@ export class LiveSession {
 						draft.title.trim() !== open.page.title)),
 		});
 		return session;
+	}
+	setLabels = (labels: LabelDraft) =>
+		this.notify({
+			labels,
+			...(this.state.labelConflict === "selection" && {
+				labelConflict: undefined,
+			}),
+			status: this.state.status === "saving" ? "pending" : this.state.status,
+		});
+	resolveLabels(keep: boolean) {
+		const { labels, page, labelConflict } = this.state;
+		if (
+			!labels ||
+			!labelConflict ||
+			labelConflict === "refreshing" ||
+			this.blocked()
+		)
+			return;
+		this.notify({
+			labels: !keep
+				? undefined
+				: labelConflict === "denied"
+					? labels
+					: {
+							...labels,
+							base: splitWikiSource(page.content).prefix,
+							source: patchTags(page.content, readTags(labels.source)),
+						},
+			labelConflict: undefined,
+			status:
+				this.state.status === "pending" && !this.state.dirty
+					? "saved"
+					: this.state.status,
+		});
 	}
 	getSnapshot = () => this.state;
 	subscribe = (listener: () => void) => {
@@ -150,6 +211,7 @@ export class LiveSession {
 			this.sent !== this.changes ||
 			next.title.trim() !== next.page.title;
 		if (!next.dirty) next.titleConflict = false;
+		if (next.labels && next.status === "saved") next.status = "pending";
 		if (
 			Object.keys(next).every(
 				(key) =>
@@ -167,7 +229,11 @@ export class LiveSession {
 		}
 		this.notify({
 			status:
-				this.state.dirty || this.sent !== this.changes ? "pending" : "saved",
+				this.state.status === "offline"
+					? "offline"
+					: this.state.dirty || this.sent !== this.changes
+						? "pending"
+						: "saved",
 		});
 		if (!this.inFlight) this.schedule(400);
 	}
@@ -251,12 +317,12 @@ export class LiveSession {
 			},
 		};
 	}
-	sync() {
+	sync(commitLabels = false) {
 		if (this.inFlight) return this.inFlight;
 		if (this.blocked()) return Promise.resolve();
 		clearTimeout(this.timer);
 		this.scheduledAt = 0;
-		this.inFlight = this.exchange().finally(() => {
+		this.inFlight = this.exchange(commitLabels).finally(() => {
 			this.inFlight = undefined;
 			this.schedule(
 				this.failures
@@ -272,16 +338,30 @@ export class LiveSession {
 		});
 		return this.inFlight;
 	}
-	private async exchange() {
+	private async exchange(commitLabels: boolean) {
 		const { page, title, titleConflict } = this.state;
 		const version = this.changes;
 		const input = this.input();
+		const draft =
+			commitLabels && !this.state.labelConflict ? this.state.labels : undefined;
+		if (draft)
+			input.labels = {
+				base: draft.base,
+				colors: draft.colors,
+				names: readTags(draft.source),
+			};
 		if (version !== this.sent)
 			input.update = encode(Y.encodeStateAsUpdate(this.doc, this.seenVector));
 		if (!titleConflict && title.trim() !== page.title && validTitle(title))
 			input.title = { expected: page.title, value: title.trim() };
 		this.titleInFlight = !!input.title;
-		if (input.update || input.title) this.notify({ status: "saving" });
+		if (
+			(input.update || input.title || input.labels) &&
+			this.state.status !== "offline"
+		)
+			this.notify({
+				status: this.state.labels && !draft ? "pending" : "saving",
+			});
 		try {
 			const result = await this.post(input);
 			this.titleInFlight = false;
@@ -309,6 +389,18 @@ export class LiveSession {
 					nextTitle !== next.title);
 			this.notify({
 				page: next,
+				...(draft && {
+					labels:
+						this.state.labels && draft !== this.state.labels
+							? {
+									...this.state.labels,
+									base: splitWikiSource(next.content).prefix,
+								}
+							: undefined,
+				}),
+				...(this.state.labelConflict === "refreshing" && {
+					labelConflict: "ready",
+				}),
 				title: nextTitle,
 				titleConflict: conflict,
 				status:
@@ -319,7 +411,7 @@ export class LiveSession {
 			this.updatePresence(result.peers);
 			if (result.page) this.publish(next);
 		} catch (error) {
-			if (this.closed) return;
+			if (this.closed || this.discarded) return;
 			this.titleInFlight = false;
 			const code = isPluginApiError(error) ? error.status : 0;
 			if (
@@ -328,6 +420,28 @@ export class LiveSession {
 				error.message.includes("wiki_title_conflict")
 			) {
 				this.notify({ status: "pending", titleConflict: true });
+				return;
+			}
+			if (draft && labelSelectionChanged(error)) {
+				this.notify({
+					status: "pending",
+					labelConflict: draft === this.state.labels ? "selection" : undefined,
+				});
+				await this.exchange(false);
+				return;
+			}
+			if (
+				draft &&
+				(code === 403 ||
+					(code === 409 &&
+						error instanceof Error &&
+						error.message.includes("wiki_label_conflict")))
+			) {
+				this.notify({
+					status: "pending",
+					labelConflict: code === 403 ? "denied" : "refreshing",
+				});
+				await this.exchange(false);
 				return;
 			}
 			if (code === 409) this.notify({ status: "stale" });
@@ -342,10 +456,10 @@ export class LiveSession {
 			}
 		}
 	}
-	flush = async () => {
+	flush = async (commitLabels = true) => {
 		if (this.inFlight) await this.inFlight;
-		if (!this.blocked()) await this.sync();
-		if (this.state.dirty || this.state.status !== "saved")
+		if (!this.blocked()) await this.sync(commitLabels);
+		if (this.state.dirty || this.state.labels || this.state.status !== "saved")
 			throw new Error("Save pending edits before continuing.");
 		return this.state.page;
 	};

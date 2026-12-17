@@ -1,3 +1,8 @@
+import {
+	body as fixtureBody,
+	header as fixtureHeader,
+} from "./task-fixture.js";
+import { rebuildTaskProjection } from "../src/server/store/task-projection.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -17,6 +22,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH } from "../src/contracts.js";
 import { assetPath } from "../src/domain/assets.js";
+import { tagColors } from "../src/domain/input.js";
+import { registerWikiEvents } from "../src/server/events.js";
 import { generateWikiOpenApi } from "../src/server/openapi.js";
 import { registerWikiRoutes } from "../src/server/routes/wiki.js";
 import { runCleanup, uploadAsset } from "../src/server/storage/assets.js";
@@ -26,6 +33,7 @@ import {
 } from "../src/server/storage/objects.js";
 import { registerStorageRoutes } from "../src/server/storage/routes.js";
 import { createPoolProvider } from "../src/server/store/db.js";
+import { openSync, syncPage } from "../src/server/store/sync.js";
 import { cleanTaskLinks } from "../src/server/store/tasks.js";
 import type { SyncOpen, SyncResult } from "../src/sync.js";
 
@@ -38,6 +46,16 @@ const host = (c: Context<PluginEnv>) =>
 	c as Context<PluginEnv & { Variables: AuthVariables }>;
 const scopes = new Map<string, KeyScope>([
 	["unrestricted", null],
+	["create-label", { project: ["read"], task: ["update"], label: ["create"] }],
+	[
+		"update-label",
+		{
+			project: ["read"],
+			task: ["update"],
+			label: ["update"],
+			workspace: ["manage_settings"],
+		},
+	],
 	["empty", {}],
 	["read", { project: ["read"] }],
 	["update", { project: ["read"], task: ["update"] }],
@@ -124,6 +142,7 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 			guarded("task", permissions, options?.projectParam),
 	};
 	const server = { routes: app, guard, log: console, storage, on: vi.fn() };
+	registerWikiEvents(server, getPool);
 	registerWikiRoutes(server, getPool);
 	registerStorageRoutes(server, getPool, options);
 	const call = (
@@ -142,7 +161,38 @@ function fixture(getPool: () => pg.Pool, options?: StorageOptions) {
 			},
 			body: data === undefined ? undefined : JSON.stringify(data),
 		});
-	return { app, call, taskProjects, projects, onLookup };
+	async function deliverMove(taskId: string) {
+		for (const [type, handle] of server.on.mock.calls) {
+			if (type === "task.moved")
+				await handle({
+					workspaceId: "w1",
+					projectId: "other",
+					fromProjectId: "p1",
+					toProjectId: "other",
+					taskId,
+					actorId: "writer",
+				});
+		}
+	}
+	async function deliverDelete(taskId: string, projectId: string) {
+		for (const [type, handle] of server.on.mock.calls)
+			if (type === "task.deleted")
+				await handle({
+					workspaceId: "w1",
+					projectId,
+					taskId,
+					actorId: "deleter",
+				});
+	}
+	return {
+		app,
+		call,
+		taskProjects,
+		projects,
+		onLookup,
+		deliverMove,
+		deliverDelete,
+	};
 }
 
 it("reports the Wiki package version in the OpenAPI contract", async () => {
@@ -150,6 +200,18 @@ it("reports the Wiki package version in the OpenAPI contract", async () => {
 		await readFile(new URL("../package.json", import.meta.url), "utf8"),
 	);
 	expect(generateWikiOpenApi().info.version).toBe(manifest.version);
+});
+
+it("limits new colors separately from existing label selections", () => {
+	const colors = Array.from({ length: 256 }, (_, i) => ({
+		name: "Team " + i,
+		color: "#123456",
+	}));
+	const extra = { name: "Existing", color: "#123456" };
+	expect(tagColors.safeParse([...colors, extra]).success).toBe(false);
+	expect(
+		tagColors.safeParse([...colors, { ...extra, id: "selected" }]).success,
+	).toBe(true);
 });
 
 it("documents every deployed project route", () => {
@@ -171,6 +233,47 @@ it("documents every deployed project route", () => {
 		)
 		.sort();
 	expect(described).toEqual(mounted);
+	expect(
+		api.paths["/projects/{projectId}/pages/{pageId}/sync"].post,
+	).toMatchObject({
+		responses: {
+			"409": { description: expect.stringContaining("wiki_label_conflict") },
+		},
+	});
+	for (const path of [
+		"pages",
+		"pages/{pageId}",
+		"access",
+		"tags",
+		"tags/access",
+		"tags/{tagId}/impact",
+	]) {
+		expect(api.paths["/projects/{projectId}/" + path].get).toMatchObject({
+			parameters: expect.arrayContaining([
+				expect.objectContaining({
+					in: "query",
+					name: "expectedWorkspaceId",
+					required: false,
+				}),
+			]),
+		});
+	}
+	for (const [path, method] of [
+		["/projects/{projectId}/pages/{pageId}/related-tasks", "get"],
+		["/projects/{projectId}/pages/{pageId}/readable-task-ids", "post"],
+		["/projects/{projectId}/tasks/{taskId}/related-pages", "get"],
+	]) {
+		expect(api.paths[path][method]).toMatchObject({
+			parameters: expect.arrayContaining([
+				{
+					name: "expectedWorkspaceId",
+					in: "query",
+					required: true,
+					schema: expect.anything(),
+				},
+			]),
+		});
+	}
 });
 
 it("requires project read access and reserves card default changes for settings administrators", async () => {
@@ -634,7 +737,10 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 				prefix: schema,
 			}
 		: undefined;
-	const { call, taskProjects, projects } = fixture(() => pool, options);
+	const { call, taskProjects, projects, deliverMove, deliverDelete } = fixture(
+		() => pool,
+		options,
+	);
 	const root = "/projects/p1/pages";
 	const make = async (title: string, parentId: string | null = null) => {
 		const response = await call(root, "POST", {
@@ -707,6 +813,18 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 				"utf8",
 			),
 		);
+		await pool.query(
+			await readFile(
+				new URL("../migrations/009_project_tags.sql", import.meta.url),
+				"utf8",
+			),
+		);
+		await pool.query(
+			await readFile(
+				new URL("../migrations/010_task_projection.sql", import.meta.url),
+				"utf8",
+			),
+		);
 	});
 	afterAll(async () => {
 		if (options) {
@@ -718,6 +836,1324 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 		await pool.end();
 		await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
 		await admin.end();
+	});
+	it("keeps single-page and access reads in the originating workspace after transfer", async () => {
+		const project = "scope-after-move";
+		const path = "/projects/" + project;
+		projects.set(project, "w1");
+		const access = path + "/access";
+		expect((await call(access + "?expectedWorkspaceId=w1")).status).toBe(200);
+		projects.set(project, "w2");
+		const created = await call(path + "/pages", "POST", {
+			title: "Moved project page",
+			content: "Visible in destination",
+		});
+		expect(created.status).toBe(201);
+		for (const route of [
+			path + "/pages/" + (await created.json()).id,
+			access,
+		]) {
+			expect((await call(route + "?expectedWorkspaceId=w1")).status).toBe(404);
+			expect((await call(route + "?expectedWorkspaceId=w2")).status).toBe(200);
+			expect((await call(route)).status).toBe(200);
+		}
+	});
+
+	it("bulk edits preserve legacy long titles in every affected revision", async () => {
+		projects.set("legacy-long-titles", "w2");
+		const path = "/projects/legacy-long-titles/tags",
+			pages = "/projects/legacy-long-titles/pages";
+		const tag = await (
+			await call(path, "POST", { name: "Archive length", color: "#123456" })
+		).json();
+		const content = "---\ntags: [Archive length]\n---\nBody";
+		const ids: string[] = [];
+		for (const size of [300, 301, 8192]) {
+			const created = await call(pages, "POST", {
+				title: "T".repeat(300),
+				content,
+			});
+			expect(created.status).toBe(201);
+			const { id } = await created.json();
+			ids.push(id);
+			const title = "T".repeat(size);
+			await pool.query("UPDATE wiki_page SET title=$2 WHERE id=$1", [
+				id,
+				title,
+			]);
+			await pool.query("UPDATE wiki_revision SET title=$2 WHERE page_id=$1", [
+				id,
+				title,
+			]);
+			if (size > 300)
+				expect(
+					(
+						await call(pages + "/" + id, "PATCH", {
+							title,
+							content: content + "!",
+							expectedRevision: 1,
+						})
+					).status,
+				).toBe(400);
+		}
+		const target = path + "/" + tag.id;
+		const impact = async () =>
+			(await (await call(target + "/impact")).json()).confirmation;
+		expect(
+			(
+				await call(target, "PUT", {
+					name: "Renamed length",
+					color: tag.color,
+					confirmation: await impact(),
+				})
+			).status,
+		).toBe(204);
+		expect(
+			(await call(target + "/remove", "POST", { confirmation: await impact() }))
+				.status,
+		).toBe(204);
+		for (const [i, id] of ids.entries()) {
+			const history = await (
+				await call(pages + "/" + id + "/revisions")
+			).json();
+			const title = "T".repeat([300, 301, 8192][i]);
+			expect(history).toMatchObject([
+				{ revision: 3, title, content: "---\n---\nBody" },
+				{
+					revision: 2,
+					title,
+					content: content.replace("[Archive length]", '["Renamed length"]'),
+				},
+				{ revision: 1, title, content },
+			]);
+		}
+	});
+
+	it.each([["Solo race"], ["East race", "West race"]])(
+		"reuses missing labels in concurrent body autosaves (%s)",
+		async (...names) => {
+			const scope = { workspaceId: "w1", projectId: "p1" };
+			const inputs = await Promise.all(
+				[names, [...names].reverse()].map(async (ordered) => {
+					const prefix = "---\ntags: " + JSON.stringify(ordered) + "\n---\n";
+					const created = await call(root, "POST", {
+						title: "Concurrent labels",
+						content: prefix + "Body",
+					});
+					const { id } = await created.json();
+					const open = await openSync(pool, scope, id);
+					const doc = new Y.Doc();
+					Y.applyUpdate(doc, Buffer.from(open.update, "base64"));
+					const paragraph = doc
+						.getXmlFragment("default")
+						.get(0) as Y.XmlElement;
+					(paragraph.get(0) as Y.XmlText).insert(4, "!");
+					const update = Buffer.from(
+						Y.encodeStateAsUpdate(doc, Buffer.from(open.vector, "base64")),
+					).toString("base64");
+					doc.destroy();
+					return {
+						id,
+						ordered,
+						content: prefix + "Body!",
+						input: {
+							generation: open.generation,
+							revision: 1,
+							vector: open.vector,
+							update,
+						},
+					};
+				}),
+			);
+			await pool.query(
+				"DELETE FROM wiki_page_tag WHERE page_id=ANY($1::text[])",
+				[inputs.map((v) => v.id)],
+			);
+			await pool.query(
+				"DELETE FROM wiki_tag WHERE workspace_id='w1' AND project_id='p1' AND name=ANY($1::text[])",
+				[names],
+			);
+			// Both transactions have read the missing keys before either can start inserting.
+			let arrived = 0;
+			const results = await Promise.allSettled(
+				inputs.map(({ id, input }) =>
+					syncPage(pool, scope, id, "writer", input, async (action) => {
+						if (action === "create") {
+							arrived++;
+							await vi.waitFor(() => expect(arrived).toBeGreaterThanOrEqual(2));
+						}
+						return true;
+					}),
+				),
+			);
+			for (const [i, result] of results.entries()) {
+				if (result.status === "rejected") throw result.reason;
+				const { id, ordered, content } = inputs[i];
+				expect(result.value.page).toMatchObject({ revision: 2, content });
+				const assignments = await pool.query(
+					"SELECT t.name FROM wiki_page_tag p JOIN wiki_tag t ON (t.workspace_id,t.project_id,t.id)=(p.workspace_id,p.project_id,p.tag_id) WHERE p.page_id=$1 ORDER BY p.position",
+					[id],
+				);
+				expect(assignments.rows.map((row) => row.name)).toEqual(ordered);
+				expect(
+					(
+						await pool.query(
+							"SELECT revision FROM wiki_revision WHERE page_id=$1 ORDER BY revision",
+							[id],
+						)
+					).rows,
+				).toEqual([{ revision: 1 }, { revision: 2 }]);
+			}
+		},
+	);
+
+	it.each([false, true])(
+		"keeps original Markdown bytes when combining distinct paragraph proposals (reverse %s)",
+		async (reverse) => {
+			const content =
+				"\ufeff---\r\nversion: '1' # Keep\r\n---\r\nFirst pear\r\n\r\nMiddle **unchanged**\r\n\r\nLast apple\r\n";
+			const { id } = await (
+				await call(root, "POST", { title: "Independent paragraphs", content })
+			).json();
+			const path = root + "/" + id + "/review";
+			const proposals = [];
+			for (const draft of [
+				content.replace("pear", "plum"),
+				content.replace("apple", "melon"),
+				content.replace("pear", "grape"),
+			]) {
+				const result = await call(path + "/suggestions", "POST", {
+					baseRevision: 1,
+					content: draft,
+				});
+				expect(result.status).toBe(201);
+				proposals.push((await result.json()).id);
+			}
+			const order = reverse ? [1, 0] : [0, 1];
+			for (const [i, index] of order.entries()) {
+				const result = await call(path + "/decisions", "POST", {
+					decision: "accept",
+					ids: [proposals[index]],
+					expectedRevision: i + 1,
+				});
+				expect(result.status).toBe(200);
+				const want =
+					i === 1 || index === 0 ? content.replace("pear", "plum") : content;
+				expect((await result.json()).content).toBe(
+					i === 1 || index === 1 ? want.replace("apple", "melon") : want,
+				);
+			}
+			expect(
+				(
+					await call(path + "/decisions", "POST", {
+						decision: "accept",
+						ids: [proposals[2]],
+						expectedRevision: 3,
+					})
+				).status,
+			).toBe(409);
+		},
+	);
+	it("scopes label reads and lists to the expected workspace and snapshots the label under confirmation", async () => {
+		const path = "/projects/p2/tags";
+		const tag = await (
+			await call(path, "POST", { name: "Scoped impact", color: "#123456" })
+		).json();
+		const target = path + "/" + tag.id + "/impact";
+		for (const route of [
+			path,
+			path + "/access",
+			target,
+			"/projects/p2/pages",
+			"/projects/p2/pages?tags=" + tag.id,
+		]) {
+			const sep = route.includes("?") ? "&" : "?";
+			expect((await call(route + sep + "expectedWorkspaceId=w1")).status).toBe(
+				404,
+			);
+			expect((await call(route + sep + "expectedWorkspaceId=w2")).status).toBe(
+				200,
+			);
+			expect((await call(route)).status).toBe(200);
+		}
+		const impact = async () => (await call(target)).json();
+		const before = await impact();
+		expect(before).toMatchObject({ tag, count: 0 });
+		const replacement = {
+			name: "Renamed scope",
+			color: "#345678",
+			confirmation: before.confirmation,
+		};
+		expect((await call(path + "/" + tag.id, "PUT", replacement)).status).toBe(
+			204,
+		);
+		expect((await call(path + "/" + tag.id, "PUT", replacement)).status).toBe(
+			409,
+		);
+		expect(await impact()).toMatchObject({
+			tag: {
+				id: tag.id,
+				version: tag.version + 1,
+				name: replacement.name,
+				color: replacement.color,
+			},
+		});
+	});
+
+	it("requires assignment authority to repair an incomplete label index during a body edit", async () => {
+		const title = "Partial index",
+			content = "---\ntags: [Partially indexed]\n---\nBody";
+		const { id } = await (await call(root, "POST", { title, content })).json();
+		await pool.query("DELETE FROM wiki_page_tag WHERE page_id=$1", [id]);
+		const state = async () =>
+			(
+				await pool.query(
+					"SELECT content,revision,(SELECT count(*) FROM wiki_tag WHERE name='Partially indexed') AS labels,(SELECT count(*) FROM wiki_page_tag WHERE page_id=$1) AS assignments,(SELECT count(*) FROM wiki_revision WHERE page_id=$1) AS versions FROM wiki_page WHERE id=$1",
+					[id],
+				)
+			).rows[0];
+		try {
+			for (const existing of [true, false]) {
+				if (!existing)
+					await pool.query(
+						"DELETE FROM wiki_tag WHERE name='Partially indexed'",
+					);
+				const before = await state();
+				for (const key of ["update", "create-label"]) {
+					expect(
+						(
+							await call(
+								root + "/" + id,
+								"PATCH",
+								{ title, content: content + "!", expectedRevision: 1 },
+								"writer",
+								key,
+							)
+						).status,
+					).toBe(403);
+					expect(await state()).toEqual(before);
+				}
+			}
+		} finally {
+			await pool.query("DELETE FROM wiki_page WHERE id=$1", [id]);
+		}
+	});
+
+	it("restores name-only revisions by reusing current names and creating only missing labels", async () => {
+		const title = "Legacy labels",
+			content = "---\ntags: [Legacy reuse, Legacy new]\n---\nBody";
+		const { id } = await (await call(root, "POST", { title, content })).json();
+		const page = root + "/" + id;
+		await pool.query(
+			"UPDATE wiki_revision_material SET tags=NULL WHERE page_id=$1 AND revision=1",
+			[id],
+		);
+		await call(page, "PATCH", {
+			title,
+			content: "Current",
+			expectedRevision: 1,
+		});
+		await pool.query("DELETE FROM wiki_tag WHERE name='Legacy new'");
+		const restore = (key?: string) =>
+			call(
+				page + "/revisions/1/restore",
+				"POST",
+				{ expectedRevision: 2, deletedTags: "recreate" },
+				"writer",
+				key,
+			);
+		expect((await restore("update-label")).status).toBe(403);
+		expect((await restore()).status).toBe(200);
+		expect((await (await call(page)).json()).content).toBe(content);
+		expect(
+			(
+				await pool.query(
+					"SELECT count(*)::int AS n FROM wiki_page_tag WHERE page_id=$1",
+					[id],
+				)
+			).rows[0].n,
+		).toBe(2);
+		expect(
+			(
+				await call(
+					page + "/revisions/1/restore",
+					"POST",
+					{ expectedRevision: 3, deletedTags: "recreate" },
+					"writer",
+					"update-label",
+				)
+			).status,
+		).toBe(200);
+	});
+
+	it.each(["[]", "null", ""])(
+		"removes the explicitly cleared tags pair (%s) and retains historical empty fields",
+		async (value) => {
+			const title = "Owned field";
+			const prefix = "\ufeff---\r\nversion: '1' # retained\r\n";
+			const end = "---\r\nBody";
+			const empty = prefix + "tags: " + value + "\r\n" + end;
+			const { id } = await (
+				await call(root, "POST", { title, content: empty })
+			).json();
+			const page = root + "/" + id;
+			const edit = async (content: string, expectedRevision: number) =>
+				(
+					await call(page, "PATCH", { title, content, expectedRevision })
+				).json();
+			expect((await edit(empty + "!", 1)).content).toBe(empty + "!");
+			await edit(prefix + "tags: [Filled]\r\n" + end, 2);
+			expect((await edit(empty, 3)).content).toBe(prefix + end);
+			await edit(prefix + "tags: [Filled]\r\n" + end, 4);
+			expect(
+				(
+					await (
+						await call(page + "/revisions/1/restore", "POST", {
+							expectedRevision: 5,
+						})
+					).json()
+				).content,
+			).toBe(empty);
+			expect((await (await call(page + "/revisions")).json())[2].content).toBe(
+				prefix + end,
+			);
+			await edit(prefix + "tags: [Filled]\r\n" + end, 6);
+			const proposal = await call(page + "/review/suggestions/batch", "POST", {
+				baseRevision: 7,
+				contents: [empty],
+				groupId: "clear",
+			});
+			expect(proposal.status).toBe(201);
+			const { ids } = await proposal.json();
+			const accepted = await call(page + "/review/decisions", "POST", {
+				expectedRevision: 7,
+				ids,
+				decision: "accept",
+			});
+			expect(accepted.status).toBe(200);
+			expect((await (await call(page + "/revisions")).json())[0].content).toBe(
+				prefix + end,
+			);
+			if (options) {
+				const exported = await call("/projects/p1/exports", "POST", {
+					pageId: id,
+				});
+				expect(exported.status).toBe(200);
+				const zip = Buffer.from(
+					await (await fetch((await exported.json()).url)).arrayBuffer(),
+				);
+				expect(zip.includes(Buffer.from(prefix + end))).toBe(true);
+			}
+		},
+	);
+
+	it("rebases an author's label edit over another author's pin revision", async () => {
+		const { id } = await make("Shared page");
+		const page = root + "/" + id;
+		taskProjects.set("second-author-pin", "p1");
+		expect(
+			(
+				await call(
+					"/projects/p1/tasks/second-author-pin/pages/" + id,
+					"PUT",
+					undefined,
+					"first-editor",
+				)
+			).status,
+		).toBe(204);
+		const content = "---\ntags: [Second editor]\n---\ndocument Shared page";
+		const saved = await call(
+			page,
+			"PATCH",
+			{ content, title: "Shared page", expectedRevision: 1 },
+			"second-editor",
+		);
+		expect(saved.status).toBe(200);
+		expect(await (await call(page + "/revisions")).json()).toMatchObject([
+			{
+				revision: 3,
+				authorId: "second-editor",
+				content,
+				materials: { taskIds: ["second-author-pin"] },
+			},
+			{
+				revision: 2,
+				authorId: "first-editor",
+				materials: { taskIds: ["second-author-pin"] },
+			},
+			{ revision: 1 },
+		]);
+	});
+
+	it("uses bounded title keys and returns a cursor only for another related page", async () => {
+		const taskId = "long-cursor";
+		taskProjects.set(taskId, "p1");
+		const prefix = "x".repeat(300);
+		const route =
+			"/projects/p1/tasks/" +
+			taskId +
+			"/related-pages?expectedWorkspaceId=w1&limit=16";
+		const ids: string[] = [];
+		try {
+			for (let i = 0; i < 17; i++) {
+				const id = "cursor-" + String(i).padStart(2, "0");
+				ids.push(id);
+				const title = prefix + "x".repeat(i === 15 ? 1 : i === 16 ? 7892 : 0);
+				await pool.query(
+					"INSERT INTO wiki_page(workspace_id,project_id,id,position,title,content,revision) VALUES('w1','p1',$1,0,$2,'body',1)",
+					[id, title],
+				);
+				await pool.query("INSERT INTO wiki_page_task VALUES('w1','p1',$1,$2)", [
+					id,
+					taskId,
+				]);
+				if (i < 14) continue;
+				const first = await (await call(route)).json();
+				expect(first.items.map((p: { id: string }) => p.id)).toEqual(
+					ids.slice(0, 16),
+				);
+				if (i < 16) {
+					expect(first.next).toBeNull();
+					continue;
+				}
+				expect(first.items[15].title.length).toBe(301);
+				expect(first.next).toEqual({ title: prefix, id: ids[15] });
+				const second = await (
+					await call(
+						route +
+							"&" +
+							new URLSearchParams({
+								afterTitle: first.next.title,
+								afterId: first.next.id,
+							}),
+					)
+				).json();
+				expect(second).toMatchObject({ items: [{ id, title }], next: null });
+			}
+		} finally {
+			await pool.query("DELETE FROM wiki_page WHERE id=ANY($1)", [ids]);
+			taskProjects.delete(taskId);
+		}
+	});
+
+	it("deletes moved pins throughout the event workspace once and preserves historical pins elsewhere", async () => {
+		const taskId = "moved-delete";
+		const ids: string[] = [];
+		try {
+			for (const [workspace, project] of [
+				["w1", "p1"],
+				["w1", "destination"],
+				["w2", "p2"],
+			]) {
+				const id = "move-delete-" + project;
+				ids.push(id);
+				await pool.query(
+					"INSERT INTO wiki_page(workspace_id,project_id,id,position,title,content,revision) VALUES($1,$2,$3,0,'Page','Body',1)",
+					[workspace, project, id],
+				);
+				await pool.query("INSERT INTO wiki_page_task VALUES($1,$2,$3,$4)", [
+					workspace,
+					project,
+					id,
+					taskId,
+				]);
+			}
+			await deliverMove(taskId);
+			const pins = async () =>
+				(
+					await pool.query(
+						"SELECT page_id FROM wiki_page_task WHERE task_id=$1 ORDER BY page_id",
+						[taskId],
+					)
+				).rows.map((r) => r.page_id);
+			expect(await pins()).toHaveLength(3);
+			for (let i = 0; i < 2; i++) await deliverDelete(taskId, "destination");
+			expect(await pins()).toEqual([ids[2]]);
+			expect(
+				(
+					await pool.query(
+						"SELECT page_id,revision,task_ids FROM wiki_revision_material WHERE page_id=ANY($1) ORDER BY page_id",
+						[ids],
+					)
+				).rows,
+			).toEqual(
+				ids
+					.slice(0, 2)
+					.sort()
+					.map((page_id) => ({ page_id, revision: 2, task_ids: [] })),
+			);
+		} finally {
+			await pool.query("DELETE FROM wiki_page WHERE id=ANY($1)", [ids]);
+		}
+	});
+	it("checks label authority on raw Markdown and keeps one version per edit", async () => {
+		const doc = {
+			title: "Label fixture",
+			content: "---\ntags: [StoneTest]\n---\nbody",
+		};
+		expect((await call(root, "POST", doc, "writer", "update")).status).toBe(
+			403,
+		);
+		const response = await call(root, "POST", doc);
+		expect(response.status).toBe(201);
+		const { id } = await response.json();
+		const path = root + "/" + id;
+		expect(
+			(
+				await call(
+					path,
+					"PATCH",
+					{ ...doc, content: "body", expectedRevision: 1 },
+					"writer",
+					"update",
+				)
+			).status,
+		).toBe(403);
+		const directory = await (await call("/projects/p1/tags")).json();
+		const tag = directory.find(
+			(item: { name: string }) => item.name === "StoneTest",
+		);
+		expect(tag).toMatchObject({ color: "#78716c", count: 1 });
+		const revisions = await (await call(path + "/revisions")).json();
+		expect(revisions.map((r: { revision: number }) => r.revision)).toEqual([1]);
+	});
+	it("rotates a legacy Yjs generation and saves a body edit with the exact envelope", async () => {
+		const prefix = "\uFEFF---\r\ntags: []\r\ntitle: '🧭'\r\n---\r\n";
+		const created = await call(root, "POST", {
+			title: "Cutover",
+			content: prefix + "before",
+		});
+		const { id } = await created.json();
+		const path = root + "/" + id + "/sync";
+		const open = async (): Promise<SyncOpen> =>
+			(await call(path + "/open", "POST", {})).json();
+		const old = await open();
+		await pool.query(
+			"UPDATE wiki_collaboration SET body_only=false WHERE page_id=$1",
+			[id],
+		);
+		const message = {
+			generation: old.generation,
+			revision: 1,
+			vector: old.vector,
+		};
+		expect((await call(path, "POST", message)).status).toBe(409);
+		const [a, b] = await Promise.all([open(), open()]);
+		expect(a.generation).toBe(b.generation);
+		expect(a.generation).not.toBe(old.generation);
+		const client = new Y.Doc();
+		Y.applyUpdate(client, Buffer.from(a.update, "base64"));
+		const para = client.getXmlFragment("default").get(0) as Y.XmlElement;
+		const text = para.get(0) as Y.XmlText;
+		expect(text.toString()).toBe("before");
+		text.insert(6, " after");
+		const response = await call(path, "POST", {
+			...message,
+			generation: a.generation,
+			vector: a.vector,
+			update: Buffer.from(
+				Y.encodeStateAsUpdate(client, Buffer.from(a.vector, "base64")),
+			).toString("base64"),
+		});
+		expect((await response.json()).page.content).toBe(prefix + "before after");
+		const poll = await call(path, "POST", {
+			generation: b.generation,
+			revision: 1,
+			vector: b.vector,
+		});
+		expect((await poll.json()).page.content).toBe(prefix + "before after");
+		client.destroy();
+	});
+	it("reconciles trash, compares exact impact and restores deleted identities explicitly", async () => {
+		const path = "/projects/p1/tags";
+		const doc = (label: string) => ({
+			title: "Directory",
+			content: "---\ntags: [" + label + "]\n---\nbody",
+		});
+		const add = async (label: string) =>
+			(await (await call(root, "POST", doc(label))).json()).id as string;
+		const first = await add("Bulk"),
+			second = await add("Other");
+		const rows = await (await call(path)).json();
+		const bulk = rows.find((tag: { name: string }) => tag.name === "Bulk");
+		const target = path + "/" + bulk.id;
+		const impact = async () =>
+			(await (await call(target + "/impact")).json()).confirmation;
+		const before = await impact();
+		const patch = (id: string, label: string) =>
+			call(root + "/" + id, "PATCH", { ...doc(label), expectedRevision: 1 });
+		expect((await patch(first, "Other")).status).toBe(200);
+		expect((await patch(second, "Bulk")).status).toBe(200);
+		expect(
+			(await call(root + "/" + second + "/trash", "POST", {})).status,
+		).toBe(200);
+		expect(
+			(await call(target + "/remove", "POST", { confirmation: before })).status,
+		).toBe(409);
+		const confirmed = await impact();
+		await pool.query("DELETE FROM wiki_page_tag WHERE tag_id=$1", [bulk.id]);
+		expect((await call(root + "?tags=" + bulk.id)).status).toBe(409);
+		expect((await call(path)).status).toBe(409);
+		expect(
+			(await call(target + "/remove", "POST", { confirmation: confirmed }))
+				.status,
+		).toBe(409);
+		for (let i = 0; i < 2; i++)
+			expect((await call(path + "/reconcile", "POST", {})).status).toBe(204);
+		expect(await impact()).toBe(confirmed);
+		expect(
+			(await call(target + "/remove", "POST", { confirmation: confirmed }))
+				.status,
+		).toBe(204);
+		const head = await (await call(root + "/" + first)).json();
+		const restore = root + "/" + first + "/revisions/1/restore";
+		expect(
+			(await call(restore, "POST", { expectedRevision: head.revision })).status,
+		).toBe(409);
+		expect(
+			(
+				await call(restore, "POST", {
+					expectedRevision: head.revision,
+					deletedTags: "recreate",
+				})
+			).status,
+		).toBe(200);
+		expect((await (await call(root + "/" + first)).json()).content).toBe(
+			doc("Bulk").content,
+		);
+		expect(
+			(await call(root + "/" + second + "/restore", "POST", {})).status,
+		).toBe(200);
+	});
+	it("preserves historical source and identities through case renames, colors and name reuse", async () => {
+		const base =
+			"\ufeff---\r\nversion: '1' # keep\r\ntags: [История, Side]\r\n---\r\nBody  🧭\r\n";
+		const path = "/projects/p1/tags";
+		const { id } = await (
+			await call(root, "POST", { title: "History evidence", content: base })
+		).json();
+		const page = root + "/" + id;
+		const lookup = async (name: string) =>
+			(await (await call(path)).json()).find(
+				(v: { name: string }) => v.name === name,
+			);
+		const tag = await lookup("История"),
+			side = await lookup("Side");
+		const target = path + "/" + tag.id;
+		const token = async () =>
+			(await (await call(target + "/impact")).json()).confirmation;
+		const update = async (name: string, color: string) =>
+			call(target, "PUT", { name, color, confirmation: await token() });
+		expect((await update("История", "#123456")).status).toBe(204);
+		expect((await (await call(page)).json()).revision).toBe(1);
+		expect((await update("ИСТОРИЯ", "#345678")).status).toBe(204);
+		expect((await lookup("ИСТОРИЯ")).id).toBe(tag.id);
+		expect((await lookup("Side")).id).toBe(side.id);
+		expect((await (await call(page + "/revisions")).json())[1].content).toBe(
+			base,
+		);
+		const restore = page + "/revisions/1/restore";
+		expect((await call(restore, "POST", { expectedRevision: 2 })).status).toBe(
+			200,
+		);
+		expect((await (await call(page)).json()).content).toBe(
+			base.replace("[История, Side]", '["ИСТОРИЯ","Side"]'),
+		);
+		expect(
+			(await call(target + "/remove", "POST", { confirmation: await token() }))
+				.status,
+		).toBe(204);
+		const reused = await (
+			await call(path, "POST", { name: "История", color: "#010203" })
+		).json();
+		expect(reused.id).not.toBe(tag.id);
+		const stale = await call(restore, "POST", {
+			expectedRevision: 3,
+			deletedTags: "recreate",
+		});
+		expect(stale.status).toBe(409);
+		expect(await stale.text()).toContain("Wiki revision conflict");
+		const occupied = await call(restore, "POST", {
+			expectedRevision: 4,
+			deletedTags: "recreate",
+		});
+		expect(occupied.status).toBe(409);
+		expect(await occupied.text()).toContain("wiki_tag_name_taken");
+		expect(
+			(
+				await call(restore, "POST", {
+					expectedRevision: 4,
+					deletedTags: "omit",
+				})
+			).status,
+		).toBe(200);
+		expect((await (await call(page)).json()).content).toBe(
+			base.replace("[История, Side]", '["Side"]'),
+		);
+		expect((await lookup("История")).count).toBe(0);
+	});
+	it("reconciles multiple batches and filters before pagination in a large label directory", async () => {
+		const project = "p2",
+			path = "/projects/" + project,
+			total = 1100;
+		await pool.query(
+			"INSERT INTO wiki_page(workspace_id,project_id,id,position,title,content,revision) SELECT $1,$2,'scale-'||i,i,'Scale '||i,CASE WHEN i % 11 = 0 THEN $3 ELSE $4 END,1 FROM generate_series(1,$5::int) i",
+			[
+				"w2",
+				project,
+				"---\ntags: [Bench, Rare]\n---\nbody",
+				"---\ntags: [Bench]\n---\nbody",
+				total,
+			],
+		);
+		try {
+			expect((await call(path + "/tags/reconcile", "POST", {})).status).toBe(
+				204,
+			);
+			const labels = await (await call(path + "/tags")).json();
+			const rare = labels.find((v: { name: string }) => v.name === "Rare"),
+				bench = labels.find((v: { name: string }) => v.name === "Bench");
+			expect([rare.count, bench.count]).toEqual([100, total]);
+			const page = await (
+				await call(path + "/pages?tags=" + rare.id + "&limit=1&offset=99")
+			).json();
+			expect(page.map((v: { id: string }) => v.id)).toEqual(["scale-1100"]);
+			const impact = await (
+				await call(path + "/tags/" + bench.id + "/impact")
+			).json();
+			expect(impact.count).toBe(total);
+			expect(
+				(
+					await call(path + "/tags/" + bench.id, "PUT", {
+						name: "Renamed",
+						color: bench.color,
+						confirmation: impact.confirmation,
+					})
+				).status,
+			).toBe(204);
+			expect(
+				(
+					await pool.query(
+						"SELECT count(*)::int AS n FROM wiki_revision WHERE project_id=$1 AND revision=2 AND content LIKE '%Renamed%'",
+						[project],
+					)
+				).rows[0].n,
+			).toBe(total);
+		} finally {
+			await pool.query(
+				"DELETE FROM wiki_page WHERE workspace_id='w2' AND project_id=$1 AND id LIKE 'scale-%'",
+				[project],
+			);
+			await pool.query(
+				"DELETE FROM wiki_tag WHERE workspace_id='w2' AND project_id=$1 AND name_key=ANY($2::text[])",
+				[project, ["bench", "rare", "renamed"]],
+			);
+		}
+	}, 60000);
+	it.each([false, true])(
+		"merges manual label and version edits in either order (labels first: %s)",
+		async (labelsFirst) => {
+			const title = "Shared manual page";
+			const base =
+				"\ufeff---\r\n# Keep this\r\nversion: '1'\r\ntags: [Manual]\r\n---\r\nBody\r\n";
+			const name = labelsFirst ? "Violet manual" : "Orange manual";
+			const labels = base.replace("[Manual]", "['" + name + "']");
+			const version = base
+				.replace("'1'", "'2'")
+				.replace("Body", "Different body");
+			const { id } = await (
+				await call(root, "POST", { title, content: base })
+			).json();
+			const path = root + "/" + id;
+			const write = (isLabels: boolean, key?: string) =>
+				call(
+					path,
+					"PATCH",
+					{
+						title: isLabels ? title : "Renamed",
+						content: isLabels ? labels : version,
+						tagColors: isLabels ? [{ name, color: "#345678" }] : undefined,
+						expectedRevision: 1,
+					},
+					isLabels ? "label-author" : "version-author",
+					key,
+				);
+			expect((await write(labelsFirst)).status).toBe(200);
+			if (!labelsFirst) {
+				expect((await write(true, "update")).status).toBe(403);
+				expect(await (await call(path)).json()).toMatchObject({
+					revision: 2,
+					content: version,
+				});
+			}
+			const saved = await write(!labelsFirst);
+			expect(saved.status).toBe(200);
+			const merged = version.replace("[Manual]", "['" + name + "']");
+			expect(await saved.json()).toMatchObject({
+				revision: 3,
+				title: "Renamed",
+				content: merged,
+			});
+			const directory = await (await call("/projects/p1/tags")).json();
+			expect(
+				directory.find((tag: { name: string }) => tag.name === name),
+			).toMatchObject({ color: "#345678" });
+			for (const content of [
+				base,
+				base.replace("[Manual]", "[Other manual]"),
+				base.replace("'1'", "'3'"),
+			]) {
+				expect(
+					(await call(path, "PATCH", { title, content, expectedRevision: 1 }))
+						.status,
+				).toBe(409);
+			}
+			expect(await (await call(path)).json()).toMatchObject({
+				revision: 3,
+				content: merged,
+			});
+		},
+	);
+	it.each([
+		{ value: "[qa]", versionFirst: false, review: false },
+		{ value: "[qa]", versionFirst: true, review: true },
+		{ value: "[]", versionFirst: true, review: false },
+		{ value: "null", versionFirst: false, review: true },
+	])(
+		"accepts the same label edit with an independent version ($value, version first: $versionFirst, review: $review)",
+		async ({ value, versionFirst, review }) => {
+			const title = "Agreed labels";
+			const assigned = value === "[qa]";
+			const prior = assigned ? "[QA]" : "[A]";
+			const base =
+				"\ufeff---\r\n# shared\r\ntags: " +
+				prior +
+				"\r\nversion: 1\r\n---\r\nBody\r\n";
+			const labels = base.replace(prior, value);
+			const both = labels.replace("version: 1", "version: 2");
+			const edits = versionFirst ? [both, labels] : [labels, both];
+			const { id } = await (
+				await call(root, "POST", { title, content: base })
+			).json();
+			const path = root + "/" + id;
+			const ids: string[] = [];
+			if (review) {
+				for (const [i, content] of edits.entries()) {
+					const response = await call(
+						path + "/review/suggestions",
+						"POST",
+						{
+							baseRevision: 1,
+							content,
+						},
+						"author-" + i,
+					);
+					expect(response.status).toBe(201);
+					ids.push((await response.json()).id);
+				}
+			}
+			for (const [i, content] of edits.entries()) {
+				const apply = (key?: string) =>
+					review
+						? call(
+								path + "/review/decisions",
+								"POST",
+								{
+									decision: "accept",
+									ids: [ids[i]],
+									expectedRevision: 1 + i,
+								},
+								"reviewer",
+								key,
+							)
+						: call(
+								path,
+								"PATCH",
+								{ title, content, expectedRevision: 1 },
+								"author-" + i,
+								key,
+							);
+				if (i === 0) {
+					expect((await apply("update")).status).toBe(403);
+					expect(await (await call(path)).json()).toMatchObject({
+						revision: 1,
+						content: base,
+					});
+				}
+				// An editor without assignment access can keep the already published labels.
+				expect((await apply(i === 0 ? undefined : "update")).status).toBe(200);
+			}
+			const revision = versionFirst ? 2 : 3;
+			const published = both.replace(
+				"tags: " + value + "\r\n",
+				assigned ? 'tags: ["QA"]\r\n' : "",
+			);
+			const assignments = await pool.query(
+				"SELECT t.name FROM wiki_page_tag pt JOIN wiki_tag t ON t.id=pt.tag_id WHERE pt.page_id=$1 ORDER BY pt.position",
+				[id],
+			);
+			expect(assignments.rows).toEqual(assigned ? [{ name: "QA" }] : []);
+			expect(await (await call(path)).json()).toMatchObject({
+				content: published,
+				revision,
+			});
+			if (!review) {
+				const retry = (content: string, user?: string) =>
+					call(path, "PATCH", { title, content, expectedRevision: 1 }, user);
+				expect((await retry(both, "reader")).status).toBe(403);
+				expect((await retry(base)).status).toBe(409);
+				expect((await retry(both)).status).toBe(200);
+			}
+			expect(await (await call(path + "/revisions")).json()).toHaveLength(
+				revision,
+			);
+			if (review)
+				expect(
+					await (await call(path + "/review/summary")).json(),
+				).toMatchObject({ pending: 0, revision });
+		},
+	);
+
+	it.each([
+		// Current body, label, version, emphasis, expected status and final revision.
+		["Blue river", "Docs", 1, "__marked__", 200, 2],
+		["Blue river", "Docs", 2, "edited", 200, 2],
+		["Blue river", "Old", 2, "edited", 200, 3],
+		["Red river", "Old", 2, "*marked*", 200, 3],
+		["Green river", "Old", 2, "**marked**", 409, 2],
+		["Blue river", "Other", 2, "**marked**", 409, 2],
+	] as const)(
+		"checks a mixed proposal against %s, %s, version %s and %s",
+		async (prior, label, version, marked, status, revision) => {
+			const title = "Mixed change";
+			const source = (
+				text: string,
+				label: string,
+				version: number,
+				mark: string,
+			) =>
+				`\ufeff---\r\n# retain\r\ntags: [${label}]\r\nversion: ${version}\r\n---\r\n${text}\r\n\r\nOther ${mark}\r\n`;
+			const base = source("Red river", "Old", 1, "__marked__");
+			const mixed = source("Blue river", "Docs", 1, "__marked__");
+			const peer = source(prior, label, version, marked);
+			// Independent changes to emphasis and text can arrive in either order.
+			const orders =
+				prior === "Red river"
+					? [
+							[peer, mixed],
+							[mixed, peer],
+						]
+					: [[peer, mixed]];
+			for (const [first, second] of orders) {
+				const page = await (
+					await call(root, "POST", { title, content: base })
+				).json();
+				const path = root + "/" + page.id;
+				const submit = async (content: string, author: string) => {
+					const response = await call(
+						path + "/review/suggestions",
+						"POST",
+						{ content, baseRevision: 1 },
+						author,
+					);
+					expect(response.status).toBe(201);
+					return (await response.json()).id as string;
+				};
+				const decide = (id: string, expectedRevision: number, key?: string) =>
+					call(
+						path + "/review/decisions",
+						"POST",
+						{ ids: [id], decision: "accept", expectedRevision },
+						"reviewer",
+						key,
+					);
+				const firstId = await submit(first, "author-1");
+				const secondId = await submit(second, "author-2");
+				expect((await decide(firstId, 1)).status).toBe(200);
+				if (status === 200 && label === "Old" && second === mixed) {
+					expect((await decide(secondId, 2, "update")).status).toBe(403);
+					expect(await (await call(path)).json()).toMatchObject({
+						revision: 2,
+						content: first,
+					});
+				}
+				expect((await decide(secondId, 2)).status).toBe(status);
+				expect(await (await call(path)).json()).toMatchObject({
+					revision,
+					content:
+						status === 200
+							? source("Blue river", "Docs", version, marked)
+							: first,
+				});
+				expect(await (await call(path + "/revisions")).json()).toHaveLength(
+					revision,
+				);
+				expect(
+					await (await call(path + "/review/summary")).json(),
+				).toMatchObject({ revision, pending: status === 200 ? 0 : 1 });
+			}
+		},
+	);
+
+	it.each([false, true])(
+		"refuses a merge that would turn body text into metadata (header removed first: %s)",
+		async (removeFirst) => {
+			const title = "Nested example";
+			const prefix = "\ufeff---\r\nversion: 1\r\n---\r\n";
+			const base = prefix + "Body\r\n";
+			const example = prefix + "---\r\ntags: [Example]\r\n---\r\nBody\r\n";
+			const plain = "\ufeffBody\r\n";
+			const [first, second] = removeFirst ? [plain, example] : [example, plain];
+			for (const review of [false, true]) {
+				const { id } = await (
+					await call(root, "POST", { title, content: base })
+				).json();
+				const path = root + "/" + id;
+				if (review) {
+					const ids = [];
+					for (const content of [first, second]) {
+						const result = await call(path + "/review/suggestions", "POST", {
+							baseRevision: 1,
+							content,
+						});
+						expect(result.status).toBe(201);
+						ids.push((await result.json()).id);
+					}
+					const decide = (id: string, expectedRevision: number) =>
+						call(path + "/review/decisions", "POST", {
+							decision: "accept",
+							ids: [id],
+							expectedRevision,
+						});
+					expect((await decide(ids[0], 1)).status).toBe(200);
+					expect((await decide(ids[1], 2)).status).toBe(409);
+					expect(
+						await (await call(path + "/review/summary")).json(),
+					).toMatchObject({ pending: 1, revision: 2 });
+				} else {
+					const write = (content: string) =>
+						call(path, "PATCH", { title, content, expectedRevision: 1 });
+					expect((await write(first)).status).toBe(200);
+					expect((await write(second)).status).toBe(409);
+				}
+				expect(await (await call(path + "/revisions")).json()).toMatchObject([
+					{ revision: 2, content: first },
+					{ revision: 1, content: base },
+				]);
+			}
+		},
+	);
+
+	it("merges a body-only writer with changed metadata and rejects competing labels", async () => {
+		const initial = {
+			title: "Concurrent metadata",
+			content: "---\ntags: [Concurrent]\ntitle: exact\n---\nbody",
+		};
+		const { id } = await (await call(root, "POST", initial)).json();
+		const write = (content: string, revision: number) =>
+			call(root + "/" + id, "PATCH", {
+				title: initial.title,
+				content,
+				expectedRevision: revision,
+			});
+		const changed = initial.content.replace("[Concurrent]", "[Second]");
+		expect((await write(changed, 1)).status).toBe(200);
+		const merged = await write(initial.content.replace("body", "🧭 edited"), 1);
+		expect(merged.status).toBe(200);
+		expect((await merged.json()).content).toBe(
+			changed.replace("body", "🧭 edited"),
+		);
+		expect(
+			(await write(initial.content.replace("[Concurrent]", "[Third]"), 1))
+				.status,
+		).toBe(409);
+	});
+	it("scopes label administration and filters with the requesting credential", async () => {
+		const path = "/projects/p1/tags";
+		const doc = {
+			title: "Filter literal",
+			content: '---\ntags: ["A_%", B]\nsecret: header_only\n---\nbody match',
+		};
+		const { id } = await (await call(root, "POST", doc)).json();
+		const tags = await (await call(path)).json();
+		const a = tags.find((v: { name: string }) => v.name === "A_%").id;
+		const b = tags.find((v: { name: string }) => v.name === "B").id;
+		const search = async (query: string) =>
+			(await (await call(root + "?" + query)).json()).map(
+				(p: { id: string }) => p.id,
+			);
+		expect(await search("q=header_only")).not.toContain(id);
+		expect(await search("q=_%25&tags=" + a + "," + b + "&match=all")).toContain(
+			id,
+		);
+		expect(await search("q=other&tags=" + a)).not.toContain(id);
+		expect(await search("tags=" + a + ",absent&match=all")).not.toContain(id);
+		expect(await search("tags=" + a + ",absent&match=any")).toContain(id);
+		for (const user of ["reader", "stranger"]) {
+			expect([403, 404]).toContain(
+				(await call(path, "POST", { name: "Hidden", color: "#123456" }, user))
+					.status,
+			);
+		}
+		expect(
+			(
+				await call(
+					path,
+					"POST",
+					{ name: "Hidden", color: "#123456" },
+					"writer",
+					"update",
+				)
+			).status,
+		).toBe(403);
+		expect(
+			(
+				await call(
+					path + "/" + a + "/impact",
+					"GET",
+					undefined,
+					"writer",
+					"read",
+				)
+			).status,
+		).toBe(403);
+		expect((await call("/projects/p2/tags/" + a + "/impact")).status).toBe(404);
+		expect(
+			(
+				await call(path + "?expectedWorkspaceId=w2", "POST", {
+					name: "Hidden",
+					color: "#123456",
+				})
+			).status,
+		).toBe(404);
+		await pool.query(
+			"DELETE FROM wiki_page WHERE workspace_id='w1' AND project_id='p1' AND id=$1",
+			[id],
+		);
+	});
+	it("rolls back all affected heads and assignments when a revision cannot be recorded", async () => {
+		const page = {
+			title: "Atomic tags",
+			content: "---\ntags: [FaultFixture]\n---\nbody",
+		};
+		const ids: string[] = [];
+		for (let i = 0; i < 2; i++)
+			ids.push((await (await call(root, "POST", page)).json()).id);
+		const path = "/projects/p1/tags";
+		const tag = (await (await call(path)).json()).find(
+			(v: { name: string }) => v.name === "FaultFixture",
+		);
+		const target = path + "/" + tag.id;
+		const impact = await (await call(target + "/impact")).json();
+		await pool.query(
+			"CREATE FUNCTION fail_tag_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.title='Atomic tags' AND NEW.revision>1 THEN RAISE EXCEPTION 'synthetic fault'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_tag_snapshot BEFORE INSERT ON wiki_revision FOR EACH ROW EXECUTE FUNCTION fail_tag_snapshot()",
+		);
+		try {
+			expect(
+				(
+					await call(target + "/remove", "POST", {
+						confirmation: impact.confirmation,
+					})
+				).status,
+			).toBe(500);
+			expect(await (await call(target + "/impact")).json()).toEqual(impact);
+			for (const id of ids)
+				expect(await (await call(root + "/" + id)).json()).toMatchObject({
+					...page,
+					revision: 1,
+				});
+		} finally {
+			await pool.query(
+				"DROP TRIGGER fail_tag_snapshot ON wiki_revision; DROP FUNCTION fail_tag_snapshot()",
+			);
+		}
+	});
+	it("rejects a stale label selection before creating or assigning a namesake", async () => {
+		const { initial, page, submit } = await openPair("Label identity");
+		const path = "/projects/p1/tags";
+		const label = { name: "Original pick", color: "#123456" };
+		const create = async () => {
+			const { id } = await (await call(path, "POST", label)).json();
+			return { ...label, id };
+		};
+		const picked = await create();
+		const target = path + "/" + picked.id;
+		const { confirmation } = await (await call(target + "/impact")).json();
+		expect(
+			(
+				await call(target, "PUT", {
+					...label,
+					name: "Renamed pick",
+					confirmation,
+				})
+			).status,
+		).toBe(204);
+		const live = () =>
+			submit({
+				labels: { base: "", names: [label.name], colors: [picked] },
+			});
+		const doc = {
+			title: initial.page.title,
+			content: '---\ntags: ["Original pick"]\n---\n' + initial.page.content,
+			tagColors: [picked],
+		};
+		expect((await live()).status).toBe(409);
+		expect((await call(root, "POST", doc)).status).toBe(409);
+		const replacement = await create();
+		const patch = { ...doc, expectedRevision: 1 };
+		expect((await call(page, "PATCH", patch)).status).toBe(409);
+		expect((await call(page, "PATCH", patch, "writer", "update")).status).toBe(
+			403,
+		);
+		const retry = await live();
+		expect(retry.status).toBe(409);
+		expect(await retry.text()).toContain("wiki_label_selection_changed");
+		expect(
+			(
+				await call(
+					page,
+					"PATCH",
+					{ ...patch, tagColors: [replacement] },
+					"writer",
+					"update-label",
+				)
+			).status,
+		).toBe(200);
+		expect(
+			(await call(page, "PATCH", { ...patch, expectedRevision: 2 })).status,
+		).toBe(409);
+		expect((await (await call(page + "/revisions")).json()).length).toBe(2);
+	});
+	it("commits pending Yjs and label changes as one revision and rejects a conflicting header", async () => {
+		const { initial, submit, connect, page } =
+			await openPair("Atomic live labels");
+		const client = connect();
+		client.body.insert(0, "new ");
+		const labels = {
+			base: "",
+			names: ["Colorful"],
+			colors: [{ name: "Colorful", color: "#123456" }],
+		};
+		const response = await submit({ update: client.update(), labels });
+		expect(response.status).toBe(200);
+		const saved = await response.json();
+		expect(saved.page.content).toBe(
+			'---\ntags: ["Colorful"]\n---\nnew ' + initial.page.content,
+		);
+		expect(saved.page.revision).toBe(2);
+		const same = await submit(
+			{
+				labels: { base: "", names: [" colorful ", "COLORFUL"] },
+			},
+			"writer",
+		);
+		expect(same.status).toBe(200);
+		expect((await same.json()).page).toEqual(saved.page);
+		expect(
+			(await submit({ labels: { ...labels, names: ["Other"] } })).status,
+		).toBe(409);
+		expect((await (await call(page + "/revisions")).json()).length).toBe(2);
+		client.doc.destroy();
 	});
 	async function openPair(name: string) {
 		const { id } = await make(name);
@@ -1825,6 +3261,379 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 			{ taskId: "t2" },
 		]);
 	});
+	it("merges offline task references into one row and occurrence count after reconnect", async () => {
+		const { page, initial, submit, connect, open } =
+			await openPair("Offline mentions");
+		const a = connect(),
+			b = connect();
+		for (const client of [a, b]) {
+			const node = new Y.XmlElement("wikiEntityCard");
+			node.setAttribute("kind", "task");
+			node.setAttribute("id", "t1");
+			client.frag.push([node]);
+		}
+		const first = {
+			update: a.update(),
+			vector: a.vector(),
+			labels: { base: "", names: ["Reconnect"] },
+		};
+		const second = { update: b.update(), vector: b.vector() };
+		expect((await submit(first)).status).toBe(200);
+		expect((await submit(second)).status).toBe(200);
+		expect((await submit(first)).status).toBe(200);
+		for (const client of [a, b]) {
+			const reply = await (await submit({ vector: client.vector() })).json();
+			if (reply.update)
+				Y.applyUpdate(client.doc, Buffer.from(reply.update, "base64"));
+		}
+		expect(a.frag.toJSON()).toEqual(b.frag.toJSON());
+		const current = await open();
+		expect(current.page.revision).toBe(initial.page.revision + 2);
+		expect(current.generation).toBe(initial.generation);
+		expect(current.page.content).toContain('tags: ["Reconnect"]');
+		const forward = async () =>
+			(
+				await (
+					await call(`${page}/related-tasks?expectedWorkspaceId=w1`)
+				).json()
+			).items;
+		expect(await forward()).toEqual([
+			{ taskId: "t1", manual: false, count: 2 },
+		]);
+		const reverse = (
+			await (
+				await call("/projects/p1/tasks/t1/related-pages?expectedWorkspaceId=w1")
+			).json()
+		).items;
+		expect(reverse).toContainEqual(
+			expect.objectContaining({ id: current.page.id, count: 2, manual: false }),
+		);
+		a.doc.destroy();
+		b.doc.destroy();
+	});
+	it("preserves shared source and hidden pins across coverage loss, header edits and restore", async () => {
+		const taskId = "fixture-task";
+		taskProjects.set(taskId, "p1");
+		const title = "Projection lifecycle";
+		const source = fixtureHeader + fixtureBody;
+		const created = await call(root, "POST", { title, content: source });
+		expect(created.status).toBe(201);
+		const { id } = await created.json();
+		const path = `${root}/${id}`;
+		const task = `/projects/p1/tasks/${taskId}`;
+		const reverse = async () =>
+			(
+				await (
+					await call(`${task}/related-pages?expectedWorkspaceId=w1`)
+				).json()
+			).items;
+		const forward = async () =>
+			(
+				await (
+					await call(`${path}/related-tasks?expectedWorkspaceId=w1`)
+				).json()
+			).items;
+		const save = async (content: string, expectedRevision: number) => {
+			const res = await call(path, "PATCH", {
+				content,
+				title,
+				expectedRevision,
+			});
+			expect(res.status).toBe(200);
+			return (await res.json()).revision;
+		};
+		const stored = async () =>
+			(
+				await pool.query(
+					"SELECT body_hash,supported,current FROM wiki_task_projection WHERE page_id=$1",
+					[id],
+				)
+			).rows[0];
+		const card = { taskId, manual: true, count: 2 };
+		try {
+			const initial = await stored();
+			if (options) {
+				const archive = await call("/projects/p1/exports", "POST", {
+					pageId: id,
+				});
+				expect(archive.status).toBe(200);
+				const bytes = Buffer.from(
+					await (await fetch((await archive.json()).url)).arrayBuffer(),
+				);
+				expect(bytes.includes(Buffer.from(source))).toBe(true);
+			}
+			expect((await call(`${task}/pages/${id}`, "PUT")).status).toBe(204);
+			expect(await forward()).toEqual([card]);
+			expect(await reverse()).toMatchObject([{ id, manual: true, count: 2 }]);
+			expect(await save(source.replace("tags: []", "tags: [extra]"), 2)).toBe(
+				3,
+			);
+			expect(await stored()).toEqual(initial);
+			expect(await forward()).toEqual([card]);
+			const directory = "/projects/p1/tags";
+			const tag = (await (await call(directory)).json()).find(
+				(v: { name: string }) => v.name === "extra",
+			);
+			const tagPath = directory + "/" + tag.id;
+			for (const rename of [true, false]) {
+				const { confirmation } = await (await call(tagPath + "/impact")).json();
+				const res = rename
+					? await call(tagPath, "PUT", {
+							name: "Renamed fixture",
+							color: tag.color,
+							confirmation,
+						})
+					: await call(tagPath + "/remove", "POST", { confirmation });
+				expect(res.status).toBe(204);
+				expect(await stored()).toEqual(initial);
+				expect(await forward()).toEqual([card]);
+				expect(await reverse()).toMatchObject([{ id, manual: true, count: 2 }]);
+			}
+			const ambiguous = "---\ntags: [\n---\n" + fixtureBody;
+			const rejected = await call(path, "PATCH", {
+				title,
+				content: ambiguous,
+				expectedRevision: 5,
+			});
+			expect(rejected.status).toBe(400);
+			expect(await stored()).toEqual(initial);
+			expect(await forward()).toEqual([card]);
+			// Old rows can have an ambiguous boundary or a valid mapping with non-label values.
+			for (const legacy of [
+				source.replace("tags: []", "tags: 12"),
+				ambiguous,
+			]) {
+				await pool.query("UPDATE wiki_page SET content=$2 WHERE id=$1", [
+					id,
+					legacy,
+				]);
+				await pool.query(
+					"UPDATE wiki_task_projection SET parser_version=1, current=true WHERE page_id=$1",
+					[id],
+				);
+				expect(await forward()).toEqual([{ ...card, count: 0 }]);
+				expect(await reverse()).toMatchObject([{ id, manual: true, count: 0 }]);
+				await rebuildTaskProjection(pool);
+				expect(await stored()).toMatchObject({
+					current: true,
+					supported: false,
+				});
+				expect(await forward()).toEqual([{ ...card, count: 0 }]);
+				expect(await reverse()).toMatchObject([{ id, manual: true, count: 0 }]);
+				expect((await (await call(path)).json()).content).toBe(legacy);
+				const occurrences = await pool.query(
+					"SELECT occurrences FROM wiki_task_occurrence WHERE page_id=$1 AND task_id=$2",
+					[id, taskId],
+				);
+				expect(occurrences.rows).toEqual([{ occurrences: 2 }]);
+			}
+			taskProjects.delete(taskId);
+			expect(await forward()).toEqual([]);
+			expect(
+				(await call(`${task}/related-pages?expectedWorkspaceId=w1`)).status,
+			).toBe(404);
+			expect(
+				(
+					await call(`${path}/revisions/1/restore`, "POST", {
+						expectedRevision: 5,
+					})
+				).status,
+			).toBe(200);
+			taskProjects.set(taskId, "p1");
+			expect(await forward()).toEqual([card]);
+			expect(await reverse()).toMatchObject([{ id, manual: true, count: 2 }]);
+			expect(await save("No references", 6)).toBe(7);
+			expect(await forward()).toEqual([{ ...card, count: 0 }]);
+			await pool.query("UPDATE wiki_page SET content=$2 WHERE id=$1", [
+				id,
+				source,
+			]);
+			expect(await stored()).toMatchObject({ current: false });
+			expect(await reverse()).toMatchObject([{ id, count: 2 }]);
+			await Promise.all([rebuildTaskProjection(pool), save("Current", 7)]);
+			expect(await reverse()).toMatchObject([{ id, count: 0 }]);
+			expect((await (await call(path)).json()).revision).toBe(8);
+		} finally {
+			taskProjects.delete(taskId);
+		}
+	});
+
+	it("publishes the accepted projection once and hides pending and rejected suggestions", async () => {
+		const { page, initial, submit, connect } =
+			await openPair("Relation proposal");
+		const content =
+			"---\ntags: [Accepted label]\n---\n" +
+			':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t2"}}';
+		const forward = async () =>
+			(
+				await (
+					await call(`${page}/related-tasks?expectedWorkspaceId=w1`)
+				).json()
+			).items;
+		const response = await call(`${page}/review/suggestions/batch`, "POST", {
+			baseRevision: 1,
+			contents: [content, content + "\n\nOther"],
+			groupId: "relations",
+		});
+		expect(response.status).toBe(201);
+		const { ids } = await response.json();
+		const decide = (id: string, decision: string) =>
+			call(
+				`${page}/review/decisions`,
+				"POST",
+				{ expectedRevision: 1, ids: [id], decision },
+				"editor",
+			);
+		expect((await decide(ids[1], "reject")).status).toBe(200);
+		expect(await forward()).toEqual([]);
+		const client = connect();
+		client.body.insert(0, "Offline ");
+		expect((await decide(ids[0], "accept")).status).toBe(200);
+		const tags = await (await call("/projects/p1/tags")).json();
+		expect(tags).toContainEqual(
+			expect.objectContaining({ name: "Accepted label", count: 1 }),
+		);
+		expect((await submit({ update: client.update() })).status).toBe(409);
+		expect(await forward()).toEqual([
+			{ taskId: "t2", manual: false, count: 1 },
+		]);
+		expect((await (await call(page)).json()).revision).toBe(
+			initial.page.revision + 1,
+		);
+		client.doc.destroy();
+	});
+
+	it("rechecks keyset pages after a rename, trash and access change between requests", async () => {
+		const taskId = "cursor-task";
+		taskProjects.set(taskId, "p1");
+		const card =
+			":::wiki " +
+			JSON.stringify({
+				type: "wikiEntityCard",
+				attrs: { kind: "task", id: taskId },
+			});
+		const create = async (title: string) =>
+			(await (await call(root, "POST", { title, content: card })).json())
+				.id as string;
+		const ids = [
+			await create("Same"),
+			await create("Same"),
+			await create("Z end"),
+		];
+		const base =
+			"/projects/p1/tasks/" +
+			taskId +
+			"/related-pages?expectedWorkspaceId=w1&limit=1";
+		try {
+			const first = await (await call(base)).json();
+			const next =
+				base +
+				"&" +
+				new URLSearchParams({
+					afterId: first.next.id,
+					afterTitle: first.next.title,
+				});
+			const second = await (await call(next)).json();
+			expect(new Set([first.items[0].id, second.items[0].id])).toEqual(
+				new Set(ids.slice(0, 2)),
+			);
+			taskProjects.delete(taskId);
+			expect((await call(next)).status).toBe(404);
+			taskProjects.set(taskId, "p1");
+			expect(
+				(
+					await call(root + "/" + ids[2], "PATCH", {
+						expectedRevision: 1,
+						title: "A before",
+						content: card,
+					})
+				).status,
+			).toBe(200);
+			expect(
+				(await call(root + "/" + second.items[0].id + "/trash", "POST")).status,
+			).toBe(200);
+			expect((await (await call(next)).json()).items).toEqual([]);
+			expect((await (await call(base)).json()).items[0].id).toBe(ids[2]);
+		} finally {
+			await pool.query(
+				"DELETE FROM wiki_page WHERE workspace_id='w1' AND project_id='p1' AND id=ANY($1::text[])",
+				[ids],
+			);
+			taskProjects.delete(taskId);
+		}
+	});
+	it("rechecks both relation directions after move, re-pin and restricted credentials", async () => {
+		const { id } = await make("Derived links");
+		const page = `${root}/${id}`;
+		const task = "/projects/p1/tasks/t2";
+		const pin = (method: string) => call(`${task}/pages/${id}`, method);
+		const attrs = { kind: "task", id: "t2" };
+		const content =
+			":::wiki " + JSON.stringify({ type: "wikiEntityCard", attrs });
+		expect(
+			(
+				await call(page, "PATCH", {
+					title: "Derived links",
+					content,
+					expectedRevision: 1,
+				})
+			).status,
+		).toBe(200);
+		expect((await pin("PUT")).status).toBe(204);
+		const forward = () => call(`${page}/related-tasks?expectedWorkspaceId=w1`);
+		const reverse = () => call(`${task}/related-pages?expectedWorkspaceId=w1`);
+		expect(await (await forward()).json()).toMatchObject({
+			items: [{ taskId: "t2", count: 1, manual: true }],
+		});
+		expect(await (await reverse()).json()).toMatchObject({
+			items: expect.arrayContaining([
+				expect.objectContaining({ id, count: 1, manual: true }),
+			]),
+		});
+		expect(
+			(await call(`${task}/related-pages?expectedWorkspaceId=foreign`)).status,
+		).toBe(404);
+		expect(
+			(
+				await call(
+					`${task}/related-pages?expectedWorkspaceId=w1`,
+					"GET",
+					undefined,
+					"writer",
+					"update",
+				)
+			).status,
+		).toBe(403);
+		for (const suffix of [
+			"&afterTitle=x",
+			"&afterId=x",
+			"&afterTitle=%00&afterId=x",
+		]) {
+			expect(
+				(await call(task + "/related-pages?expectedWorkspaceId=w1" + suffix))
+					.status,
+			).toBe(400);
+		}
+		taskProjects.set("t2", "other");
+		try {
+			await deliverMove("t2");
+			expect(await (await forward()).json()).toMatchObject({ items: [] });
+			expect((await reverse()).status).toBe(404);
+		} finally {
+			taskProjects.set("t2", "p1");
+		}
+		expect(await (await forward()).json()).toMatchObject({
+			items: [{ taskId: "t2", manual: true, count: 1 }],
+		});
+		expect((await pin("DELETE")).status).toBe(204);
+		expect((await pin("PUT")).status).toBe(204);
+		const revision = (await (await call(page)).json()).revision;
+		for (let replay = 0; replay < 2; replay++) await deliverMove("t2");
+		expect((await (await call(page)).json()).revision).toBe(revision);
+		expect(await (await forward()).json()).toMatchObject({
+			items: [{ taskId: "t2", count: 1, manual: true }],
+		});
+	});
 	it("restores visible tasks while protecting inaccessible current links", async () => {
 		const { id } = await make("Task access");
 		const page = `${root}/${id}`;
@@ -1991,13 +3800,17 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 				(await call(`/projects/p2/pages/${id}/assets/${asset.id}/download`))
 					.status,
 			).toBe(404);
-			const content = [
-				`[download](<${link}>)`,
-				"![image][ref]",
-				`[ref]: <${link}> "Caption"`,
-				`<kaneo-attachment filename="legacy" url="/api/wiki/assets/${asset.id}" />`,
-				"`[not a link](/api/wiki/assets/unavailable-code)`",
-			].join("\n\n");
+			const yaml =
+				"\uFEFF---\r\ntags: []\r\nexample: '[sample](" + link + ")'\r\n---\r\n";
+			const content =
+				yaml +
+				[
+					`[download](<${link}>)`,
+					"![image][ref]",
+					`[ref]: <${link}> "Caption"`,
+					`<kaneo-attachment filename="legacy" url="/api/wiki/assets/${asset.id}" />`,
+					"`[not a link](/api/wiki/assets/unavailable-code)`",
+				].join("\n\n");
 			expect(
 				(
 					await call(path, "PATCH", {
@@ -2040,7 +3853,8 @@ describe.skipIf(!dsn)("PostgreSQL Wiki API", () => {
 					Buffer.from("`[not a link](/api/wiki/assets/unavailable-code)`"),
 				),
 			).toBe(true);
-			expect(zip.includes(Buffer.from("/api/plugins/wiki"))).toBe(false);
+			expect(zip.includes(Buffer.from(yaml))).toBe(true);
+			expect(zip.toString().split(link)).toHaveLength(2);
 			expect(
 				(
 					await call(path, "PATCH", {

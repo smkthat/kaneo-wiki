@@ -67,7 +67,7 @@ export async function importObjects(client, plan) {
   }
 }
 
-export function rewriteAssetLinks(plan, assets, legacyOrigin = process.env.LEGACY_WIKI_ORIGIN) {
+export function rewriteAssetLinks(plan, assets, splitWikiSource, legacyOrigin = process.env.LEGACY_WIKI_ORIGIN) {
   const byPage = new Map();
   for (const asset of assets) {
     if (!byPage.has(asset.page_id)) byPage.set(asset.page_id, new Map());
@@ -78,7 +78,8 @@ export function rewriteAssetLinks(plan, assets, legacyOrigin = process.env.LEGAC
   const origin = legacyOrigin ? new URL(legacyOrigin).origin : undefined;
   for (const value of [...plan.pages, ...plan.revisions]) {
     const paths = byPage.get(value.page_id ?? value.id);
-    value.content = transformWikiLinks(value.content, (href) => {
+    const {prefix, body} = splitWikiSource(value.content);
+    value.content = prefix + transformWikiLinks(body, (href) => {
       let url;
       try { url = new URL(href, "http://legacy-wiki.invalid"); } catch { return null; }
       if (href.startsWith("//") || (!href.startsWith("/") && url.origin !== origin)) return null;

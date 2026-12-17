@@ -1,3 +1,4 @@
+import { splitWikiSource } from "../../domain/source-body.js";
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
 import {
@@ -40,7 +41,9 @@ function Context({
 	const decorations = useMemo(() => {
 		const editor = reviewCodec();
 		try {
-			const doc = parseWikiMarkdown(editor, page.content);
+			const boundary = splitWikiSource(page.content);
+			if (boundary.kind === "ambiguous") return undefined;
+			const doc = parseWikiMarkdown(editor, boundary.body);
 			return anchorHighlights(doc, threads, page.revision, active);
 		} catch {
 			return undefined;

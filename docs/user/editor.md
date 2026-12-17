@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.5.5"
-date: "2026-12-16"
-reason: "Explain how task visibility affects links when restoring an older revision."
+version: "0.5.13"
+date: "2026-12-17"
+reason: "Explain how to recover a changed label selection and retry loading linked tasks."
 tags: [guide, wiki, plugins]
 ---
 
@@ -39,14 +39,59 @@ restore it first or choose **Restore to project root**.
 **On this page** highlights your position as you scroll. Choose **Materials**
 to reach tasks, documents and attachments, even on a page without headings.
 
+### Page labels
+
+Choose **Add…** below the title. Select an existing label, or enter a name,
+choose **Create** and save the page. Each new label starts with Stone. Choose
+another preset or a custom color in the dialog if needed.
+Remove a chip to detach the label from this page. Names ignore case and outer spaces.
+If someone renames or deletes a label you just selected, remove its chip and
+choose the current entry before saving. This prevents a different label with
+the old name from taking its place.
+
+Choose labels in **Search pages** to filter by them. Add text to narrow the
+results further. Choosing a label preserves the search text unless it matches that label
+exactly (ignoring case and outer spaces). When a selected label is deleted, it drops
+out of the filter after the directory refreshes. With two or more selected labels, **Any** matches
+at least one and **All** requires every selection. A filter accepts up to 110 label IDs (UUIDs).
+Remove one to select another. **Reset filters** clears both inputs. Open results
+and directory counts refresh when another editor changes assignments. If you lose
+project access, Wiki closes the directory and hides its results. Leave the tab
+open to resume on the same page when project access returns.
+
+Open project Wiki settings and choose **Labels**. The page count opens the list
+of visible pages. Renaming a label keeps its ID. Removing a label from the
+directory updates all assigned pages, including trash. If another administrator
+changes the label or its assignments, review the latest name, color and affected
+page count before confirming again. Earlier revisions keep their source.
+
+A leading YAML mapping exchanges names through `tags: [Docs, Ops]`. Markdown
+creates missing names with the Stone color. Assignment changes require page
+write access and `label:update`. New names also require `label:create`.
+Deleting a directory entry requires page write access and `label:delete`.
+See [History and restore](#history-and-restore) for historical labels.
+
+Wiki retains comments, unrelated fields and body text when it can identify a
+safe edit. Edit unsupported syntax in Markdown. Keep a copy of the full draft
+when a save or a collaboration update is refused.
+
 ### Link a task
 
-To make this page appear under **Linked Wiki pages** in a task, choose
-`+` in **Linked tasks**, select a task from this project and choose **Link**.
-The picker omits tasks already linked to this page. Choose **Unlink** to
-remove the connection. The task and any [cards in the text](#references-and-media)
-stay in place. Inserting a card or typing a mention alone leaves the task’s
-list of pages unchanged.
+Saving a task card, inline reference, mention or linked text adds the task to
+**Linked tasks** and the article to **Linked Wiki pages**. Select the title to
+open the task. Select the count to highlight its first occurrence. Previous
+and next wrap around. The finder opens collapsed blocks that contain the match.
+Typing elsewhere in the article updates the matches without scrolling back.
+Escape closes the finder. In a task, the page name opens the article and the
+count jumps to the first occurrence. If the connection drops while loading task
+details, choose **Try again** in the affected row.
+
+Use the pin to keep a task linked after removing its last mention. Use **+**
+to link another readable task. Manual links appear first, ordered by task ID.
+Other tasks follow in article order. Unpinning leaves the text intact.
+A text link to a task counts once even when some words inside it are formatted.
+A link whose entire label is inline code, code examples and unsupported source
+contribute no automatic links.
 
 ### Link a document
 
@@ -181,12 +226,28 @@ same-origin avatars load automatically. Other profiles use initials.
 
 **Edit** on a saved, supported page opens a shared session. Other editors'
 selections and cursors appear as they work. Open pages refresh automatically to
-show the latest saved revision. Wait for **Saved** or choose **Done** to
-finish saving. If two people rename the page, compare the titles and choose
+show the latest saved revision. The body saves automatically. Label selections
+stay local and show **Unsaved changes** until you choose **Done** and the server
+confirms the save.
+
+If another editor changed labels first, compare **Saved labels** with **Your labels**.
+Choose **Use saved labels** to discard your selection, or **Keep my labels for Done**
+and choose **Done** again to apply it. Body edits continue to synchronize during
+a label conflict. If the server refuses a label change but still allows page edits,
+Wiki refreshes the available label actions and continues saving body edits.
+Choose **Discard label changes** to keep the saved labels, or **Retry labels on Done**
+after your label permissions return.
+
+If two people rename the page, compare the titles and choose
 **Use saved title** or **Keep my title**.
 
-If saving fails, use **Download draft** before leaving. It saves the Markdown
-body only. Copy the title separately. If you still have read access,
+If saving fails, use **Download draft** before leaving. The Markdown file contains
+the complete source, including the current draft header and body. Copy the page title
+separately. If you only change labels, the body stays byte for byte the same.
+After visual edits, both live and recovered downloads preserve text and formatting.
+Markdown markers and line endings can change. For example, bold text written as
+`__text__` may download as `**text**`.
+If you still have read access,
 [download saved attachments](#export-materials) and check **Files skipped**.
 
 - **Offline · retrying** means Wiki will reconnect automatically. Keep the tab
@@ -195,6 +256,9 @@ body only. Copy the title separately. If you still have read access,
 - **Page replaced** means the shared session changed, for example after a
   restore. A session with no pending edits can reopen automatically. Otherwise,
   reopen the current page after saving your draft and reapply the changes you need.
+- If the page now requires the Markdown editor, reopening it in the same tab
+  offers **Download draft** for pending live edits. Copy the displayed title and
+  download the Markdown before choosing **Discard and leave**.
 - **Access changed** or **Save rejected** means the server did not accept
   the save. Check permissions, size and formatting.
 
@@ -203,14 +267,24 @@ body only. Copy the title separately. If you still have read access,
 Choose **Markdown** to finish pending live saves and switch to manual
 editing. The **Visual editor** and **Markdown source** tabs share this
 draft. Choose **Save** to publish it. Saving a replacement body restarts
-live editing. If another revision intervened, use **Show the latest saved
-revision** and compare it with your draft. **Review draft against revision**
-keeps locally edited fields and refreshes untouched ones. Merge concurrent
-changes to the same field yourself before saving.
+live editing. Independent edits to labels and other YAML metadata can save in either order.
+Two drafts that select the same labels in the same order keep the directory's
+spelling, even if both authors typed a different case. Clearing the last label
+with `tags: []`, `tags: null` or an empty `tags:` removes that field. In both
+cases an independent change to another field can still save.
+If both drafts change a field differently, inspect both headers
+under **Show the latest saved revision**. Choose **Review draft against revision**
+to keep your version of the disputed field and pick up independent changes to the title, header or
+body. Edit the result as needed before saving. If removing a header would make
+a YAML example in the body become the new header, Wiki keeps the draft open.
+Use a fenced code block for the example and review the draft again.
 
 Wiki retains the original source while the document is unchanged. After
 edits it writes ordinary Markdown wherever parsing it recreates the same
-content and formatting. A standalone `:::wiki` line carries a single block
+content and formatting. Visual and live edits keep a leading horizontal rule
+in the page body, even when the following text looks like YAML. This also applies
+when deleting an introductory paragraph exposes a rule at the start of the page.
+A standalone `:::wiki` line carries a single block
 as JSON when Markdown alone would lose information. Leave a blank line on
 each side. For example, this inserts an empty callout.
 
@@ -251,9 +325,17 @@ or pending suggestions. Hover for the count.
    list with **In selection**. Accept or reject one suggestion or select a
    group for a decision. A batch can include up to 100 proposals.
 4. If the page changed, use **Check published changes** and review the new
-   revision before deciding. Conflicting edits may need a new proposal.
-   **Suggest an alternative** opens a new draft. Acceptance publishes a new
-   revision. Rejection leaves the page unchanged.
+   revision before deciding. Wiki uses surrounding text to locate an edit to a
+   repeated word. If its location is ambiguous, submit a new proposal.
+   **Suggest an alternative** opens a new draft.
+   Acceptance publishes the merged changes. When the saved revision already
+   contains them, Wiki records acceptance on that revision. For example, if
+   another editor already applied the suggested text, Wiki can still apply the
+   proposal's labels while keeping independent metadata and Markdown spelling
+   in other paragraphs. Wiki also keeps paragraphs appended after the proposed
+   edits. If both the text and labels already match, acceptance
+   adds no revision. When merging concurrent changes, Wiki keeps the published
+   body if only the Markdown spelling differs. Rejection leaves the page unchanged.
 
 ## History and restore
 
@@ -269,6 +351,14 @@ revision** and verify both revision numbers before confirming. A changed
 current version requires another review. Restoration adds a revision and
 preserves prior versions and discussions. Live editors may need to reopen
 the page.
+
+Revisions from before migration 009 may contain label names without IDs. Choose
+whether to omit those labels or recreate them. Recreating reuses existing names
+and requires permission to create any missing names. If a revision recorded a
+deleted label ID and someone reused its name, choose omission in the same history view and confirm again.
+
+The history preview counts readable task references in the selected revision.
+Recorded manual links come from that revision’s material history.
 
 Restoration includes attachment membership, manual task links and related
 documents where recorded. Task details and external documents remain live.

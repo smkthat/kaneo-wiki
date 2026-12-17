@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.0.3"
-date: "2026-12-16"
-reason: "Document export scope, concurrency and synchronization limits."
+version: "1.0.6"
+date: "2026-12-17"
+reason: "Document emoji handling during Yjs synchronization."
 tags: [technical, wiki, plugins]
 ---
 
@@ -54,6 +54,12 @@ when the host handles nested states independently. Run the
 [editor tests](../../plugins/wiki/tests/wiki-editor-view.test.tsx) and repeat the
 [checklist checks](../development/host-check.md#pilot-checks) in English and Russian.
 
+The SDK on `ed9a40fb` does not export the List view task row. Wiki uses
+its own row with the shared card field preferences, task data and SDK task
+opener. Replace this fallback when the SDK offers a scoped row with
+separate accessible open, find and pin actions, a 144 px title minimum
+and wrapping at panel widths up to 650 px.
+
 ## Data ownership
 
 Kaneo supplies identity, workspace membership, permissions and live task data.
@@ -61,6 +67,43 @@ Wiki stores pages, collaboration state, comments, suggestions and revision
 materials in a separate PostgreSQL database with its own migrations.
 [Back up databases and files together](../operations/maintenance.md#upgrade-an-existing-pilot).
 A revision can still refer to files that no longer appear on the current page.
+
+### Label metadata and editor generations
+
+Migration 009 adds the project label directory, ordered page assignments,
+revision identity evidence and a body-only generation marker. The authoritative
+page source includes its leading YAML. The editor and ZIP link rewriter consume
+the author body. Unknown metadata stays in the source prefix. The boundary uses
+UTF-16 offsets. PostgreSQL body offsets count Unicode code points.
+When the closing delimiter ends the file, the first body edit adds the header’s
+line ending. The finder and review selections use positions in the body tree.
+A bulk label rename or removal refreshes task coverage from the saved source
+before recording the new revision.
+
+Header parsing accepts at most 65,536 UTF-16 units and depth 32. Alias nodes,
+duplicate keys and ambiguous headers require source repair. Automated label
+edits support simple block mappings. Comments inside the owned pair can require
+a source edit. Clearing a nonempty label list removes its YAML pair. An existing
+empty pair survives body edits and exact revision restores. Repairing the
+index leaves historical identity evidence unchanged. For pre-009 revisions,
+choosing to recreate labels reuses current names and creates missing ones.
+A recorded deleted ID whose name now belongs to another label requires omission.
+
+Reverse task lists sort by the first 300 title characters and then the page ID.
+Results include the full stored title, including longer titles from old releases.
+Use the returned cursor to request the next page.
+
+Before changing packages, quiesce writers and export unsent drafts from old
+tabs. Older clients serialize the entire visual document and can normalize
+handwritten Markdown. Opening a page retires its legacy generation before
+serving the current body. A stale writer must reopen after saving its draft.
+Retire this cutover once every supported installation has migrated its sessions.
+
+The emoji extension skips its text conversion on Yjs transactions. Opening an
+old document or receiving a peer update must preserve the authored Unicode text
+and revision. Local typing still converts recognized emoji. The editor and
+packed-browser tests cover both paths. Remove the guard when the bundled
+extension preserves remote text on its own.
 
 ### ZIP exports
 

@@ -1,5 +1,20 @@
 const english = {
+	liveLabelsDenied:
+		"You do not have permission to save these labels. Your draft still contains them.",
+	liveDiscardLabels: "Discard label changes",
+	liveRetryLabels: "Retry labels on Done",
 	liveOpening: "Opening page…",
+	liveManualRecovery:
+		"This page now uses the Markdown editor. Download your unsaved live draft before discarding it.",
+	liveLabelsChanged:
+		"The saved labels changed. Compare both sets before choosing.",
+	liveSavedLabels: "Saved labels",
+	liveLocalLabels: "Your labels",
+	liveNoLabels: "No labels",
+	liveUseSavedLabels: "Use saved labels",
+	liveKeepLabels: "Keep my labels for Done",
+	savedHeader: "Saved header",
+	draftHeader: "Draft header",
 	liveMarkdown: "Markdown",
 	liveManual:
 		"Markdown edits are saved manually. Saving restarts the live session for this page.",
@@ -43,6 +58,21 @@ const english = {
 
 const russian = {
 	liveOpening: "Открываем страницу…",
+	liveManualRecovery:
+		"Страницу перевели в редактор Markdown. Перед сбросом можно скачать черновик совместного редактирования.",
+	liveLabelsDenied:
+		"Нет прав на сохранение выбранных меток. Метки остались в черновике.",
+	liveDiscardLabels: "Отбросить изменения меток",
+	liveRetryLabels: "Повторить при нажатии «Готово»",
+	liveLabelsChanged:
+		"Сохранённые метки изменились. Сравните оба набора перед выбором.",
+	liveSavedLabels: "Сохранённые метки",
+	liveLocalLabels: "Ваши метки",
+	liveNoLabels: "Нет меток",
+	liveUseSavedLabels: "Взять сохранённые метки",
+	liveKeepLabels: "Оставить мои метки до нажатия «Готово»",
+	savedHeader: "Сохранённая шапка",
+	draftHeader: "Шапка черновика",
 	liveMarkdown: "Markdown",
 	liveManual:
 		"Изменения в Markdown нужно сохранить вручную. После сохранения совместное редактирование страницы начнётся заново.",

@@ -21,18 +21,21 @@ export { isSafeWikiHref, wikiAssetPath } from "./wiki-href.js";
 
 let inspector: Editor | undefined;
 
-export function requiresMarkdownSource(source: string): boolean {
+export function inspectWikiBody(source: string) {
 	try {
 		inspector ??= new Editor({
 			element: null,
 			extensions: createWikiExtensions(),
 			content: { type: "doc", content: [{ type: "paragraph" }] },
 		});
-		inspectWikiSource(inspector, source);
-		return false;
+		return inspectWikiSource(inspector, source);
 	} catch {
-		return true;
+		return null;
 	}
+}
+
+export function requiresMarkdownSource(source: string): boolean {
+	return !inspectWikiBody(source);
 }
 
 // Never instantiate the upstream iframe until a viewer opts into external media.
