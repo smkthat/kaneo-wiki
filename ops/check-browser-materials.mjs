@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
+const materialsTab = (page) => page.getByRole("tab", {name: /^(Materials|Материалы)$/});
+export async function showCompactMaterials(page) {
+  const tab = materialsTab(page);
+  await tab.waitFor();
+  if (await tab.getAttribute("aria-selected") !== "true") await tab.click();
+}
+
 // Exercise the rendered browser layout, including CSS hiding and real focus movement.
 export async function checkBrowserMaterials(owner, pageUrl) {
   const sections = owner.locator(".wiki-materials [data-material-kind]");
@@ -8,8 +15,8 @@ export async function checkBrowserMaterials(owner, pageUrl) {
   const documents = owner.locator('.wiki-materials [data-material-kind="documents"]');
   const toggles = sections.locator("h3 button[aria-expanded]");
   assert.equal(await toggles.count(), 3, "All three material sections keep independent toggles");
-  await taskSection.locator(".wiki-material-count").waitFor();
-  await documents.locator(".wiki-material-count").waitFor();
+  await taskSection.locator(".wiki-material-count:visible").waitFor();
+  await documents.locator(".wiki-material-count:visible").waitFor();
   const initial = await toggles.evaluateAll((items) => items.map((item) => item.getAttribute("aria-expanded")));
   const body = taskSection.locator(".wiki-material-body");
   const toggle = taskSection.locator("h3 button");
@@ -51,7 +58,6 @@ export async function checkBrowserMaterials(owner, pageUrl) {
     if (await button.getAttribute("aria-expanded") !== initial[index]) await button.click();
   }
   const directory = process.env.WIKI_CHECK_RELATION_SCREENSHOTS;
-  if (!directory) return;
   const preview = await owner.context().newPage();
   try {
     const welcome = new URL(pageUrl, owner.url());
@@ -60,14 +66,81 @@ export async function checkBrowserMaterials(owner, pageUrl) {
       await preview.setViewportSize({ width, height });
       await preview.goto(welcome.href);
       const picker = preview.locator(".wiki-empty-document .wiki-project-picker");
-      await picker.waitFor({ state: "visible" });
-      assert.ok(await picker.isVisible(), "The welcome project picker remains available with the mobile drawer closed");
-      await preview.screenshot({ path: join(directory, `welcome_${width}.png`), animations: "disabled" });
+      await picker.waitFor();
+      const bounds = await picker.boundingBox();
+      assert.ok(bounds && bounds.height >= 28 && bounds.height <= 52 && bounds.width <= 321, JSON.stringify({ width, bounds }));
+      if (directory) await preview.screenshot({path:join(directory,`welcome_${width}.png`), animations:"disabled"});
+      await picker.focus();
+      await picker.press("ArrowDown");
+      await preview.getByRole("listbox").waitFor();
+      if (width === 1440 && directory) await preview.screenshot({path:join(directory,"welcome_1440_open.png"),animations:"disabled"});
+      await preview.keyboard.press("Escape");
+      await preview.getByRole("listbox").waitFor({state:"hidden"});
+      await preview.waitForFunction(() => document.activeElement?.matches(".wiki-empty-document .wiki-project-picker"), undefined, {timeout:3000});
     }
     await preview.goto(pageUrl);
-    await preview.locator('.wiki-materials [data-material-kind="tasks"] .wiki-related-row').first().waitFor({ state: "visible" });
-    await preview.locator(".wiki-materials-heading").scrollIntoViewIfNeeded();
-    await preview.screenshot({ path: join(directory, "materials_390_disclosure.png"), animations: "disabled" });
+    const pageTab = preview.getByRole("tab", {name:"Page",exact:true});
+    const tab = materialsTab(preview);
+    const heading = preview.getByRole("heading",{name:"Release handbook",exact:true});
+    const tree = preview.getByRole("button",{name:"Pages",exact:true});
+    for (const width of [320,390]) {
+      await preview.setViewportSize({width,height:844});
+      await pageTab.click();
+      await heading.waitFor();
+      assert.equal(await preview.locator(".wiki-materials").isVisible(), false);
+      if (directory) await preview.screenshot({path:join(directory,`page_${width}.png`), animations:"disabled"});
+      await tree.click();
+      await preview.getByRole("dialog").waitFor();
+      await preview.keyboard.press("Escape");
+      await preview.getByRole("dialog").waitFor({state:"hidden"});
+      await preview.waitForFunction(() => document.activeElement?.matches(".wiki-reader-pages-button"));
+      await showCompactMaterials(preview);
+      assert.equal(await heading.isVisible(), false);
+      for (const kind of ["documents","tasks","attachments"]) {
+        const group = preview.locator(`[data-material-kind="${kind}"]`);
+        await group.locator("h3").waitFor();
+        const titleBox = await group.locator("h3").boundingBox();
+        const actionBox = await group.locator(".wiki-actions button").last().boundingBox();
+        assert.ok(actionBox && titleBox && actionBox.x >= titleBox.x + titleBox.width - 1);
+      }
+      const groups = await preview.locator(".wiki-materials [data-material-kind]").evaluateAll(nodes => nodes.map(node => {
+        const {x, y, width, bottom} = node.getBoundingClientRect();
+        return {x, y, width, bottom};
+      }));
+      for (let index = 1; index < groups.length; index++) {
+        assert.ok(Math.abs(groups[index - 1].bottom - groups[index].y) <= 1, "Compact groups are adjacent");
+      }
+      const toolbar = await preview.locator(".wiki-reader-mobile-toolbar").boundingBox();
+      assert.ok(toolbar && Math.abs(groups[0].x - toolbar.x) <= 1 && Math.abs(groups[0].width - toolbar.width) <= 1);
+      assert.equal(await preview.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }
+    const linkedTasks = preview.locator('[data-material-kind="tasks"]');
+    await linkedTasks.locator(".wiki-related-progress button").first().click();
+    await preview.locator(".wiki-task-finder").waitFor();
+    await heading.waitFor();
+    await showCompactMaterials(preview);
+    const taskToggle = linkedTasks.locator("h3 button");
+    await taskToggle.click();
+    await preview.keyboard.press("Escape");
+    await preview.locator(".wiki-task-finder").waitFor({state:"detached"});
+    await preview.waitForFunction(() => document.activeElement?.matches('[data-material-kind="tasks"] h3 button'));
+    await taskToggle.click();
+    // A permitted reader can attach from the group and download the resulting archive.
+    const files = preview.locator('[data-material-kind="attachments"]');
+    const chosen = preview.waitForEvent("filechooser");
+    await files.getByRole("button",{name:"Attach a file",exact:true}).click();
+    await (await chosen).setFiles({name:"release-notes.txt",mimeType:"text/plain",buffer:Buffer.from("Review notes")});
+    await files.getByRole("button",{name:"release-notes.txt",exact:true}).waitFor();
+    const archive = files.getByRole("button",{name:"Download attachments ZIP",exact:true});
+    const [download] = await Promise.all([preview.waitForEvent("download"), archive.click()]);
+    assert.equal(download.suggestedFilename(), "attachments.zip");
+    assert.equal(await download.failure(), null);
+    if (directory) await preview.screenshot({path:join(directory,"materials_390_disclosure.png"),animations:"disabled"});
+    await preview.setViewportSize({width:391,height:844});
+    await tab.waitFor({state:"hidden"});
+    await heading.waitFor();
+    await files.getByRole("heading").waitFor();
+    assert.ok(await preview.locator(".wiki-document-body").isVisible());
   } finally {
     await preview.close();
   }

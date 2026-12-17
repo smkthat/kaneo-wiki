@@ -29,7 +29,6 @@ it("keeps independent controls and omits unused leading columns", async () => {
 								Unlink
 							</button>
 						}
-						details={<p>Expanded details</p>}
 					/>
 				</ul>,
 			),
@@ -42,16 +41,13 @@ it("keeps independent controls and omits unused leading columns", async () => {
 		expect(
 			host.querySelector(".wiki-related-row .wiki-related-extra"),
 		).toBeNull();
-		expect(host.querySelector("li > .wiki-related-extra")?.textContent).toBe(
-			"Expanded details",
-		);
 	} finally {
 		await act(async () => root.unmount());
 		vi.unstubAllGlobals();
 	}
 });
 
-it("shows live page labels and target update date, removing metadata after access changes", async () => {
+it("shows target update date without list labels and removes stale metadata after access changes", async () => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	const scope = {
 		userId: "user",
@@ -101,7 +97,7 @@ it("shows live page labels and target update date, removing metadata after acces
 		);
 		expect(host.querySelector(".wiki-related-leading")).toBeNull();
 		expect(host.querySelector(".wiki-related-row svg")).toBeNull();
-		expect(host.querySelectorAll(".wiki-label-chip")).toHaveLength(2);
+		expect(host.querySelectorAll(".wiki-label-chip")).toHaveLength(0);
 		expect(host.querySelector("time")?.dateTime).toBe("2026-12-02T12:00:00Z");
 		expect(host.querySelector("time")?.textContent).toContain(
 			"Page last updated:",

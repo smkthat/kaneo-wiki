@@ -70,6 +70,21 @@ export function useMaterials(pageKey: string) {
 	return { sections, report, setOpen, anyOpen, toggleAll };
 }
 
+/** Restore focus to a visible group control when its occurrence trigger is hidden. */
+export function materialReturnTarget(
+	target: HTMLElement | null,
+): HTMLElement | null {
+	if (!target?.isConnected) return null;
+	const group = target.closest("[data-material-kind]");
+	if (target.closest(".wiki-material-body[hidden]"))
+		return (
+			group?.querySelector<HTMLElement>("h3 button") ??
+			group?.querySelector<HTMLElement>("h3") ??
+			null
+		);
+	return target;
+}
+
 export function materialOpen(state: MaterialState) {
 	return state.open ?? (state.count !== undefined && state.count > 0);
 }
@@ -124,7 +139,7 @@ export function MaterialsSection({
 			aria-labelledby={headingId}
 			data-material-kind={kind}
 		>
-			<div className="wiki-panel-heading-row">
+			<div className="wiki-panel-heading-row wiki-material-heading-row">
 				<Heading id={headingId} ref={heading} tabIndex={-1}>
 					{controlled ? (
 						<WikiButton
@@ -141,15 +156,22 @@ export function MaterialsSection({
 					) : (
 						label
 					)}
+					{controlled && count !== undefined && (
+						<span className="wiki-material-count wiki-material-count--inline">
+							{count}
+						</span>
+					)}
 				</Heading>
 				<div
-					className="wiki-actions"
+					className="wiki-actions wiki-material-actions"
 					onClickCapture={() => {
 						if (controlled && !open) controlled.setOpen(kind, true);
 					}}
 				>
 					{controlled && count !== undefined && (
-						<span className="wiki-material-count">{count}</span>
+						<span className="wiki-material-count wiki-material-count--trailing">
+							{count}
+						</span>
 					)}
 					{actions}
 				</div>

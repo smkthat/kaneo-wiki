@@ -282,6 +282,7 @@ try {
   assert.match(head.content,/Offline note\./);
   assert.match(head.content,/Release checklist updated/);
   await viewer.goto(target);
+  await viewer.getByRole("tab", {name: "Страница", exact: true}).click();
   for (const message of ["Package ready.", "Review complete.", "Offline note.", "Release checklist updated"]) {
     await viewer.locator(".wiki-document-body").getByText(message, { exact: false }).first().waitFor();
   }

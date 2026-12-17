@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { WikiReaderLayoutContext } from "../src/web/wiki-layout.js";
+import { WikiLocation } from "../src/web/navigation.js";
 import {
 	QueryClient,
 	QueryClientProvider,
@@ -817,7 +819,11 @@ it("allows readers to inspect older batches without offering restore", async () 
 });
 
 const animations = () => [];
-async function renderDocument(canWrite = false) {
+async function renderDocument(
+	canWrite = false,
+	compact = false,
+	hash: string | null = null,
+) {
 	Element.prototype.getAnimations ??= animations;
 	vi.stubGlobal(
 		"ResizeObserver",
@@ -833,17 +839,29 @@ async function renderDocument(canWrite = false) {
 				<nav>Workspace</nav>
 				<section className="wiki-main">
 					<WikiEntityProvider scope={scope}>
-						<WikiDocument
-							page={page}
-							pages={[page]}
-							projectName="Team"
-							scope={scope}
-							canWrite={canWrite}
-							canRestore={false}
-							onEdit={vi.fn()}
-							onNewChild={vi.fn()}
-							onTrash={vi.fn()}
-						/>
+						<WikiReaderLayoutContext.Provider
+							value={{
+								compact,
+								register: () => {},
+								openPages: () => {},
+								open: false,
+								pagesId: "test-pages",
+							}}
+						>
+							<WikiLocation.Provider value={hash ? { hash } : null}>
+								<WikiDocument
+									page={page}
+									pages={[page]}
+									projectName="Team"
+									scope={scope}
+									canWrite={canWrite}
+									canRestore={false}
+									onEdit={vi.fn()}
+									onNewChild={vi.fn()}
+									onTrash={vi.fn()}
+								/>
+							</WikiLocation.Provider>
+						</WikiReaderLayoutContext.Provider>
 					</WikiEntityProvider>
 				</section>
 			</QueryClientProvider>,
@@ -1365,3 +1383,98 @@ it("uses confirmed material counts in both TOCs and opens a closed section befor
 		else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 	}
 });
+
+it("switches compact reader tabs without unmounting content and opens material TOC destinations", async () => {
+	const scroll = HTMLElement.prototype.scrollIntoView;
+	HTMLElement.prototype.scrollIntoView = vi.fn();
+	try {
+		await renderDocument(false, true);
+		await until(
+			() =>
+				host.querySelector(
+					'[data-material-kind="attachments"] .wiki-material-count',
+				)?.textContent === "1",
+		);
+		const pageTab = host.querySelector<HTMLButtonElement>(
+			'[role="tab"][aria-selected="true"]',
+		);
+		const materialTab = Array.from(
+			host.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+		).find((item) => item.textContent === "Materials");
+		const materialPanel = host.querySelector<HTMLElement>(".wiki-materials");
+		const header = host.querySelector<HTMLElement>(".wiki-document-header");
+		const article = host.querySelector<HTMLElement>(".wiki-document-body");
+		if (!pageTab || !materialTab || !materialPanel || !header || !article)
+			throw new Error("Missing compact reader controls");
+		expect(materialPanel.hidden).toBe(true);
+		expect(header.hidden).toBe(false);
+		await act(async () =>
+			pageTab.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+			),
+		);
+		expect(materialPanel.hidden).toBe(false);
+		expect(header.hidden).toBe(true);
+		expect(host.querySelector<HTMLElement>(".wiki-toc-mobile")?.hidden).toBe(
+			true,
+		);
+		expect(host.querySelector(".wiki-document-body")).toBe(article);
+		expect(document.activeElement).toBe(materialTab);
+		expect(
+			host.querySelector('[aria-label="Collapse all materials"]'),
+		).toBeTruthy();
+		await act(async () => pageTab.click());
+		const tocAttachment = Array.from(
+			host.querySelectorAll<HTMLButtonElement>(".wiki-toc-mobile button"),
+		).find((item) => item.textContent === "Attachments");
+		if (!tocAttachment) throw new Error("Missing material TOC entry");
+		await act(async () => tocAttachment.click());
+		await until(
+			() =>
+				document.activeElement ===
+				host.querySelector('[data-material-kind="attachments"] h3'),
+		);
+		expect(materialTab.getAttribute("aria-selected")).toBe("true");
+		expect(materialPanel.hidden).toBe(false);
+		await renderDocument(false, true, "#project=p&page=one&task=task");
+		expect(
+			host.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
+		).toBe("Page");
+		await act(async () => materialTab.click());
+		page = { ...page, id: "other" };
+		await renderDocument(false, true);
+		expect(
+			host.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
+		).toBe("Page");
+		await renderDocument(false, false);
+		expect(host.querySelector('[role="tablist"]')).toBeNull();
+		expect(host.querySelector<HTMLElement>(".wiki-materials")?.hidden).toBe(
+			false,
+		);
+	} finally {
+		if (scroll) HTMLElement.prototype.scrollIntoView = scroll;
+		else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+	}
+});
+
+it.each([false, true])(
+	"offers attachment upload in the reader only to writers (canWrite=%s)",
+	async (writable) => {
+		await renderDocument(writable, true);
+		await until(
+			() =>
+				host.querySelector(
+					'[data-material-kind="attachments"] .wiki-material-count',
+				)?.textContent === "1",
+		);
+		const assets = host.querySelector('[data-material-kind="attachments"]');
+		const attach = translate(locale)("attach");
+		expect(
+			Boolean(assets?.querySelector(`button[aria-label="${attach}"]`)),
+		).toBe(writable);
+		expect(Boolean(assets?.querySelector('input[type="file"]'))).toBe(writable);
+		expect(assets?.textContent).not.toContain(
+			translate(locale)("insertAttachment"),
+		);
+	},
+);

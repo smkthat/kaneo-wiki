@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { MaterialsSection } from "./materials-section.js";
 import { useT, useTasks } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -115,11 +116,17 @@ export function PageRelations({
 	pageId,
 	editor,
 	canWrite,
+	onLocate,
+	onLocateClose,
+	finderTarget,
 }: {
 	scope: WikiScope;
 	pageId: string;
 	editor: Editor | null;
 	canWrite: boolean;
+	onLocate?: () => void;
+	onLocateClose?: (target: HTMLElement | null) => void;
+	finderTarget?: HTMLElement | null;
 }) {
 	const t = useT(),
 		api = useWorkspaceApi(scope),
@@ -187,9 +194,10 @@ export function PageRelations({
 			const allowed = await check(id);
 			if (token !== generation.current) return;
 			returnTo.current = button;
+			if (allowed) onLocate?.();
 			select(allowed ? id : null);
 		},
-		[check],
+		[check, onLocate],
 	);
 	const close = useCallback(
 		(reason?: "empty") => {
@@ -203,12 +211,16 @@ export function PageRelations({
 			)
 				return;
 			const target = returnTo.current;
+			if (onLocateClose) {
+				onLocateClose(target);
+				return;
+			}
 			(target?.isConnected
 				? target
 				: document.getElementById(heading)
 			)?.focus();
 		},
-		[heading, editor],
+		[heading, editor, onLocateClose],
 	);
 	const location = useContext(WikiLocation);
 	useEffect(() => {
@@ -298,15 +310,29 @@ export function PageRelations({
 					{t("saveError")}
 				</p>
 			)}
-			{editor && !editor.isDestroyed && present && (
-				<TaskFinder
-					key={selected}
-					editor={editor}
-					taskId={selected}
-					check={() => check(selected)}
-					onClose={close}
-				/>
-			)}
+			{editor &&
+				!editor.isDestroyed &&
+				present &&
+				(finderTarget ? (
+					createPortal(
+						<TaskFinder
+							key={selected}
+							editor={editor}
+							taskId={selected}
+							check={() => check(selected)}
+							onClose={close}
+						/>,
+						finderTarget,
+					)
+				) : (
+					<TaskFinder
+						key={selected}
+						editor={editor}
+						taskId={selected}
+						check={() => check(selected)}
+						onClose={close}
+					/>
+				))}
 		</MaterialsSection>
 	);
 }

@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import {
 	MaterialsContext,
+	materialReturnTarget,
 	MaterialsSection,
 	useMaterials,
 } from "../src/web/materials-section.js";
@@ -124,5 +125,24 @@ it("keeps manual disclosure across async counts, bulk toggles and page navigatio
 		await act(async () => root.unmount());
 		host.remove();
 		vi.unstubAllGlobals();
+	}
+});
+
+it("returns occurrence focus to the visible group toggle if the source row was collapsed", () => {
+	const host = document.createElement("section");
+	host.className = "wiki-materials";
+	host.hidden = true;
+	host.innerHTML =
+		'<section data-material-kind="tasks"><h3 tabindex="-1"><button>Tasks</button></h3><div class="wiki-material-body" hidden><button class="origin">Find occurrence</button></div></section>';
+	document.body.append(host);
+	try {
+		const origin = host.querySelector<HTMLElement>(".origin");
+		expect(materialReturnTarget(origin)).toBe(host.querySelector("h3 button"));
+		host.querySelector(".wiki-material-body")?.removeAttribute("hidden");
+		expect(materialReturnTarget(origin)).toBe(origin);
+		origin?.remove();
+		expect(materialReturnTarget(origin)).toBeNull();
+	} finally {
+		host.remove();
 	}
 });

@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.6.0"
+version: "0.7.0"
 date: "2026-12-17"
-reason: "Explain materials navigation, linked page metadata and the page label picker."
+reason: "Describe compact reader tabs, project selection and the one-line materials rows."
 tags: [guide, wiki, plugins]
 ---
 
@@ -25,7 +25,11 @@ See [access in Kaneo](../operations/maintenance.md#access).
 
 Use **Search pages** to find text in page titles and bodies in this project.
 Clear the search to return to the tree. The button in the tree header collapses
-or expands all branches. On mobile, **Pages** opens the tree in a drawer.
+or expands all branches. When opening Wiki, choose a project below the
+documentation prompt or in the sidebar. On screens up to 390 px wide, the
+reader opens on **Page**. Switch to **Materials** for documents, linked tasks
+and attachments. The tree icon at the right of that toolbar opens **Pages**.
+On larger screens, materials appear below the article.
 
 On desktop, drag the divider or use the arrow keys to resize the panel.
 Double-click to reset it to 240 px. **Hide pages** collapses the panel.
@@ -106,17 +110,18 @@ In **Related documents**, choose `+`, enter a name and URL, then choose **Link**
 Use an internal path starting with a single `/` or an HTTP(S) URL without credentials.
 Each page accepts up to 100 distinct document URLs. External links open in
 a new tab. Wiki stores the links with the page, separately from its Markdown.
-In the materials list, an accessible linked Wiki page shows its labels and last
-update date. The date describes the target page. Task rows show the task due
-date when enabled in card settings. External links can show their hostname.
+Related pages and tasks each occupy one line. An accessible Wiki page shows
+its title and last update date. Tasks show the ticket ID, priority, title and
+due date when available. The magnifier counts occurrences in the article.
+The pin controls whether the task stays linked independently of those occurrences.
 The server does not fetch external documents. Removing a link leaves the
 document and any inline links intact.
 
 ### Export materials
 
 Both downloads require [file storage](../operations/maintenance.md#storage).
-To attach a file to a saved page, choose **Edit**, then `+` in **Attachments**.
-Choose **Insert link** to reference it in the page body.
+Editors can attach a file from `+` in **Attachments** on a saved page.
+In the editor, choose **Insert link** to reference it in the page body.
 
 - **Page actions → Export ZIP** includes Markdown and available attachments
   referenced in the body. Wiki appends **Related documents** links to the

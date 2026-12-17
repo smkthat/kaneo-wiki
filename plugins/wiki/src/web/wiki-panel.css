@@ -685,64 +685,24 @@
 	margin: 0;
 }
 .wiki-related-row {
-	position: relative;
-	isolation: isolate;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	min-height: 40px;
-	padding: 3px 23px;
-	box-sizing: border-box;
-	border-bottom: 1px solid var(--border);
-	font-size: 14px;
+	position: relative; isolation: isolate; display: flex; align-items: center;
+	gap: 8px; height: 40px; padding: 3px 23px; box-sizing: border-box;
+	border-bottom: 1px solid var(--border); font-size: 14px;
 }
 .wiki-related-row:hover { background: var(--accent); }
-.wiki-related-row:has(.wiki-related-title:focus-visible) {
-	outline: 1px solid var(--ring);
-	outline-offset: -1px;
-}
-.wiki-related-title {
-	flex: 1 1 144px;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	text-align: left;
-	cursor: pointer;
-}
-
-.wiki-related-row[data-kind="task"] .wiki-related-title::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-.wiki-related-row button:not(.wiki-related-title) { position: relative; z-index: 2; pointer-events: auto; }
-.wiki-related-leading, .wiki-related-progress, .wiki-related-secondary,
-.wiki-related-due, .wiki-related-person, .wiki-related-actions,
-.wiki-related-extra, .wiki-related-subject, .wiki-task-finder {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	min-width: 0;
-}
-.wiki-related-leading { font-family: var(--font-mono, monospace); flex: none; max-width: 84px; }
-.wiki-related-leading .wiki-entity-chip, .wiki-related-progress .wiki-entity-chip,
-.wiki-related-due .wiki-entity-chip { border-color: transparent; padding-inline: 2px; }
-.wiki-related-leading .wiki-entity-chip { padding-inline: 0; border: 0; }
-.wiki-related-subject { flex: 1 1 144px; flex-wrap: nowrap; overflow: hidden; }
-.wiki-related-subject:has(.wiki-related-progress:not(:empty)) { flex-basis: 210px; }
-.wiki-related-progress, .wiki-related-actions, .wiki-related-person { flex: none; }
-.wiki-related-row[data-dense] .wiki-related-subject { flex-shrink: 0; flex-wrap: wrap; }
-.wiki-related-row[data-dense] .wiki-related-title { min-width: 144px; }
-.wiki-related-row[data-narrow] .wiki-related-subject { min-width: 144px; }
-.wiki-related-due { white-space: nowrap; font-size: 12px; color: var(--muted-foreground); }
-.wiki-related-secondary .wiki-label-chip { max-width: 110px; }
-.wiki-related-progress, .wiki-related-secondary, .wiki-related-actions, .wiki-related-extra { position: relative; }
-.wiki-related-secondary { max-width: 32%; overflow: hidden; }
-.wiki-related-due { flex: 0 1 96px; justify-content: flex-end; }
-.wiki-related-row[data-kind="document"] .wiki-related-subject { flex-basis: 100px; min-width: min(100px, 40%); }
-.wiki-related-row[data-kind="document"] .wiki-related-title { display: block; width: 100%; }
-.wiki-related-row[data-kind="document"] .wiki-related-secondary { max-width: 35%; flex-shrink: 2; }
-.wiki-related-row[data-kind="document"] .wiki-related-due { flex: none; }
-.wiki-related-person .wiki-entity-initials { width: 22px; height: 22px; }
-.wiki-related-row[data-completed] .wiki-related-title { text-decoration: line-through; color: var(--muted-foreground); }
-.wiki-related-extra { padding: 8px 12px; flex-wrap: wrap; }
+.wiki-related-row:has(.wiki-related-title:focus-visible) { outline: 1px solid var(--ring); outline-offset: -1px; }
+.wiki-related-title { display:block; width:100%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; cursor:pointer; }
+.wiki-related-row[data-kind="task"] .wiki-related-title::after { content:""; position:absolute; inset:0; z-index:1; }
+.wiki-related-row button:not(.wiki-related-title) { position:relative; z-index:2; pointer-events:auto; }
+.wiki-related-leading, .wiki-related-progress, .wiki-related-due, .wiki-related-actions, .wiki-related-subject, .wiki-task-finder { display:flex; align-items:center; gap:4px; min-width:0; }
+.wiki-related-leading { flex:none; max-width:110px; font-family:var(--font-mono,monospace); }
+.wiki-related-leading .wiki-entity-chip { border:0; padding-inline:0; }
+.wiki-related-leading .wiki-entity-chip-text { max-width:84px; }
+.wiki-related-subject { flex:1; overflow:hidden; }
+.wiki-related-progress, .wiki-related-actions, .wiki-related-due { flex:none; white-space:nowrap; }
+.wiki-related-due { justify-content:flex-end; color:var(--muted-foreground); font-size:12px; }
+.wiki-related-due .wiki-entity-chip { border-color:transparent; padding-inline:0; }
+.wiki-related-row[data-completed] .wiki-related-title { text-decoration:line-through; color:var(--muted-foreground); }
 .wiki-task-match { outline: 2px solid var(--ring); background: var(--accent); outline-offset: 1px; }
 .wiki-task-finder {
 	position: fixed;
@@ -757,42 +717,13 @@
 	border-radius: 6px;
 	box-shadow: 0 2px 8px #0002;
 }
-@container (max-width: 760px) {
-	.wiki-related-row { gap: 7px; }
-	.wiki-related-due { flex-basis: auto; }
-}
-@container (max-width: 650px) {
-	.wiki-related-row[data-dense] .wiki-related-title { flex-basis: 100%; }
-	.wiki-related-row[data-dense] {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto auto;
-		grid-template-areas: "subject subject actions" "leading due person" "details details details";
-		gap: 3px 6px;
-		padding-block: 6px;
-	}
-	.wiki-related-row[data-dense] .wiki-related-subject { grid-area: subject; }
-	.wiki-related-row[data-dense] .wiki-related-actions { grid-area: actions; }
-	.wiki-related-row[data-dense] .wiki-related-leading { grid-area: leading; }
-	.wiki-related-row[data-dense] .wiki-related-secondary { grid-area: details; max-width: 100%; flex-wrap: wrap; }
-	.wiki-related-row[data-dense] .wiki-related-secondary:empty { display: none; }
-	.wiki-related-row[data-dense] .wiki-related-due { grid-area: due; }
-	.wiki-related-row[data-dense] .wiki-related-person { grid-area: person; }
-}
-@container (max-width: 480px) {
-	.wiki-related-row[data-narrow] {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto auto;
-		grid-template-areas: "subject subject actions" "leading due person" "details details details";
-		gap: 3px 6px;
-		padding-block: 6px;
-	}
-	.wiki-related-row[data-narrow] .wiki-related-subject { grid-area: subject; }
-	.wiki-related-row[data-narrow] .wiki-related-actions { grid-area: actions; }
-	.wiki-related-row[data-narrow] .wiki-related-leading { grid-area: leading; }
-	.wiki-related-row[data-narrow] .wiki-related-secondary { grid-area: details; max-width: 100%; flex-wrap: wrap; }
-	.wiki-related-row[data-narrow] .wiki-related-secondary:empty { display: none; }
-	.wiki-related-row[data-narrow] .wiki-related-due { grid-area: due; }
-	.wiki-related-row[data-narrow] .wiki-related-person { grid-area: person; }
+@container (max-width: 390px) {
+	.wiki-related-row { padding-inline:10px; gap:4px; font-size:13px; }
+	.wiki-related-leading { gap:3px; max-width:90px; }
+	.wiki-related-leading .wiki-entity-chip-text { max-width:64px; }
+	.wiki-related-due .wiki-entity-chip > svg { display:none; }
+	.wiki-related-progress button { height:24px; min-width:24px; padding-inline:4px; }
+	.wiki-related-actions button { width:24px; min-width:24px; height:24px; padding:0; }
 }
 .wiki-task-panel .wiki-linked-pages li { display: flex; align-items: center; }
 .wiki-task-panel .wiki-linked-page { flex: 1; min-width: 0; }

@@ -9,7 +9,6 @@ import {
 	readDocumentLink,
 } from "../domain/document-url.js";
 import { WikiButton as Button, LoadState } from "./components.js";
-import { groupChips } from "./editor/entities/card-chips.js";
 import { cardDate } from "./editor/entities/card-text.js";
 import { MaterialsSection } from "./materials-section.js";
 import { RelatedListRow } from "./related-list-row.js";
@@ -129,7 +128,6 @@ export function PageDocuments({
 							window.location.origin;
 						const updated = link.target?.updatedAt;
 						const date = updated && cardDate(updated, t("locale"));
-						const labels = link.target?.labels ?? [];
 						return (
 							<RelatedListRow
 								key={link.id}
@@ -144,20 +142,6 @@ export function PageDocuments({
 									>
 										{link.title}
 									</a>
-								}
-								labels={
-									labels.length
-										? groupChips(
-												labels.map((label) => ({
-													id: label.id,
-													color: label.color,
-													text: label.name,
-													expanded: label.name,
-												})),
-												t("entityMoreLabels", { total: labels.length - 2 }),
-												true,
-											)
-										: undefined
 								}
 								date={
 									date ? (

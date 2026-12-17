@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.0"
+version: "1.6.1"
 date: "2026-12-17"
-reason: "Record the reader, label picker and document target changes."
+reason: "Record compact reader tabs and the revised materials list."
 tags: [technical, wiki, plugins]
 ---
 
@@ -21,11 +21,13 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Changed — Wiki materials and navigation
 
-- Browse linked pages and tasks in a shared list. Accessible internal pages
-  show labels and the last update of the target document. Migration 011 adds
+- Browse linked pages and tasks in one-line rows with their dates. Task rows
+  include the ticket, priority, occurrence count and pin when available. Migration 011 adds
   optional target references to existing document links.
 - Expand or collapse materials sections individually or together. The contents
   menu links directly to populated sections. See [navigation](docs/user/editor.md#navigation-and-links).
+- Switch between **Page** and **Materials** on screens up to 390 px wide.
+  Open the page tree from the same toolbar.
 - Choose a project directly from the Wiki welcome screen. Use the
   [page label picker](docs/user/editor.md#page-labels) to assign and remove labels.
 

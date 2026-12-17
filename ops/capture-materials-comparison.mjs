@@ -1,3 +1,4 @@
+import { showCompactMaterials } from "./check-browser-materials.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
@@ -17,13 +18,13 @@ export async function captureMaterialsComparison(owner, pageUrl, workspaceId, pr
     ]);
     const wikiRow = wiki.locator('.wiki-related-row[data-kind="task"]').filter({hasText:title}).first();
     const boardRow = board.locator("[data-task-row-id]").filter({hasText:title}).first();
-    for (const [width, height] of [[1920,1080],[1440,900],[820,1180],[390,844],[320,844]]) {
+    for (const [width, height] of [[1920,1080],[1440,900],[820,1180],[391,844],[390,844],[320,844]]) {
       for (const [surface, page, row] of [["wiki",wiki,wikiRow],["list",board,boardRow]]) {
         await page.setViewportSize({width,height});
+        if (surface === "wiki" && width <= 390) await showCompactMaterials(page);
         await row.waitFor();
         await row.scrollIntoViewIfNeeded();
-        if (surface === "wiki") {
-          await row.locator(".wiki-label-chip").first().waitFor();
+        if (surface === "wiki" && width > 390) {
           await page.locator(".wiki-materials-heading").evaluate(el => el.scrollIntoView({block:"start", behavior:"instant"}));
         }
         await page.evaluate(() => document.fonts.ready);

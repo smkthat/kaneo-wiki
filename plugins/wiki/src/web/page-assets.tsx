@@ -121,6 +121,7 @@ export function PageAssets({
 	downloading,
 	onInsert,
 	embedded = false,
+	canWrite = false,
 }: {
 	scope: WikiScope;
 	pageId: string;
@@ -128,8 +129,10 @@ export function PageAssets({
 	downloading: boolean;
 	onInsert?: (markdown: string) => void;
 	embedded?: boolean;
+	canWrite?: boolean;
 }) {
 	const t = useT();
+	const canUpload = canWrite || Boolean(onInsert);
 	const api = useWorkspaceApi(scope);
 	const client = useQueryClient();
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -184,7 +187,7 @@ export function PageAssets({
 			actions={
 				<>
 					<div className="wiki-actions">
-						{onInsert && files.isSuccess ? (
+						{canUpload && files.isSuccess ? (
 							<Button
 								size="icon-xs"
 								variant="ghost"
@@ -287,7 +290,7 @@ export function PageAssets({
 			) : (
 				<p className="wiki-panel-desc">{t("attachmentsEmpty")}</p>
 			)}
-			{onInsert && files.isSuccess ? (
+			{canUpload && files.isSuccess ? (
 				<>
 					<input
 						aria-label={t("attach")}

@@ -1,5 +1,10 @@
 import {
+	WikiReaderLayoutContext,
+	WikiReaderPagesButton,
+} from "./wiki-layout.js";
+import {
 	materialKinds,
+	materialReturnTarget,
 	MaterialsContext,
 	useMaterials,
 	type MaterialKind,
@@ -119,9 +124,41 @@ export function WikiDocument({
 }) {
 	const t = useT();
 	const materialsId = useId();
-	const materials = useMaterials(
-		JSON.stringify([scope.userId, scope.workspaceId, scope.projectId, page.id]),
+	const reader = useContext(WikiReaderLayoutContext);
+	const compact = reader?.compact ?? false;
+	const registerReader = reader?.register;
+	useEffect(() => {
+		registerReader?.(true);
+		return () => registerReader?.(false);
+	}, [registerReader]);
+	const pageKey = JSON.stringify([
+		scope.userId,
+		scope.workspaceId,
+		scope.projectId,
+		page.id,
+	]);
+	const [selection, selectTab] = useState<{
+		pageKey: string;
+		tab: "page" | "materials";
+	}>({ pageKey, tab: "page" });
+	const tab = selection.pageKey === pageKey ? selection.tab : "page";
+	const setTab = useCallback(
+		(tab: "page" | "materials") => selectTab({ pageKey, tab }),
+		[pageKey],
 	);
+	const toolbar = useRef<HTMLDivElement>(null);
+	const switchTab = (next: "page" | "materials") => {
+		setTab(next);
+		toolbar.current?.closest<HTMLElement>(".wiki-main")?.scrollTo?.({ top: 0 });
+	};
+	const pageTabId = useId(),
+		materialTabId = useId(),
+		pagePanelId = useId(),
+		materialPanelId = useId();
+	const [finderLayer, setFinderLayer] = useState<HTMLDivElement | null>(null);
+	const showPage = !compact || tab === "page";
+	const showMaterials = !compact || tab === "materials";
+	const materials = useMaterials(pageKey);
 	const sectionHeadings = useRef<HTMLDivElement>(null);
 	const sectionLabels = {
 		documents: t("linkedDocuments"),
@@ -140,16 +177,33 @@ export function WikiDocument({
 		);
 	}, []);
 	const title = useRef<HTMLHeadingElement>(null);
+	const revealPage = useCallback(() => setTab("page"), [setTab]);
+	const returnFromFinder = useCallback(
+		(target: HTMLElement | null) => {
+			const origin = materialReturnTarget(target);
+			setTab(origin?.closest(".wiki-materials") ? "materials" : "page");
+			requestAnimationFrame(() =>
+				(origin ?? title.current)?.focus({ preventScroll: true }),
+			);
+		},
+		[setTab],
+	);
 	const location = useContext(WikiLocation);
 	useEffect(() => {
 		const target = new URLSearchParams(location?.hash.slice(1));
 		if (
 			target.get("project") === scope.projectId &&
 			target.get("page") === page.id &&
+			target.has("task")
+		)
+			setTab("page");
+		if (
+			target.get("project") === scope.projectId &&
+			target.get("page") === page.id &&
 			!target.has("task")
 		)
 			title.current?.scrollIntoView?.({ block: "start" });
-	}, [location, scope.projectId, page.id]);
+	}, [location, scope.projectId, page.id, setTab]);
 	const [editor, setEditor] = useState<Editor | null>(null);
 	const [reviewBusy, setReviewBusy] = useState(false);
 	useEffect(() => {
@@ -249,12 +303,16 @@ export function WikiDocument({
 
 	useEffect(() => {
 		const content = body.current,
-			material = materialsHeading.current;
+			material = compact
+				? document.getElementById(materialPanelId)
+				: materialsHeading.current;
 		if (!content || !material) return;
 		const targets = [
-			...headings,
-			{ element: material, id: "materials" as const },
-			...visibleSections.flatMap((kind) => {
+			...(showPage ? headings : []),
+			...(showMaterials
+				? [{ element: material, id: "materials" as const }]
+				: []),
+			...(showMaterials ? visibleSections : []).flatMap((kind) => {
 				const element = materialHeading(kind);
 				return element ? [{ element, id: kind }] : [];
 			}),
@@ -304,15 +362,31 @@ export function WikiDocument({
 			observer.disconnect();
 			cancelAnimationFrame(frame);
 		};
-	}, [headings, visibleSections, materialHeading]);
+	}, [
+		headings,
+		visibleSections,
+		materialHeading,
+		showPage,
+		showMaterials,
+		compact,
+		materialPanelId,
+	]);
 	function goToHeading(
 		heading: HTMLElement,
 		id: number | "materials" | MaterialKind,
 	) {
-		heading.setAttribute("tabindex", "-1");
-		heading.focus({ preventScroll: true });
-		heading.scrollIntoView({ block: "start" });
-		setActiveId(id);
+		if (compact && id === "materials")
+			heading = document.getElementById(materialPanelId) ?? heading;
+		const move = () => {
+			heading.setAttribute("tabindex", "-1");
+			heading.focus({ preventScroll: true });
+			heading.scrollIntoView({ block: "start" });
+			setActiveId(id);
+		};
+		if (compact) {
+			setTab(typeof id === "number" ? "page" : "materials");
+			requestAnimationFrame(move);
+		} else move();
 	}
 
 	useEffect(() => {
@@ -394,9 +468,89 @@ export function WikiDocument({
 		</ul>
 	);
 
+	const bulkControl = (
+		<WikiButton
+			size="icon-xs"
+			variant="ghost"
+			aria-label={t(
+				materials.anyOpen ? "collapseAllMaterials" : "expandAllMaterials",
+			)}
+			title={t(
+				materials.anyOpen ? "collapseAllMaterials" : "expandAllMaterials",
+			)}
+			onClick={materials.toggleAll}
+		>
+			{materials.anyOpen ? (
+				<ChevronsDownUp aria-hidden="true" size={14} />
+			) : (
+				<ChevronsUpDown aria-hidden="true" size={14} />
+			)}
+		</WikiButton>
+	);
 	return (
 		<>
-			<header className="wiki-document-header">
+			{compact && (
+				<div
+					className="wiki-reader-mobile-toolbar"
+					ref={toolbar}
+					data-view={tab}
+				>
+					<div
+						role="tablist"
+						aria-label={t("readerViews")}
+						className="wiki-reader-tabs"
+						onKeyDown={(event) => {
+							if (
+								!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+							)
+								return;
+							event.preventDefault();
+							const next =
+								event.key === "Home"
+									? "page"
+									: event.key === "End"
+										? "materials"
+										: tab === "page"
+											? "materials"
+											: "page";
+							switchTab(next);
+							document
+								.getElementById(next === "page" ? pageTabId : materialTabId)
+								?.focus();
+						}}
+					>
+						<WikiButton
+							role="tab"
+							id={pageTabId}
+							aria-selected={tab === "page"}
+							aria-controls={pagePanelId}
+							tabIndex={tab === "page" ? 0 : -1}
+							size="sm"
+							variant="ghost"
+							onClick={() => switchTab("page")}
+						>
+							{t("readerPageTab")}
+						</WikiButton>
+						<WikiButton
+							role="tab"
+							id={materialTabId}
+							aria-selected={tab === "materials"}
+							aria-controls={materialPanelId}
+							tabIndex={tab === "materials" ? 0 : -1}
+							size="sm"
+							variant="ghost"
+							onClick={() => switchTab("materials")}
+						>
+							{t("materials")}
+						</WikiButton>
+					</div>
+					<div className="wiki-reader-tab-actions">
+						{tab === "materials" && bulkControl}
+						<WikiReaderPagesButton />
+					</div>
+				</div>
+			)}
+			<header className="wiki-document-header" hidden={!showPage}>
 				<div className="wiki-document-toolbar">
 					<nav aria-label={t("parent")} className="wiki-ancestry">
 						<WikiIcon name="file" />
@@ -564,77 +718,81 @@ export function WikiDocument({
 					</div>
 				</div>
 			</header>
-			<WikiExportStatus mutation={pageExport} />
-			<Separator className="wiki-document-rule" />
+			<div hidden={!showPage}>
+				<WikiExportStatus mutation={pageExport} />
+			</div>
+			<div hidden={!showPage}>
+				<Separator className="wiki-document-rule" />
+			</div>
 			<div className="wiki-document-columns" data-toc="true">
-				<nav aria-label={t("contents")} className="wiki-toc">
+				<nav aria-label={t("contents")} className="wiki-toc" hidden={!showPage}>
 					<h2>{t("contents")}</h2>
 					{contents}
 				</nav>
-				<nav aria-label={t("contents")} className="wiki-toc-mobile">
+				<nav
+					aria-label={t("contents")}
+					className="wiki-toc-mobile"
+					hidden={!showPage}
+				>
 					<WikiDisclosure label={t("contents")}>{contents}</WikiDisclosure>
 				</nav>
 				<article className="wiki-document-content">
-					{panel === "move" && canWrite ? (
-						<PageMove
-							onClose={() => setPanel(null)}
-							page={page}
-							pages={pages}
-							returnFocus={actionsTrigger}
-							scope={scope}
-						/>
-					) : null}
-					{panel === "history" ? (
-						<PageHistory
-							canRestore={canRestore}
-							downloadStatus={assets.downloadStatus}
-							onClose={closeHistory}
-							onAssetClick={assets.onAssetClick}
-							page={page}
-							scope={scope}
-						/>
-					) : null}
-					<div className="wiki-document-body" ref={body}>
-						{page.content ? (
-							<WikiEditor
-								editable={false}
-								onEditor={setEditor}
+					<section
+						className="wiki-reader-page-panel"
+						id={pagePanelId}
+						role={compact ? "tabpanel" : undefined}
+						aria-labelledby={compact ? pageTabId : "wiki-page-heading"}
+						hidden={!showPage}
+					>
+						{panel === "move" && canWrite ? (
+							<PageMove
+								onClose={() => setPanel(null)}
+								page={page}
+								pages={pages}
+								returnFocus={actionsTrigger}
 								scope={scope}
-								pageId={page.id}
-								key={page.revision}
-								onAssetClick={assets.onAssetClick}
-								value={page.content}
 							/>
-						) : (
-							<p className="wiki-muted">{t("pageEmpty")}</p>
-						)}
-					</div>
-					<section className="wiki-materials" aria-labelledby={materialsId}>
-						<div className="wiki-materials-heading">
+						) : null}
+						{panel === "history" ? (
+							<PageHistory
+								canRestore={canRestore}
+								downloadStatus={assets.downloadStatus}
+								onClose={closeHistory}
+								onAssetClick={assets.onAssetClick}
+								page={page}
+								scope={scope}
+							/>
+						) : null}
+						<div className="wiki-document-body" ref={body}>
+							{page.content ? (
+								<WikiEditor
+									editable={false}
+									onEditor={setEditor}
+									scope={scope}
+									pageId={page.id}
+									key={page.revision}
+									onAssetClick={assets.onAssetClick}
+									value={page.content}
+								/>
+							) : (
+								<p className="wiki-muted">{t("pageEmpty")}</p>
+							)}
+						</div>
+					</section>
+					<section
+						className="wiki-materials"
+						id={materialPanelId}
+						role={compact ? "tabpanel" : undefined}
+						aria-labelledby={compact ? materialTabId : materialsId}
+						hidden={!showMaterials}
+						data-compact={compact || undefined}
+						tabIndex={compact ? -1 : undefined}
+					>
+						<div className="wiki-materials-heading" hidden={compact}>
 							<h2 id={materialsId} ref={materialsHeading} tabIndex={-1}>
 								{t("materials")}
 							</h2>
-							<WikiButton
-								size="icon-xs"
-								variant="ghost"
-								aria-label={t(
-									materials.anyOpen
-										? "collapseAllMaterials"
-										: "expandAllMaterials",
-								)}
-								title={t(
-									materials.anyOpen
-										? "collapseAllMaterials"
-										: "expandAllMaterials",
-								)}
-								onClick={materials.toggleAll}
-							>
-								{materials.anyOpen ? (
-									<ChevronsDownUp aria-hidden="true" size={14} />
-								) : (
-									<ChevronsUpDown aria-hidden="true" size={14} />
-								)}
-							</WikiButton>
+							{!compact && bulkControl}
 						</div>
 						<MaterialsContext.Provider value={materials}>
 							<div className="wiki-materials-sections" ref={sectionHeadings}>
@@ -643,16 +801,20 @@ export function WikiDocument({
 									pageId={page.id}
 									scope={scope}
 								/>
-								<Separator />
+								{!compact && <Separator />}
 								<PageRelations
+									onLocate={revealPage}
+									onLocateClose={returnFromFinder}
+									finderTarget={finderLayer}
 									editor={editor}
 									canWrite={canWrite}
 									pageId={page.id}
 									scope={scope}
 								/>
-								<Separator />
+								{!compact && <Separator />}
 								<PageAssets
 									embedded
+									canWrite={canWrite}
 									downloading={assets.downloading}
 									onAssetClick={assets.onAssetClick}
 									pageId={page.id}
@@ -664,6 +826,7 @@ export function WikiDocument({
 					</section>
 				</article>
 			</div>
+			<div className="wiki-reader-finder-layer" ref={setFinderLayer} />
 		</>
 	);
 }

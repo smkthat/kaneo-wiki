@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.1.0"
+version: "1.2.0"
 date: "2026-12-17"
-reason: "Describe shared related rows and isolation from native board styles."
+reason: "Clarify the fields and independent actions in material rows."
 tags: [technical, wiki, plugins]
 ---
 
@@ -58,7 +58,9 @@ when the host handles nested states independently. Run the
 
 The SDK on `ed9a40fb` has no ListView row export. Wiki renders related pages and
 related tasks with [one row component](../../plugins/wiki/src/web/related-list-row.tsx).
-Tasks supply their own fields, preferences, opener, finder and pin actions.
+Tasks supply an identifier, priority and due date when available. Pages supply
+their last update. A mentioned task has separate finder and pin controls.
+Editor card preferences apply to mentions in the article.
 Consider an SDK replacement when it supports both row types, independent actions
 and narrow layouts that preserve the title.
 
