@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.5.23"
+version: "1.5.24"
 date: "2026-12-17"
-reason: "Record label selection checks, suggestion acceptance and task navigation fixes."
+reason: "Link label and task reference changes to the integration PR."
 tags: [technical, wiki, plugins]
 ---
 
@@ -23,6 +23,7 @@ Releases. The document version in the header tracks edits to this log.
 
 - [Assign and filter page labels](docs/user/editor.md#page-labels) using the
   project directory or Markdown. Rename and remove labels across the project.
+  [PR #33][pr33]
 - Restoring a revision from before migration 009 can reuse existing labels by name.
   Clearing labels in Markdown preserves the other metadata fields.
 - Live editors confirm label changes with **Done**. A conflict lets them compare
@@ -55,7 +56,7 @@ Releases. The document version in the header tracks edits to this log.
   cards, including matches inside collapsed blocks. A formatted task link counts
   once, including a link with an inline code span. A code-only example is skipped.
   Moving a task keeps its pins dormant until it returns. Final deletion clears
-  pins from its former projects in the same workspace.
+  pins from its former projects in the same workspace. [PR #33][pr33]
 - Typing with the task finder open keeps your place in the article. If task details
   fail to load, retry the affected row without leaving the page.
 - Apply migration 010 with the packaged migrator to build the
@@ -337,3 +338,4 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr30]: https://github.com/smkthat/kaneo-wiki/pull/30
 [pr31]: https://github.com/smkthat/kaneo-wiki/pull/31
 [pr32]: https://github.com/smkthat/kaneo-wiki/pull/32
+[pr33]: https://github.com/smkthat/kaneo-wiki/pull/33
