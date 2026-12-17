@@ -24,6 +24,16 @@ export function useMaterialRevision(
 		if (last.revision === revision) return;
 		function refresh() {
 			checked.current = { key, id, revision, next: Date.now() + 1500 };
+			for (const kind of [
+				"task-pages",
+				"labels",
+				"labelAccess",
+				"labelPages",
+				"pages",
+				"search",
+			]) {
+				void client.invalidateQueries({ queryKey: [...key, kind] });
+			}
 			for (const kind of ["documents", "assets", "page-tasks", "revisions"]) {
 				void client.invalidateQueries({ queryKey: [...key, kind, id] });
 			}

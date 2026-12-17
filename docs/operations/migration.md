@@ -2,9 +2,9 @@
 title: "Migrating an existing Wiki"
 description: "Move project pages from the legacy Kaneo fork to the separate Wiki plugin database."
 status: DRAFT
-version: "0.3.4"
-date: "2026-12-16"
-reason: "Document the isolated import rehearsal and its checks for files and history."
+version: "0.3.6"
+date: "2026-12-17"
+reason: "Include the build required to apply imports from a clean checkout."
 tags: [technical, wiki, migration]
 ---
 
@@ -60,6 +60,12 @@ The dry run does not verify file access.
 
 ## Import and retry
 
+From `plugins/wiki`, build the shared importer code before applying the snapshot:
+
+```bash
+make -C ../.. build
+```
+
 Set `WIKI_DATABASE_URL` to the dedicated target and apply the
 [packaged migrations](maintenance.md#migrations). For attachments, set
 `BUCKET`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` with both `LEGACY_WIKI_S3_`
@@ -78,7 +84,9 @@ node scripts/import-legacy.mjs "${snapshot:?}/wiki.json" "$snapshot/target-map.j
 The importer checks each file’s size (up to 25 MiB) and SHA-256 before committing
 metadata. It queues new objects for cleanup in case of interruption.
 
-Metadata commits in one transaction. Retrying the same snapshot skips identical
+Import builds label assignments and task occurrences from the imported head in the same transaction.
+A malformed label header stops the import before metadata commits. Repair the copy and retry.
+Retrying the same snapshot skips identical
 records and stops on conflicts. The importer records materials for the current
 revision, creating that revision from the page if missing. It cannot reconstruct
 earlier file and task memberships. See [history limits](../user/editor.md#history-and-restore).

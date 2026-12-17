@@ -2,8 +2,15 @@
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it } from "vitest";
+import { taskOccurrences } from "../src/domain/task-occurrences.js";
+import { publishedTaskOccurrences } from "../src/server/task-source.js";
+import {
+	createWikiExtensions,
+	serializeWikiMarkdown,
+} from "../src/web/editor/markdown.js";
 import {
 	applyEntity,
+	entityMarkRange,
 	switchEntityDisplay,
 } from "../src/web/editor/entities/commands.js";
 import {
@@ -30,6 +37,39 @@ afterEach(() => {
 });
 
 describe("Wiki entity schema", () => {
+	it.each([
+		["Open <code>CLI</code> now", 1],
+		["<code>CLI</code> in <code>PATH</code>", 1],
+		["<code>CLI</code>", 0],
+	] as const)(
+		"counts a marked phrase once unless it is all code: %s",
+		(text, count) => {
+			const instance = new Editor({
+				extensions: createWikiExtensions(),
+				content: `<p>${text}</p>`,
+			});
+			editor = instance;
+			const ref = { kind: "task", id: "task-1" } as const;
+			const selection = { from: 1, to: 1 + instance.getText().length };
+			expect(applyEntity(instance, selection, ref, "link")).toBe(true);
+			const doc = instance.state.doc;
+			expect(entityMarkRange(instance, 2, ref)).toEqual(selection);
+			const expected = count
+				? [{ ...selection, taskId: ref.id, atom: false }]
+				: [];
+			expect(taskOccurrences(doc)).toEqual(expected);
+			expect(
+				publishedTaskOccurrences(serializeWikiMarkdown(instance, doc)),
+			).toEqual(expected);
+			expect(
+				switchEntityDisplay(instance, selection, ref, "link", "inline"),
+			).toBe(true);
+			expect(taskOccurrences(instance.state.doc)).toEqual([
+				{ taskId: ref.id, from: 1, to: 2, atom: true },
+			]);
+		},
+	);
+
 	it.each(entityKinds)(
 		"stores just the ID and kind for each %s display",
 		(kind) => {

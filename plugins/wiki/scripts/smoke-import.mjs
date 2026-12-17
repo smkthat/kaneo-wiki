@@ -50,7 +50,9 @@ const workspaceId = "migration-fixture", projectId = "project-fixture";
 const downloaded = Buffer.from("Sample attachment\n");
 const stamp = "2026-01-02T03:04:05.000Z";
 const title = "Sample page";
-const content = "Attached [file](/api/wiki/assets/document).";
+const header = "\uFEFF---\r\ntags: [QA]\r\nexample: '[file](/api/wiki/assets/document)'\r\n---\r\n";
+const mention = '\r\n\r\n:::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"task"}}';
+const content = header + "Attached [file](/api/wiki/assets/document)." + mention;
 await writeFile(input, JSON.stringify({
   format: 1,
   pages: [{ id: "root", workspace_id: workspaceId, project_id: projectId, parent_id: null, title, content, position: 0, revision: 2, author_id: null, updated_at: stamp, deleted_at: null, deletion_group_id: null }],
@@ -77,7 +79,7 @@ try {
   assert.equal((await db.query("SELECT 1 FROM wiki_page UNION ALL SELECT 1 FROM wiki_object_cleanup")).rowCount, 0);
   assert.deepEqual(await files(), []);
 
-  const rewritten = "Attached [file](/api/plugins/wiki/projects/project-fixture/pages/root/assets/document/download).";
+  const rewritten = header + "Attached [file](/api/plugins/wiki/projects/project-fixture/pages/root/assets/document/download)." + mention;
   let originalKey;
   for (let pass = 0; pass < 2; pass++) {
     execute("./import-legacy.mjs", input, manifest, "--apply");
@@ -87,6 +89,9 @@ try {
     assert.deepEqual((await db.query("SELECT revision, asset_ids, task_ids FROM wiki_revision_material")).rows,
       [{ revision: 2, asset_ids: ["document"], task_ids: ["task"] }]);
     assert.deepEqual((await db.query("SELECT task_id FROM wiki_page_task")).rows, [{ task_id: "task" }]);
+    assert.deepEqual((await db.query("SELECT t.name FROM wiki_page_tag a JOIN wiki_tag t ON t.id=a.tag_id")).rows, [{name:"QA"}]);
+    assert.deepEqual((await db.query("SELECT current, supported, occurrences FROM wiki_task_projection JOIN wiki_task_occurrence USING(workspace_id,project_id,page_id)")).rows, [{current:true,supported:true,occurrences:1}]);
+    assert.equal((await db.query("SELECT tags->0->>'name' AS name FROM wiki_revision_material")).rows[0].name,"QA");
     const assets = await db.query("SELECT object_key, status FROM wiki_asset");
     assert.equal(assets.rowCount, 1);
     assert.equal(assets.rows[0].status, "ready");

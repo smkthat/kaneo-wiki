@@ -1,3 +1,5 @@
+import { inspectWikiSource } from "../editor/markdown-codec.js";
+import { joinWikiSource, splitWikiSource } from "../../domain/source-body.js";
 import { Editor } from "@tiptap/core";
 import { ChangeSet, simplifyChanges } from "@tiptap/pm/changeset";
 import type { Node } from "@tiptap/pm/model";
@@ -68,8 +70,16 @@ export function splitProposals(source: string, content: string) {
 	if (source.length + content.length > 190_000) return whole;
 	const editor = reviewCodec();
 	try {
-		const before = parseWikiMarkdown(editor, source);
-		const after = parseWikiMarkdown(editor, content);
+		const initial = splitWikiSource(source),
+			proposed = splitWikiSource(content);
+		if (
+			initial.kind === "ambiguous" ||
+			proposed.kind === "ambiguous" ||
+			initial.prefix !== proposed.prefix
+		)
+			return whole;
+		const before = inspectWikiSource(editor, initial.body);
+		const after = inspectWikiSource(editor, proposed.body);
 		if (before.childCount !== after.childCount) return whole;
 		const blocks = before.content.content;
 		const changed = blocks.flatMap((block, index) =>
@@ -81,14 +91,24 @@ export function splitProposals(source: string, content: string) {
 			!independentEdits(before, after, changed)
 		)
 			return whole;
+		// A batch serializes each partial document. Keep the exact source as one
+		// proposal when that would change untouched Markdown or line endings.
+		if (
+			serializeWikiMarkdown(editor, before) !== initial.body ||
+			serializeWikiMarkdown(editor, after) !== proposed.body
+		)
+			return whole;
 		// Isolate independent top-level changes. Splitting a list, table or section
 		// internally can make a proposal invalid when accepted on its own.
 		const proposals = changed.map((index) =>
-			serializeWikiMarkdown(
-				editor,
-				before.type.create(
-					null,
-					blocks.map((block, i) => (i === index ? after.child(i) : block)),
+			joinWikiSource(
+				initial.prefix,
+				serializeWikiMarkdown(
+					editor,
+					before.type.create(
+						null,
+						blocks.map((block, i) => (i === index ? after.child(i) : block)),
+					),
 				),
 			),
 		);
@@ -264,10 +284,14 @@ export function suggestionsWithin(
 	const ids = new Set<string>();
 	const editor = reviewCodec();
 	try {
-		const before = parseWikiMarkdown(editor, source);
+		const initial = splitWikiSource(source);
+		if (initial.kind === "ambiguous") return ids;
+		const before = parseWikiMarkdown(editor, initial.body);
 		for (const row of rows) {
 			if (row.baseContent !== source) continue;
-			const after = parseWikiMarkdown(editor, row.content);
+			const next = splitWikiSource(row.content);
+			if (next.kind === "ambiguous" || next.prefix !== initial.prefix) continue;
+			const after = parseWikiMarkdown(editor, next.body);
 			const changes = ChangeSet.create(before, undefined, tokens).addSteps(
 				after,
 				[changedBlocks(before, after)],

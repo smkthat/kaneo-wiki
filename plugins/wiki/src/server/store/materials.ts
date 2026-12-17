@@ -48,8 +48,10 @@ export async function snapshot(
 		args,
 	);
 	await db.query(
-		`INSERT INTO wiki_revision_material (workspace_id,project_id,page_id,revision,asset_ids,task_ids,documents,restored_from)
-      SELECT h.*, $4 FROM wiki_material_head h
+		`INSERT INTO wiki_revision_material (workspace_id,project_id,page_id,revision,asset_ids,task_ids,documents,restored_from,tags)
+      SELECT h.*, $4, CASE WHEN (SELECT body_offset FROM wiki_page p WHERE (p.workspace_id,p.project_id,p.id)=(h.workspace_id,h.project_id,h.page_id)) IS NOT NULL THEN
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'name',t.name) ORDER BY a.position) FROM wiki_page_tag a JOIN wiki_tag t ON (t.workspace_id,t.project_id,t.id)=(a.workspace_id,a.project_id,a.tag_id)
+      WHERE (a.workspace_id,a.project_id,a.page_id)=(h.workspace_id,h.project_id,h.page_id)),'[]'::jsonb) END FROM wiki_material_head h
       WHERE workspace_id=$1 AND project_id=$2 AND page_id=ANY($3::text[])`,
 		[...args, restoredFrom],
 	);

@@ -16,6 +16,7 @@ import { hasDraft, PageForm } from "../src/web/page-form.js";
 import { PageHistory } from "../src/web/page-history.js";
 import { translations } from "../src/web/translations.js";
 import { wikiKey } from "../src/web/wiki-data.js";
+import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
 import { WikiDocument } from "../src/web/wiki-document.js";
 import { translate } from "./translate.js";
 
@@ -41,6 +42,7 @@ let host: HTMLElement;
 let root: ReturnType<typeof createRoot>;
 let client: QueryClient;
 let legacy = false;
+let editedSource = "Draft";
 let canRestore = true;
 let authorImage: string | null = null;
 
@@ -61,8 +63,17 @@ vi.mock("@kaneo/plugin-sdk/ui", () => ({
 	Skeleton: "div",
 }));
 vi.mock("@kaneo/plugin-sdk/web", () => ({
+	useCurrentUser: () => ({ id: "u" }),
 	useKaneoApi: () => ({
-		get: async () => [{ id: "u", name: "Robin", image: authorImage }],
+		get: async (path: string) =>
+			path.startsWith("/task/")
+				? {
+						id: "task",
+						projectId: "p",
+						title: "Check changes",
+						status: "to-do",
+					}
+				: [{ id: "u", name: "Robin", image: authorImage }],
 	}),
 	useTasks: () => ({
 		data: [{ id: "task", title: "Check changes", projectId: "p" }],
@@ -81,7 +92,7 @@ vi.mock("../src/web/editor/wiki-editor.js", () => ({
 		value: string;
 		onChange?: (value: string) => void;
 	}) => (
-		<button type="button" onClick={() => onChange?.("Draft")}>
+		<button type="button" onClick={() => onChange?.(editedSource)}>
 			{value}
 		</button>
 	),
@@ -195,6 +206,7 @@ async function click(text: string) {
 	});
 }
 beforeEach(() => {
+	editedSource = "Draft";
 	locale = "en-US";
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -210,15 +222,21 @@ beforeEach(() => {
 	canRestore = true;
 	authorImage = null;
 	api.get.mockImplementation(async (path: string) => {
+		if (path.split("?")[0].endsWith("/tags")) return [];
+		if (path.split("?")[0].endsWith("/tags/access"))
+			return { create: false, update: false, remove: false };
 		if (path.endsWith("/review/summary"))
 			return { revision: page.revision, pending: 0, anchors: [] };
 		if (path.endsWith("/documents"))
 			return page.revision === 2
 				? []
 				: [{ id: "doc", title: "Remote link", url: "/docs" }];
-		if (path.includes("/tasks?"))
+		if (path.includes("/related-tasks?"))
 			return {
-				items: page.revision === 2 ? [] : [{ taskId: "task" }],
+				items:
+					page.revision === 2
+						? []
+						: [{ taskId: "task", manual: true, count: 0 }],
 				nextOffset: null,
 			};
 		if (path.includes("/revisions"))
@@ -295,6 +313,77 @@ it("keeps a rejected new draft bound to its original workspace", async () => {
 	expect(onSave).not.toHaveBeenCalled();
 	expect(hasDraft(scope.userId, host.id)).toBe(true);
 });
+
+it.each([true, "live"] as const)(
+	"keeps the draft until a replacement is explicitly selected (edit %s)",
+	async (edit) => {
+		const first = { id: "first", name: "Team", color: "#123456" };
+		let current = first;
+		const get = api.get.getMockImplementation();
+		api.get.mockImplementation(async (path: string) => {
+			if (path.includes("/tags/access?")) return { update: true };
+			if (path.includes("/tags?"))
+				return [{ ...current, count: 0, version: 1 }];
+			return get?.(path);
+		});
+		const room = new Y.Doc();
+		const session = {
+			generation: "room",
+			peers: [],
+			update: encode(Y.encodeStateAsUpdate(room)),
+			vector: encode(Y.encodeStateVector(room)),
+		};
+		room.destroy();
+		const selections: unknown[] = [];
+		const save = async (
+			_path: string,
+			input: { tagColors?: unknown[]; labels?: { colors: unknown[] } },
+		) => {
+			if (edit === "live" && !input.labels) return session;
+			selections.push(input.labels?.colors ?? input.tagColors);
+			if (selections.length === 1)
+				throw Object.assign(new Error("wiki_label_selection_changed"), {
+					status: 409,
+				});
+			return edit === "live" ? session : page;
+		};
+		api.post
+			.mockResolvedValueOnce({ ...session, page })
+			.mockImplementation(save);
+		api.patch.mockImplementation(save);
+		await render(edit);
+		await until(() => !!host.querySelector(".wiki-label-field input"));
+		await act(async () =>
+			host.querySelector<HTMLInputElement>(".wiki-label-field input")?.click(),
+		);
+		await click("Team");
+		if (edit === true) {
+			const original = button("Initial")?.textContent ?? "";
+			expect(original).toContain("Team");
+			editedSource = original.replace('"Team"', '"eam","Other"');
+			await click("Initial");
+			await click("Remove Other");
+			editedSource = original;
+			await click("Initial");
+		}
+		current = { ...first, id: "second" };
+		const submit = edit === "live" ? "Done" : "Save";
+		await click(submit);
+		await until(() => host.textContent.includes("renamed or deleted"));
+		expect(button("Remove Team")).toBeTruthy();
+		await click("Remove Team");
+		await click("Team");
+		await click(submit);
+		await until(() => selections.length === 2);
+		expect(selections).toEqual([[first], [current]]);
+		if (edit === true) {
+			editedSource = '---\ntags: ["New"]\n---\nEdited';
+			await click("Initial");
+			await click(submit);
+			expect(selections[2]).toEqual([]);
+		}
+	},
+);
 
 it("waits for an upload and saves the draft with the refreshed page revision", async () => {
 	files = [];
@@ -430,6 +519,48 @@ it("uses historical file membership and invalidates confirmation on refetch", as
 	);
 	expect(api.post).not.toHaveBeenCalled();
 });
+it("lets the reviewer omit a renamed historical identity after recreation fails", async () => {
+	const get = api.get.getMockImplementation();
+	api.get.mockImplementation(async (path: string) => {
+		const result = await get?.(path);
+		return path.includes("/revisions")
+			? result.map((row: { revision: number }) => ({
+					...row,
+					missingTags: row.revision === 1,
+				}))
+			: result;
+	});
+	api.post
+		.mockRejectedValueOnce(
+			Object.assign(new Error("wiki_tag_name_taken"), { status: 409 }),
+		)
+		.mockResolvedValueOnce({ ...initial, revision: 3 });
+	await render();
+	await click("Revision 1");
+	const selectChoice = async (label: string) => {
+		const input = [...document.querySelectorAll("label")]
+			.find((el) => el.textContent === label)
+			?.querySelector("input");
+		expect(input).toBeTruthy();
+		await act(async () => input?.click());
+	};
+	await selectChoice(translations["en-US"].labelRecreate);
+	await click("Restore this revision");
+	await click("Confirm");
+	await until(() => !button("Confirm"));
+	expect(document.body.textContent).not.toContain(
+		translations["en-US"].restoreConflict,
+	);
+	expect(document.body.textContent).toContain("already in use");
+	await selectChoice(translations["en-US"].labelOmit);
+	await click("Restore this revision");
+	await click("Confirm");
+	expect(api.post.mock.calls.map(([, body]) => body)).toEqual([
+		{ expectedRevision: 2, deletedTags: "recreate" },
+		{ expectedRevision: 2, deletedTags: "omit" },
+	]);
+});
+
 it("requires a fresh review after a rejected restore and explains legacy revisions", async () => {
 	legacy = true;
 	api.post.mockRejectedValueOnce(
@@ -451,6 +582,95 @@ it("requires a fresh review after a rejected restore and explains legacy revisio
 	expect(document.body.textContent).toContain(
 		translations["en-US"].restoreConflict,
 	);
+});
+
+it("paginates the task panel on demand and drops all links after fresh authorization fails", async () => {
+	const { WikiTaskPanel } = await import("../src/web/task-panel.js");
+	let access = true;
+	api.get.mockImplementation(async (path: string) => {
+		if (!access) throw Object.assign(new Error("Moved"), { status: 404 });
+		if (path === "/projects/p/access?expectedWorkspaceId=w")
+			return { canWrite: false, canRestore: false };
+		return path.includes("afterId=")
+			? {
+					items: [
+						{
+							...initial,
+							id: "two",
+							title: "Manual only",
+							count: 0,
+							manual: true,
+						},
+					],
+					next: null,
+				}
+			: {
+					items: [{ ...initial, title: "Mentioned", count: 2, manual: false }],
+					next: { title: "Mentioned", id: initial.id },
+				};
+	});
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={client}>
+				<WikiTaskPanel workspaceId="w" projectId="p" taskId="t" />
+			</QueryClientProvider>,
+		),
+	);
+	await until(() => Boolean(button("More linked pages")));
+	expect(
+		api.get.mock.calls.filter(([url]) => url.includes("/related-pages?")),
+	).toHaveLength(1);
+	expect(
+		document.querySelector(".wiki-related-page-count")?.getAttribute("href"),
+	).toContain("&task=t");
+	await click("More linked pages");
+	await until(
+		() => document.querySelectorAll(".wiki-linked-page").length === 2,
+	);
+	expect(document.querySelectorAll(".wiki-related-page-count")).toHaveLength(1);
+	access = false;
+	await act(async () => {
+		await client.invalidateQueries({
+			queryKey: ["wiki", "u", "w", "p", "task-pages", "t"],
+		});
+	});
+	await until(() => !document.querySelector(".wiki-linked-page"));
+	expect(document.body.textContent).not.toContain("Manual only");
+});
+
+it("shows only readable task occurrences from the selected revision, including legacy content", async () => {
+	const card =
+		':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"task"}}';
+	const old = {
+		...initial,
+		revision: 1,
+		createdAt: initial.updatedAt,
+		content: [card, card].join("\n\n"),
+		materials: null,
+	};
+	api.get.mockResolvedValue([
+		{ ...old, revision: 2, content: "Current article" },
+		old,
+	]);
+	api.post.mockResolvedValue(["task"]);
+	await render();
+	await click("Revision 1");
+	const count = () =>
+		document.querySelector('.wiki-history-materials [title="Occurrences · 2"]');
+	await until(() => Boolean(count()));
+	expect(
+		document.querySelector(".wiki-history-materials")?.textContent,
+	).toContain("Check changes");
+	expect(document.querySelector(".wiki-panel-notice")?.textContent).toContain(
+		"material history",
+	);
+	api.post.mockResolvedValue([]);
+	await act(async () => {
+		await client.invalidateQueries({
+			queryKey: [...key.slice(0, -2), "revision-tasks"],
+		});
+	});
+	await until(() => !count());
 });
 
 it("compares two non-head revisions, swaps sides and restores the selected revision against the head", async () => {
@@ -480,7 +700,9 @@ it("compares two non-head revisions, swaps sides and restores the selected revis
 	];
 	page = head;
 	api.get.mockResolvedValue(revisions);
-	api.post.mockResolvedValue({ ...head, revision: 5 });
+	api.post.mockImplementation(async (path: string) =>
+		path.includes("/readable-task-ids") ? ["task"] : { ...head, revision: 5 },
+	);
 	await render();
 	await click("Revision 3");
 	await click("Compare");
@@ -510,7 +732,9 @@ it("compares two non-head revisions, swaps sides and restores the selected revis
 		document.querySelector(`[data-side="${side}"]`);
 	expect(pane("before")?.textContent).toContain("Second result");
 	expect(pane("after")?.textContent).toContain("First result");
-	expect(pane("after")?.textContent).toContain("Check changes");
+	await until(() =>
+		Boolean(pane("after")?.textContent?.includes("Check changes")),
+	);
 	expect(pane("before")?.textContent).toContain("Robin");
 	expect(pane("before")?.textContent).toContain("Restored from revision 1");
 	await click("Next change");
@@ -524,10 +748,14 @@ it("compares two non-head revisions, swaps sides and restores the selected revis
 	await click("Swap revisions");
 	expect(pane("before")?.textContent).toContain("First result");
 	expect(pane("after")?.textContent).toContain("Second result");
-	expect(api.post).not.toHaveBeenCalled();
+	expect(
+		api.post.mock.calls.every(([path]) => path.includes("/readable-task-ids")),
+	).toBe(true);
 	await click("Restore this revision");
 	await click("Confirm");
-	await until(() => api.post.mock.calls.length > 0);
+	await until(() =>
+		api.post.mock.calls.some(([path]) => path.includes("/restore?")),
+	);
 	expect(api.post).toHaveBeenCalledWith(
 		"/projects/p/pages/one/revisions/2/restore?expectedWorkspaceId=w",
 		{ expectedRevision: 4 },
@@ -583,17 +811,19 @@ async function renderDocument(canWrite = false) {
 			<QueryClientProvider client={client}>
 				<nav>Workspace</nav>
 				<section className="wiki-main">
-					<WikiDocument
-						page={page}
-						pages={[page]}
-						projectName="Team"
-						scope={scope}
-						canWrite={canWrite}
-						canRestore={false}
-						onEdit={vi.fn()}
-						onNewChild={vi.fn()}
-						onTrash={vi.fn()}
-					/>
+					<WikiEntityProvider scope={scope}>
+						<WikiDocument
+							page={page}
+							pages={[page]}
+							projectName="Team"
+							scope={scope}
+							canWrite={canWrite}
+							canRestore={false}
+							onEdit={vi.fn()}
+							onNewChild={vi.fn()}
+							onTrash={vi.fn()}
+						/>
+					</WikiEntityProvider>
 				</section>
 			</QueryClientProvider>,
 		),
@@ -615,7 +845,7 @@ it("refreshes materials for a remote revision without refetching on unchanged re
 	await until(() => host.textContent.includes("updated.txt"));
 	expect(host.textContent).not.toContain(file.filename);
 	expect(host.textContent).toContain("Remote link");
-	expect(host.textContent).toContain("Check changes");
+	await until(() => host.textContent.includes("Check changes"));
 });
 
 it("refreshes live uploads after sync and coalesces rapid confirmed revisions", async () => {
@@ -799,4 +1029,248 @@ it("reveals nested collapsed details before scrolling to a change", async () => 
 	await click("Next change");
 	await until(() => scroll.mock.calls.length > 0);
 	expect(scroll.mock.results[0].value).toBeNull();
+});
+
+it("compares both complete headers and submits the reviewed label's chosen color", async ({
+	onTestFinished,
+}) => {
+	// jsdom has no native modal dialog implementation.
+	Object.assign(HTMLDialogElement.prototype, { showModal() {}, close() {} });
+	onTestFinished(() => {
+		Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+		Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+	});
+	const prefix = "\ufeff---\r\n# retain comment\r\ncustom: original\r\n---\r\n";
+	const latest = {
+		...initial,
+		title: "Remote title",
+		content:
+			prefix.replace("original", 'remote\r\ntags: ["Remote"]') +
+			"Remote body\r\n",
+		revision: 3,
+	};
+	client.setQueryData(key, { ...initial, content: prefix + "Body" });
+	const get = api.get.getMockImplementation();
+	api.get.mockImplementation(async (path: string) => {
+		const url = new URL(path, "https://example.test");
+		if (url.pathname === "/projects/p/tags/access") {
+			expect(url.searchParams.getAll("expectedWorkspaceId")).toEqual(["w"]);
+			return { update: true, create: true, remove: false };
+		}
+		if (url.pathname === "/projects/p/pages/one") {
+			expect(url.searchParams.get("expectedWorkspaceId")).toBe("w");
+			return latest;
+		}
+		return get?.(path);
+	});
+	api.patch.mockRejectedValueOnce(
+		Object.assign(new Error("conflict"), { status: 409 }),
+	);
+	await render(true);
+	await until(() => !!host.querySelector(".wiki-label-field input"));
+	const field = host.querySelector<HTMLInputElement>(".wiki-label-field input");
+	if (!field) throw new Error("Missing labels field");
+	await act(async () => {
+		Object.getOwnPropertyDescriptor(
+			HTMLInputElement.prototype,
+			"value",
+		)?.set?.call(field, "Colour");
+		field.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	await act(async () =>
+		field.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+		),
+	);
+	const dialog = host.querySelector("dialog");
+	const tint = dialog?.querySelector<HTMLInputElement>("input[type=color]");
+	if (!dialog || !tint) throw new Error("Missing label color picker");
+	await act(async () => {
+		Object.getOwnPropertyDescriptor(
+			HTMLInputElement.prototype,
+			"value",
+		)?.set?.call(tint, "#345678");
+		tint.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	const saveLabel = Array.from(dialog.querySelectorAll("button")).find(
+		(el) => el.textContent === "Save",
+	);
+	await act(async () => saveLabel?.click());
+	await click("Save");
+	await until(() => !!button("Review draft against revision"));
+	const draftPrefix = prefix.replace(
+		"original\r\n",
+		'original\r\ntags: ["Colour"]\r\n',
+	);
+	expect([...host.querySelectorAll("pre")].map((el) => el.textContent)).toEqual(
+		[prefix.replace("original", 'remote\r\ntags: ["Remote"]'), draftPrefix],
+	);
+	await click("Review draft against revision");
+	expect(
+		host.querySelector<HTMLElement>(".wiki-label-chip i")?.style
+			.backgroundColor,
+	).toBe("rgb(52, 86, 120)");
+	await click("Save");
+	expect(api.patch.mock.calls.at(-1)?.[1]).toMatchObject({
+		expectedRevision: 3,
+		title: latest.title,
+		content: draftPrefix.replace("original", "remote") + "Remote body\r\n",
+		tagColors: [{ name: "Colour", color: "#345678" }],
+	});
+});
+
+it.each([
+	["before", "version: 1\r\n", "tags: ['Local']\r\nversion: 1\r\n"],
+	["after", "version: 1\r\n", "version: 1\r\ntags: ['Local']\r\n"],
+	["first", "", "tags: ['Local']\r\n"],
+	["competing comments", "", "tags: ['Local']\r\n"],
+])(
+	"reviews disputed labels while keeping the independent version or the draft (%s)",
+	async (scenario, baseFields, draftFields) => {
+		const body = "Body\r\n";
+		const open = "\ufeff---\r\n# shared\r\n",
+			close = "---\r\n" + body;
+		const base = baseFields ? open + baseFields + close : "\ufeff" + body;
+		const mine = "tags: ['Local']\r\n",
+			remote = "tags: [Remote]\r\n";
+		const latest = {
+			...initial,
+			revision: 3,
+			content: open + remote + "version: 2\r\n" + close,
+		};
+		page = { ...initial, content: base };
+		client.setQueryData(key, page);
+		editedSource = open + draftFields + close;
+		if (scenario === "competing comments")
+			editedSource = editedSource.replace("# shared", "# local");
+		const get = api.get.getMockImplementation();
+		api.get.mockImplementation(async (path: string) =>
+			new URL(path, "https://example.test").pathname === "/projects/p/pages/one"
+				? latest
+				: get?.(path),
+		);
+		api.patch.mockRejectedValueOnce(
+			Object.assign(new Error("conflict"), { status: 409 }),
+		);
+		await render(true);
+		await click(baseFields ? "version:" : "Body");
+		await click("Save");
+		await click("Review draft against revision");
+		if (scenario === "competing comments") {
+			expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+				translations["en-US"].draftBoundaryConflict,
+			);
+			expect(button("Save")?.disabled).toBe(true);
+			expect(hasDraft(scope.userId, host.id)).toBe(true);
+			expect(api.patch).toHaveBeenCalledTimes(1);
+			editedSource = latest.content.replace(remote, mine);
+			await click("# local");
+			await click("Review draft against revision");
+		}
+		await click("Save");
+		expect(api.patch.mock.calls.at(-1)?.[1]).toMatchObject({
+			expectedRevision: 3,
+			content: latest.content.replace(remote, mine),
+		});
+	},
+);
+
+it("keeps the saved label spelling and body when explicitly reapplying a disputed version", async () => {
+	const base =
+		"\ufeff---\r\nversion: '1'\r\ntags: [Initial]\r\n---\r\nBefore\r\n";
+	page = { ...initial, content: base };
+	client.setQueryData(key, page);
+	editedSource = base.replace("'1'", "'mine'");
+	const latest = {
+		...page,
+		revision: 3,
+		content: base
+			.replace("'1'", "'theirs'")
+			.replace("[Initial]", "['Remote']")
+			.replace("Before", "After"),
+	};
+	const get = api.get.getMockImplementation();
+	api.get.mockImplementation(async (path: string) =>
+		new URL(path, "https://example.test").pathname === "/projects/p/pages/one"
+			? latest
+			: get?.(path),
+	);
+	api.patch.mockRejectedValueOnce(
+		Object.assign(new Error("conflict"), { status: 409 }),
+	);
+	await render(true);
+	await click("version:");
+	await click("Save");
+	await click("Review draft against revision");
+	await click("Save");
+	expect(api.patch.mock.calls.at(-1)?.[1]).toMatchObject({
+		expectedRevision: 3,
+		content: latest.content.replace("'theirs'", "'mine'"),
+	});
+});
+
+it("keeps the draft open when applying it would reclassify the other author's body as YAML", async () => {
+	const base = "---\nversion: 1\n---\nBody";
+	page = { ...initial, content: base };
+	client.setQueryData(key, page);
+	editedSource = "Body";
+	const latest = {
+		...page,
+		revision: 3,
+		content: base.replace("Body", "---\ntags: [Example]\n---\nBody"),
+	};
+	const get = api.get.getMockImplementation();
+	api.get.mockImplementation(async (path: string) =>
+		new URL(path, "https://example.test").pathname === "/projects/p/pages/one"
+			? latest
+			: get?.(path),
+	);
+	api.patch.mockRejectedValueOnce(
+		Object.assign(new Error("conflict"), { status: 409 }),
+	);
+	await render(true);
+	await click("version:");
+	await click("Save");
+	await click("Review draft against revision");
+	expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+		"Markdown",
+	);
+	expect(button("Save")?.disabled).toBe(true);
+	expect(hasDraft(scope.userId, host.id)).toBe(true);
+	expect(api.patch).toHaveBeenCalledTimes(1);
+	const draftEditor = Array.from(
+		host.querySelectorAll<HTMLButtonElement>(".wiki-panel-editor-field button"),
+	).find((button) => button.textContent === "Body");
+	if (!draftEditor) throw new Error("Missing retained draft");
+	editedSource = "```yaml\n---\ntags: [Example]\n---\n```\n\nBody";
+	await act(async () => draftEditor.click());
+	await click("Review draft against revision");
+	await click("Save");
+	expect(api.patch.mock.calls.at(-1)?.[1]).toMatchObject({
+		expectedRevision: 3,
+		content: editedSource,
+	});
+});
+
+it("refreshes label access after a refused manual save and keeps the draft", async () => {
+	let allowed = true;
+	const get = api.get.getMockImplementation();
+	api.get.mockImplementation(async (path: string) => {
+		if (new URL(path, "https://example.test").pathname.endsWith("/tags/access"))
+			return { update: allowed, create: allowed, remove: false };
+		return get?.(path);
+	});
+	await render(true);
+	await until(() => !!host.querySelector(".wiki-label-field input"));
+	await click("Initial");
+	allowed = false;
+	api.patch.mockRejectedValueOnce(
+		Object.assign(new Error("Forbidden"), { status: 403 }),
+	);
+	await click("Save");
+	await until(() => !!host.querySelector('[role="alert"]'));
+	await until(() => !host.querySelector(".wiki-label-field input"));
+	expect(hasDraft(scope.userId, host.id)).toBe(true);
+	expect(button("Draft")).toBeTruthy();
+	expect(api.patch).toHaveBeenCalledTimes(1);
 });

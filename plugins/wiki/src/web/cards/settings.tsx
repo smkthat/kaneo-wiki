@@ -40,6 +40,7 @@ import { SortableFields } from "./sortable.js";
 
 type Props = {
 	projectName: string;
+	labelDirectory?: React.ReactNode;
 	canManage: boolean;
 	initialKind: CardKind;
 	onBack: () => void;
@@ -217,6 +218,7 @@ function SaveBar({ settings }: { settings: Settings }) {
 
 export function CardSettings({
 	projectName,
+	labelDirectory,
 	initialKind,
 	canManage,
 	onBack,
@@ -224,6 +226,7 @@ export function CardSettings({
 }: Props) {
 	const t = useT();
 	const [kind, setKind] = useState(initialKind);
+	const [showLabels, setShowLabels] = useState(false);
 	const [project, setProject] = useState(false);
 	const [completed, setCompleted] = useState(false);
 	const [expanded, setExpanded] = useState(true);
@@ -238,7 +241,9 @@ export function CardSettings({
 	const shared = project && canManage;
 	const settings = useCardDraft(kind, shared, guard);
 	const { model, dirty, pending, view } = settings;
-	const title = t(shared ? "cardDefaults" : "cardDisplay");
+	const title = t(
+		showLabels ? "labels" : shared ? "cardDefaults" : "cardDisplay",
+	);
 	const status = shared
 		? dirty
 			? "cardUnsaved"
@@ -284,12 +289,13 @@ export function CardSettings({
 		return () => document.removeEventListener("keydown", handleEscape);
 	}, [preview, open, confirm, pending, onBack, dirty]);
 	function scope(next: boolean) {
-		if (next === project) {
+		if (next === project && !showLabels) {
 			setOpen(false);
 			return;
 		}
 		navigate(() => {
 			setProject(next);
+			setShowLabels(false);
 			if (scroll.current) scroll.current.scrollTop = 0;
 			heading.current?.focus({ preventScroll: true });
 		});
@@ -346,6 +352,16 @@ export function CardSettings({
 					) : null}
 				</>
 			) : null}
+			{labelDirectory && (
+				<WikiButton
+					type="button"
+					variant="ghost"
+					aria-current={showLabels ? "page" : undefined}
+					onClick={() => navigate(() => setShowLabels(true))}
+				>
+					{t("labels")}
+				</WikiButton>
+			)}
 		</nav>
 	);
 	const toggle = (
@@ -427,76 +443,84 @@ export function CardSettings({
 						<h1 tabIndex={-1} ref={heading}>
 							{title}
 						</h1>
-						<div className="wiki-card-row wiki-card-lead">
-							<span>
-								{t(shared ? "cardProjectLead" : "cardPersonalLead", {
-									project: projectName,
-								})}
-							</span>
-							{!model.loading && !model.error ? (
-								<small role="status">
-									<StatusIcon aria-hidden="true" size={13} />
-									{t(status)}
-								</small>
-							) : null}
-						</div>
-						<KindPicker
-							kind={kind}
-							select={(next) => {
-								if (next !== kind)
-									navigate(() => {
-										setKind(next);
-										if (scroll.current) scroll.current.scrollTop = 0;
-									});
-							}}
-						/>
-						{model.loading || model.error ? (
-							<LoadState
-								skeleton="document"
-								error={model.error}
-								retry={() => void model.reload().catch(() => undefined)}
-							/>
+						{showLabels ? (
+							labelDirectory
 						) : (
 							<>
-								<div className="wiki-card-example">
-									<div className="wiki-card-row">
-										{t("cardPreview")}
-										{kind === "task" ? (
-											<div className="wiki-card-row">
-												{[false, true].map((value) => (
-													<WikiButton
-														key={String(value)}
-														type="button"
-														size="xs"
-														variant="ghost"
-														aria-pressed={value === completed}
-														onClick={() => setCompleted(value)}
-													>
-														{t(value ? "cardCompleted" : "cardActive")}
-													</WikiButton>
-												))}
-											</div>
-										) : null}
-									</div>
-									<div className="wiki-card-preview-box">
-										<CardPreview
-											kind={kind}
-											view={preview ? { ...view, order: preview } : view}
-											completed={completed && kind === "task"}
-										/>
-									</div>
+								<div className="wiki-card-row wiki-card-lead">
+									<span>
+										{t(shared ? "cardProjectLead" : "cardPersonalLead", {
+											project: projectName,
+										})}
+									</span>
+									{!model.loading && !model.error ? (
+										<small role="status">
+											<StatusIcon aria-hidden="true" size={13} />
+											{t(status)}
+										</small>
+									) : null}
 								</div>
-								{settings.customError ? <FieldWarning model={model} /> : null}
-								<div inert={pending || (shared && settings.customError)}>
-									<SettingsFields
-										key={kind + shared}
-										kind={kind}
-										shared={shared}
-										settings={settings}
-										preview={setPreview}
+								<KindPicker
+									kind={kind}
+									select={(next) => {
+										if (next !== kind)
+											navigate(() => {
+												setKind(next);
+												if (scroll.current) scroll.current.scrollTop = 0;
+											});
+									}}
+								/>
+								{model.loading || model.error ? (
+									<LoadState
+										skeleton="document"
+										error={model.error}
+										retry={() => void model.reload().catch(() => undefined)}
 									/>
-								</div>
-								{shared ? <SaveBar settings={settings} /> : null}
+								) : (
+									<>
+										<div className="wiki-card-example">
+											<div className="wiki-card-row">
+												{t("cardPreview")}
+												{kind === "task" ? (
+													<div className="wiki-card-row">
+														{[false, true].map((value) => (
+															<WikiButton
+																key={String(value)}
+																type="button"
+																size="xs"
+																variant="ghost"
+																aria-pressed={value === completed}
+																onClick={() => setCompleted(value)}
+															>
+																{t(value ? "cardCompleted" : "cardActive")}
+															</WikiButton>
+														))}
+													</div>
+												) : null}
+											</div>
+											<div className="wiki-card-preview-box">
+												<CardPreview
+													kind={kind}
+													view={preview ? { ...view, order: preview } : view}
+													completed={completed && kind === "task"}
+												/>
+											</div>
+										</div>
+										{settings.customError ? (
+											<FieldWarning model={model} />
+										) : null}
+										<div inert={pending || (shared && settings.customError)}>
+											<SettingsFields
+												key={kind + shared}
+												kind={kind}
+												shared={shared}
+												settings={settings}
+												preview={setPreview}
+											/>
+										</div>
+										{shared ? <SaveBar settings={settings} /> : null}
+									</>
+								)}
 							</>
 						)}
 					</div>

@@ -2,9 +2,9 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.4"
+version: "1.1.5"
 date: "2026-12-17"
-reason: "Use the same pinned Kaneo image for all local hosts and checks."
+reason: "Describe task-link checks on the packed host in both languages and themes."
 tags: [technical, wiki, plugins]
 ---
 
@@ -65,8 +65,10 @@ runtime, database and objects.
 
 The [full local suite](setup.md#full-local-checks) adds a
 [Chromium check](../../ops/check-browser.mjs) with storage enabled. It verifies
-a task card, edits in both directions between two accounts and saved text
-in a 390 px viewer session without an **Edit** button.
+task links in both panels, cursor navigation, pinning and focus in English
+and Russian. It compares a permitted task in the native List view and Wiki,
+checks 11 panel widths and exercises the 320 px and 390 px reader. Two
+editor sessions verify saved text reaches the reader.
 
 ## Pilot checks
 

@@ -146,6 +146,9 @@ export function useEntityRecord(
 				? (query.data.find(({ id }) => id === reference.id) ?? null)
 				: null,
 		loading: !query.isError && (!query.isFetchedAfterMount || query.isPending),
+		...(query.isError && query.isFetchedAfterMount && {
+			retry: () => void query.refetch({ cancelRefetch: false }),
+		}),
 	};
 }
 

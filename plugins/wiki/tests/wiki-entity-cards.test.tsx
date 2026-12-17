@@ -10,6 +10,9 @@ import {
 } from "../src/card-preferences.js";
 import { storageKey } from "../src/web/cards/personal.js";
 import { CardProvider } from "../src/web/cards/preferences.js";
+import { LinkedTaskRow } from "../src/web/linked-task-row.js";
+import { PageRelations } from "../src/web/page-relations.js";
+import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
 import { LiveCard } from "../src/web/editor/entities/card-body.js";
 import { CardPreview } from "../src/web/editor/entities/card-preview.js";
 import type { EntityRecord } from "../src/web/editor/entities/data.js";
@@ -62,6 +65,7 @@ let host: HTMLElement;
 let root: Root;
 let queryClient: QueryClient;
 let denied: boolean;
+let offline: boolean;
 const open = vi.fn();
 const get = vi.fn(async (path: string) => {
 	switch (path) {
@@ -81,11 +85,37 @@ const get = vi.fn(async (path: string) => {
 			];
 		case "/workspace/workspace/members":
 			return [{ id: "u", name: "Alex Smith", role: "member" }];
-		case "/projects/project/pages/p":
+		case "/projects/project/pages/p?expectedWorkspaceId=workspace":
 			return { id: "p", title: "Parent page" };
 	}
 	if (denied) throw Object.assign(new Error("Forbidden"), { status: 403 });
 	switch (path) {
+		case "/projects/project/pages/p/related-tasks?offset=0&expectedWorkspaceId=workspace":
+			return {
+				items: ["t", "hidden", "deleted"].map((taskId) => ({
+					taskId,
+					count: 2,
+					manual: false,
+				})),
+				nextOffset: null,
+			};
+		case "/task/hidden?view=board":
+			throw Object.assign(new Error("Forbidden"), { status: 403 });
+		case "/task/deleted?view=board":
+			throw Object.assign(new Error("Missing"), { status: 404 });
+		case "/task/t?view=board":
+			if (offline) throw new TypeError("Private network error");
+			return {
+				id: "t",
+				projectId: "project",
+				title: "Card",
+				number: 1,
+				priority: "high",
+				status: "doing",
+				dueDate: "2026-12-11",
+				descriptionDeferred: true,
+				subtaskCounts: { total: 3, completed: 1 },
+			};
 		case "/label/task/t":
 			return ["Zone", "Docs 10", "Docs 2", "Test"].map((name, i) => ({
 				name,
@@ -110,11 +140,15 @@ const context = { scope, apis: { wiki: api, kaneo: api }, openTask: open };
 
 beforeEach(() => {
 	denied = false;
+	offline = false;
 	get.mockClear();
 	open.mockClear();
 	queryClient = new QueryClient();
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	vi.stubGlobal("__KANEO_PLUGIN_HOST__", {
+		ui: { Button: "button", Spinner: "span" },
+		useCurrentUser: () => ({ id: scope.userId }),
+		useOpenTask: () => open,
 		usePluginApi: () => api,
 		useKaneoApi: () => api,
 		useT: () => translate("en-US"),
@@ -170,6 +204,93 @@ function preferences(value: Record<string, CardPreferences>) {
 	window.dispatchEvent(new StorageEvent("storage", { key }));
 }
 
+it("retries a failed task read without submitting the draft or revealing unavailable tasks", async () => {
+	offline = true;
+	const submit = vi.fn((event: React.FormEvent) => event.preventDefault());
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<CardProvider scope={scope} allowed settings={false}>
+					<WikiEntityProvider scope={scope}>
+						<form onSubmit={submit}>
+							<PageRelations scope={scope} pageId="p" editor={null} canWrite />
+						</form>
+					</WikiEntityProvider>
+				</CardProvider>
+			</QueryClientProvider>,
+		),
+	);
+	await until(() =>
+		expect(
+			host.querySelectorAll(".wiki-related-list [role=alert]"),
+		).toHaveLength(1),
+	);
+	expect(host.textContent).not.toContain("Private network error");
+	const retry = host.querySelector<HTMLButtonElement>(
+		".wiki-related-list button",
+	);
+	expect(retry?.textContent).toBe("Try again");
+	offline = false;
+	await act(async () => retry?.click());
+	await until(() =>
+		expect(host.querySelector(".wiki-related-title")?.textContent).toBe("Card"),
+	);
+	expect(host.querySelectorAll(".wiki-related-list li")).toHaveLength(1);
+	expect(host.querySelector("[role=alert]")).toBeNull();
+	expect(submit).not.toHaveBeenCalled();
+});
+
+it("keeps configured field order inside a linked row and fetches its deferred excerpt only when expanded", async () => {
+	preferences({ task: fields });
+
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<CardProvider scope={scope} allowed settings={false}>
+					<ul>
+						<LinkedTaskRow
+							row={{ taskId: "t", manual: true, count: 2 }}
+							context={context}
+							canWrite
+							canFind
+							pending={false}
+							onPin={vi.fn()}
+							onFind={vi.fn()}
+						/>
+					</ul>
+				</CardProvider>
+			</QueryClientProvider>,
+		),
+	);
+	await until(() =>
+		expect(
+			host.querySelector(".wiki-related-secondary")?.textContent,
+		).toContain("Research"),
+	);
+	expect(host.querySelector(".wiki-related-progress")?.textContent).toContain(
+		"1/3",
+	);
+	expect(host.querySelector(".wiki-related-due")?.textContent).toContain(
+		"Dec 11",
+	);
+	expect(get.mock.calls.flat()).not.toContain("/task/t/description?offset=0");
+	const expand = host.querySelector<HTMLButtonElement>(
+		".wiki-related-actions button[aria-expanded]",
+	);
+	await act(async () => expand?.click());
+	await until(() =>
+		expect(host.querySelector(".wiki-related-extra")?.textContent).toContain(
+			"First chunk",
+		),
+	);
+	expect(host.querySelector(".wiki-related-extra")?.textContent).toContain(
+		"Doing",
+	);
+	await act(async () =>
+		host.querySelector<HTMLButtonElement>(".wiki-related-title")?.click(),
+	);
+	expect(open).toHaveBeenCalledExactlyOnceWith("t");
+});
 it("suspends optional requests while settings cover the article", async () => {
 	preferences({ task: fields });
 	await renderArticle(true, task);

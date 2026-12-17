@@ -24,6 +24,17 @@ it("submits independent formatting and text edits against the same immutable sou
 		"First\n\nSecond\n\nNew third",
 	]);
 });
+it("keeps the original header on independent body edits and groups mixed edits", () => {
+	const header = "\ufeff---\r\ntags: []\r\n---\r\n";
+	const base = "First\n\nSecond\n\nThird",
+		after = "**First**\n\nSecond\n\nNew third";
+	expect(splitProposals(header + base, header + after)).toEqual([
+		header + "**First**\n\nSecond\n\nThird",
+		header + "First\n\nSecond\n\nNew third",
+	]);
+	const mixed = header.replace("[]", "[QA]") + after;
+	expect(splitProposals(header + base, mixed)).toEqual([mixed]);
+});
 it("keeps a structural change, a source-only edit and oversize batches atomic", () => {
 	expect(splitProposals("Text", "Text\n\nText")).toEqual(["Text\n\nText"]);
 	expect(splitProposals("A", "<section>B</section>")).toEqual([
@@ -100,6 +111,20 @@ it("limits range decisions to suggestions fully inside the current selection", a
 	expect([...suggestionsWithin(rows, baseContent, { from: 1, to: 6 })]).toEqual(
 		["a"],
 	);
+	const prefix = "\uFEFF---\r\ntags: [QA]\r\n---\r\n";
+	const labeled = rows.map((row) => ({
+		...row,
+		baseContent: prefix + row.baseContent,
+		content: prefix + row.content,
+	}));
+	labeled.push({
+		id: "metadata",
+		baseContent: prefix + baseContent,
+		content: prefix.replace("QA", "Ops") + rows[0].content,
+	});
+	expect([
+		...suggestionsWithin(labeled, prefix + baseContent, { from: 1, to: 6 }),
+	]).toEqual(["a"]);
 });
 it.each([
 	["A\n\nB", "B\n\nA"],
@@ -115,3 +140,11 @@ it.each([
 		expect(splitProposals(source, target)).toEqual([target]);
 	},
 );
+
+it("retains a source-formatted proposal when batching would rewrite its line breaks", () => {
+	const before = "\ufeffFirst\r\n\r\nSecond\n\nThird\r\n";
+	const after = before
+		.replace("First", "**First**")
+		.replace("Third", "New third");
+	expect(splitProposals(before, after)).toEqual([after]);
+});

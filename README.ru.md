@@ -150,7 +150,7 @@
 [Вложения и упоминания](docs/user/editor.md#references-and-media) ·
 [Вид карточек](docs/user/editor.md#card-display) ·
 [Совместная работа](docs/user/editor.md#live-editing-and-recovery) ·
-[Markdown](docs/user/editor.md#markdown-source) ·
+[Метки страниц](docs/user/editor.md#page-labels) · [Markdown](docs/user/editor.md#markdown-source) ·
 [Комментарии и предложения](docs/user/editor.md#comments-and-suggestions) ·
 [История и восстановление](docs/user/editor.md#history-and-restore)
 

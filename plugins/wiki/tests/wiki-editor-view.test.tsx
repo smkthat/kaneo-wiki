@@ -13,6 +13,7 @@ import {
 	mergeDocument,
 	seedDocument,
 } from "../src/server/collaboration/document.js";
+import { splitWikiSource } from "../src/domain/source-body.js";
 import type { SyncPeer } from "../src/sync.js";
 import { WikiEditor } from "../src/web/editor/wiki-editor.js";
 import { setCollaboratorNames } from "../src/web/live/extensions.js";
@@ -96,6 +97,51 @@ function Draft({
 		/>
 	);
 }
+
+it.each([
+	["", "***\n\nversion: 1\n\n***\n\nBody"],
+	["\uFEFF", "___\n\nBody"],
+	["\uFEFF---\r\nversion: 2\r\n---\r\n", "---\n\nBody"],
+])(
+	"reopens the visual edit with its prefix and rule blocks (%j, %j)",
+	async (prefix, body) => {
+		const changed = vi.fn();
+		const render = (value: string) =>
+			act(async () =>
+				root.render(<WikiEditor editable value={value} onChange={changed} />),
+			);
+		await render(prefix + body);
+		const surface = () =>
+			host.querySelector<HTMLElement & { editor: Editor }>(
+				".wiki-editor-content",
+			);
+		const editor = surface()?.editor;
+		if (!editor) throw new Error("Missing visual editor");
+		await act(async () => {
+			editor.commands.insertContentAt(editor.state.doc.content.size - 1, "!");
+		});
+		const expected = editor.state.doc;
+		expect(expected.lastChild?.textContent).toBe("Body!");
+		const saved = changed.mock.lastCall?.[0];
+		expect(splitWikiSource(saved).prefix).toBe(prefix);
+
+		await render("Another page");
+		expect(surface()?.textContent).toBe("Another page");
+		await render(saved);
+		expect(surface()?.editor.state.doc.eq(expected)).toBe(true);
+	},
+);
+
+it("keeps an ambiguous legacy opening in the Markdown field", async () => {
+	const value = "---\n\nBody without a closing delimiter";
+	const onChange = vi.fn();
+	await act(async () =>
+		root.render(<WikiEditor editable value={value} onChange={onChange} />),
+	);
+	expect(host.querySelector("textarea")?.value).toBe(value);
+	expect(host.querySelector(".wiki-editor-content")).toBeNull();
+	expect(onChange).not.toHaveBeenCalled();
+});
 
 it("filters blocks from the keyboard and converts the current paragraph", async () => {
 	await act(async () => root.render(<Draft original="" onChange={vi.fn()} />));
@@ -796,7 +842,7 @@ it("edits Wiki directives as source and never automatically loads embedded media
 });
 
 it("binds two visual editors to the HTTP projection and isolates their undo histories", async () => {
-	const initial = "## Shared\n\nStart";
+	const initial = "## Shared\r\n\r\n🧭 Start";
 	let page = {
 		id: "p",
 		revision: 1,
@@ -860,7 +906,12 @@ it("binds two visual editors to the HTTP projection and isolates their undo hist
 				".wiki-editor-content",
 			),
 		);
-		expect(one.textContent).toBe("SharedStart");
+		expect(one.textContent).toBe("Shared🧭 Start");
+		await act(async () => {
+			await a.sync();
+			await b.sync();
+		});
+		expect(page).toMatchObject({ revision: 1, content: initial });
 		expect(a.getSnapshot().dirty).toBe(false);
 		await act(async () => {
 			one.editor.commands.insertContentAt(1, "Left ");
@@ -873,14 +924,14 @@ it("binds two visual editors to the HTTP projection and isolates their undo hist
 			await a.sync();
 		});
 		expect(page.content).toContain("## Left Shared");
-		expect(one.textContent).toBe("Left SharedStart Right");
+		expect(one.textContent).toBe("Left Shared🧭 Start Right");
 		expect(two.textContent).toBe(one.textContent);
 		await act(async () => {
 			one.editor.commands.undo();
 			await a.sync();
 			await b.sync();
 		});
-		expect(two.textContent).toBe("SharedStart Right");
+		expect(two.textContent).toBe("Shared🧭 Start Right");
 		expect(page.content).toContain("Start Right");
 
 		const anchor = Y.createRelativePositionFromTypeIndex(
@@ -912,9 +963,223 @@ it("binds two visual editors to the HTTP projection and isolates their undo hist
 		);
 		expect(label?.textContent).toBe("Taylor");
 		expect(a.getSnapshot().dirty).toBe(false);
+		const remote = new Y.Doc();
+		try {
+			Y.applyUpdate(remote, stored.state);
+			const heading = remote.getXmlFragment("default").get(0) as Y.XmlElement;
+			(heading.get(0) as Y.XmlText).insert(0, "🧭");
+			const change = encode(Y.encodeStateAsUpdate(remote, stored.vector));
+			const merged = mergeDocument(page.content, stored.state, change);
+			stored = merged;
+			page = { ...page, revision: page.revision + 1, content: merged.content };
+			const revision = page.revision;
+			await act(async () => {
+				await a.sync();
+				await b.sync();
+				await a.sync();
+			});
+			expect(page.revision).toBe(revision);
+			expect(one.editor.state.doc.firstChild?.textContent).toBe("🧭Shared");
+			await act(async () => {
+				one.editor.view.dispatch(one.editor.state.tr.insertText("😀", 1));
+				one.editor.commands.setEmoji("smile");
+				await a.sync();
+				await b.sync();
+			});
+			const headingContent =
+				two.editor.state.doc.firstChild?.content.content ?? [];
+			expect(
+				headingContent
+					.filter((node) => node.type.name === "emoji")
+					.map((node) => node.attrs?.name),
+			).toEqual(expect.arrayContaining(["grinning", "smile"]));
+		} finally {
+			remote.destroy();
+		}
 	} finally {
 		await act(async () => root.render(null));
 		a.destroy();
 		b.destroy();
 	}
+});
+
+it("updates the finder while typing without scrolling back to the match", async () => {
+	const { TaskFinder } = await import("../src/web/task-finder.js");
+	const card = {
+		type: "wikiEntityCard",
+		attrs: { kind: "task", id: "a" },
+	};
+	const draft = (
+		<Draft
+			original={`:::wiki ${JSON.stringify(card)}\n\nEnd`}
+			onChange={vi.fn()}
+		/>
+	);
+	await act(async () => root.render(draft));
+	const editor = host.querySelector<HTMLElement & { editor: Editor }>(
+		".wiki-editor-content",
+	)?.editor;
+	if (!editor) throw new Error("Missing editor");
+	const close = vi.fn();
+	const finder = (
+		<TaskFinder
+			editor={editor}
+			taskId="a"
+			check={async () => true}
+			onClose={close}
+		/>
+	);
+	const openFinder = () =>
+		act(async () =>
+			root.render(
+				<>
+					{draft}
+					{finder}
+				</>,
+			),
+		);
+	await openFinder();
+	const match = host.querySelector<HTMLElement>(".wiki-task-match");
+	if (!match) throw new Error("Missing match");
+	const scroll = vi.fn();
+	match.scrollIntoView = scroll;
+	await act(async () => {
+		editor.commands.insertContentAt(editor.state.doc.content.size - 1, "!");
+	});
+	await act(async () => {
+		editor.commands.insertContentAt(editor.state.doc.content.size, card);
+	});
+	expect(host.querySelector(".wiki-task-match")).toBe(match);
+	expect(
+		host.querySelector(".wiki-task-finder [role=status]")?.textContent,
+	).toBe("1 of 2");
+	expect(scroll).not.toHaveBeenCalled();
+	await act(async () => root.render(draft));
+	await openFinder();
+	expect(scroll).toHaveBeenCalledOnce();
+	await act(async () => {
+		editor.view.focus();
+		editor.commands.setContent("<p>Replaced both mentions</p>");
+	});
+	expect(close).toHaveBeenCalledWith("empty");
+});
+
+it.each(["en-US", "ru-RU"] as const)(
+	"cycles in the typed reader and editor without changing selection or source (%s)",
+	async (lang) => {
+		locale = lang;
+		const { TaskFinder } = await import("../src/web/task-finder.js");
+		const attrs = { kind: "task", id: "a" };
+		const source =
+			"---\ntags: [QA]\n---\n" +
+			["wikiEntityCard", "wikiEntityCard"]
+				.map((type) => ":::wiki " + JSON.stringify({ type, attrs }))
+				.join("\n\n");
+		for (const editable of [false, true]) {
+			let editor: Editor | null = null;
+			const changed = vi.fn(),
+				closed = vi.fn();
+			const onEditor = (value: Editor | null) => {
+				editor = value;
+			};
+			const check = vi.fn().mockResolvedValue(true);
+			const view = (surface?: Editor) => (
+				<>
+					<WikiEditor
+						editable={editable}
+						value={source}
+						onChange={changed}
+						onEditor={onEditor}
+					/>
+					{surface && (
+						<TaskFinder
+							editor={surface}
+							taskId="a"
+							check={check}
+							onClose={closed}
+						/>
+					)}
+				</>
+			);
+			await act(async () => root.render(view()));
+			const surface = editor as Editor | null;
+			if (!surface) throw new Error("Missing editor");
+			if (editable) {
+				await act(async () => {
+					surface.commands.insertContentAt(0, "<p>Unsaved</p>");
+				});
+				changed.mockClear();
+			}
+			const doc = surface.state.doc,
+				selection = surface.state.selection;
+			await act(async () => root.render(view(surface)));
+			const controls = () =>
+				Array.from(
+					host.querySelectorAll<HTMLButtonElement>(".wiki-task-finder button"),
+				);
+			const position = () =>
+				host.querySelector(".wiki-task-finder [role=status]")?.textContent;
+			const first = translate(lang)("taskMatchPosition", {
+				current: 1,
+				total: 2,
+			});
+			const second = translate(lang)("taskMatchPosition", {
+				current: 2,
+				total: 2,
+			});
+			expect(position()).toBe(first);
+			expect(document.activeElement).toBe(controls().at(-1));
+			expect(host.querySelectorAll(".wiki-task-match")).toHaveLength(1);
+			await act(async () => controls()[0].click());
+			expect(position()).toBe(second);
+			await act(async () => controls()[1].click());
+			expect(position()).toBe(first);
+			expect(check).toHaveBeenCalledTimes(2);
+			expect(surface.state.doc).toBe(doc);
+			expect(surface.state.selection.eq(selection)).toBe(true);
+			expect(changed).not.toHaveBeenCalled();
+			const popup = document.createElement("div");
+			popup.setAttribute("role", "dialog");
+			document.body.append(popup);
+			await act(async () =>
+				window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
+			);
+			expect(closed).not.toHaveBeenCalled();
+			popup.hidden = true;
+			await act(async () => {
+				window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+			});
+			expect(closed).toHaveBeenCalledTimes(1);
+			popup.remove();
+			await act(async () => root.render(null));
+		}
+	},
+);
+
+it("keeps unchanged mixed line endings through textarea insertions and deletions", async () => {
+	const original = "\uFEFF---\r\ntags: []\n---\r\nA\nB\r\nC";
+	const onChange = vi.fn();
+	await act(async () =>
+		root.render(<Draft original={original} onChange={onChange} />),
+	);
+	await act(async () =>
+		host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click(),
+	);
+	const area = host.querySelector("textarea");
+	if (!area) throw new Error("Missing source textarea");
+	const edit = async (from: number, to: number, insert: string) => {
+		await act(async () => {
+			area.setRangeText(insert, from, to, "end");
+			area.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	};
+	await edit(area.value.length, area.value.length, "!");
+	expect(onChange).toHaveBeenLastCalledWith(original + "!");
+	const at = area.value.indexOf("B");
+	await edit(at, at, "new\n");
+	expect(onChange).toHaveBeenLastCalledWith(
+		original.replace("B", "new\nB") + "!",
+	);
+	await edit(at, at + 4, "");
+	expect(onChange).toHaveBeenLastCalledWith(original + "!");
 });

@@ -1,3 +1,4 @@
+import { tagColors } from "../../domain/input.js";
 import { z } from "zod";
 import { MAX_TITLE_LENGTH } from "../../contracts.js";
 import type { SyncInput } from "../../sync.js";
@@ -28,6 +29,13 @@ export const syncInput = z.strictObject({
 	revision: z.int().positive(),
 	vector: vectorSchema,
 	update: binary.optional(),
+	labels: z
+		.strictObject({
+			base: z.string().max(65600),
+			names: z.array(z.string().max(512)).max(32768),
+			colors: tagColors,
+		})
+		.optional(),
 	title: z
 		.strictObject({ expected: title, value: title.trim().min(1) })
 		.optional(),

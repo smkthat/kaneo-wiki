@@ -23,6 +23,7 @@ export type RevisionMaterials = {
 };
 
 export type Revision = {
+	missingTags?: boolean;
 	restoredFrom: number | null;
 	materials: RevisionMaterials | null;
 	revision: number;

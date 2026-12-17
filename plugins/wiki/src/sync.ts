@@ -1,4 +1,5 @@
 import type { WikiPage } from "./contracts.js";
+import type { LabelValue } from "./domain/input.js";
 
 // V1 Yjs state vectors and updates are standard base64. Only the server
 // supplies the user ID. Clients resolve it in the current member directory.
@@ -14,6 +15,11 @@ export type SyncInput = {
 	revision: number;
 	vector: string;
 	update?: string;
+	labels?: {
+		base: string;
+		names: string[];
+		colors?: LabelValue[];
+	};
 	title?: { expected: string; value: string };
 	presence?: { clientId: number; cursor: unknown; leave?: boolean };
 };

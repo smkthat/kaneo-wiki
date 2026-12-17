@@ -4,16 +4,22 @@ import {
 	usePluginApi,
 	useT,
 } from "@kaneo/plugin-sdk/web";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import type { PageSummary } from "../contracts.js";
-import { LoadState, WikiIcon } from "./components.js";
+import { LoadState, WikiButton, WikiIcon } from "./components.js";
 import { wikiHref } from "./navigation.js";
 import {
-	fetchPages,
 	projectTaskPagesPath,
+	useProjectAccess,
 	wikiFreshness,
 	wikiKey,
 } from "./wiki-data.js";
+
+type Cursor = { title: string; id: string };
+type Batch = {
+	items: (PageSummary & { count: number; manual: boolean })[];
+	next: Cursor | null;
+};
 
 export function WikiTaskPanel({
 	workspaceId,
@@ -23,20 +29,41 @@ export function WikiTaskPanel({
 	const t = useT();
 	const user = useCurrentUser();
 	const api = usePluginApi();
-	const linked = useQuery({
+	const scope = { userId: user?.id ?? "", workspaceId, projectId };
+	const access = useProjectAccess(scope);
+	const allowed = !!access.data && access.isFetchedAfterMount;
+	const linked = useInfiniteQuery({
 		...wikiFreshness,
-		queryKey: [
-			...wikiKey({ userId: user?.id ?? "", workspaceId, projectId }),
-			"task-pages",
-			taskId,
-		],
-		enabled: Boolean(user),
-		queryFn: () =>
-			fetchPages<PageSummary>(
-				(path) => api.get(path),
-				projectTaskPagesPath(projectId, taskId),
-			),
+		queryKey: [...wikiKey(scope), "task-pages", taskId],
+		enabled: allowed,
+		staleTime: 0,
+		retry: false,
+		refetchInterval: 30000,
+		initialPageParam: null as Cursor | null,
+		getNextPageParam: (batch: Batch) => batch.next ?? undefined,
+		queryFn: ({ pageParam }) => {
+			const q = new URLSearchParams({
+				expectedWorkspaceId: workspaceId,
+				limit: "16",
+			});
+			if (pageParam) {
+				q.set("afterId", pageParam.id);
+				q.set("afterTitle", pageParam.title);
+			}
+			return api.get<Batch>(
+				projectTaskPagesPath(projectId, taskId, true) + "?" + q,
+			);
+		},
 	});
+
+	if (!allowed)
+		return (
+			<LoadState
+				error={access.isError || access.data === null}
+				retry={() => void access.refetch()}
+				skeleton="list"
+			/>
+		);
 
 	if (linked.isError || linked.isPending || !linked.isFetchedAfterMount)
 		return (
@@ -49,11 +76,17 @@ export function WikiTaskPanel({
 			</div>
 		);
 
+	const items = new Map(
+		linked.data.pages.flatMap((batch) =>
+			batch.items.map((page) => [page.id, page] as const),
+		),
+	);
+
 	return (
 		<div className="wiki-task-panel">
-			{linked.data.length ? (
+			{items.size ? (
 				<ul className="wiki-linked-pages">
-					{linked.data.map((page) => (
+					{[...items.values()].map((page) => (
 						<li key={page.id}>
 							<a
 								className="wiki-linked-page"
@@ -67,11 +100,37 @@ export function WikiTaskPanel({
 									name="arrowUpRight"
 								/>
 							</a>
+							{page.count > 0 && (
+								<a
+									className="wiki-related-page-count"
+									aria-label={t("findRelatedTaskCount", {
+										title: page.title,
+										count: page.count,
+									})}
+									title={t("findRelatedTask", { title: page.title })}
+									href={
+										wikiHref(workspaceId, projectId, page.id) +
+										"&task=" +
+										encodeURIComponent(taskId)
+									}
+								>
+									{page.count}
+								</a>
+							)}
 						</li>
 					))}
 				</ul>
 			) : (
 				<p className="wiki-linked-pages-empty">{t("linkedPagesEmpty")}</p>
+			)}
+			{linked.hasNextPage && (
+				<WikiButton
+					type="button"
+					disabled={linked.isFetching}
+					onClick={() => void linked.fetchNextPage()}
+				>
+					{t("moreRelatedPages")}
+				</WikiButton>
 			)}
 		</div>
 	);

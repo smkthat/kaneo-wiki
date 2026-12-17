@@ -1,0 +1,302 @@
+// @vitest-environment jsdom
+import { act, type ReactNode, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PageLabels } from "../src/web/tags/labels.js";
+import { LabelDirectory } from "../src/web/tags/directory.js";
+import { LabelSearch } from "../src/web/tags/search.js";
+import { wikiKey } from "../src/web/wiki-data.js";
+import { translate } from "./translate.js";
+
+const scope = { projectId: "p", workspaceId: "w", userId: "u" };
+const first = { id: "x", name: "Old", color: "#78716c", version: 1 };
+let tag = first,
+	count = 2;
+const get = vi.fn(async (path: string) => {
+	const url = new URL(path, "https://example.test");
+	if (url.pathname.endsWith("/impact"))
+		return { tag, count, confirmation: String(tag.version) };
+	if (url.pathname.endsWith("/access"))
+		return { create: true, update: true, remove: true };
+	return [{ ...tag, count }];
+});
+const write = vi.fn(async (_path: string, _body: unknown) => {});
+let root: Root, host: HTMLElement, client: QueryClient;
+beforeEach(() => {
+	tag = first;
+	count = 2;
+	Object.assign(HTMLDialogElement.prototype, {
+		showModal(this: HTMLDialogElement) {
+			this.open = true;
+			this.querySelector("button")?.focus();
+		},
+		close(this: HTMLDialogElement) {
+			this.open = false;
+		},
+	});
+	get.mockClear();
+	write.mockClear();
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+	const api = { get, put: write, post: write };
+	vi.stubGlobal("__KANEO_PLUGIN_HOST__", {
+		ui: { Button: "button", Input: "input" },
+		usePluginApi: () => api,
+		useT: () => translate("en-US"),
+	});
+	host = document.createElement("div");
+	document.body.append(host);
+	root = createRoot(host);
+	client = new QueryClient({
+		defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+	});
+});
+afterEach(async () => {
+	await act(async () => root.unmount());
+	host.remove();
+	client.clear();
+	vi.unstubAllGlobals();
+});
+async function render(child: ReactNode) {
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={client}>{child}</QueryClientProvider>,
+		),
+	);
+}
+async function settle(check: () => void) {
+	await vi.waitFor(async () => {
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 2));
+		});
+		check();
+	});
+}
+function button(label: string, area: ParentNode = host) {
+	const result = Array.from(area.querySelectorAll("button")).find(
+		(el) => (el.getAttribute("aria-label") ?? el.textContent) === label,
+	);
+	if (!result) throw new Error("Missing button " + label);
+	return result;
+}
+function openDialog() {
+	const element = host.querySelector("dialog");
+	if (!element) throw new Error("Missing confirmation dialog");
+	return element;
+}
+
+async function click(label: string, area: ParentNode = host) {
+	await act(async () => button(label, area).click());
+}
+it.each(["Edit", "Delete"])(
+	"refreshes %s on reopen and replaces a conflicting snapshot before confirmation",
+	async (action) => {
+		await render(<LabelDirectory scope={scope} openPage={vi.fn()} />);
+		await settle(() => expect(button(action + " Old")).toBeTruthy());
+		const confirm = () =>
+			button(action === "Edit" ? "Save" : "Delete " + tag.name, openDialog());
+		await click(action + " Old");
+		await settle(() => expect(confirm().disabled).toBe(false));
+		await click("Close");
+		await click(action + " Old");
+		await settle(() => expect(confirm().disabled).toBe(false));
+		expect(get.mock.calls.filter(([p]) => p.includes("/impact"))).toHaveLength(
+			2,
+		);
+		if (action === "Edit") await click("Ocean");
+		write.mockRejectedValueOnce(
+			Object.assign(new Error("conflict"), { status: 409 }),
+		);
+		tag = { ...first, name: "New", color: "#059669", version: 2 };
+		count = 3;
+		const submit = button(
+			action === "Edit" ? "Save" : "Delete Old",
+			openDialog(),
+		);
+		await act(async () => submit.click());
+		await settle(() => {
+			const dialog = openDialog();
+			expect(dialog.textContent).toContain("New");
+			expect(dialog.textContent).toContain("3");
+			expect(confirm().disabled).toBe(false);
+			if (action === "Edit") {
+				expect(dialog.querySelector("input")?.value).toBe("New");
+				expect(
+					dialog.querySelector<HTMLInputElement>('[type="color"]')?.value,
+				).toBe("#059669");
+			}
+		});
+		expect(write).toHaveBeenCalledTimes(1);
+		if (action === "Edit") await click("Ocean");
+		await act(async () => confirm().click());
+		expect(write.mock.lastCall?.[1]).toEqual(
+			action === "Edit"
+				? { name: "New", color: "#2563eb", confirmation: "2" }
+				: { confirmation: "2" },
+		);
+		expect(
+			get.mock.calls.every(
+				([p]) =>
+					new URL(p, "https://example.test").searchParams.get(
+						"expectedWorkspaceId",
+					) === "w",
+			),
+		).toBe(true);
+	},
+);
+
+it("allows 110 UUID filters, explains the limit and still allows removal", async () => {
+	const tags = Array.from({ length: 111 }, (_, i) => ({
+		...first,
+		id: "00000000-0000-4000-8000-" + String(i).padStart(12, "0"),
+		name: "Tag " + i,
+		count: 1,
+	}));
+	get.mockResolvedValueOnce(tags);
+	const onIds = vi.fn();
+	const show = (n: number) =>
+		render(
+			<LabelSearch
+				scope={scope}
+				query=""
+				onQuery={vi.fn()}
+				ids={tags.slice(0, n).map((t) => t.id)}
+				onIds={onIds}
+				mode="any"
+				onMode={vi.fn()}
+			/>,
+		);
+	await show(109);
+	await act(async () => host.querySelector("input")?.click());
+	await settle(() => expect(button("Tag 109")).toBeTruthy());
+	const option = button("Tag 109");
+	await act(async () => {
+		option.focus();
+		option.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "Escape",
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+	});
+	expect(host.querySelector(".wiki-label-options")).toBeNull();
+	expect(document.activeElement).toBe(host.querySelector("input"));
+	await act(async () => host.querySelector("input")?.click());
+	await click("Tag 109");
+	expect(onIds.mock.lastCall?.[0]).toHaveLength(110);
+	await show(110);
+	await click("Tag 110");
+	expect(onIds).toHaveBeenCalledTimes(1);
+	expect(host.querySelector('[role="status"]')?.textContent).toContain("110");
+	await click("Remove Tag 0");
+	expect(onIds.mock.lastCall?.[0]).toHaveLength(109);
+});
+
+it("waits for a visible label choice before reading the directory on an unlabelled article", async () => {
+	await render(
+		<>
+			<PageLabels scope={scope} source="Body" />
+			<LabelSearch
+				scope={scope}
+				query=""
+				onQuery={vi.fn()}
+				ids={[]}
+				onIds={vi.fn()}
+				mode="any"
+				onMode={vi.fn()}
+			/>
+		</>,
+	);
+	expect(get).not.toHaveBeenCalled();
+	await act(async () => host.querySelector("input")?.click());
+	await settle(() => expect(button("Old")).toBeTruthy());
+});
+
+function Draft() {
+	const [source, setSource] = useState("---\ntags: [Pending]\n---\nBody");
+	const [labels, setLabels] = useState([{ name: "Pending", color: "#059669" }]);
+	return (
+		<>
+			<textarea aria-label="Article body" />
+			<PageLabels
+				scope={scope}
+				source={source}
+				pending={labels}
+				onChange={(next, selection) => {
+					setSource(next);
+					setLabels(selection);
+				}}
+			/>
+		</>
+	);
+}
+
+it.each(["Close", "Escape", "revoke", "Save"])(
+	"starts the next label at Stone after %s",
+	async (exit) => {
+		await render(<Draft />);
+		await settle(() =>
+			expect(host.querySelector(".wiki-label-field input")).toBeTruthy(),
+		);
+		const input = host.querySelector<HTMLInputElement>(
+			".wiki-label-field input",
+		);
+		if (!input) throw new Error("Missing label picker");
+
+		const open = async (name: string) => {
+			await act(async () => {
+				input.focus();
+				Object.getOwnPropertyDescriptor(
+					HTMLInputElement.prototype,
+					"value",
+				)?.set?.call(input, name);
+				input.dispatchEvent(new Event("input", { bubbles: true }));
+			});
+			await click(`Create “${name}”`);
+		};
+		await open("A");
+		await click("Ocean");
+		button("Ocean").focus();
+		if (exit === "Escape")
+			await act(async () => {
+				openDialog().dispatchEvent(new Event("cancel", { cancelable: true }));
+			});
+		else if (exit === "revoke") {
+			const access = (create: boolean) =>
+				client.setQueryData([...wikiKey(scope), "labelAccess"], {
+					create,
+					update: true,
+					remove: true,
+				});
+			await act(async () => {
+				access(false);
+			});
+			await settle(() => expect(host.querySelector("dialog")).toBeNull());
+			await act(async () => input.click());
+			const body = host.querySelector("textarea");
+			body?.focus();
+			await act(async () => {
+				access(true);
+			});
+			await settle(() => expect(button("Create “A”")).toBeTruthy());
+			expect(document.activeElement).toBe(body);
+		} else await click(exit);
+		expect(host.querySelector("dialog")).toBeNull();
+		if (exit !== "revoke") expect(document.activeElement).toBe(input);
+		await open("B");
+		expect(button("Stone").getAttribute("aria-pressed")).toBe("true");
+		await click("Save", openDialog());
+		const chips = [
+			...host.querySelectorAll<HTMLElement>(".wiki-label-chip"),
+		].map((chip) => [
+			chip.textContent,
+			chip.querySelector("i")?.style.backgroundColor,
+		]);
+		expect(chips).toContainEqual(["B", "rgb(120, 113, 108)"]);
+		expect(chips).toContainEqual(["Pending", "rgb(5, 150, 105)"]);
+		if (exit === "Save")
+			expect(chips).toContainEqual(["A", "rgb(37, 99, 235)"]);
+		else expect(chips).toHaveLength(2);
+	},
+);

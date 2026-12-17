@@ -16,6 +16,7 @@ import {
 import { entityNames } from "../src/web/editor/entities/schema.js";
 import { translate } from "./translate.js";
 
+const pageSearch = vi.fn<(path: string) => void>();
 const scope = {
 	userId: "viewer",
 	workspaceId: "workspace-1",
@@ -193,9 +194,15 @@ beforeEach(() => {
 		usePluginApi: () => ({
 			get: async (path: string) => {
 				if (!allowed) throw new Error("Permission denied");
-				if (path === "/projects/project-1/pages/page-1") return page;
-				if (path.startsWith("/projects/project-1/pages?"))
+				if (
+					path ===
+					"/projects/project-1/pages/page-1?expectedWorkspaceId=workspace-1"
+				)
+					return page;
+				if (path.startsWith("/projects/project-1/pages?")) {
+					pageSearch(path);
 					return path.includes("q=") ? [] : [page];
+				}
 				throw new Error(`Unexpected Wiki path ${path}`);
 			},
 		}),
@@ -229,22 +236,22 @@ it("resolves live details in reader mode and uses guarded native task navigation
 	await act(async () =>
 		root.render(<Fixture editable={false} value={content} />),
 	);
-	await vi.waitFor(() =>
+	await vi.waitFor(() => {
 		expect(host.querySelector(".wiki-entity-card-title")?.textContent).toBe(
 			task.title,
-		),
-	);
-	expect(
-		host.querySelector('a[href$="/project/project-2"]')?.textContent,
-	).toContain(project.name);
-	expect(
-		host.querySelector('a[href$="#project=project-1&page=page-1"]')
-			?.textContent,
-	).toBe("My page label");
-	expect(
-		host.querySelector('[aria-label="Change reference display"]'),
-	).toBeNull();
-	expect(host.textContent).toContain("Unavailable task");
+		);
+		expect(
+			host.querySelector('a[href$="/project/project-2"]')?.textContent,
+		).toContain(project.name);
+		expect(
+			host.querySelector('a[href$="#project=project-1&page=page-1"]')
+				?.textContent,
+		).toBe("My page label");
+		expect(
+			host.querySelector('[aria-label="Change reference display"]'),
+		).toBeNull();
+		expect(host.textContent).toContain("Unavailable task");
+	});
 	expect(host.textContent).not.toContain("Private task");
 	const taskAction = host.querySelector<HTMLButtonElement>(
 		".wiki-entity-card-link",
@@ -385,6 +392,7 @@ it("localizes built-in roles and project counts and leaves custom roles and stat
 });
 
 it("inserts a mention with the editor keyboard and uses only the reference ID", async () => {
+	pageSearch.mockClear();
 	await act(async () => root.render(<Fixture editable value="<p>See</p>" />));
 	if (!editor) throw new Error("Editor was not mounted");
 	const current = editor;
@@ -399,6 +407,18 @@ it("inserts a mention with the editor keyboard and uses only the reference ID", 
 			task.title,
 		),
 	);
+	await vi.waitFor(() => {
+		const queries = pageSearch.mock.calls.map(
+			([path]) => new URL(path, "https://example.test").searchParams,
+		);
+		expect(
+			queries.some(
+				(q) =>
+					q.get("q") === "machine" &&
+					q.get("expectedWorkspaceId") === scope.workspaceId,
+			),
+		).toBe(true);
+	});
 	expect(document.activeElement).toBe(surface);
 	expect(surface.getAttribute("aria-activedescendant")).not.toBeNull();
 	expect(

@@ -63,7 +63,9 @@ function replaceEntity(
 					.marks()
 					.filter(
 						({ type }) =>
-							type.name !== "link" && type.name !== entityNames.link,
+							type.name !== "link" &&
+							type.name !== entityNames.link &&
+							!(replacing && entity.kind === "task" && type.spec.code),
 					)
 			: [];
 		const node = type.create(entity, null, marks);

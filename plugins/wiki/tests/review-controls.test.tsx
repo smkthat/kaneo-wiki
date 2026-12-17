@@ -510,7 +510,13 @@ it("waits for autosave and sends the selected text and revision", async () => {
 		expect.stringMatching(/review\/threads\?expectedWorkspaceId=workspace$/),
 		expect.objectContaining({
 			body: "Check this",
-			anchor: { revision: 7, from: 1, to: 6, quote: "First" },
+			anchor: {
+				format: "body-v1",
+				revision: 7,
+				from: 1,
+				to: 6,
+				quote: "First",
+			},
 		}),
 	);
 	await close();

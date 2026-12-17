@@ -1,17 +1,25 @@
+import { PageLabels } from "./tags/labels.js";
 import { Menu } from "@base-ui/react/menu";
 import { Badge, Separator } from "@kaneo/plugin-sdk/ui";
 import { useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import { Download, Maximize, Minimize } from "lucide-react";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+	type RefObject,
+	useContext,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from "react";
 import type { CardKind } from "../card-preferences.js";
 import { type PageSummary, pagePath, type WikiPage } from "../contracts.js";
 import { CardQuickMenu } from "./cards/quick.js";
 import { WikiButton, WikiIcon } from "./components.js";
 import { usePageFullscreen } from "./editor/page-fullscreen.js";
 import { WikiEditor } from "./editor/wiki-editor.js";
-import { type LeaveGuard, wikiHref } from "./navigation.js";
+import { type LeaveGuard, WikiLocation, wikiHref } from "./navigation.js";
 import { PageAssets, useAssetDownload } from "./page-assets.js";
 import { PageDocuments } from "./page-documents.js";
 import { PageHistory } from "./page-history.js";
@@ -97,6 +105,17 @@ export function WikiDocument({
 }) {
 	const t = useT();
 	const materialsId = useId();
+	const title = useRef<HTMLHeadingElement>(null);
+	const location = useContext(WikiLocation);
+	useEffect(() => {
+		const target = new URLSearchParams(location?.hash.slice(1));
+		if (
+			target.get("project") === scope.projectId &&
+			target.get("page") === page.id &&
+			!target.has("task")
+		)
+			title.current?.scrollIntoView?.({ block: "start" });
+	}, [location, scope.projectId, page.id]);
 	const [editor, setEditor] = useState<Editor | null>(null);
 	const [reviewBusy, setReviewBusy] = useState(false);
 	useEffect(() => {
@@ -421,9 +440,10 @@ export function WikiDocument({
 						) : null}
 					</div>
 				</div>
-				<h1 className="wiki-title" tabIndex={-1}>
+				<h1 ref={title} id="wiki-page-heading" className="wiki-title" tabIndex={-1}>
 					{page.title}
 				</h1>
+				<PageLabels scope={scope} source={page.content} />
 				<div className="wiki-meta">
 					<Badge size="sm" variant="outline">
 						{t("revision", { number: page.revision })}
@@ -520,7 +540,12 @@ export function WikiDocument({
 						</h2>
 						<PageDocuments canWrite={canWrite} pageId={page.id} scope={scope} />
 						<Separator />
-						<PageRelations canWrite={canWrite} pageId={page.id} scope={scope} />
+						<PageRelations
+							editor={editor}
+							canWrite={canWrite}
+							pageId={page.id}
+							scope={scope}
+						/>
 						<Separator />
 						<PageAssets
 							embedded

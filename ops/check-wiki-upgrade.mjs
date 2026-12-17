@@ -53,15 +53,18 @@ function snapshot(db, ...options) {
     .replace(/^\\(?:un)?restrict .*$/gm, "");
 }
 
-function contents(db) {
-  // Compare rows, including the material view. Restoring SQL can change parentheses in pg_dump's view definition.
+// Freeze the old column list before migration so added columns cannot hide changes to old data.
+function baselineQuery(db) {
   return sql(db, `
-    SELECT format('SELECT %L, to_jsonb(t) FROM public.%I AS t ORDER BY 2', table_name, table_name)
-    FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name <> 'wiki_migration'
-    ORDER BY table_name
-    \\gexec
+    SELECT format('SELECT %L, to_jsonb(t) FROM (SELECT %s FROM public.%I) t ORDER BY 2;',
+      table_name, string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position), table_name)
+    FROM information_schema.columns WHERE table_schema='public' AND table_name<>'wiki_migration'
+    GROUP BY table_name ORDER BY table_name
   `);
+}
+
+function contents(db, query) {
+  return createHash("sha256").update(sql(db, query)).digest("hex");
 }
 
 // Reproduce the old migration ledger directly from its SQL, independently of the candidate runner.
@@ -76,6 +79,14 @@ function seed(db, baseline) {
       VALUES ('w', 'p', 'page', 0, 'Notes', 'Release notes', 2);
     INSERT INTO wiki_revision (workspace_id, project_id, page_id, revision, title, content)
       VALUES ('w', 'p', 'page', 1, 'Notes', 'Draft'), ('w', 'p', 'page', 2, 'Notes', 'Release notes');
+    INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
+      VALUES ('w','p','old-labels',1,'Before labels',chr(65279)||E'---\\r\\ntags: [Stone]\\r\\n---\\r\\nExact  body',1),
+             ('w','p','broken-labels',2,'Old trash',E'---\\ntags: [unfinished',1);
+    INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
+      SELECT 'w','p','long-title',3,string_agg(md5(n::text),'' ORDER BY n),'Legacy',1 FROM generate_series(1,256) n;
+    UPDATE wiki_page SET deleted_at=now(),deletion_root_id=id WHERE id='broken-labels';
+    INSERT INTO wiki_revision (workspace_id,project_id,page_id,revision,title,content)
+      SELECT workspace_id,project_id,id,revision,title,content FROM wiki_page WHERE id IN ('old-labels','broken-labels','long-title');
     INSERT INTO wiki_asset (workspace_id, project_id, page_id, id, filename, mime_type, size, object_key, status)
       VALUES ('w', 'p', 'page', 'file', 'notes.txt', 'text/plain', 13, 'wiki/notes.txt', 'ready');
     INSERT INTO wiki_page_task VALUES ('w', 'p', 'page', 'task');
@@ -111,20 +122,31 @@ try {
   }
 
   const fresh = withDatabase(migrate);
-  const { before, backup, original } = withDatabase(db => {
-    seed(db, baseline);
-    const before = snapshot(db, "--exclude-table=public.wiki_material_head");
-    const original = contents(db);
-    const backup = execFileSync("pg_dump", ["--dbname", db, "--format=custom"], { env });
-    assert.equal(migrate(db), fresh, "Upgraded schema differs from fresh installation");
-    assert.equal(contents(db), original, "Upgrade changed existing Wiki data");
-    return { before, backup, original };
-  });
-  withDatabase(db => {
-    execFileSync("pg_restore", ["--dbname", db, "--exit-on-error"], { env, input: backup });
-    assert.equal(snapshot(db, "--exclude-table=public.wiki_material_head"), before, "Restore changed the schema or data");
-    assert.equal(contents(db), original, "Restore changed the previous Wiki data");
-  });
+  function rehearse(prior) {
+    const { before, backup, original, query } = withDatabase(db => {
+      seed(db, prior);
+      const before = snapshot(db, "--exclude-table=public.wiki_material_head");
+      const query = baselineQuery(db);
+      const original = contents(db, query);
+      const backup = execFileSync("pg_dump", ["--dbname", db, "--format=custom"], { env });
+      assert.equal(migrate(db), fresh, "Upgraded schema differs from fresh installation");
+      assert.equal(contents(db, query), original, "Upgrade changed existing Wiki data");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_collaboration WHERE body_only"), "0", "Legacy sessions must rotate");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_revision_material WHERE tags IS NOT NULL"), "0", "Legacy history has no label identity evidence");
+      assert.equal(sql(db, "SELECT current AND supported FROM wiki_task_projection WHERE page_id='page'"), "t");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_occurrence"), "0");
+      return { before, backup, original, query };
+    });
+    withDatabase(db => {
+      execFileSync("pg_restore", ["--dbname", db, "--exit-on-error"], { env, input: backup });
+      assert.equal(snapshot(db, "--exclude-table=public.wiki_material_head"), before, "Restore changed the schema or data");
+      assert.equal(contents(db, query), original, "Restore changed the previous Wiki data");
+    });
+    console.log(`Verified upgrade and backup restore from ${prior.at(-1).name}.`);
+  }
+  rehearse(baseline);
+  const preLabels = candidate.filter(({ name }) => name < "009");
+  if (preLabels.length > baseline.length) rehearse(preLabels);
   console.log("Wiki archive passed fresh install, upgrade, repeat migration and database restore.");
 } finally {
   rmSync(temporary, { recursive: true, force: true });

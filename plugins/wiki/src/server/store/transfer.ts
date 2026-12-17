@@ -8,6 +8,8 @@ export const transferTables = [
 	"wiki_page",
 	"wiki_revision",
 	"wiki_page_task",
+	"wiki_task_projection",
+	"wiki_task_occurrence",
 	"wiki_asset",
 	"wiki_document_link",
 	"wiki_revision_material",
@@ -16,6 +18,8 @@ export const transferTables = [
 	"wiki_thread",
 	"wiki_comment",
 	"wiki_card_default",
+	"wiki_page_tag",
+	"wiki_tag",
 ] as const;
 
 const scopeFilter = "workspace_id=$1 AND project_id=$2";
@@ -129,6 +133,7 @@ export function acceptTransfer(
 		// Every other scoped table references wiki_page directly or indirectly.
 		const occupied = await db.query(
 			`SELECT 1 FROM wiki_page WHERE ${scopeFilter}
+        UNION ALL SELECT 1 FROM wiki_tag WHERE ${scopeFilter}
         UNION ALL SELECT 1 FROM wiki_card_default WHERE ${scopeFilter} LIMIT 1`,
 			scopeArgs(target),
 		);

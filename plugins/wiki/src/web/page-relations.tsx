@@ -1,12 +1,26 @@
-import { Spinner } from "@kaneo/plugin-sdk/ui";
-import { useOpenTask, useT, useTasks } from "@kaneo/plugin-sdk/web";
+import { useT, useTasks } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Link2, Plus, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import type { Editor } from "@tiptap/core";
+import { Check, Plus, X } from "lucide-react";
+import {
+	useCallback,
+	useContext,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from "react";
 import { pagePath } from "../contracts.js";
+import type { RelatedTask } from "../domain/task-occurrences.js";
 import { WikiButton as Button, LoadState } from "./components.js";
+import { useEntityContext } from "./editor/entities/context.js";
+import { readEntity } from "./editor/entities/schema.js";
+import { WikiLocation } from "./navigation.js";
+import { LinkedTaskRow } from "./linked-task-row.js";
+import { TaskFinder } from "./task-finder.js";
 import {
 	projectTaskPagesPath,
+	readableTaskIds,
 	useWorkspaceApi,
 	type WikiScope,
 	wikiFreshness,
@@ -14,235 +28,279 @@ import {
 } from "./wiki-data.js";
 import { WikiSelect } from "./wiki-panel-controls.js";
 
-type TaskLinks = { items: { taskId: string }[]; nextOffset: number | null };
+type Batch = { items: RelatedTask[]; nextOffset: number | null };
+
+function TaskPicker({
+	scope,
+	pageId,
+	rows,
+	onPick,
+	onCancel,
+	pending,
+}: {
+	scope: WikiScope;
+	pageId: string;
+	rows: RelatedTask[];
+	onPick: (id: string) => void;
+	onCancel: () => void;
+	pending: boolean;
+}) {
+	const t = useT(),
+		api = useWorkspaceApi(scope),
+		tasks = useTasks(scope.projectId);
+	const [choice, choose] = useState<string | null>(null);
+	const pinned = new Set(rows.filter((r) => r.manual).map((r) => r.taskId));
+	const options = (tasks.data ?? []).filter(
+		(task) => task.projectId === scope.projectId && !pinned.has(task.id),
+	);
+	const ids = options.map((task) => task.id);
+	const allowed = useQuery({
+		...wikiFreshness,
+		retry: false,
+		refetchInterval: 30000,
+		enabled: !tasks.isLoading && !tasks.error,
+		queryKey: [...wikiKey(scope), "readable-task-ids", pageId, ids],
+		queryFn: () => readableTaskIds(api, pagePath(scope.projectId, pageId), ids),
+	});
+	const visible = new Set(
+		allowed.isSuccess && allowed.isFetchedAfterMount && !tasks.error
+			? allowed.data
+			: [],
+	);
+	const form = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		form.current?.querySelector("button")?.focus();
+	}, []);
+	return (
+		<div className="wiki-panel-inline-form wiki-panel-add-row" ref={form}>
+			<WikiSelect
+				hideLabel
+				label={t("addTask")}
+				disabled={pending || !visible.size}
+				value={choice}
+				onChange={choose}
+				placeholder={t("chooseTask")}
+				options={options
+					.filter((task) => visible.has(task.id))
+					.map((task) => ({ value: task.id, label: task.title }))}
+			/>
+			<Button
+				type="button"
+				size="icon-xs"
+				aria-label={t("link")}
+				disabled={pending || !choice || !visible.has(choice)}
+				onClick={() => choice && onPick(choice)}
+			>
+				<Check />
+			</Button>
+			<Button
+				type="button"
+				size="icon-xs"
+				disabled={pending}
+				aria-label={t("cancel")}
+				onClick={onCancel}
+			>
+				<X />
+			</Button>
+			{tasks.error || allowed.isError ? (
+				<p role="alert">{t("tasksUnavailable")}</p>
+			) : null}
+		</div>
+	);
+}
 
 export function PageRelations({
 	scope,
 	pageId,
+	editor,
 	canWrite,
 }: {
 	scope: WikiScope;
 	pageId: string;
+	editor: Editor | null;
 	canWrite: boolean;
 }) {
-	const t = useT();
-	const api = useWorkspaceApi(scope);
-	const openTask = useOpenTask();
-	const taskQuery = useTasks(scope.projectId);
-	const queryClient = useQueryClient();
-	const [taskId, setTaskId] = useState<string | null>(null);
-	const headingId = useId();
-	const restoreFocus = useRef(false);
-	const [adding, setAdding] = useState(false);
-	const addTrigger = useRef<HTMLButtonElement>(null);
-	const form = useRef<HTMLFormElement>(null);
-	useEffect(() => {
-		if (adding)
-			form.current?.querySelector<HTMLButtonElement>("button")?.focus();
-	}, [adding]);
-	function cancel() {
-		setAdding(false);
-		setTaskId(null);
-		mutation.reset();
-		restoreFocus.current = true;
-	}
-	const key = wikiKey(scope);
+	const t = useT(),
+		api = useWorkspaceApi(scope),
+		context = useEntityContext(),
+		client = useQueryClient();
+	const heading = useId(),
+		add = useRef<HTMLButtonElement>(null),
+		returnTo = useRef<HTMLElement | null>(null);
+	const [adding, setAdding] = useState(false),
+		[selected, select] = useState<string | null>(null);
+	const generation = useRef(0);
+	const path = pagePath(scope.projectId, pageId);
 	const links = useQuery({
 		...wikiFreshness,
-		queryKey: [...key, "page-tasks", pageId],
+		retry: false,
+		refetchInterval: 30000,
+		gcTime: 0,
+		queryKey: [...wikiKey(scope), "page-tasks", pageId],
 		queryFn: async () => {
-			const tasks: TaskLinks["items"] = [];
-			const path = `${pagePath(scope.projectId, pageId)}/tasks`;
+			const rows = new Map<string, RelatedTask>();
 			let offset: number | null = 0;
-			while (offset !== null) {
-				const batch: TaskLinks = await api.get(
-					`${path}?cursor=true&limit=1000&offset=${offset}`,
-				);
-				tasks.push(...batch.items);
+			do {
+				const q = new URLSearchParams({
+					offset: String(offset),
+					expectedWorkspaceId: scope.workspaceId,
+				});
+				const batch: Batch = await api.get(path + "/related-tasks?" + q);
+				for (const row of batch.items) rows.set(row.taskId, row);
 				offset = batch.nextOffset;
-			}
-			return tasks;
+			} while (offset !== null);
+			return [...rows.values()];
 		},
 	});
 	const mutation = useMutation({
-		mutationFn: ({ id, link }: { id: string; link: boolean }) => {
-			const path = `${projectTaskPagesPath(scope.projectId, id)}/${encodeURIComponent(pageId)}`;
-			return link ? api.put(path) : api.delete(path);
+		mutationFn: ({ id, pin }: { id: string; pin: boolean }) => {
+			const dest =
+				projectTaskPagesPath(scope.projectId, id) +
+				"/" +
+				encodeURIComponent(pageId);
+			return pin ? api.put(dest) : api.delete(dest);
 		},
-		onSuccess: async (_result, { link }) => {
-			if (link) {
-				setTaskId(null);
+		onSuccess: async () => {
+			if (adding) {
 				setAdding(false);
-				restoreFocus.current = true;
+				requestAnimationFrame(() => add.current?.focus());
 			}
-			await queryClient.invalidateQueries({ queryKey: key });
+			await client.invalidateQueries({ queryKey: wikiKey(scope) });
 		},
 	});
-	useEffect(() => {
-		if (!adding && !mutation.isPending && restoreFocus.current) {
-			restoreFocus.current = false;
-			(addTrigger.current?.disabled
-				? document.getElementById(headingId)
-				: addTrigger.current
-			)?.focus();
-		}
-	}, [adding, mutation.isPending, headingId]);
-	const tasks = taskQuery.error
-		? []
-		: (taskQuery.data ?? []).filter(
-				(task) => task.projectId === scope.projectId,
+	const { refetch } = links;
+	const check = useCallback(
+		async (id: string) => {
+			const fresh = await refetch({ cancelRefetch: false });
+			return (
+				fresh.isSuccess &&
+				fresh.data.some((row) => row.taskId === id && row.count > 0)
 			);
-	const titles = new Map(tasks.map((task) => [task.id, task.title]));
-	const linkedIds = new Set(links.data?.map(({ taskId }) => taskId));
-	const options = tasks.filter(({ id }) => !linkedIds.has(id));
-
+		},
+		[refetch],
+	);
+	const find = useCallback(
+		async (id: string, button: HTMLElement | null) => {
+			select(null);
+			const token = ++generation.current;
+			const allowed = await check(id);
+			if (token !== generation.current) return;
+			returnTo.current = button;
+			select(allowed ? id : null);
+		},
+		[check],
+	);
+	const close = useCallback(
+		(reason?: "empty") => {
+			generation.current++;
+			select(null);
+			if (
+				reason === "empty" &&
+				editor &&
+				!editor.isDestroyed &&
+				editor.view.hasFocus()
+			)
+				return;
+			const target = returnTo.current;
+			(target?.isConnected
+				? target
+				: document.getElementById(heading)
+			)?.focus();
+		},
+		[heading, editor],
+	);
+	const location = useContext(WikiLocation);
+	useEffect(() => {
+		const q = new URLSearchParams(location?.hash.slice(1));
+		const target = readEntity({ kind: "task", id: q.get("task") });
+		if (
+			q.get("project") === scope.projectId &&
+			q.get("page") === pageId &&
+			target
+		)
+			void find(target.id, null);
+		else select(null);
+		return () => {
+			generation.current++;
+		};
+	}, [location, scope.projectId, pageId, find]);
+	const ready = links.isSuccess && links.isFetchedAfterMount && !!context;
+	const rows = ready ? links.data : [];
+	const present =
+		selected && rows.some((r) => r.taskId === selected && r.count > 0);
+	useEffect(() => {
+		if (selected && (links.isError || (ready && !present))) close("empty");
+	}, [selected, ready, present, links.isError, close]);
 	return (
-		<section aria-labelledby={headingId} className="wiki-work-panel">
+		<section className="wiki-work-panel" aria-labelledby={heading}>
 			<div className="wiki-panel-heading-row">
-				<h3 id={headingId} tabIndex={-1}>
+				<h3 id={heading} tabIndex={-1}>
 					{t("linkedTasks")}
 				</h3>
-				{canWrite ? (
+				{canWrite && (
 					<Button
+						ref={add}
+						type="button"
+						size="icon-xs"
+						variant="ghost"
 						aria-label={t("addTask")}
 						title={t("addTask")}
 						aria-expanded={adding}
-						disabled={
-							adding ||
-							links.isPending ||
-							links.isError ||
-							taskQuery.isLoading ||
-							Boolean(taskQuery.error) ||
-							!options.length
-						}
-						onClick={() => {
-							mutation.reset();
-							setAdding(true);
-						}}
-						ref={addTrigger}
-						size="icon-xs"
-						variant="ghost"
+						disabled={!ready || adding}
+						onClick={() => setAdding(true)}
 					>
-						<Plus aria-hidden="true" size={14} />
+						<Plus />
 					</Button>
-				) : null}
+				)}
 			</div>
-			{links.isError || links.isPending ? (
+			{!ready ? (
 				<LoadState error={links.isError} retry={() => void links.refetch()} />
+			) : rows.length ? (
+				<ul className="wiki-related-list">
+					{rows.map((row) => (
+						<LinkedTaskRow
+							key={row.taskId}
+							row={row}
+							context={context}
+							canWrite={canWrite}
+							pending={mutation.isPending}
+							canFind={!!editor}
+							onPin={() =>
+								mutation.mutate({ id: row.taskId, pin: !row.manual })
+							}
+							onFind={(button) => void find(row.taskId, button)}
+						/>
+					))}
+				</ul>
 			) : (
-				<>
-					{links.data.length ? (
-						<ul className="wiki-panel-list">
-							{links.data.map(({ taskId }) => (
-								<li className="wiki-panel-row" key={taskId}>
-									{titles.has(taskId) ? (
-										<Button
-											className="wiki-panel-row-button"
-											onClick={() => openTask(taskId)}
-											size="sm"
-											type="button"
-											variant="ghost"
-										>
-											<Link2 aria-hidden="true" />
-											<span>{titles.get(taskId)}</span>
-										</Button>
-									) : (
-										<span className="wiki-panel-meta">
-											{t("taskUnavailable")}
-										</span>
-									)}
-									{canWrite ? (
-										<Button
-											disabled={mutation.isPending}
-											onClick={() =>
-												mutation.mutate({ id: taskId, link: false })
-											}
-											size="icon-xs"
-											aria-label={t("unlink")}
-											title={t("unlink")}
-											type="button"
-											variant="ghost"
-										>
-											{mutation.isPending &&
-											mutation.variables.id === taskId &&
-											!mutation.variables.link ? (
-												<Spinner />
-											) : (
-												<X aria-hidden="true" size={14} />
-											)}
-										</Button>
-									) : null}
-								</li>
-							))}
-						</ul>
-					) : (
-						<p className="wiki-panel-desc">{t("linkedTasksEmpty")}</p>
-					)}
-					{canWrite && taskQuery.isLoading ? <LoadState /> : null}
-					{canWrite && taskQuery.error ? (
-						<p className="wiki-panel-error" role="alert">
-							{t("tasksUnavailable")}
-						</p>
-					) : null}
-					{canWrite && adding && options.length ? (
-						<form
-							className="wiki-panel-inline-form wiki-panel-add-row"
-							ref={form}
-							onSubmit={(event) => {
-								event.preventDefault();
-								if (
-									!mutation.isPending &&
-									taskId &&
-									options.some(({ id }) => id === taskId)
-								)
-									mutation.mutate({ id: taskId, link: true });
-							}}
-						>
-							<WikiSelect
-								hideLabel
-								disabled={mutation.isPending}
-								label={t("addTask")}
-								onChange={setTaskId}
-								options={options.map(({ id, title }) => ({
-									value: id,
-									label: title,
-								}))}
-								placeholder={t("chooseTask")}
-								value={taskId}
-							/>
-							<Button
-								disabled={!taskId || mutation.isPending}
-								type="submit"
-								size="icon-xs"
-								aria-label={t("link")}
-								title={t("link")}
-								variant="ghost"
-							>
-								{mutation.isPending && mutation.variables.link ? (
-									<Spinner />
-								) : (
-									<Check aria-hidden="true" size={14} />
-								)}
-							</Button>
-							<Button
-								type="button"
-								size="icon-xs"
-								variant="ghost"
-								aria-label={t("cancel")}
-								title={t("cancel")}
-								disabled={mutation.isPending}
-								onClick={cancel}
-							>
-								<X aria-hidden="true" size={14} />
-							</Button>
-						</form>
-					) : null}
-					{mutation.isError ? (
-						<p className="wiki-panel-error" role="alert">
-							{t("saveError")}
-						</p>
-					) : null}
-				</>
+				<p className="wiki-panel-desc">{t("linkedTasksEmpty")}</p>
+			)}
+			{canWrite && ready && adding && (
+				<TaskPicker
+					scope={scope}
+					pageId={pageId}
+					rows={rows}
+					pending={mutation.isPending}
+					onPick={(id) => mutation.mutate({ id, pin: true })}
+					onCancel={() => {
+						setAdding(false);
+						requestAnimationFrame(() => add.current?.focus());
+					}}
+				/>
+			)}
+			{mutation.isError && (
+				<p role="alert" className="wiki-panel-error">
+					{t("saveError")}
+				</p>
+			)}
+			{editor && !editor.isDestroyed && present && (
+				<TaskFinder
+					key={selected}
+					editor={editor}
+					taskId={selected}
+					check={() => check(selected)}
+					onClose={close}
+				/>
 			)}
 		</section>
 	);

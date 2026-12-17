@@ -1,3 +1,4 @@
+import { splitWikiSource } from "../src/domain/source-body.js";
 import { expect, test } from "vitest";
 import { planImport } from "../scripts/plan-import.mjs";
 import { rewriteAssetLinks } from "../scripts/import-objects.mjs";
@@ -27,7 +28,7 @@ test("preserves IDs, order, the trash group, and links in the allowed project", 
   expect(plan.skipped.workspacePages).toEqual(["general"]);
   expect(plan.links).toHaveLength(1);
   expect(plan.skipped.taskLinks).toEqual([{ pageId: root.id, taskId: "task-other" }]);
-  rewriteAssetLinks(plan, plan.assets);
+  rewriteAssetLinks(plan, plan.assets, splitWikiSource);
   expect(plan.pages[0].content).toContain("/api/plugins/wiki/projects/project-a/pages/root/assets/document/download");
   expect(plan.revisions[0].content).toBe(plan.pages[0].content);
 });
@@ -46,7 +47,7 @@ test("rewrites managed links and preserves code examples", () => {
     "```md", "[Example](/api/wiki/assets/document)", "```",
   ].join("\n");
   const plan = { pages: [{ ...root, content }], revisions: [] };
-  rewriteAssetLinks(plan, [{ page_id: root.id, project_id: projectId, id: "document" }]);
+  rewriteAssetLinks(plan, [{ page_id: root.id, project_id: projectId, id: "document" }], splitWikiSource);
   expect(plan.pages[0].content).toContain("[doc]: /api/plugins/wiki/projects/project-a/pages/root/assets/document/download");
   expect(plan.pages[0].content).toContain("[Résumé](/dashboard/workspace/workspace-a/plugin/wiki/docs#project=project-a&page=root)");
   expect(plan.pages[0].content).toContain("https://elsewhere.test/api/wiki/assets/document");

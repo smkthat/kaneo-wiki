@@ -1,12 +1,38 @@
+import { LabelChip } from "../tags/labels.js";
+import { readTags } from "../../domain/tags.js";
+
+function HistoricalLabels({ source }: { source: string }) {
+	try {
+		return (
+			<div className="wiki-labels">
+				{readTags(source).map((name) => (
+					<LabelChip key={name} name={name} />
+				))}
+			</div>
+		);
+	} catch {
+		return null;
+	}
+}
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useOpenTask, useT, useTasks } from "@kaneo/plugin-sdk/web";
 import { CircleCheck, Download, FileText } from "lucide-react";
-import type { Revision, RevisionMaterials } from "../../contracts.js";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { pagePath, type Revision } from "../../contracts.js";
+import { publishedTaskOccurrences } from "../../server/task-source.js";
+import { taskRows } from "../../domain/task-occurrences.js";
 import { isDocumentUrl } from "../../domain/document-url.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import { assetDownloadPath } from "../page-assets.js";
-import type { WikiScope } from "../wiki-data.js";
+import {
+	readableTaskIds,
+	useWorkspaceApi,
+	wikiFreshness,
+	wikiKey,
+	type WikiScope,
+} from "../wiki-data.js";
 import type { ComparisonSide, Part } from "./revision-diff.js";
 
 export type PreviewContext = {
@@ -19,11 +45,11 @@ export type PreviewContext = {
 
 function HistoryTasks({
 	scope,
-	materials,
+	rows,
 	diff,
 }: {
 	scope: WikiScope;
-	materials: RevisionMaterials;
+	rows: { taskId: string; count: number }[];
 	diff?: ComparisonSide;
 }) {
 	const t = useT();
@@ -34,7 +60,7 @@ function HistoryTasks({
 			.filter((task) => task.projectId === scope.projectId)
 			.map((task) => [task.id, task.title]),
 	);
-	return materials.taskIds.map((id) => {
+	return rows.map(({ taskId: id, count }) => {
 		const title = visible.get(id);
 		return (
 			<li key={id} data-wiki-change={diff?.materials.get(`Task link/${id}`)}>
@@ -47,6 +73,14 @@ function HistoryTasks({
 				>
 					<CircleCheck size={14} aria-hidden="true" />
 					{title ?? (tasks.isLoading ? t("loading") : t("taskUnavailable"))}
+					{title && count > 0 && (
+						<span title={t("taskMatchCount", { count })}>
+							<span aria-hidden="true">{count}</span>
+							<span className="wiki-visually-hidden">
+								{t("taskMatchCount", { count })}
+							</span>
+						</span>
+					)}
 				</Button>
 			</li>
 		);
@@ -62,18 +96,45 @@ function Materials({
 }: PreviewContext & { value: Revision; diff?: ComparisonSide }) {
 	const t = useT();
 	const materials = value.materials;
-	if (!materials)
-		return <p className="wiki-panel-notice">{t("legacyMaterials")}</p>;
-	const { assets, taskIds, documents, unavailableTasks } = materials;
+	const api = useWorkspaceApi(scope);
+	const occurrences = useMemo(
+		() => publishedTaskOccurrences(value.content),
+		[value.content],
+	);
+	const rows = taskRows(materials?.taskIds ?? [], occurrences);
+	const ids = rows.map((row) => row.taskId);
+	const check = useQuery({
+		...wikiFreshness,
+		enabled: ids.length > 0,
+		refetchInterval: 30000,
+		retry: false,
+		queryKey: [
+			...wikiKey(scope),
+			"revision-tasks",
+			pageId,
+			value.revision,
+			ids,
+		],
+		queryFn: () => readableTaskIds(api, pagePath(scope.projectId, pageId), ids),
+	});
+	const visible = new Set(
+		check.isSuccess && check.isFetchedAfterMount ? check.data : [],
+	);
+	const authorized = rows.filter((row) => visible.has(row.taskId));
+	const { assets = [], documents = [], unavailableTasks = 0 } = materials ?? {};
+	const legacy = !materials && (
+		<p className="wiki-panel-notice">{t("legacyMaterials")}</p>
+	);
 	if (
 		!assets.length &&
-		!taskIds.length &&
+		!authorized.length &&
 		!documents.length &&
 		!unavailableTasks
 	)
-		return null;
+		return legacy || null;
 	return (
 		<section className="wiki-history-materials">
+			{legacy}
 			<h4>{t("materials")}</h4>
 			<ul className="wiki-panel-list">
 				{assets.map(({ id, filename }) => (
@@ -97,8 +158,8 @@ function Materials({
 						</Button>
 					</li>
 				))}
-				{taskIds.length > 0 && (
-					<HistoryTasks scope={scope} materials={materials} diff={diff} />
+				{authorized.length > 0 && (
+					<HistoryTasks scope={scope} rows={authorized} diff={diff} />
 				)}
 				{unavailableTasks > 0 && (
 					<li
@@ -184,6 +245,7 @@ export function RevisionPreview({
 					aria-label={t("comparisonContent", { number: value.revision })}
 				>
 					<h3>{diff ? <HighlightedText parts={diff.title} /> : value.title}</h3>
+					{!diff?.source && <HistoricalLabels source={value.content} />}
 					{diff?.source ? (
 						<pre className="wiki-history-source">
 							<HighlightedText parts={diff.source} />

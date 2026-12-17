@@ -7,6 +7,52 @@ import { liveTranslations } from "./live/translations.js";
 import { reviewTranslations } from "./review/translations.js";
 
 const english = {
+	labels: "Labels",
+	labelMissing:
+		"This revision contains deleted labels or older labels without IDs. Restore by name to match older labels or recreate missing ones. A deleted label cannot be replaced by a different label of the same name.",
+	labelEdit: "Edit {{name}}",
+	labelDelete: "Delete {{name}}",
+	labelRetry: "Save failed. Review the current impact before confirming again.",
+	labelAdd: "Add…",
+	labelColor: "Color",
+	labelCustom: "Custom color",
+	labelDetach: "Remove {{name}}",
+	labelCreate: "Create “{{name}}”",
+	labelRepairPage:
+		"Repair the Markdown source of page {{id}}. Check the trash if the page was deleted.",
+	labelTimeout:
+		"The project operation exceeded 15 seconds. All changes were rolled back.",
+	labelRepair: "Edit the Markdown source to repair labels.",
+	labelSelectionChanged:
+		"A selected label was renamed or deleted. Remove it and choose a label from the updated list.",
+	labelAny: "Any",
+	labelAll: "All",
+	labelReset: "Reset filters",
+	labelListChanged:
+		"The list changed while loading. Try again to see the current pages.",
+	labelFilterLimit:
+		"You can filter by up to {{count}} labels. Remove one to choose another.",
+	labelImpactCount: "Affected pages, including trash: {{count}}",
+	labelRemove: "Delete {{name}} from {{count}} pages, including trash?",
+	labelPages: "Pages with {{name}}",
+	labelReconcile: "Rebuild label index",
+	labelRestoreNameTaken:
+		"A historical label name is already in use. Choose Omit deleted labels to restore this revision.",
+	labelOmit: "Omit deleted labels",
+	labelRecreate: "Restore by name",
+	labelTone0: "Stone",
+	labelTone1: "Slate",
+	labelTone2: "Lavender",
+	labelTone3: "Sage",
+	labelTone4: "Forest",
+	labelTone5: "Amber",
+	labelTone6: "Terracotta",
+	labelTone7: "Rose",
+	labelTone8: "Crimson",
+	labelTone9: "Ocean",
+	labelTone10: "Sky",
+	labelTone11: "Lagoon",
+	labelTone12: "Orchid",
 	materials: "Materials",
 	exportAttachments: "Download attachments ZIP",
 	attachmentsExportReady:
@@ -42,6 +88,17 @@ const english = {
 	exportSkipped: "Files skipped ({{count}})",
 	wiki: "Wiki",
 	openWiki: "Open project Wiki",
+	findRelatedTaskCount: "Find in article · {{title}} · {{count}}",
+	findRelatedTask: "Find in article · {{title}}",
+	pinRelatedTask: "Pin {{title}}",
+	unpinRelatedTask: "Unpin {{title}}",
+	unlinkRelatedTask: "Unlink {{title}}",
+	relatedTaskDetails: "Details for {{title}}",
+	taskMatchCount: "Occurrences · {{count}}",
+	taskMatchPosition: "{{current}} of {{total}}",
+	taskMatchPrevious: "Previous occurrence",
+	taskMatchNext: "Next occurrence",
+	moreRelatedPages: "More linked pages",
 	linkedPages: "Linked Wiki pages",
 	linkedPagesEmpty: "No linked Wiki pages.",
 	pages: "Pages",
@@ -90,6 +147,8 @@ const english = {
 	leaveDraft: "Discard the unsaved changes to this Wiki page?",
 	discardDraft: "Discard changes",
 	conflict: "Someone saved a newer revision. Your draft is still here.",
+	draftBoundaryConflict:
+		"Wiki could not safely combine the saved header and your draft. Edit the Markdown and review it again.",
 	latestRevision: "Show the latest saved revision",
 	keepDraft: "Review draft against revision {{number}}",
 	draftReviewed:
@@ -129,6 +188,53 @@ const english = {
 };
 
 const russian = {
+	labels: "Метки",
+	labelMissing:
+		"В этой версии есть удалённые метки или старые метки без ID. При восстановлении по имени старые метки сопоставляются с текущими, а отсутствующие создаются заново. Удалённую метку с известным ID нельзя заменить другой одноимённой.",
+	labelEdit: "Изменить {{name}}",
+	labelDelete: "Удалить {{name}}",
+	labelRetry:
+		"Сохранить не удалось. Проверьте актуальные последствия и подтвердите ещё раз.",
+	labelAdd: "Добавить…",
+	labelColor: "Цвет",
+	labelCustom: "Произвольный цвет",
+	labelDetach: "Снять {{name}}",
+	labelCreate: "Создать «{{name}}»",
+	labelRepairPage:
+		"Исправьте Markdown страницы {{id}}. Если её удалили, проверьте корзину.",
+	labelTimeout:
+		"Операция в проекте превысила 15 секунд. Все изменения отменены.",
+	labelRepair: "Исправьте метки в исходнике Markdown.",
+	labelSelectionChanged:
+		"Выбранную метку переименовали или удалили. Снимите её и выберите метку из обновлённого списка.",
+	labelAny: "Любой",
+	labelAll: "Все",
+	labelReset: "Сбросить фильтры",
+	labelListChanged:
+		"Список изменился во время загрузки. Повторите запрос, чтобы увидеть актуальные страницы.",
+	labelFilterLimit:
+		"Для поиска можно выбрать до {{count}} меток. Снимите одну, чтобы выбрать другую.",
+	labelImpactCount: "Затронуто страниц с учётом корзины: {{count}}",
+	labelRemove: "Удалить «{{name}}» со страниц ({{count}}), включая корзину?",
+	labelPages: "Страницы с меткой «{{name}}»",
+	labelReconcile: "Перестроить индекс меток",
+	labelRestoreNameTaken:
+		"Имя прежней метки уже занято. Чтобы восстановить эту версию, выберите «Пропустить удалённые метки».",
+	labelOmit: "Пропустить удалённые метки",
+	labelRecreate: "Восстановить по имени",
+	labelTone0: "Камень",
+	labelTone1: "Сланец",
+	labelTone2: "Лаванда",
+	labelTone3: "Шалфей",
+	labelTone4: "Лес",
+	labelTone5: "Янтарь",
+	labelTone6: "Терракота",
+	labelTone7: "Роза",
+	labelTone8: "Малиновый",
+	labelTone9: "Океан",
+	labelTone10: "Небо",
+	labelTone11: "Лагуна",
+	labelTone12: "Орхидея",
 	materials: "Материалы",
 	exportAttachments: "Скачать вложения в ZIP",
 	attachmentsExportReady: "Архив с вложениями готов. Браузер начнёт загрузку.",
@@ -164,6 +270,17 @@ const russian = {
 	exportSkipped: "Пропущено файлов ({{count}})",
 	wiki: "Вики",
 	openWiki: "Открыть Вики проекта",
+	findRelatedTaskCount: "Найти в статье · {{title}} · {{count}}",
+	findRelatedTask: "Найти в статье · {{title}}",
+	pinRelatedTask: "Закрепить {{title}}",
+	unpinRelatedTask: "Открепить {{title}}",
+	unlinkRelatedTask: "Снять связь с {{title}}",
+	relatedTaskDetails: "Сведения о {{title}}",
+	taskMatchCount: "Вхождения · {{count}}",
+	taskMatchPosition: "{{current}} из {{total}}",
+	taskMatchPrevious: "Предыдущее вхождение",
+	taskMatchNext: "Следующее вхождение",
+	moreRelatedPages: "Ещё связанные страницы",
 	linkedPages: "Связанные страницы Вики",
 	linkedPagesEmpty: "Нет связанных страниц Вики.",
 	pages: "Страницы",
@@ -213,6 +330,8 @@ const russian = {
 	leaveDraft: "Отменить несохранённые изменения на этой странице?",
 	discardDraft: "Отменить изменения",
 	conflict: "Кто-то сохранил новую версию. Ваш черновик по-прежнему доступен.",
+	draftBoundaryConflict:
+		"Вики не удалось объединить сохранённую шапку и черновик без потери данных. Измените Markdown и повторите сверку.",
 	latestRevision: "Показать последнюю сохранённую версию",
 	keepDraft: "Сверить черновик с версией {{number}}",
 	draftReviewed:

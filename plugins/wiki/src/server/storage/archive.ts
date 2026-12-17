@@ -1,3 +1,4 @@
+import { splitWikiSource } from "../../domain/source-body.js";
 import type { Readable } from "node:stream";
 import { HTTPException } from "hono/http-exception";
 import type { Pool } from "pg";
@@ -58,11 +59,14 @@ async function snapshot(pool: Pool, scope: Scope, pageId?: string) {
 				`SELECT id,title,parent_id,revision,content FROM wiki_page WHERE ${where} ORDER BY id`,
 				args,
 			)
-		).rows;
+		).rows.map(({ content, ...page }) => ({
+			...page,
+			...splitWikiSource(content),
+		}));
 		const refs = new Map<string, { pageId: string; id: string }>();
 		const linksByPage = new Map<string, ReturnType<typeof parseWikiLinks>>();
 		for (const page of pages) {
-			const links = parseWikiLinks(page.content);
+			const links = parseWikiLinks(page.body);
 			linksByPage.set(page.id, links);
 			for (const link of links) {
 				const id = ownedAssetId(link.href, scope.projectId, page.id);
@@ -145,7 +149,8 @@ async function snapshotAttachments(pool: Pool, scope: Scope, pageId: string) {
 					title: page.title,
 					parent_id: page.parentId,
 					revision: page.revision,
-					content: "",
+					prefix: "",
+					body: "",
 				},
 			],
 			assets,
@@ -275,14 +280,19 @@ export async function makeExport(
 	}
 	if (mode === "page") {
 		for (const page of pages) {
-			const markdown = transformWikiLinks(
-				page.content,
-				(href) => {
-					const id = ownedAssetId(href, scope.projectId, page.id);
-					return id ? files.get(assetPath(scope.projectId, page.id, id)) : null;
-				},
-				{ links: linksByPage.get(page.id), attachmentAsMarkdown: true },
-			);
+			const { prefix, body } = page;
+			const markdown =
+				prefix +
+				transformWikiLinks(
+					body,
+					(href) => {
+						const id = ownedAssetId(href, scope.projectId, page.id);
+						return id
+							? files.get(assetPath(scope.projectId, page.id, id))
+							: null;
+					},
+					{ links: linksByPage.get(page.id), attachmentAsMarkdown: true },
+				);
 			zip.addBuffer(
 				Buffer.from(
 					markdown +

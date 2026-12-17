@@ -1,3 +1,9 @@
+import { mergeManualSource } from "../domain/manual-source.js";
+import { splitWikiSource } from "../domain/source-body.js";
+import type { LabelValue } from "../domain/input.js";
+import { PageLabels, selectedLabels } from "./tags/labels.js";
+import type { Editor } from "@tiptap/core";
+import { PageRelations } from "./page-relations.js";
 import { Button, Input, Label, Spinner } from "@kaneo/plugin-sdk/ui";
 import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
 import {
@@ -23,10 +29,22 @@ import {
 import { WikiEditor } from "./editor/wiki-editor.js";
 import type { LeaveGuard } from "./navigation.js";
 import { PageAssets, useAssetDownload } from "./page-assets.js";
-import { useWorkspaceApi, type WikiScope, wikiKey } from "./wiki-data.js";
+import {
+	labelAccessDenied,
+	labelSelectionChanged,
+	useWorkspaceApi,
+	type WikiScope,
+	wikiKey,
+	workspacePath,
+} from "./wiki-data.js";
 import { WikiConfirm, WikiDisclosure } from "./wiki-panel-controls.js";
 
-type Draft = { title: string; content: string; expectedRevision: number };
+type Draft = {
+	title: string;
+	content: string;
+	expectedRevision: number;
+	tagColors?: LabelValue[];
+};
 type SavedDraft = { key: string; base: Draft; value: Draft };
 let retainedDraft: SavedDraft | undefined;
 
@@ -70,10 +88,12 @@ export function PageForm({
 			},
 	);
 	const [draft, setDraft] = useState(() => initial?.value ?? base);
+	const [editor, setEditor] = useState<Editor | null>(null);
 	const assets = useAssetDownload(scope.projectId, page?.id ?? "");
 	const [conflict, setConflict] = useState<WikiPage | null>(null);
 	const [reloadError, setReloadError] = useState(false);
 	const [reviewed, setReviewed] = useState(false);
+	const [boundaryConflict, setBoundaryConflict] = useState(false);
 	const [submitted, setSubmitted] = useState(false);
 	const [discardTrigger, setDiscardTrigger] =
 		useState<HTMLButtonElement | null>(null);
@@ -144,14 +164,21 @@ export function PageForm({
 	}, [base, dirty, draft, guard, key, onLeave]);
 
 	const save = useMutation({
-		mutationFn: (title: string) =>
-			page
+		mutationFn: (title: string) => {
+			// A temporary Markdown edit can hide a selected label until undo.
+			const { content, tagColors } = draft;
+			const doc = {
+				title,
+				content,
+				tagColors: tagColors && selectedLabels(content, tagColors),
+			};
+			return page
 				? api.patch<WikiPage>(path, {
-						title,
-						content: draft.content,
+						...doc,
 						expectedRevision: draft.expectedRevision,
 					})
-				: api.post<WikiPage>(path, { parentId, title, content: draft.content }),
+				: api.post<WikiPage>(path, { ...doc, parentId });
+		},
 		onSuccess: (saved) => {
 			if (retainedDraft?.key === key) retainedDraft = undefined;
 			if (mounted.current) {
@@ -162,9 +189,22 @@ export function PageForm({
 			void queryClient.invalidateQueries({ queryKey: wikiKey(scope) });
 		},
 		onError: async (error) => {
-			if (!page || !isPluginApiError(error) || error.status !== 409) return;
+			if (!isPluginApiError(error)) return;
+			if (error.status === 403) {
+				labelAccessDenied(queryClient, scope);
+				return;
+			}
+			if (labelSelectionChanged(error)) {
+				void queryClient.invalidateQueries({
+					queryKey: [...wikiKey(scope), "labels"],
+				});
+				return;
+			}
+			if (!page || error.status !== 409) return;
 			try {
-				const latest = await api.get<WikiPage>(path);
+				const latest = await api.get<WikiPage>(
+					workspacePath(path, scope.workspaceId),
+				);
 				setConflict(latest);
 				setReloadError(false);
 			} catch {
@@ -173,8 +213,12 @@ export function PageForm({
 		},
 	});
 
-	function change(partial: Partial<Pick<Draft, "title" | "content">>) {
+	function change(
+		partial: Partial<Pick<Draft, "title" | "content" | "tagColors">>,
+	) {
 		const next = { ...draft, ...partial };
+		if (partial.content !== undefined && labelSelectionChanged(save.error))
+			save.reset();
 		setDraft(next);
 		if (next.title === base.title && next.content === base.content)
 			clearDraft();
@@ -203,10 +247,22 @@ export function PageForm({
 			content: conflict.content,
 			expectedRevision: conflict.revision,
 		};
+		const content = mergeManualSource(
+			base.content,
+			latest.content,
+			draft.content,
+			true,
+		);
+		if (content === null) {
+			setBoundaryConflict(true);
+			return;
+		}
+		setBoundaryConflict(false);
 		const rebased = {
 			...latest,
+			tagColors: draft.tagColors,
 			title: draft.title === base.title ? latest.title : draft.title,
-			content: draft.content === base.content ? latest.content : draft.content,
+			content,
 		};
 		if (rebased.title === latest.title && rebased.content === latest.content)
 			clearDraft();
@@ -247,10 +303,21 @@ export function PageForm({
 			{conflict ? (
 				<div className="wiki-panel-notice">
 					<p className="wiki-panel-error" role="alert">
-						{t("conflict")}
+						{t(boundaryConflict ? "draftBoundaryConflict" : "conflict")}
 					</p>
 					<WikiDisclosure label={t("latestRevision")}>
 						<h2 className="wiki-panel-subheading">{conflict.title}</h2>
+						{[
+							["savedHeader", conflict.content],
+							["draftHeader", draft.content],
+						].map(([label, content]) => (
+							<div key={label}>
+								<h3 className="wiki-panel-subheading">{t(label)}</h3>
+								<pre className="wiki-editor-source-readonly">
+									{splitWikiSource(content).prefix || "—"}
+								</pre>
+							</div>
+						))}
 						<WikiEditor
 							editable={false}
 							scope={scope}
@@ -271,7 +338,13 @@ export function PageForm({
 				</div>
 			) : save.isError ? (
 				<p className="wiki-panel-error" role="alert">
-					{t(reloadError ? "conflict" : "saveError")}
+					{t(
+						labelSelectionChanged(save.error)
+							? "labelSelectionChanged"
+							: reloadError
+								? "conflict"
+								: "saveError",
+					)}
 				</p>
 			) : reviewed ? (
 				<p className="wiki-panel-status" role="status">
@@ -298,8 +371,15 @@ export function PageForm({
 				) : null}
 			</div>
 			<fieldset className="wiki-panel-editor-field" disabled={save.isPending}>
+				<PageLabels
+					scope={scope}
+					source={draft.content}
+					pending={draft.tagColors}
+					onChange={(content, tagColors) => change({ content, tagColors })}
+				/>
 				<legend>{t("content")}</legend>
 				<WikiEditor
+					onEditor={setEditor}
 					initialSource={initialSource}
 					editable={!save.isPending}
 					scope={scope}
@@ -309,6 +389,14 @@ export function PageForm({
 					value={draft.content}
 				/>
 			</fieldset>
+			{page && (
+				<PageRelations
+					scope={scope}
+					pageId={page.id}
+					editor={editor}
+					canWrite
+				/>
+			)}
 			{overContentLimit ? (
 				<p className="wiki-panel-error" role="alert">
 					{t("contentTooLong", { limit: MAX_CONTENT_LENGTH })}

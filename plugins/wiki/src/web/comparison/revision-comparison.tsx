@@ -3,26 +3,11 @@ import { useT } from "@kaneo/plugin-sdk/web";
 import { ArrowLeftRight, ChevronDown, ChevronUp, CodeXml } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Revision } from "../../contracts.js";
+import { revealDetails } from "../editor/reveal-details.js";
 import { WikiSelect } from "../wiki-panel-controls.js";
 import { compareRevisions } from "./revision-diff.js";
 import { type PreviewContext, RevisionPreview } from "./revision-preview.js";
 import { translateChange } from "./translations.js";
-
-// Use Tiptap's toggle so the disclosure controls and hidden content stay in sync.
-function revealDetails(item: HTMLElement, pane: Element) {
-	for (
-		let node: HTMLElement | null = item;
-		node && node !== pane;
-		node = node.parentElement
-	) {
-		if (
-			node.dataset.type === "details" &&
-			!node.classList.contains("is-open")
-		) {
-			node.querySelector<HTMLButtonElement>(":scope > button")?.click();
-		}
-	}
-}
 
 export function RevisionComparison({
 	selected,

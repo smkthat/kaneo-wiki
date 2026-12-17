@@ -1,3 +1,4 @@
+import type { TagAuthority } from "./tags.js";
 import { randomUUID } from "node:crypto";
 import { HTTPException } from "hono/http-exception";
 import type { Pool, PoolClient } from "pg";
@@ -123,9 +124,9 @@ export async function reviewSummary({ db, args, page }: ReviewSession) {
 			source: string | null;
 		}>(
 			`SELECT a.revision, a.targets, r.content AS source FROM (
-      SELECT anchor_revision AS revision, json_agg(json_build_object(
-        'id', id, 'from', anchor_from, 'to', anchor_to, 'quote', quote
-      ) ORDER BY id) AS targets
+      SELECT anchor_revision AS revision, json_agg(json_strip_nulls(json_build_object(
+        'id', id, 'from', anchor_from, 'to', anchor_to, 'quote', quote, 'format',anchor_format
+      )) ORDER BY id) AS targets
       FROM wiki_thread WHERE ${scoped} AND resolved_at IS NULL AND anchor_revision IS NOT NULL
       GROUP BY anchor_revision
     ) a LEFT JOIN wiki_revision r ON r.workspace_id=$1 AND r.project_id=$2 AND r.page_id=$3
@@ -154,8 +155,8 @@ export async function listThreads(
 	const { rows } = await db.query<ReviewThread>(
 		`SELECT t.id, t.author_id AS "authorId", t.created_at AS "createdAt",
  t.resolved_by AS "resolvedBy", t.resolved_at AS "resolvedAt", t.suggestion_id AS "suggestionId",
- CASE WHEN t.anchor_revision IS NOT NULL THEN json_build_object('revision',t.anchor_revision,
- 'from',t.anchor_from, 'to',t.anchor_to, 'quote',t.quote) END AS anchor
+ CASE WHEN t.anchor_revision IS NOT NULL THEN json_strip_nulls(json_build_object('revision',t.anchor_revision,
+ 'from',t.anchor_from, 'to',t.anchor_to, 'quote',t.quote,'format',t.anchor_format)) END AS anchor
  FROM wiki_thread t WHERE ${scoped} ORDER BY t.created_at DESC,t.id LIMIT $4 OFFSET $5`,
 		[...args, limit, offset],
 	);
@@ -214,8 +215,8 @@ export async function addThread(review: ReviewSession, input: NewThread) {
 		if (!target.rowCount) throw missing();
 	}
 	await db.query(
-		`INSERT INTO wiki_thread (workspace_id,project_id,page_id,id,author_id,suggestion_id,anchor_revision,anchor_from,anchor_to,quote)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		`INSERT INTO wiki_thread (workspace_id,project_id,page_id,id,author_id,suggestion_id,anchor_revision,anchor_from,anchor_to,quote,anchor_format)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
 		[
 			...args,
 			id,
@@ -225,6 +226,7 @@ export async function addThread(review: ReviewSession, input: NewThread) {
 			anchor?.from,
 			anchor?.to,
 			anchor?.quote,
+			anchor?.format,
 		],
 	);
 	await addComment(review, id, input.body);
@@ -359,6 +361,7 @@ export async function suggest(
 export async function decide(
 	{ db, args, user, page, scope }: ReviewSession,
 	{ expectedRevision, ids, decision }: ReviewDecision,
+	authority?: TagAuthority,
 ) {
 	if (page.revision !== expectedRevision)
 		throw conflict("Wiki revision conflict");
@@ -371,10 +374,19 @@ export async function decide(
 		throw conflict("Suggestion already reviewed");
 	const accept = decision === "accept";
 	const head = accept
-		? await changeDocument(db, scope, page, user, expectedRevision, {
-				content: mergeSuggestions(page.content, rows),
-				title: page.title,
-			})
+		? await changeDocument(
+				db,
+				scope,
+				page,
+				user,
+				expectedRevision,
+				{
+					content: mergeSuggestions(page.content, rows),
+					title: page.title,
+				},
+				"direct",
+				authority,
+			)
 		: page;
 	await db.query(
 		`UPDATE wiki_suggestion SET status=$5,decided_by=$6,decided_at=clock_timestamp(),decision_revision=$7

@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.4"
-date: "2026-12-16"
-reason: "Index the environment reference for all three launch modes."
+version: "1.4.5"
+date: "2026-12-17"
+reason: "Index the project labels workflow."
 tags: [wiki, plugins, reference]
 ---
 
@@ -15,6 +15,7 @@ tags: [wiki, plugins, reference]
 
 ## Use Wiki
 
+- [Assign project labels and filter pages](user/editor.md#page-labels).
 - [Navigate pages](user/editor.md#navigation-and-links) or
   [choose a language](user/editor.md#interface-language).
 - [Link a task](user/editor.md#link-a-task), [add a document](user/editor.md#link-a-document)

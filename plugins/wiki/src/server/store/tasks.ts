@@ -61,23 +61,39 @@ export function linkTask(
 	});
 }
 
-export function cleanTaskLinks(
+export async function cleanTaskLinks(
 	pool: Pool,
 	scope: Scope,
 	taskId: string,
 	author: string | null = null,
 ) {
-	return transaction(pool, scope, async (db) => {
-		const deleted = await db.query<{ page_id: string }>(
-			`DELETE FROM wiki_page_task WHERE workspace_id=$1 AND project_id=$2
-      AND task_id=$3 RETURNING page_id`,
-			[...scopeArgs(scope), taskId],
-		);
-		await recordMaterialChange(
-			db,
-			scope,
-			[...new Set(deleted.rows.map((row) => row.page_id))],
-			author,
-		);
+	// Lock the event project as well as dormant pin owners before recording any revisions.
+	const projects = await pool.query<{ project_id: string }>(
+		`SELECT project_id FROM wiki_page_task WHERE workspace_id=$1 AND task_id=$2
+		 UNION SELECT $3::text ORDER BY project_id`,
+		[scope.workspaceId, taskId, scope.projectId],
+	);
+	const owners = projects.rows.map(({ project_id: projectId }) => ({
+		workspaceId: scope.workspaceId,
+		projectId,
+	}));
+	await transaction(pool, owners[0], async (db) => {
+		for (const owner of owners.slice(1))
+			await db.query(
+				"SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))",
+				scopeArgs(owner),
+			);
+		for (const owner of owners) {
+			const deleted = await db.query<{ page_id: string }>(
+				"DELETE FROM wiki_page_task WHERE workspace_id=$1 AND project_id=$2 AND task_id=$3 RETURNING page_id",
+				[...scopeArgs(owner), taskId],
+			);
+			await recordMaterialChange(
+				db,
+				owner,
+				deleted.rows.map((row) => row.page_id),
+				author,
+			);
+		}
 	});
 }

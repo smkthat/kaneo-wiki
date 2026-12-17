@@ -6,6 +6,8 @@ import {
 	mergeDocument,
 	seedDocument,
 } from "../src/server/collaboration/document.js";
+import { splitWikiSource } from "../src/domain/source-body.js";
+import { publishedTaskOccurrences } from "../src/server/task-source.js";
 import { createPresence } from "../src/server/collaboration/presence.js";
 import {
 	createWikiExtensions,
@@ -52,6 +54,43 @@ it("keeps unchanged Markdown bytes and merges independent text runs in an empty 
 	const first = mergeDocument("", empty.state, insert("X"));
 	const second = mergeDocument(first.content, first.state, insert("Y"));
 	expect(second.content).toMatch(/^\*\*(XY|YX)\*\*$/);
+});
+
+it("adds and removes the only task text link after exposing a leading rule", () => {
+	let source = "Intro\n\n***\n\nversion: 1\n\n***\n\nBody";
+	let stored = seedDocument(source);
+	for (const linked of [true, false]) {
+		const client = new Y.Doc();
+		try {
+			Y.applyUpdate(client, stored.state);
+			const root = client.getXmlFragment("default");
+			const text = (root.get(root.length - 1) as Y.XmlElement).get(
+				0,
+			) as Y.XmlText;
+			if (linked) {
+				root.delete(0, 1);
+				text.format(0, text.length, {
+					wikiEntityLink: { kind: "task", id: "fixture-task" },
+				});
+			} else {
+				text.delete(0, text.length);
+			}
+			const update = Buffer.from(Y.encodeStateAsUpdate(client, stored.vector));
+			const merged = mergeDocument(
+				source,
+				stored.state,
+				update.toString("base64"),
+			);
+			source = merged.content;
+			expect(splitWikiSource(source).kind).toBe("plain");
+			expect(
+				publishedTaskOccurrences(source).map((range) => range.taskId),
+			).toEqual(linked ? ["fixture-task"] : []);
+			stored = merged;
+		} finally {
+			client.destroy();
+		}
+	}
 });
 
 it("preserves rich content and entity ids in the collaborative projection", () => {

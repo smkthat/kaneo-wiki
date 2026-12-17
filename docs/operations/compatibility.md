@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.8"
+version: "1.0.9"
 date: "2026-12-17"
-reason: "Record preview and development checks on the same core revision as the pilot."
+reason: "Document project labels, task mentions and their combined behavior."
 tags: [reference, wiki, plugins]
 ---
 
@@ -47,12 +47,29 @@ After Kaneo migration `0081` and Wiki migration `008`, checksums matched for pag
 revisions, task links, permissions and attachment contents. Separate tests on a fresh
 installation covered two editors, a mobile reader and ZIP downloads.
 
+### Upgrade to the build with project labels
+
+Before enabling migration 009, follow the [backup and rollback procedure](maintenance.md#rollback)
+and the [editor cutover](../decisions/host-integration.md#label-metadata-and-editor-generations).
+After upgrading, open **Wiki settings → Labels → Rebuild label index** for each
+existing project. This checks all heads, including trash, and fills missing
+assignments in one transaction. Repeating it preserves revisions. Repair invalid
+source before retrying. Filters and counts check the index in a read-only snapshot.
+Bulk operations roll back if their work exceeds the 15-second database time budget.
+Keep the matching database backup for package rollback.
+
 ## Local Compose checks
 
 On 2026-12-17 a fresh `./wiki` preview and the existing `make dev` environment ran
 on [`ed9a40fb`][host]. Both passed the health and plugin checks and served the Wiki
 client. The preview also passed a second launch. Its Wiki 0.3.0 archive SHA-256 was
 `e6366ef3ef6766f36786c799a93f174382ea2d160cfd674ef8308d9a722b6e33`.
+
+The unreleased task-link implementation passed migration 010, repeat migration
+and backup restore on a disposable database. On the same pinned host, project
+and task guards filtered linked pages for restricted API keys. Moving a task
+hid its existing pin and returning it restored visibility without a page revision.
+See [task-link recovery](maintenance.md#task-links-after-a-database-outage).
 
 Existing previews reuse their local Docker image. Updating the checkout alone
 does not upgrade them. [Back up the preview](maintenance.md#back-up-the-local-preview)

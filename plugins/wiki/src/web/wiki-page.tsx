@@ -1,20 +1,15 @@
+import { LabelSearch } from "./tags/search.js";
+import { LabelDirectory } from "./tags/directory.js";
 import {
 	useCurrentUser,
 	usePluginApi,
 	useT,
 	type WorkspacePageProps,
 } from "@kaneo/plugin-sdk/web";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CardKind } from "../card-preferences.js";
-import {
-	type PageSummary,
-	type ProjectAccess,
-	type ProjectRef,
-	pagePath,
-	projectPath,
-	type WikiPage,
-} from "../contracts.js";
+import { type ProjectRef, pagePath, type WikiPage } from "../contracts.js";
 import { useWikiProjects } from "./cards/panel.js";
 import { CardProvider } from "./cards/preferences.js";
 import { CardSettings } from "./cards/settings.js";
@@ -28,12 +23,19 @@ import { WikiEntityProvider } from "./editor/entities/index.js";
 import { isolateWikiSurface } from "./editor/page-fullscreen.js";
 import { LivePageForm } from "./live/live-page-form.js";
 import { hasPendingSession } from "./live/session.js";
-import { cardSettingsHref, useWikiNavigation, wikiHref } from "./navigation.js";
+import {
+	WikiLocation,
+	cardSettingsHref,
+	useWikiNavigation,
+	wikiHref,
+} from "./navigation.js";
 import { hasDraft, PageForm } from "./page-form.js";
 import { pageForest } from "./page-tree.js";
 import {
-	authorizedRead,
-	fetchPages,
+	projectRead,
+	workspacePath,
+	useProjectAccess,
+	fetchProjectPages,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
@@ -70,7 +72,11 @@ function WikiWorkspace({
 }) {
 	const t = useT();
 	const navigation = useWikiNavigation(workspaceId);
-	const projectsQuery = useWikiProjects(workspaceId, userId);
+	const projectsQuery = useWikiProjects(
+		workspaceId,
+		userId,
+		navigation.selection.projectId,
+	);
 	const projects = projectsQuery.data ?? [];
 	const project = projects.find(
 		({ id }) => id === navigation.selection.projectId,
@@ -103,18 +109,20 @@ function WikiWorkspace({
 					/>
 				</div>
 			) : project ? (
-				<ProjectView
-					key={project.id}
-					navigation={navigation}
-					project={project}
-					projects={projects}
-					scope={{
-						userId,
-						workspaceId,
-						projectId: project.id,
-						projectSlug: project.slug,
-					}}
-				/>
+				<WikiLocation.Provider value={navigation.location}>
+					<ProjectView
+						key={project.id}
+						navigation={navigation}
+						project={project}
+						projects={projects}
+						scope={{
+							userId,
+							workspaceId,
+							projectId: project.id,
+							projectSlug: project.slug,
+						}}
+					/>
+				</WikiLocation.Provider>
 			) : (
 				<WikiLayout
 					storageKey={`wiki-sidebar-width:${userId}:${workspaceId}`}
@@ -164,22 +172,20 @@ function ProjectView({
 }) {
 	const t = useT();
 	const api = usePluginApi();
+	const client = useQueryClient();
 	const key = wikiKey(scope);
-	const projectApi = projectPath(project.id);
+
 	const requestedPageId = navigation.selection.pageId;
 	const [view, setView] = useState<{
 		pageId: string | null;
 		mode: ViewMode;
 	} | null>(null);
+	const [tagIds, setTagIds] = useState<string[]>([]);
+	const [match, setMatch] = useState<"any" | "all">("any");
 	const [search, setSearch] = useState("");
 	const [query, setQuery] = useState("");
 	const mode = view?.pageId === requestedPageId ? view.mode : undefined;
-	const access = useQuery({
-		...wikiFreshness,
-		queryKey: [...key, "access"],
-		queryFn: () =>
-			authorizedRead(api.get<ProjectAccess>(`${projectApi}/access`)),
-	});
+	const access = useProjectAccess(scope);
 	const allowed = access.isFetchedAfterMount && !!access.data;
 	const settings = allowed ? navigation.cardKind : null;
 	const returnTo = useRef<HTMLElement | null>(null);
@@ -192,21 +198,25 @@ function ProjectView({
 		queryKey: [...key, "pages"],
 		enabled: allowed,
 		queryFn: () =>
-			authorizedRead(
-				fetchPages<PageSummary>((path) => api.get(path), `${projectApi}/pages`),
+			projectRead(
+				fetchProjectPages((path) => api.get(path), scope),
+				client,
+				scope,
 			),
 	});
 	const results = useQuery({
 		...wikiFreshness,
-		queryKey: [...key, "search", query],
-		enabled: allowed && Boolean(query),
+		refetchInterval: 30_000,
+		queryKey: [...key, "search", query, [...tagIds].sort(), match],
+		enabled: allowed && (Boolean(query) || tagIds.length > 0),
 		queryFn: () =>
-			authorizedRead(
-				fetchPages<PageSummary>(
-					(path) => api.get(path),
-					`${projectApi}/pages`,
-					query,
-				),
+			projectRead(
+				fetchProjectPages((path) => api.get(path), scope, query, {
+					tags: tagIds.join(","),
+					match,
+				}),
+				client,
+				scope,
 			),
 	});
 	const tree = useMemo(() => pageForest(pages.data ?? []), [pages.data]);
@@ -226,11 +236,18 @@ function ProjectView({
 		refetchInterval: mode?.kind ? false : 1500,
 		enabled: allowed && Boolean(pageId),
 		queryFn: () =>
-			authorizedRead(api.get<WikiPage>(pagePath(project.id, pageId ?? ""))),
+			projectRead(
+				api.get<WikiPage>(
+					workspacePath(pagePath(project.id, pageId ?? ""), scope.workspaceId),
+				),
+				client,
+				scope,
+			),
 	});
 	const document = selected.data;
 	const formKey = JSON.stringify([scope.workspaceId, scope.projectId, pageId]);
 	const [suppressedDraft, setSuppressedDraft] = useState<string>();
+	const focusLabelPage = useRef<string | null>(null);
 	const main = useRef<HTMLElement>(null);
 	const trashTrigger = useRef<HTMLButtonElement>(null);
 	const restoreDocumentFocus = useRef(false);
@@ -247,8 +264,9 @@ function ProjectView({
 		if (editing && !mode && pageId)
 			setView({ pageId: requestedPageId, mode: { kind: "edit", id: pageId } });
 	}, [editing, mode, pageId, requestedPageId]);
+
 	const searchTerm = search.trim();
-	const searching = Boolean(searchTerm);
+	const searching = Boolean(searchTerm) || tagIds.length > 0;
 	const subtree = searching ? results : pages;
 
 	useEffect(() => {
@@ -279,6 +297,17 @@ function ProjectView({
 			returnTo.current = null;
 		}
 	}, [settings]);
+
+	useLayoutEffect(() => {
+		if (!settings && document?.id === focusLabelPage.current) {
+			const heading =
+				main.current?.querySelector<HTMLElement>("#wiki-page-heading");
+			if (heading) {
+				heading.focus();
+				focusLabelPage.current = null;
+			}
+		}
+	}, [document?.id, settings]);
 
 	function openSettings(kind: CardKind = "task", fromArticle = false) {
 		const target = fromArticle
@@ -343,6 +372,15 @@ function ProjectView({
 					<CardSettings
 						key={settings}
 						initialKind={settings}
+						labelDirectory={
+							<LabelDirectory
+								scope={scope}
+								openPage={(id) => {
+									focusLabelPage.current = id;
+									navigation.navigate(project.id, id);
+								}}
+							/>
+						}
 						projectName={project.name}
 						canManage={!!access.data?.canRestore}
 						guard={navigation.guard}
@@ -370,6 +408,18 @@ function ProjectView({
 											currentId: mode?.kind === "trash" ? null : pageId,
 											search,
 											onSearch: setSearch,
+											hasFilters: tagIds.length > 0,
+											labelSearch: (
+												<LabelSearch
+													scope={scope}
+													query={search}
+													onQuery={setSearch}
+													ids={tagIds}
+													onIds={setTagIds}
+													mode={match}
+													onMode={setMatch}
+												/>
+											),
 											results: results.data ?? undefined,
 											loading:
 												(searching && searchTerm !== query) ||

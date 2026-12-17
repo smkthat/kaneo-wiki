@@ -97,6 +97,25 @@ describe("Wiki entity card projections", () => {
 		expect(JSON.stringify([task, page])).not.toContain("secret");
 	});
 
+	it("builds page excerpts from the body and keeps the originating workspace", async () => {
+		const scope = { userId: "u", projectId: "p", workspaceId: "w" };
+		const apis = {
+			kaneo: api({}),
+			wiki: api({
+				id: "page",
+				content: `\uFEFF---\r\nversion: 2\r\ntags: [Docs]\r\nnote: ${"x".repeat(34000)}\r\n---\r\n# First paragraph`,
+			}),
+		};
+		const [page] = await resolveEntity(apis, scope, {
+			kind: "page",
+			id: "page",
+		});
+		expect(page.excerpt).toBe("First paragraph");
+		expect(apis.wiki.get).toHaveBeenCalledExactlyOnceWith(
+			"/projects/p/pages/page?expectedWorkspaceId=w",
+		);
+	});
+
 	it("counts quoted and numbered tasks but never shows partial or fenced counts", () => {
 		const description = [
 			"> - [x] A",
