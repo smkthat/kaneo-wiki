@@ -70,13 +70,19 @@ async function checkSearchLayout(page, anyName, allName, resetName) {
 }
 
 export async function checkBrowserLabels(owner, viewer, workspaceId) {
-  const field = owner.locator(".wiki-label-editor input").first();
+  const trigger = owner.getByRole("button", {name:"Edit labels",exact:true});
+  const field = owner.locator(".wiki-label-picker input");
   const countButton = owner.locator(".wiki-related-row").filter({
     has: owner.getByRole("button", { name: "Verify the Wiki release", exact: true }),
   }).locator(".wiki-related-progress button");
   await countButton.click();
   const finder = owner.locator(".wiki-task-finder");
   await finder.waitFor();
+  await trigger.click();
+  if (process.env.WIKI_CHECK_RELATION_SCREENSHOTS) {
+    await owner.locator(".wiki-label-picker [role=option]").first().waitFor();
+    await owner.screenshot({path: process.env.WIKI_CHECK_RELATION_SCREENSHOTS + "/page_label_picker.png", animations:"disabled"});
+  }
   await field.fill("Temporary label");
   await field.press("Enter");
   await owner.locator("dialog[open]").waitFor();
@@ -85,21 +91,26 @@ export async function checkBrowserLabels(owner, viewer, workspaceId) {
   await finder.waitFor();
   assert.ok(await field.evaluate(el => el === document.activeElement));
   await owner.keyboard.press("Escape");
+  await finder.waitFor();
+  assert.ok(await trigger.evaluate(el => el === document.activeElement));
+  await owner.keyboard.press("Escape");
   await finder.waitFor({state:"detached"});
   assert.ok(await countButton.evaluate(el => el === document.activeElement));
+  await trigger.click();
   await field.fill("C");
   await field.press("Escape");
-  assert.equal(await field.inputValue(), "C");
-  const fieldChoices = owner.locator(".wiki-label-editor .wiki-label-options");
+  const fieldChoices = owner.locator(".wiki-label-picker-options");
   await fieldChoices.waitFor({state:"hidden"});
-  await field.click();
+  await trigger.click();
+  assert.equal(await field.inputValue(), "C");
   await fieldChoices.waitFor({state:"attached"});
   await field.press("Escape");
+  await trigger.click();
   await field.press("End");
   await field.pressSequentially("#");
   await fieldChoices.waitFor({state:"attached"});
   await field.press("Enter");
-  const create = owner.getByRole("dialog");
+  const create = owner.locator("dialog[open]");
   assert.equal(await create.locator(".wiki-label-colors button").count(), 13);
   await create.getByRole("button", { name: "Ocean", exact: true }).click();
   await create.getByRole("button", { name: "Save", exact: true }).click();
@@ -164,7 +175,9 @@ export async function checkBrowserLabels(owner, viewer, workspaceId) {
   await viewer.getByRole("button",{name:"Страницы с меткой «C#» (1)",exact:true}).click();
   await viewer.locator("dialog").getByRole("link",{name:"Release handbook",exact:true}).waitFor();
   await owner.getByRole("button",{name:"Edit",exact:true}).click();
-  await owner.getByRole("button",{name:"Remove C#",exact:true}).click();
+  await owner.getByRole("button",{name:"Edit labels",exact:true}).click();
+  await owner.getByRole("option",{name:"C#",exact:true}).click();
+  await owner.keyboard.press("Escape");
   await owner.getByRole("button",{name:"Done",exact:true}).click();
   await viewer.locator("dialog a").waitFor({state:"detached"});
   await viewer.locator(".wiki-search-result").waitFor({state:"detached"});

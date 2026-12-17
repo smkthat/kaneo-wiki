@@ -7,6 +7,7 @@ import type { PageSummary, ProjectRef } from "../contracts.js";
 import { LoadState, WikiButton, WikiIcon } from "./components.js";
 import { wikiHref } from "./navigation.js";
 import { expandableIds, type PageNode } from "./page-tree.js";
+import "./project-picker.css";
 
 type TreeProps = {
 	nodes: PageNode[];

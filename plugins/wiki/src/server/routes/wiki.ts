@@ -71,6 +71,28 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 		}),
 	);
 	const probe = createGuardProbe(guard);
+	const probeRead = createGuardProbe(guard, readProject);
+	const documentAccess = (c: Parameters<typeof scopeOf>[0]) => ({
+		origins: [
+			process.env.KANEO_CLIENT_URL,
+			process.env.KANEO_API_URL,
+			new URL(c.req.url).origin,
+		].filter((value): value is string => Boolean(value)),
+		canReadProject: async (projectId: string) => {
+			try {
+				return await probeRead(c, projectId);
+			} catch (error) {
+				if (
+					error &&
+					typeof error === "object" &&
+					"status" in error &&
+					error.status === 404
+				)
+					return false;
+				throw error;
+			}
+		},
+	});
 	const probeRestore = createGuardProbe(guard, manageWorkspaceSettings);
 	const root = "/projects/:projectId";
 	const pages = `${root}/pages`;
@@ -253,10 +275,15 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 			);
 		},
 	);
-	routes.get(`${page}/documents`, read, async (c) =>
+	routes.get(`${page}/documents`, inExpectedWorkspace(read), async (c) =>
 		c.json(
 			await database(() =>
-				listDocumentLinks(getPool(), scopeOf(c), param(c, "pageId")),
+				listDocumentLinks(
+					getPool(),
+					scopeOf(c),
+					param(c, "pageId"),
+					documentAccess(c),
+				),
 			),
 		),
 	);
@@ -270,6 +297,7 @@ export function registerWikiRoutes(kaneo: WikiContext, getPool: GetPool) {
 					param(c, "pageId"),
 					input,
 					c.get("userId"),
+					documentAccess(c),
 				),
 			),
 			201,

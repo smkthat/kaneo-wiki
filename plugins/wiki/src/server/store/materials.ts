@@ -112,9 +112,11 @@ export async function restoreMaterials(
 	);
 	await db.query(`DELETE FROM wiki_document_link WHERE ${owner}`, args);
 	await db.query(
-		`INSERT INTO wiki_document_link (workspace_id,project_id,page_id,id,title,url,created_at)
-     SELECT workspace_id,project_id,page_id,d.id,d.title,d.url,d.created_at
-     FROM wiki_revision_material, jsonb_to_recordset(documents) d(id text,title text,url text,created_at timestamptz)
+		`INSERT INTO wiki_document_link (workspace_id,project_id,page_id,id,title,url,created_at,target_project_id,target_page_id)
+     SELECT workspace_id,project_id,page_id,d.id,d.title,d.url,d.created_at,
+     CASE WHEN d.target_project_id=$2 OR d.target_workspace_id=$1 THEN d.target_project_id END,
+     CASE WHEN d.target_project_id=$2 OR d.target_workspace_id=$1 THEN d.target_page_id END
+     FROM wiki_revision_material, jsonb_to_recordset(documents) d(id text,title text,url text,created_at timestamptz,target_workspace_id text,target_project_id text,target_page_id text)
      WHERE ${owner} AND revision=$4`,
 		[...args, revision],
 	);

@@ -25,7 +25,7 @@
     "THIRD_PARTY_NOTICES.txt"
   ],
   "scripts": {
-    "build": "kaneo-plugin build && node scripts/emit-openapi.mjs && node scripts/build-migrator.mjs && node scripts/licenses.mjs --check",
+    "build": "kaneo-plugin build && node scripts/check-math-styles.mjs && node scripts/emit-openapi.mjs && node scripts/build-migrator.mjs && node scripts/licenses.mjs --check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "biome lint src tests scripts vite.config.ts ../../ops/*.mjs"
@@ -98,6 +98,7 @@
     "marked": "17.0.6",
     "mdast-util-from-markdown": "2.0.2",
     "pg": "^8.16.0",
+    "postcss": "8.5.35",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "typescript": "^7.0.2",

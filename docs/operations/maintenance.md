@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.0.6"
+version: "1.1.0"
 date: "2026-12-17"
-reason: "List the project label and task index migrations with their recovery procedures."
+reason: "Describe migration 011 and the packed document target backfill."
 tags: [technical, wiki, plugins]
 ---
 
@@ -138,6 +138,21 @@ frozen dependencies and the same database URL. From the repository root, run
 | 008 | Workspace transfer approvals and receipts |
 | 009 | Project label directory, page assignments and revision labels. See the [label upgrade procedure](compatibility.md#upgrade-to-the-build-with-project-labels). |
 | 010 | Saved task occurrences and index coverage. See [task index recovery](#task-links-after-a-database-outage). |
+| 011 | Optional project/page references for related Wiki documents |
+
+Existing links keep their title and URL. To persist verified target references
+for a project after migration 011, set `WIKI_DATABASE_URL` to the dedicated Wiki
+database and `KANEO_CLIENT_URL` to the installation's public origin. From the
+plugin runtime directory, set `WORKSPACE_ID` and `PROJECT_ID` to the source
+workspace and project IDs and run:
+
+```bash
+node node_modules/@local/kaneo-wiki/dist/backfill-document-targets.mjs "$WORKSPACE_ID" "$PROJECT_ID"
+```
+
+The dry run prints the number of resolvable links. Repeat with `--apply` to
+write the optional references; the next dry run reports zero newly matched
+links. The existing [rollback procedure](#rollback) restores the pre-upgrade backup.
 
 For data from the legacy fork, follow the [import guide](migration.md).
 

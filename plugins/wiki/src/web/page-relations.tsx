@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { MaterialsSection } from "./materials-section.js";
 import { useT, useTasks } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
@@ -114,11 +116,17 @@ export function PageRelations({
 	pageId,
 	editor,
 	canWrite,
+	onLocate,
+	onLocateClose,
+	finderTarget,
 }: {
 	scope: WikiScope;
 	pageId: string;
 	editor: Editor | null;
 	canWrite: boolean;
+	onLocate?: () => void;
+	onLocateClose?: (target: HTMLElement | null) => void;
+	finderTarget?: HTMLElement | null;
 }) {
 	const t = useT(),
 		api = useWorkspaceApi(scope),
@@ -186,9 +194,10 @@ export function PageRelations({
 			const allowed = await check(id);
 			if (token !== generation.current) return;
 			returnTo.current = button;
+			if (allowed) onLocate?.();
 			select(allowed ? id : null);
 		},
-		[check],
+		[check, onLocate],
 	);
 	const close = useCallback(
 		(reason?: "empty") => {
@@ -202,12 +211,16 @@ export function PageRelations({
 			)
 				return;
 			const target = returnTo.current;
+			if (onLocateClose) {
+				onLocateClose(target);
+				return;
+			}
 			(target?.isConnected
 				? target
 				: document.getElementById(heading)
 			)?.focus();
 		},
-		[heading, editor],
+		[heading, editor, onLocateClose],
 	);
 	const location = useContext(WikiLocation);
 	useEffect(() => {
@@ -232,27 +245,31 @@ export function PageRelations({
 		if (selected && (links.isError || (ready && !present))) close("empty");
 	}, [selected, ready, present, links.isError, close]);
 	return (
-		<section className="wiki-work-panel" aria-labelledby={heading}>
-			<div className="wiki-panel-heading-row">
-				<h3 id={heading} tabIndex={-1}>
-					{t("linkedTasks")}
-				</h3>
-				{canWrite && (
-					<Button
-						ref={add}
-						type="button"
-						size="icon-xs"
-						variant="ghost"
-						aria-label={t("addTask")}
-						title={t("addTask")}
-						aria-expanded={adding}
-						disabled={!ready || adding}
-						onClick={() => setAdding(true)}
-					>
-						<Plus />
-					</Button>
-				)}
-			</div>
+		<MaterialsSection
+			kind="tasks"
+			label={t("linkedTasks")}
+			count={ready ? rows.length : undefined}
+			headingId={heading}
+			actions={
+				<>
+					{canWrite && (
+						<Button
+							ref={add}
+							type="button"
+							size="icon-xs"
+							variant="ghost"
+							aria-label={t("addTask")}
+							title={t("addTask")}
+							aria-expanded={adding}
+							disabled={!ready || adding}
+							onClick={() => setAdding(true)}
+						>
+							<Plus />
+						</Button>
+					)}
+				</>
+			}
+		>
 			{!ready ? (
 				<LoadState error={links.isError} retry={() => void links.refetch()} />
 			) : rows.length ? (
@@ -293,15 +310,29 @@ export function PageRelations({
 					{t("saveError")}
 				</p>
 			)}
-			{editor && !editor.isDestroyed && present && (
-				<TaskFinder
-					key={selected}
-					editor={editor}
-					taskId={selected}
-					check={() => check(selected)}
-					onClose={close}
-				/>
-			)}
-		</section>
+			{editor &&
+				!editor.isDestroyed &&
+				present &&
+				(finderTarget ? (
+					createPortal(
+						<TaskFinder
+							key={selected}
+							editor={editor}
+							taskId={selected}
+							check={() => check(selected)}
+							onClose={close}
+						/>,
+						finderTarget,
+					)
+				) : (
+					<TaskFinder
+						key={selected}
+						editor={editor}
+						taskId={selected}
+						check={() => check(selected)}
+						onClose={close}
+					/>
+				))}
+		</MaterialsSection>
 	);
 }

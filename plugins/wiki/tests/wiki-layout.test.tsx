@@ -1,15 +1,34 @@
 // @vitest-environment jsdom
 import type { ButtonProps } from "@kaneo/plugin-sdk/ui";
-import { act } from "react";
+import { act, useContext, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { WikiLayout } from "../src/web/wiki-layout.js";
+import {
+	WikiLayout,
+	WikiReaderLayoutContext,
+	WikiReaderPagesButton,
+} from "../src/web/wiki-layout.js";
 import { translate } from "./translate.js";
 
 const key = "test-sidebar";
 
 function Button({ size: _size, variant: _variant, ...props }: ButtonProps) {
 	return <button {...props} />;
+}
+
+function CompactReaderControls() {
+	const context = useContext(WikiReaderLayoutContext);
+	const register = context?.register;
+	useEffect(() => {
+		register?.(true);
+		return () => register?.(false);
+	}, [register]);
+	return (
+		<section className="wiki-main">
+			<output>{String(context?.compact)}</output>
+			<WikiReaderPagesButton />
+		</section>
+	);
 }
 
 afterEach(() => {
@@ -80,5 +99,84 @@ it("restores the user's width and tree after hiding the panel and reopening Wiki
 		expect(host.querySelector("hr")?.getAttribute("aria-valuenow")).toBe("272");
 	} finally {
 		await act(async () => root.unmount());
+	}
+});
+
+it("uses the viewport breakpoint, replaces Pages only for the reader, and keeps its drawer trigger", async () => {
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+	let listener: (() => void) | undefined;
+	const query = {
+		matches: true,
+		addEventListener: (_event: string, callback: () => void) => {
+			listener = callback;
+		},
+		removeEventListener: () => {},
+	};
+	vi.stubGlobal("matchMedia", () => query);
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	vi.stubGlobal("__KANEO_PLUGIN_HOST__", {
+		ui: { Button },
+		useT: () => translate("en-US"),
+	});
+	const sizing = vi
+		.spyOn(HTMLElement.prototype, "clientWidth", "get")
+		.mockReturnValue(360);
+	const host = document.createElement("div");
+	document.body.append(host);
+	const root = createRoot(host);
+	const render = async (reader: boolean) =>
+		act(async () =>
+			root.render(
+				<WikiLayout storageKey={key} sidebar={() => <nav>Page tree</nav>}>
+					{reader ? (
+						<CompactReaderControls />
+					) : (
+						<section className="wiki-main">Editor</section>
+					)}
+				</WikiLayout>,
+			),
+		);
+	try {
+		await render(true);
+		expect(
+			host.querySelector<HTMLElement>(".wiki-mobile-pages-bar")?.hidden,
+		).toBe(true);
+		const trigger = host.querySelector<HTMLButtonElement>(
+			".wiki-reader-pages-button",
+		);
+		if (!trigger) throw new Error("Missing reader tree trigger");
+		expect(trigger.getAttribute("aria-label")).toBe("Pages");
+		await act(async () => trigger.click());
+		expect(trigger.getAttribute("aria-expanded")).toBe("true");
+		expect(document.querySelector(".wiki-drawer-popup")?.textContent).toContain(
+			"Page tree",
+		);
+		const close = document.querySelector<HTMLButtonElement>(
+			'.wiki-drawer-popup [aria-label="Close"]',
+		);
+		await act(async () => close?.click());
+		query.matches = false; // 391 viewport pixels, despite a 360px plugin container.
+		await act(async () => listener?.());
+		expect(host.querySelector("output")?.textContent).toBe("false");
+		expect(
+			host.querySelector<HTMLElement>(".wiki-mobile-pages-bar")?.hidden,
+		).toBe(false);
+		expect(host.querySelector(".wiki-reader-pages-button")).toBeNull();
+		query.matches = true;
+		await act(async () => listener?.());
+		await render(false);
+		expect(
+			host.querySelector<HTMLElement>(".wiki-mobile-pages-bar")?.hidden,
+		).toBe(false);
+	} finally {
+		await act(async () => root.unmount());
+		sizing.mockRestore();
+		host.remove();
 	}
 });

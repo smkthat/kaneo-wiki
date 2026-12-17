@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PageLabels } from "../src/web/tags/labels.js";
 import { LabelDirectory } from "../src/web/tags/directory.js";
+import { PageLabels } from "../src/web/tags/labels.js";
 import { LabelSearch } from "../src/web/tags/search.js";
 import { wikiKey } from "../src/web/wiki-data.js";
 import { translate } from "./translate.js";
 
 const scope = { projectId: "p", workspaceId: "w", userId: "u" };
 const first = { id: "x", name: "Old", color: "#78716c", version: 1 };
+let allowCreate = true;
 let tag = first,
 	count = 2;
 const get = vi.fn(async (path: string) => {
@@ -18,13 +20,14 @@ const get = vi.fn(async (path: string) => {
 	if (url.pathname.endsWith("/impact"))
 		return { tag, count, confirmation: String(tag.version) };
 	if (url.pathname.endsWith("/access"))
-		return { create: true, update: true, remove: true };
+		return { create: allowCreate, update: true, remove: true };
 	return [{ ...tag, count }];
 });
 const write = vi.fn(async (_path: string, _body: unknown) => {});
 let root: Root, host: HTMLElement, client: QueryClient;
 beforeEach(() => {
 	tag = first;
+	allowCreate = true;
 	count = 2;
 	Object.assign(HTMLDialogElement.prototype, {
 		showModal(this: HTMLDialogElement) {
@@ -72,7 +75,7 @@ async function settle(check: () => void) {
 		check();
 	});
 }
-function button(label: string, area: ParentNode = host) {
+function button(label: string, area: ParentNode = document) {
 	const result = Array.from(area.querySelectorAll("button")).find(
 		(el) => (el.getAttribute("aria-label") ?? el.textContent) === label,
 	);
@@ -85,7 +88,7 @@ function openDialog() {
 	return element;
 }
 
-async function click(label: string, area: ParentNode = host) {
+async function click(label: string, area: ParentNode = document) {
 	await act(async () => button(label, area).click());
 }
 it.each(["Edit", "Delete"])(
@@ -236,11 +239,10 @@ it.each(["Close", "Escape", "revoke", "Save"])(
 	"starts the next label at Stone after %s",
 	async (exit) => {
 		await render(<Draft />);
-		await settle(() =>
-			expect(host.querySelector(".wiki-label-field input")).toBeTruthy(),
-		);
-		const input = host.querySelector<HTMLInputElement>(
-			".wiki-label-field input",
+		await settle(() => expect(button("Edit labels")).toBeTruthy());
+		await click("Edit labels");
+		const input = document.querySelector<HTMLInputElement>(
+			".wiki-label-picker input",
 		);
 		if (!input) throw new Error("Missing label picker");
 
@@ -279,8 +281,10 @@ it.each(["Close", "Escape", "revoke", "Save"])(
 			await act(async () => {
 				access(true);
 			});
-			await settle(() => expect(button("Create “A”")).toBeTruthy());
 			expect(document.activeElement).toBe(body);
+			if (button("Edit labels").getAttribute("aria-expanded") !== "true")
+				await click("Edit labels");
+			await settle(() => expect(button("Create “A”")).toBeTruthy());
 		} else await click(exit);
 		expect(host.querySelector("dialog")).toBeNull();
 		if (exit !== "revoke") expect(document.activeElement).toBe(input);
@@ -300,3 +304,81 @@ it.each(["Close", "Escape", "revoke", "Save"])(
 		else expect(chips).toHaveLength(2);
 	},
 );
+
+async function pickerInput() {
+	await settle(() => expect(button("Edit labels")).toBeTruthy());
+	if (button("Edit labels").getAttribute("aria-expanded") !== "true")
+		await click("Edit labels");
+	const input = document.querySelector<HTMLInputElement>(
+		".wiki-label-picker input",
+	);
+	if (!input) throw new Error("Missing picker input");
+	return input;
+}
+async function fillPicker(input: HTMLInputElement, value: string) {
+	await act(async () => {
+		Object.getOwnPropertyDescriptor(
+			HTMLInputElement.prototype,
+			"value",
+		)?.set?.call(input, value);
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+}
+async function press(input: HTMLElement, key: string) {
+	await act(async () =>
+		input.dispatchEvent(
+			new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+		),
+	);
+}
+it("toggles selected labels repeatedly, searches normalized names and restores trigger focus on Escape", async () => {
+	await render(<Draft />);
+	const input = await pickerInput();
+	await fillPicker(input, "  oLD  ");
+	expect(button("Old").getAttribute("aria-selected")).toBe("false");
+	expect(document.querySelector('[role="option"]')?.textContent).toBe("Old");
+	expect(
+		Array.from(document.querySelectorAll("button")).some((el) =>
+			el.textContent?.startsWith("Create"),
+		),
+	).toBe(false);
+	await press(input, "Enter");
+	expect(button("Old").getAttribute("aria-selected")).toBe("true");
+	await click("Old");
+	expect(button("Old").getAttribute("aria-selected")).toBe("false");
+	await press(input, "ArrowDown");
+	await press(input, "ArrowUp");
+	await press(input, "1");
+	expect(button("Old").getAttribute("aria-selected")).toBe("true");
+	await press(input, "Escape");
+	expect(document.querySelector(".wiki-label-picker")).toBeNull();
+	expect(document.activeElement).toBe(button("Edit labels"));
+	expect(write).not.toHaveBeenCalled();
+});
+it("can assign existing labels without create rights and removes the editor after update access is revoked", async () => {
+	allowCreate = false;
+	client.setQueryData([...wikiKey(scope), "labelAccess"], {
+		create: false,
+		update: true,
+		remove: false,
+	});
+	await render(<Draft />);
+	const input = await pickerInput();
+	await fillPicker(input, "New forbidden");
+	expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
+	await fillPicker(input, "Old");
+	await click("Old");
+	expect(button("Old").getAttribute("aria-selected")).toBe("true");
+	await act(async () =>
+		client.setQueryData([...wikiKey(scope), "labelAccess"], {
+			create: false,
+			update: false,
+			remove: false,
+		}),
+	);
+	await settle(() =>
+		expect(document.querySelector(".wiki-label-picker")).toBeNull(),
+	);
+	expect(host.querySelector(".wiki-label-trigger")).toBeNull();
+	expect(host.querySelector(".wiki-labels")?.textContent).toContain("Old");
+});

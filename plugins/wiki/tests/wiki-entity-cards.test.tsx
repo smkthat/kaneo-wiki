@@ -10,12 +10,12 @@ import {
 } from "../src/card-preferences.js";
 import { storageKey } from "../src/web/cards/personal.js";
 import { CardProvider } from "../src/web/cards/preferences.js";
-import { LinkedTaskRow } from "../src/web/linked-task-row.js";
-import { PageRelations } from "../src/web/page-relations.js";
-import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
 import { LiveCard } from "../src/web/editor/entities/card-body.js";
 import { CardPreview } from "../src/web/editor/entities/card-preview.js";
+import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
 import type { EntityRecord } from "../src/web/editor/entities/data.js";
+import { LinkedTaskRow } from "../src/web/linked-task-row.js";
+import { PageRelations } from "../src/web/page-relations.js";
 import { translate } from "./translate.js";
 
 const scope = {
@@ -240,9 +240,10 @@ it("retries a failed task read without submitting the draft or revealing unavail
 	expect(submit).not.toHaveBeenCalled();
 });
 
-it("keeps configured field order inside a linked row and fetches its deferred excerpt only when expanded", async () => {
+it("shows only ID, priority, title, due date, finder and independent pin in linked rows", async () => {
 	preferences({ task: fields });
-
+	const pin = vi.fn(),
+		find = vi.fn();
 	await act(async () =>
 		root.render(
 			<QueryClientProvider client={queryClient}>
@@ -254,8 +255,8 @@ it("keeps configured field order inside a linked row and fetches its deferred ex
 							canWrite
 							canFind
 							pending={false}
-							onPin={vi.fn()}
-							onFind={vi.fn()}
+							onPin={pin}
+							onFind={find}
 						/>
 					</ul>
 				</CardProvider>
@@ -263,34 +264,43 @@ it("keeps configured field order inside a linked row and fetches its deferred ex
 		),
 	);
 	await until(() =>
-		expect(
-			host.querySelector(".wiki-related-secondary")?.textContent,
-		).toContain("Research"),
+		expect(host.querySelector(".wiki-related-title")?.textContent).toBe("Card"),
 	);
-	expect(host.querySelector(".wiki-related-progress")?.textContent).toContain(
-		"1/3",
-	);
+	const leading = host.querySelector(".wiki-related-leading");
+	expect(leading?.firstElementChild?.textContent).toBe("#1");
+	expect(leading?.lastElementChild?.textContent).toBe("High priority");
 	expect(host.querySelector(".wiki-related-due")?.textContent).toContain(
 		"Dec 11",
 	);
+	expect(host.querySelector(".wiki-related-progress")?.textContent).toBe("2");
+	for (const selector of [
+		".wiki-related-secondary",
+		".wiki-related-person",
+		".wiki-related-extra",
+		".wiki-label-chip",
+	])
+		expect(host.querySelector(selector)).toBeNull();
 	expect(get.mock.calls.flat()).not.toContain("/task/t/description?offset=0");
-	const expand = host.querySelector<HTMLButtonElement>(
-		".wiki-related-actions button[aria-expanded]",
-	);
-	await act(async () => expand?.click());
-	await until(() =>
-		expect(host.querySelector(".wiki-related-extra")?.textContent).toContain(
-			"First chunk",
-		),
-	);
-	expect(host.querySelector(".wiki-related-extra")?.textContent).toContain(
-		"Doing",
-	);
+	expect(get.mock.calls.flat()).not.toContain("/label/task/t");
+	expect(get.mock.calls.flat()).not.toContain("/custom-field/task/t");
 	await act(async () =>
 		host.querySelector<HTMLButtonElement>(".wiki-related-title")?.click(),
 	);
 	expect(open).toHaveBeenCalledExactlyOnceWith("t");
+	await act(async () =>
+		host
+			.querySelector<HTMLButtonElement>(".wiki-related-progress button")
+			?.click(),
+	);
+	expect(find).toHaveBeenCalledOnce();
+	await act(async () =>
+		host
+			.querySelector<HTMLButtonElement>(".wiki-related-actions button")
+			?.click(),
+	);
+	expect(pin).toHaveBeenCalledOnce();
 });
+
 it("suspends optional requests while settings cover the article", async () => {
 	preferences({ task: fields });
 	await renderArticle(true, task);
@@ -336,7 +346,8 @@ it("deduplicates scoped reads, keeps independent overflow actions and removes de
 	expect(card?.textContent).not.toContain("Ready");
 	expect(card?.querySelector(".wiki-entity-card-id")?.textContent).toBe("Task");
 	const texts = Array.from(
-		card?.querySelectorAll(".wiki-entity-chip-text") ?? [],
+		card?.querySelectorAll(".wiki-entity-chip-text, .wiki-label-chip > span") ??
+			[],
 		(el) => el.textContent,
 	);
 	expect(texts.slice(0, 6)).toEqual([
@@ -519,4 +530,52 @@ it("uses the same compact renderer in the preview without task reads", async () 
 	);
 	expect(host.textContent).toContain("3/7");
 	expect(get.mock.calls.flat()).toEqual(["/projects/project/card-defaults"]);
+});
+
+it("keeps meaningful fields despite hidden card preferences and omits unavailable actions", async () => {
+	preferences({
+		task: {
+			visible: {
+				number: false,
+				priority: false,
+				due: false,
+				labels: true,
+				person: true,
+			},
+			lines: 3,
+		},
+	});
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<CardProvider scope={scope} allowed settings={false}>
+					<ul>
+						<LinkedTaskRow
+							row={{ taskId: "t", manual: true, count: 0 }}
+							context={context}
+							canWrite={false}
+							canFind
+							pending={false}
+							onPin={vi.fn()}
+							onFind={vi.fn()}
+						/>
+					</ul>
+				</CardProvider>
+			</QueryClientProvider>,
+		),
+	);
+	await until(() =>
+		expect(host.querySelector(".wiki-related-leading")?.textContent).toContain(
+			"#1",
+		),
+	);
+	expect(host.querySelector(".wiki-related-leading")?.textContent).toContain(
+		"High",
+	);
+	expect(host.querySelector(".wiki-related-due")?.textContent).toContain(
+		"Dec 11",
+	);
+	expect(host.querySelector(".wiki-related-actions")).toBeNull();
+	expect(host.querySelector(".wiki-related-progress")).toBeNull();
+	expect(host.querySelector(".wiki-related-secondary")).toBeNull();
 });

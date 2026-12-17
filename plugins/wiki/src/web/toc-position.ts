@@ -12,3 +12,11 @@ export function activeTocIndex(
 	}
 	return current;
 }
+
+/** Include material children only after a successful scoped read confirms rows. */
+export function materialTocKinds<T extends string>(
+	kinds: readonly T[],
+	sections: Record<T, { count: number | undefined }>,
+): T[] {
+	return kinds.filter((kind) => (sections[kind].count ?? 0) > 0);
+}

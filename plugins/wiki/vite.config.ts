@@ -1,6 +1,7 @@
 import { SHARED_MODULES } from "@kaneo/plugin-sdk";
 import { defineConfig, type Plugin } from "vite";
 import { licenseInputs } from "./scripts/license-inputs.mjs";
+import { scopeMathStyles } from "./scripts/math-styles.mjs";
 
 // The Tiptap CommonJS bridge requires React. Keep require local to the plugin
 // ESM bundle and use the shared modules from the Kaneo import map.
@@ -20,14 +21,14 @@ function require(specifier) {
   return shared;
 }`;
 
-// The SDK inlines every font in library mode. Keep one WOFF2 source per face.
+// Keep equation counters inside Wiki and one WOFF2 source per font face.
 const mathFonts: Plugin = {
 	name: "wiki-katex-fonts",
 	apply: "build",
 	enforce: "pre",
 	transform(css, id) {
 		if (!id.endsWith("/katex/dist/katex.min.css")) return;
-		return css.replace(/src:\s*([^;}]+)/g, (_, sources: string) => {
+		return scopeMathStyles(css).replace(/src:\s*([^;}]+)/g, (_match: string, sources: string) => {
 			const woff2 = sources
 				.split(",")
 				.find((source) => /\.woff2["']?\)/.test(source));

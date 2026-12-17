@@ -1,4 +1,7 @@
+import { checkBoardCss } from "./check-browser-board-css.mjs";
+import { checkBrowserMaterials, showCompactMaterials } from "./check-browser-materials.mjs";
 import assert from "node:assert/strict";
+import { captureMaterialsComparison } from "./capture-materials-comparison.mjs";
 
 // A wide child can pass scrollWidth while its panel clips the last action.
 function visibleWidth(element) {
@@ -21,6 +24,31 @@ function visibleWidth(element) {
   );
 }
 
+// Compare visible text leaves instead of broad layout wrappers or the task hit overlay.
+async function assertSubjectSeparation(row, width) {
+  const result = await row.evaluate(el => {
+    const title = el.querySelector(".wiki-related-title");
+    const titleBox = title.getBoundingClientRect();
+    const leaves = el.querySelectorAll(".wiki-related-progress .wiki-entity-chip-text, .wiki-related-progress button, .wiki-related-secondary .wiki-label-chip > span, .wiki-related-secondary .wiki-entity-chip-text, .wiki-related-due .wiki-entity-chip-text, .wiki-related-due time > span:not(.wiki-visually-hidden), .wiki-related-person .wiki-entity-initials, .wiki-related-actions button");
+    const overlaps = [];
+    for (const leaf of leaves) {
+      const box = leaf.getBoundingClientRect();
+      let left = box.left, right = box.right, top = box.top, bottom = box.bottom;
+      for (let parent = leaf.parentElement; parent && parent !== el; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        const clip = parent.getBoundingClientRect();
+        if (style.overflowX !== "visible") {left = Math.max(left, clip.left); right = Math.min(right, clip.right);}
+        if (style.overflowY !== "visible") {top = Math.max(top, clip.top); bottom = Math.min(bottom, clip.bottom);}
+      }
+      if (right <= left || bottom <= top) continue;
+      if (Math.min(titleBox.right,right)-Math.max(titleBox.left,left)>1 && Math.min(titleBox.bottom,bottom)-Math.max(titleBox.top,top)>1)
+        overlaps.push({text:leaf.textContent,left,right,top,bottom});
+    }
+    return {title:{left:titleBox.left,right:titleBox.right,top:titleBox.top,bottom:titleBox.bottom},overlaps};
+  });
+  assert.deepEqual(result.overlaps, [], JSON.stringify({width,result}));
+}
+
 // Called only by the disposable host fixture, with signed-in synthetic accounts.
 export async function checkBrowserRelations({
   owner,
@@ -40,7 +68,7 @@ export async function checkBrowserRelations({
         has: client.getByRole("button", { name: taskTitle, exact: true }),
       })
       .locator(".wiki-related-progress button");
-  const panel = owner.locator(".wiki-related-list");
+  const panel = owner.locator(".wiki-related-list:not(.wiki-panel-list)");
   await panel.locator(".wiki-related-title").filter({ hasText: taskTitle }).waitFor();
   const original = await (await owner.request.get(pagePath)).json();
   const attrs = { kind: "task", id: taskId };
@@ -152,8 +180,25 @@ export async function checkBrowserRelations({
       )
     ).ok(),
   );
+  const targetResponse = await owner.request.post(pagePath.replace(/\/[^/]+$/, ""), options({
+    title: "Employee guide", parentId: null,
+    tagColors: [{name:"Onboarding", color:"#059669"}, {name:"Team", color:"#0284c7"}],
+    content: "---\ntags: [Onboarding, Team]\n---\nSynthetic employee guide.",
+  }));
+  assert.equal(targetResponse.status(), 201);
+  const target = await targetResponse.json();
+  const targetUrl = `/dashboard/workspace/${workspaceId}/plugin/wiki/docs#project=${projectId}&page=${target.id}`;
+  const linked = await owner.request.post(pagePath + "/documents", options({title: "Employee guide", url: targetUrl}));
+  assert.equal(linked.status(), 201);
+  const ordinaryTask = await create("task/" + projectId, {title: "Read the team note", description: "", status: baseTask.status, priority: "no-priority"});
+  const ordinaryLink = await owner.request.put(`/api/plugins/wiki/projects/${projectId}/tasks/${ordinaryTask.id}/pages/${original.id}`, options({}));
+  assert.ok(ordinaryLink.ok());
+  const narrowTask = await create("task/" + projectId, {title:"Read the employee onboarding guide", description:"", status:baseTask.status, priority:"no-priority", dueDate:"2026-12-24T00:00:00.000Z", userId:auth.user.id});
+  await create("label", {name:"Owner note", color:"blue", workspaceId, taskId:narrowTask.id});
+  const narrowLink = await owner.request.put(`/api/plugins/wiki/projects/${projectId}/tasks/${narrowTask.id}/pages/${original.id}`, options({}));
+  assert.ok(narrowLink.ok());
   await owner.addInitScript(() =>
-    localStorage.setItem("user-preferences", JSON.stringify({ state: { theme: "dark" }, version: 1 })),
+    localStorage.setItem("user-preferences", JSON.stringify({ state: { theme: "dark" }, version: 0 })),
   );
   await owner.reload();
   await owner.waitForFunction(() =>
@@ -169,13 +214,14 @@ export async function checkBrowserRelations({
   await pin.click();
   await row.locator("button[aria-pressed=true]").waitFor();
   await count(owner).filter({hasText: /^4$/}).waitFor();
+  await checkBrowserMaterials(owner, pageUrl, pagePath);
   const manual = panel.locator(".wiki-related-row").filter({
     has: owner.getByRole("button", { name: samples[0].title, exact: true }),
   });
   assert.equal(await manual.locator(".wiki-related-progress button").count(), 0);
   await manual.getByRole("button", { name: "Unlink " + samples[0].title, exact: true }).click();
   await manual.waitFor({ state: "detached" });
-  const section = panel.locator("..");
+  const section = panel.locator("xpath=ancestor::section[1]");
   await section.getByRole("button", { name: "Link a task", exact: true }).click();
   await section.getByRole("combobox", { name: "Link a task", exact: true }).click();
   await owner.getByRole("option", { name: samples[0].title, exact: true }).click();
@@ -186,50 +232,57 @@ export async function checkBrowserRelations({
     has: owner.getByRole("button", { name: samples[1].title, exact: true }),
   });
   await sampleRow.scrollIntoViewIfNeeded();
-  await sampleRow.getByText("A1", { exact: true }).waitFor();
-  await sampleRow.getByText("Docs", { exact: true }).waitFor();
   await owner.setViewportSize({ width: 1800, height: 900 });
   const full = owner.locator(".wiki-reader-fullscreen");
   await full.click();
   await owner.locator(".wiki-main[data-fullscreen]").waitFor();
   assert.ok((await panel.boundingBox()).width >= 761);
-  for (const width of [294, 360, 565, 566, 567, 649, 650, 651, 660, 760, 761]) {
+  const documentRow = owner.locator('.wiki-related-row[data-kind="document"]').filter({hasText: "Employee guide"});
+  await documentRow.locator("time").waitFor();
+  assert.equal(await documentRow.locator(".wiki-label-chip").count(), 0);
+  assert.equal(await documentRow.locator("time").getAttribute("datetime"), target.updatedAt);
+  const ordinaryRow = panel.locator(".wiki-related-row").filter({has: owner.getByRole("button", {name: ordinaryTask.title, exact:true})});
+  const narrowRow = panel.locator(".wiki-related-row").filter({has:owner.getByRole("button",{name:narrowTask.title,exact:true})});
+  await narrowRow.scrollIntoViewIfNeeded();
+  await narrowRow.locator(".wiki-related-due").waitFor();
+  await checkBoardCss(owner, pageUrl, workspaceId, projectId, samples[0].id);
+  if (process.env.WIKI_CHECK_RELATION_SCREENSHOTS) {
+    await captureMaterialsComparison(owner, pageUrl, workspaceId, projectId, samples[0].title);
+    await panel.evaluate((el) => (el.style.width = "761px"));
+  }
+  for (const width of [294, 320, 390, 391, 480, 566, 650, 761]) {
     await panel.evaluate((el, w) => (el.style.width = w + "px"), width);
-    await sampleRow.scrollIntoViewIfNeeded();
-    assert.ok(await sampleRow.evaluate(visibleWidth), "Row clipped at " + width + "px");
-    const geometry = await sampleRow.evaluate((el) => {
-      const title = el.querySelector(".wiki-related-title"),
-        fields = el.querySelector(".wiki-related-due");
-      const a = title.getBoundingClientRect(),
-        b = fields.getBoundingClientRect();
-      return {
-        title: a.width,
-        fits: el.scrollWidth <= el.clientWidth,
-        wrap: a.bottom <= b.top,
-        full: title.scrollWidth <= title.clientWidth,
-        display: getComputedStyle(el).display,
-      };
-    });
-    assert.ok(geometry.title >= 144 && geometry.fits, JSON.stringify({ width, geometry }));
-    if (width <= 650) assert.ok(geometry.wrap, JSON.stringify({ width, geometry }));
-    assert.equal(geometry.display, width <= 650 ? "grid" : "flex");
-    if (width === 566) {
-      assert.ok(geometry.full);
-      if (process.env.WIKI_CHECK_RELATION_SCREENSHOTS)
-        await panel.screenshot({
-          path: process.env.WIKI_CHECK_RELATION_SCREENSHOTS + "/06_product_en_566.png",
-        });
-      for (const sample of samples) {
-        const title = panel.getByRole("button", {
-          name: sample.title,
-          exact: true,
-        });
-        await title.waitFor();
-        assert.ok(await title.evaluate((el) => el.scrollWidth <= el.clientWidth), sample.title);
-      }
+    await documentRow.locator("xpath=ancestor::ul[1]").evaluate((el, w) => (el.style.width = w + "px"), width);
+    const insets = [];
+    for (const measuredRow of [ordinaryRow, sampleRow, narrowRow, documentRow]) {
+      await measuredRow.scrollIntoViewIfNeeded();
+      const geometry = await measuredRow.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const title = el.querySelector(".wiki-related-title").getBoundingClientRect();
+        const first = el.querySelector(".wiki-related-leading, .wiki-related-title").getBoundingClientRect();
+        const fields = [...el.children].map(node => node.getBoundingClientRect()).filter(rect => rect.width && rect.height);
+        return {
+          height: box.height,
+          inset: first.left-box.left,
+          title: title.width,
+          oneLine: fields.every(rect => rect.top < title.bottom && title.top < rect.bottom),
+          fits: el.scrollWidth <= el.clientWidth,
+        };
+      });
+      assert.equal(geometry.height, 40, JSON.stringify({width,geometry}));
+      assert.ok(geometry.oneLine && geometry.fits && geometry.title > 0, JSON.stringify({width,geometry}));
+      if (width >= 566) assert.ok(geometry.title >= 144, JSON.stringify({width,geometry}));
+      insets.push(geometry.inset);
+      assert.equal(await measuredRow.locator(".wiki-label-chip, .wiki-related-person, .wiki-related-extra, .wiki-related-secondary").count(), 0);
+      assert.ok(await measuredRow.evaluate(visibleWidth), "Row clipped at " + width + "px");
+      await assertSubjectSeparation(measuredRow, width);
     }
+    assert.ok(insets.every(inset => Math.abs(inset - insets[0]) <= 1), JSON.stringify({width,insets}));
+    if (width === 566 && process.env.WIKI_CHECK_RELATION_SCREENSHOTS)
+      await panel.screenshot({path: process.env.WIKI_CHECK_RELATION_SCREENSHOTS + "/06_product_en_566.png"});
   }
   await panel.evaluate((el) => el.style.removeProperty("width"));
+  await documentRow.locator("xpath=ancestor::ul[1]").evaluate((el) => el.style.removeProperty("width"));
   await count(owner).click();
   await owner.locator(".wiki-task-finder").getByText("1 of 4").waitFor();
   await owner.keyboard.press("Escape");
@@ -266,7 +319,6 @@ export async function checkBrowserRelations({
   await sampleRow.waitFor();
   // The article keeps its natural panel width on re-entry.
   await sampleRow.scrollIntoViewIfNeeded();
-  await sampleRow.getByText("A1", { exact: true }).waitFor();
   assert.ok(await sampleRow.evaluate(visibleWidth), "Natural Wiki row clipped");
   assert.ok(Math.abs((await sampleRow.boundingBox()).width - nativeBox.width) <= 1);
   if (process.env.WIKI_CHECK_RELATION_SCREENSHOTS)
@@ -290,7 +342,7 @@ export async function checkBrowserRelations({
   // Preferences belong to this fresh disposable account and isolated browser context.
   assert.ok((await viewer.request.post("/api/auth/update-user", options({ locale: "ru-RU" }))).ok());
   await viewer.addInitScript(() =>
-    localStorage.setItem("user-preferences", JSON.stringify({ state: { theme: "light" }, version: 1 })),
+    localStorage.setItem("user-preferences", JSON.stringify({ state: { theme: "light" }, version: 0 })),
   );
   await viewer.goto(pageUrl + "&task=" + encodeURIComponent(taskId));
   await viewer.locator(".wiki-task-finder").getByText("1 из 4").waitFor();
@@ -307,6 +359,8 @@ export async function checkBrowserRelations({
   for (const width of [320, 390]) {
     await viewer.setViewportSize({ width, height: 900 });
     assert.ok(await viewer.evaluate(() => navigator.maxTouchPoints > 0 && document.documentElement.scrollWidth <= innerWidth));
+    await showCompactMaterials(viewer);
+    assert.equal(await viewer.locator('[data-material-kind="attachments"] input[type="file"]').count(), 0);
     await count(viewer).tap();
     const touchFinder = viewer.locator(".wiki-task-finder");
     await touchFinder.getByText("1 из 4").waitFor();
@@ -314,14 +368,16 @@ export async function checkBrowserRelations({
       await viewer.screenshot({path: process.env.WIKI_CHECK_RELATION_SCREENSHOTS + "/touch_ru_" + width + ".png"});
     await touchFinder.getByRole("button").last().tap();
     await touchFinder.waitFor({ state: "detached" });
+    await viewer.waitForFunction(() => document.activeElement?.matches(".wiki-related-progress button"));
+    assert.ok(await count(viewer).isVisible());
   }
   await viewer.setViewportSize({ width: 1100, height: 900 });
-  const readerList = viewer.locator(".wiki-related-list");
+  const readerList = viewer.locator(".wiki-related-list:not(.wiki-panel-list)");
   await readerList.evaluate((el) => (el.style.width = "566px"));
   for (const sample of samples) {
     const readerTitle = readerList.getByRole("button", { name: sample.title, exact: true });
     await readerTitle.waitFor();
-    assert.ok(await readerTitle.evaluate((el) => el.scrollWidth <= el.clientWidth), sample.title);
+    assert.equal(await readerTitle.getAttribute("title"), sample.title);
   }
   if (process.env.WIKI_CHECK_RELATION_SCREENSHOTS)
     await readerList.screenshot({
@@ -342,7 +398,8 @@ export async function checkBrowserRelations({
     const target = client.locator(".wiki-related-row").filter({
       has: client.getByRole("button", {name:samples[1].title, exact:true}),
     });
-    const chip = touch ? target.getByText("1/2", { exact: true }) : target.getByText("Docs", { exact: true });
+    if (touch) await showCompactMaterials(client);
+    const chip = target.locator(".wiki-related-due");
     await chip.scrollIntoViewIfNeeded();
     const box = await chip.boundingBox();
     assert.ok(box);
@@ -352,6 +409,7 @@ export async function checkBrowserRelations({
     await client.locator(".wiki-task-panel .wiki-linked-page").getByText(original.title, {exact:true}).waitFor();
     await client.goto(pageUrl);
     await client.reload();
+    if (touch) await showCompactMaterials(client);
     await target.waitFor();
   }
   await pin.click();

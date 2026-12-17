@@ -253,7 +253,7 @@ export async function history(
           FROM wiki_asset a WHERE (a.workspace_id,a.project_id,a.page_id)=(m.workspace_id,m.project_id,m.page_id)
           AND a.id=ANY(m.asset_ids) AND a.status='ready' ORDER BY a.created_at,a.id),
         'taskIds',m.task_ids, 'unavailableTasks',0,
-        'documents', ARRAY(SELECT d - 'created_at' FROM jsonb_array_elements(m.documents) d)
+        'documents', ARRAY(SELECT d - 'created_at' - 'target_workspace_id' - 'target_project_id' - 'target_page_id' FROM jsonb_array_elements(m.documents) d)
       ) END AS materials
       FROM wiki_revision r LEFT JOIN wiki_revision_material m USING (workspace_id,project_id,page_id,revision)
       JOIN wiki_page p ON (p.workspace_id, p.project_id, p.id) =

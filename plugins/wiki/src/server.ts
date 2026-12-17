@@ -6,6 +6,7 @@ import { runCleanup } from "./server/storage/assets.js";
 import { registerStorageRoutes } from "./server/storage/routes.js";
 import { createPoolProvider } from "./server/store/db.js";
 
+export { backfillDocumentTargets } from "./server/store/document-links.js";
 export { splitWikiSource } from "./domain/source-body.js";
 export { indexImportedPage } from "./server/store/tags.js";
 export { rebuildTaskProjection } from "./server/store/task-projection.js";

@@ -169,7 +169,11 @@ function taskFields(
 			.sort((a, b) => sorter.compare(a.text, b.text));
 		cells.set(
 			"labels",
-			groupChips(entries, t("entityMoreLabels", { total: entries.length - 2 })),
+			groupChips(
+				entries,
+				t("entityMoreLabels", { total: entries.length - 2 }),
+				true,
+			),
 		);
 	}
 	if (item.recurrence && view.visible.repeat)

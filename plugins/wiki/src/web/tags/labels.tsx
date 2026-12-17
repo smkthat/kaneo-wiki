@@ -1,9 +1,12 @@
+import { Popover } from "@base-ui/react/popover";
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Plus, Tag } from "lucide-react";
 import {
 	type KeyboardEvent,
 	useCallback,
+	useId,
 	useLayoutEffect,
 	useRef,
 	useState,
@@ -13,10 +16,10 @@ import type { LabelValue } from "../../domain/input.js";
 import { patchTags, readTags, tagKey } from "../../domain/tags.js";
 import {
 	projectRead,
-	workspacePath,
 	useWorkspaceApi,
-	wikiKey,
 	type WikiScope,
+	wikiKey,
+	workspacePath,
 } from "../wiki-data.js";
 import "./labels.css";
 
@@ -66,14 +69,10 @@ export function useLabelAccess(scope: WikiScope, enabled = true) {
 		refetchOnMount: "always",
 	});
 }
-export function LabelChip({ name, color }: { name: string; color?: string }) {
-	return (
-		<span className="wiki-label-chip">
-			<i aria-hidden="true" style={{ backgroundColor: color ?? "#78716c" }} />
-			{name}
-		</span>
-	);
-}
+export { LabelChip } from "./label-chip.js";
+
+import { LabelChip, labelColor } from "./label-chip.js";
+
 const palette = [
 	"#78716c",
 	"#64748b",
@@ -211,12 +210,20 @@ export function PageLabels({
 	const [query, search] = useState(""),
 		[focus, setFocus] = useState(false),
 		[color, setColor] = useState<string | null>(null),
-		[error, fail] = useState(false);
+		[error, fail] = useState(false),
+		[active, setActive] = useState(0);
+	const listId = useId();
+	const trigger = useRef<HTMLButtonElement>(null);
 	const input = useRef<HTMLInputElement>(null);
 	const restoreInput = useCallback(() => {
 		input.current?.focus({ preventScroll: true });
-		setFocus(false);
 	}, []);
+	useLayoutEffect(() => {
+		if (focus)
+			document
+				.getElementById(`${listId}-${active}`)
+				?.scrollIntoView?.({ block: "nearest" });
+	}, [active, focus, listId]);
 	if (color !== null && (!onChange || !rights.data?.create || !names))
 		setColor(null);
 	if (!names) return onChange ? <p role="status">{t("labelRepair")}</p> : null;
@@ -228,14 +235,20 @@ export function PageLabels({
 				!directory.data?.some((tag) => tagKey(tag.name) === tagKey(p.name)),
 		),
 	];
+	for (const name of names) {
+		if (!choices.some((tag) => tagKey(tag.name) === tagKey(name)))
+			choices.push({ name, color: palette[0] });
+	}
 	const existing = choices.find((tag) => tagKey(tag.name) === tagKey(query));
 	function apply(next: string[], change: LabelValue | string) {
+		if (trigger.current?.matches(":disabled")) return;
 		try {
 			const key = tagKey(typeof change === "string" ? change : change.name);
 			const selection = pending.filter((p) => tagKey(p.name) !== key);
 			if (typeof change !== "string") selection.push(change);
 			onChange?.(patchTags(source, next), selection);
 			search("");
+			setActive(0);
 			fail(false);
 			input.current?.focus();
 		} catch {
@@ -243,8 +256,12 @@ export function PageLabels({
 		}
 	}
 	const select = ({ name, color, id }: LabelValue) => {
-		if (!names.some((n) => tagKey(n) === tagKey(name)))
-			apply([...names, name], { name, color, id });
+		if (names.some((n) => tagKey(n) === tagKey(name)))
+			apply(
+				names.filter((n) => tagKey(n) !== tagKey(name)),
+				name,
+			);
+		else apply([...names, name], { name, color, id });
 	};
 	const chips = names.map((name) => {
 		const chip = (
@@ -254,74 +271,168 @@ export function PageLabels({
 				color={choices.find((tag) => tagKey(tag.name) === tagKey(name))?.color}
 			/>
 		);
-		return onChange ? (
-			<button
-				type="button"
-				key={name}
-				aria-label={t("labelDetach", { name })}
-				onClick={() =>
-					apply(
-						names.filter((n) => n !== name),
-						name,
-					)
-				}
-			>
-				{chip} ×
-			</button>
-		) : (
-			<span key={name}>{chip}</span>
-		);
+		return <span key={name}>{chip}</span>;
 	});
 	if (!onChange) return <div className="wiki-labels">{chips}</div>;
+	const filtered = choices.filter((tag) =>
+		tagKey(tag.name).includes(tagKey(query)),
+	);
+	const canCreate = !existing && rights.data?.create && !!query.trim();
+	const optionCount = filtered.length + (canCreate ? 1 : 0);
+	function choose(index: number) {
+		if (filtered[index]) select(filtered[index]);
+		else if (canCreate && index === filtered.length) setColor(palette[0]);
+	}
 	return (
-		<fieldset
-			className="wiki-label-editor"
-			aria-label={t("labels")}
-			onKeyDown={(e) => dismissLabelPicker(e, focus, () => setFocus(false))}
-		>
-			<div className="wiki-label-field">
-				{chips}
-				<input
-					ref={input}
-					aria-label={t("labels")}
-					placeholder={t("labelAdd")}
-					value={query}
-					onFocus={() => setFocus(true)}
-					onClick={() => setFocus(true)}
-					onChange={(e) => {
-						setFocus(true);
-						search(e.target.value);
-					}}
-					onKeyDown={(e) => {
-						if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-							e.preventDefault();
-							if (existing) select(existing);
-							else if (query.trim() && rights.data?.create)
-								setColor(palette[0]);
-						}
-					}}
-				/>
-			</div>
-			{focus && (
-				<div className="wiki-label-options">
-					{choices
-						.filter(
-							(tag) =>
-								!names.some((n) => tagKey(n) === tagKey(tag.name)) &&
-								tagKey(tag.name).includes(tagKey(query)),
-						)
-						.map((tag) => (
-							<button type="button" key={tag.name} onClick={() => select(tag)}>
-								<LabelChip {...tag} />
-							</button>
-						))}
-					{!existing && rights.data?.create && query.trim() && (
-						<button type="button" onClick={() => setColor(palette[0])}>
-							{t("labelCreate", { name: query.trim() })}
-						</button>
-					)}
-				</div>
-			)}
+		<fieldset className="wiki-label-editor" aria-label={t("labels")}>
+			<Popover.Root
+				open={focus}
+				onOpenChange={(open) => {
+					if (color === null) setFocus(open);
+				}}
+			>
+				<Popover.Trigger
+					ref={trigger}
+					className="wiki-label-trigger"
+					aria-label={t("pageLabelsEdit")}
+				>
+					<Tag aria-hidden="true" size={14} />
+					{chips.length ? chips : <span>{t("pageLabelsAdd")}</span>}
+				</Popover.Trigger>
+				<Popover.Portal>
+					<Popover.Positioner
+						align="start"
+						sideOffset={5}
+						collisionPadding={8}
+						className="wiki-label-positioner"
+					>
+						<Popover.Popup
+							className="wiki-label-picker"
+							initialFocus={input}
+							finalFocus={trigger}
+							onKeyDown={(e) => {
+								if (e.nativeEvent.isComposing) return;
+								if (
+									!query &&
+									/^[1-9]$/.test(e.key) &&
+									Number(e.key) <= optionCount
+								) {
+									e.preventDefault();
+									e.stopPropagation();
+									choose(Number(e.key) - 1);
+								} else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+									e.preventDefault();
+									setActive((index) =>
+										optionCount
+											? (index +
+													(e.key === "ArrowDown" ? 1 : -1) +
+													optionCount) %
+												optionCount
+											: 0,
+									);
+								} else if (e.key === "Enter") {
+									e.preventDefault();
+									choose(Math.min(active, optionCount - 1));
+								}
+
+								if (
+									e.key === "Escape" &&
+									!e.nativeEvent.isComposing &&
+									color === null
+								) {
+									e.preventDefault();
+									e.stopPropagation();
+									setFocus(false);
+									trigger.current?.focus();
+								}
+							}}
+						>
+							<Popover.Title className="wiki-visually-hidden">
+								{t("labels")}
+							</Popover.Title>
+							<input
+								ref={input}
+								className="wiki-label-picker-search"
+								role="combobox"
+								aria-expanded="true"
+								aria-autocomplete="list"
+								aria-controls={listId}
+								aria-activedescendant={
+									optionCount
+										? `${listId}-${Math.min(active, optionCount - 1)}`
+										: undefined
+								}
+								aria-label={t("labels")}
+								placeholder={t("labelSearchPlaceholder")}
+								value={query}
+								onChange={(e) => {
+									search(e.target.value);
+									setActive(0);
+								}}
+							/>
+							<div
+								className="wiki-label-picker-options"
+								id={listId}
+								role="listbox"
+								aria-label={t("labels")}
+								aria-multiselectable="true"
+							>
+								{filtered.map((tag, index) => {
+									const selected = names.some(
+										(n) => tagKey(n) === tagKey(tag.name),
+									);
+									return (
+										<button
+											type="button"
+											role="option"
+											aria-label={tag.name}
+											key={tag.id ?? tag.name}
+											id={`${listId}-${index}`}
+											aria-selected={selected}
+											data-highlighted={active === index || undefined}
+											onMouseEnter={() => setActive(index)}
+											onFocus={() => setActive(index)}
+											onClick={() => select(tag)}
+										>
+											<i
+												aria-hidden="true"
+												style={{
+													backgroundColor: labelColor(tag.color ?? "gray"),
+												}}
+											/>
+											<span>{tag.name}</span>
+											{selected ? (
+												<Check aria-hidden="true" size={14} />
+											) : !query && index < 9 ? (
+												<span
+													className="wiki-label-shortcut"
+													aria-hidden="true"
+												>
+													{index + 1}
+												</span>
+											) : null}
+										</button>
+									);
+								})}
+								{canCreate && (
+									<button
+										type="button"
+										role="option"
+										aria-selected="false"
+										id={`${listId}-${filtered.length}`}
+										onFocus={() => setActive(filtered.length)}
+										data-highlighted={active === filtered.length || undefined}
+										onClick={() => setColor(palette[0])}
+									>
+										<Plus size={14} aria-hidden="true" />
+										<span>{t("labelCreate", { name: query.trim() })}</span>
+									</button>
+								)}
+							</div>
+						</Popover.Popup>
+					</Popover.Positioner>
+				</Popover.Portal>
+			</Popover.Root>
 			{color !== null && rights.data?.create && (
 				<LabelDialog
 					title={t("labelCreate", { name: query.trim() })}

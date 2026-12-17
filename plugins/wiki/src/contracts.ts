@@ -53,4 +53,15 @@ export function pagePath(projectId: string, pageId: string) {
 	return `${projectPath(projectId)}/pages/${encodeURIComponent(pageId)}`;
 }
 
-export type DocumentLink = { id: string; title: string; url: string };
+export type DocumentTarget = {
+	projectId: string;
+	pageId: string;
+	updatedAt: string;
+	labels: { id: string; name: string; color: string }[];
+};
+export type DocumentLink = {
+	id: string;
+	title: string;
+	url: string;
+	target?: DocumentTarget;
+};

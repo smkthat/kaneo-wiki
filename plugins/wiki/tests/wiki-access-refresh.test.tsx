@@ -520,3 +520,70 @@ it("keeps all filters through a cached directory and a failed refresh, then remo
 		vi.unstubAllGlobals();
 	}
 });
+
+it.each([0, 1, 2])(
+	"offers the shared project picker inside the empty content for %i accessible projects",
+	async (count) => {
+		const projects = Array.from({ length: count }, (_, index) => ({
+			id: `p${index}`,
+			workspaceId: "w",
+			name: `Team ${index}`,
+			slug: `team-${index}`,
+		}));
+		const get = vi.fn(async (path: string) => {
+			const url = new URL(path, "https://example.test");
+			if (url.pathname === "/project") return projects;
+			if (url.pathname.endsWith("/access"))
+				return { canWrite: false, canRestore: false };
+			return [];
+		});
+		const { client, host, root, settle } = setup(get);
+		history.replaceState(
+			null,
+			"",
+			"/dashboard/workspace/w/plugin/wiki/docs#project=unavailable",
+		);
+		try {
+			await act(async () =>
+				root.render(
+					<QueryClientProvider client={client}>
+						<WikiWorkspacePage workspaceId="w" />
+					</QueryClientProvider>,
+				),
+			);
+			await settle(() =>
+				expect(host.querySelector(".wiki-empty-document")).toBeTruthy(),
+			);
+			const picker = host.querySelector<HTMLButtonElement>(
+				".wiki-empty-document .wiki-project-picker",
+			);
+			expect(Boolean(picker)).toBe(count > 0);
+			expect(host.querySelectorAll(".wiki-project-picker")).toHaveLength(
+				count ? 2 : 1,
+			);
+			if (picker) {
+				expect(picker.textContent).toContain("Select a project");
+				await act(async () => picker.click());
+				await settle(() =>
+					expect(document.querySelectorAll(".wiki-project-item").length).toBe(
+						count + 1,
+					),
+				);
+				const choice = Array.from(
+					document.querySelectorAll<HTMLElement>(".wiki-project-item"),
+				).find((item) => item.textContent?.includes("Team 0"));
+				if (!choice) throw new Error("Missing project option");
+				await act(async () => choice.click());
+				await settle(() => expect(location.hash).toContain("project=p0"));
+				expect(
+					host.querySelector(".wiki-sidebar .wiki-project-picker")?.textContent,
+				).toContain("Team 0");
+			}
+		} finally {
+			await act(async () => root.unmount());
+			client.clear();
+			host.remove();
+			vi.unstubAllGlobals();
+		}
+	},
+);

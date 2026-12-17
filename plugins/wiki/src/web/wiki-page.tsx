@@ -43,7 +43,7 @@ import {
 import { WikiDocument } from "./wiki-document.js";
 import { WikiLayout } from "./wiki-layout.js";
 import { WikiConfirm } from "./wiki-panel-controls.js";
-import { WikiSidebar } from "./wiki-sidebar.js";
+import { ProjectPicker, WikiSidebar } from "./wiki-sidebar.js";
 import { WikiTrash } from "./wiki-trash.js";
 
 export function WikiWorkspacePage({ workspaceId }: WorkspacePageProps) {
@@ -146,7 +146,15 @@ function WikiWorkspace({
 										: "noProjects",
 							)}
 							title={t("documentation")}
-						/>
+						>
+							{projects.length > 0 && (
+								<ProjectPicker
+									projects={projects}
+									projectId={null}
+									onProject={navigation.navigate}
+								/>
+							)}
+						</WikiEmptyState>
 					</div>
 				</WikiLayout>
 			)}

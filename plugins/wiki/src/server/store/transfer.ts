@@ -144,6 +144,13 @@ export function acceptTransfer(
 		if (input.dryRun) return summary;
 
 		await db.query(moveSql, [...scopeArgs(source), target.workspaceId]);
+		// References to other projects belong to the old workspace. Self-project
+		// references remain valid because page and project IDs do not change.
+		await db.query(
+			`UPDATE wiki_document_link SET target_project_id=NULL,target_page_id=NULL
+   WHERE workspace_id=$1 AND project_id=$2 AND target_project_id<>project_id`,
+			scopeArgs(target),
+		);
 		await confirmDestination();
 		const result = await db.query(
 			`UPDATE wiki_project_transfer SET accepted_by=$1,accepted_at=clock_timestamp()

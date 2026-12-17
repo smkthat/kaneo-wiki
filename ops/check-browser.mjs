@@ -13,10 +13,11 @@ const url = `/dashboard/workspace/${fixture.workspaceId}/plugin/wiki/docs#projec
 const options = (data) => ({ data, headers: { origin } });
 
 async function login(account, width = 1400) {
-  const page = await browser.newPage({ baseURL: origin, viewport: { width, height: 900 }, hasTouch: width <= 390 });
+  const context = await browser.newContext({ baseURL: origin, viewport: { width, height: 900 }, hasTouch: width <= 390 });
+  const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
-  page.setDefaultTimeout(15000);
-  await page.route("**/*", (route) =>
+  context.setDefaultTimeout(15000);
+  await context.route("**/*", (route) =>
     [origin, "http://127.0.0.1:42883"].includes(new URL(route.request().url()).origin)
       ? route.continue() : route.abort());
   const auth = await page.request.post("/api/auth/sign-in/email", options(fixture[account]));
@@ -78,13 +79,16 @@ async function checkRestoredSource(owner, editor, card) {
 
   // Removing a label stays local on both mobile widths across a successful poll.
   for (const client of [owner, editor]) {
-    await client.getByRole("button", {name:"Remove QA", exact:true}).click();
+    await client.getByRole("button", {name:"Edit labels", exact:true}).click();
+    await client.getByRole("option", {name:"QA",exact:true}).click();
+    await client.keyboard.press("Escape");
     await exchange(client);
     await client.locator('.wiki-sync[data-status="pending"]').waitFor();
     assert.equal((await read()).content, content);
   }
   // Give the peer a distinct local set, then let the owner finish first.
-  const field = editor.locator(".wiki-label-field input");
+  await editor.getByRole("button", {name:"Edit labels",exact:true}).click();
+  const field = editor.locator(".wiki-label-picker input");
   await field.fill("C#");
   await field.press("Enter");
   await owner.getByRole("button", { name:"Done", exact:true }).click();
@@ -103,10 +107,11 @@ async function checkRestoredSource(owner, editor, card) {
   await enter(owner);
   await owner.getByRole("button", {name:"Markdown source", exact:true}).click();
   const manual = owner.locator("form.wiki-panel-form");
-  const label = manual.locator(".wiki-label-field input");
+  await manual.getByRole("button", {name:"Edit labels",exact:true}).click();
+  const label = owner.locator(".wiki-label-picker input");
   await label.fill("Ochre draft");
   await label.press("Enter");
-  const dialog = owner.getByRole("dialog");
+  const dialog = owner.locator("dialog[open]");
   await dialog.locator('input[type="color"]').fill("#345678");
   await dialog.getByRole("button", {name:"Save",exact:true}).click();
   const latest = await read();
@@ -277,6 +282,7 @@ try {
   assert.match(head.content,/Offline note\./);
   assert.match(head.content,/Release checklist updated/);
   await viewer.goto(target);
+  await viewer.getByRole("tab", {name: "Страница", exact: true}).click();
   for (const message of ["Package ready.", "Review complete.", "Offline note.", "Release checklist updated"]) {
     await viewer.locator(".wiki-document-body").getByText(message, { exact: false }).first().waitFor();
   }
