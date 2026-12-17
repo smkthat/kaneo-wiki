@@ -242,3 +242,5 @@ Read the [product principles](docs/product-principles.md),
 [install]: docs/operations/installation.md
 [catalog]: https://kaneo.app/plugins
 [project]: https://github.com/smkthat/kaneo-wiki
+
+<!-- Temporary branch protection verification. -->
