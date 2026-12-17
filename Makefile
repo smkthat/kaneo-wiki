@@ -68,6 +68,7 @@ upgrade-check: pack ## Rehearse installation, upgrade and restore on temporary d
 
 ci: docs-check pack lint ## Run full local checks with PostgreSQL, S3 and Chromium.
 	pnpm typecheck
+	node ops/check-browser-math-styles.mjs
 	node --test ops/*.test.mjs
 	bash ops/check-local.sh ci
 	env -u WIKI_CHECK_PAUSE -u WIKI_CHECK_FIXTURE -u WIKI_CHECK_BROWSER bash ops/check-host.sh "$(ARCHIVE)"

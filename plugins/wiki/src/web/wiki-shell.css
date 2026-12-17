@@ -543,7 +543,7 @@
 	color: var(--foreground);
 }
 .wiki-document-body :where(h1, h2, h3, h4, h5, h6),
-.wiki-materials > h2 {
+.wiki-materials-heading > h2 {
 	scroll-margin-block-start: 1rem;
 }
 

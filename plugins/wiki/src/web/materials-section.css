@@ -1,0 +1,35 @@
+.wiki-material-toggle {
+	gap: 0.375rem;
+	padding-inline: 0;
+	font: inherit;
+}
+.wiki-material-toggle svg {
+	transition: transform 120ms;
+}
+.wiki-material-toggle svg[data-open="true"] {
+	transform: rotate(90deg);
+}
+.wiki-material-count {
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+	font-weight: 400;
+}
+.wiki-materials-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.wiki-materials-heading h2 {
+	margin: 0;
+}
+.wiki-empty-document > .wiki-project-picker {
+	width: min(100%, 20rem);
+}
+
+.wiki-materials-sections { display: grid; gap: 1rem; min-inline-size: 0; }
+.wiki-material-body { display: grid; gap: 0.75rem; min-inline-size: 0; }
+.wiki-materials [data-material-kind] h3 { scroll-margin-block-start: 1rem; }
+
+.wiki-materials-sections .wiki-related-list > li:last-child .wiki-related-row {
+	border-bottom: 0;
+}

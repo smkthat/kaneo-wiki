@@ -1,3 +1,4 @@
+import { MaterialsSection } from "./materials-section.js";
 import { useT, useTasks } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
@@ -232,27 +233,31 @@ export function PageRelations({
 		if (selected && (links.isError || (ready && !present))) close("empty");
 	}, [selected, ready, present, links.isError, close]);
 	return (
-		<section className="wiki-work-panel" aria-labelledby={heading}>
-			<div className="wiki-panel-heading-row">
-				<h3 id={heading} tabIndex={-1}>
-					{t("linkedTasks")}
-				</h3>
-				{canWrite && (
-					<Button
-						ref={add}
-						type="button"
-						size="icon-xs"
-						variant="ghost"
-						aria-label={t("addTask")}
-						title={t("addTask")}
-						aria-expanded={adding}
-						disabled={!ready || adding}
-						onClick={() => setAdding(true)}
-					>
-						<Plus />
-					</Button>
-				)}
-			</div>
+		<MaterialsSection
+			kind="tasks"
+			label={t("linkedTasks")}
+			count={ready ? rows.length : undefined}
+			headingId={heading}
+			actions={
+				<>
+					{canWrite && (
+						<Button
+							ref={add}
+							type="button"
+							size="icon-xs"
+							variant="ghost"
+							aria-label={t("addTask")}
+							title={t("addTask")}
+							aria-expanded={adding}
+							disabled={!ready || adding}
+							onClick={() => setAdding(true)}
+						>
+							<Plus />
+						</Button>
+					)}
+				</>
+			}
+		>
 			{!ready ? (
 				<LoadState error={links.isError} retry={() => void links.refetch()} />
 			) : rows.length ? (
@@ -302,6 +307,6 @@ export function PageRelations({
 					onClose={close}
 				/>
 			)}
-		</section>
+		</MaterialsSection>
 	);
 }

@@ -5,8 +5,8 @@ import type { RelatedTask } from "../domain/task-occurrences.js";
 import { useCardPreferences } from "./cards/preferences.js";
 import { LoadState, WikiButton } from "./components.js";
 import {
-	useTaskDetails,
 	useCardVisibility,
+	useTaskDetails,
 } from "./editor/entities/card-details.js";
 import { cardFields } from "./editor/entities/card-fields.js";
 import {
@@ -14,6 +14,7 @@ import {
 	useEntityRecord,
 } from "./editor/entities/context.js";
 import type { EntityRecord } from "./editor/entities/data.js";
+import { RelatedListRow } from "./related-list-row.js";
 
 type Props = {
 	row: RelatedTask;
@@ -96,26 +97,40 @@ function TaskRow({
 	);
 	const PinIcon = row.count ? Pin : X;
 	const open = () => context.openTask(item.id);
+	const leadingIds = order.filter((id) => leading.includes(id));
+	const progressIds = order.filter((id) => progress.includes(id));
+	const secondaryIds = order.filter(inDetails);
+	const dense =
+		secondaryIds.some((id) => id.startsWith("custom:")) ||
+		secondaryIds.length > 1 ||
+		(order.includes("due") &&
+			order.includes("person") &&
+			progressIds.length > 0);
+	const narrow =
+		!dense &&
+		secondaryIds.length > 0 &&
+		order.includes("due") &&
+		order.includes("person");
 	return (
-		<li>
-			<div
-				className="wiki-related-row"
-				ref={ref}
-				data-completed={task.completed || undefined}
-			>
-				<span className="wiki-related-leading">
-					{zone(order.filter((id) => leading.includes(id)))}
-				</span>
-				<div className="wiki-related-subject">
-					<button
-						className="wiki-related-title"
-						type="button"
-						title={item.title}
-						onClick={open}
-					>
-						{item.title}
-					</button>
-					<span className="wiki-related-progress">
+		<RelatedListRow
+			rowRef={ref}
+			completed={task.completed}
+			dense={dense}
+			narrow={narrow}
+			leading={leadingIds.length > 0 ? zone(leadingIds) : undefined}
+			title={
+				<button
+					className="wiki-related-title"
+					type="button"
+					title={item.title}
+					onClick={open}
+				>
+					{item.title}
+				</button>
+			}
+			progress={
+				progressIds.length > 0 || row.count > 0 ? (
+					<>
 						{zone(order.filter((id) => progress.includes(id)))}
 						{row.count > 0 && (
 							<WikiButton
@@ -134,18 +149,14 @@ function TaskRow({
 								{row.count}
 							</WikiButton>
 						)}
-					</span>
-				</div>
-				<span className="wiki-related-secondary">
-					{zone(order.filter(inDetails))}
-				</span>
-				<span className="wiki-related-due">
-					{zone(order.filter((id) => id === "due"))}
-				</span>
-				<span className="wiki-related-person">
-					{zone(order.filter((id) => id === "person"))}
-				</span>
-				<span className="wiki-related-actions">
+					</>
+				) : undefined
+			}
+			labels={secondaryIds.length > 0 ? zone(secondaryIds) : undefined}
+			date={order.includes("due") ? zone(["due"]) : undefined}
+			assignee={order.includes("person") ? zone(["person"]) : undefined}
+			actions={
+				<>
 					{(extra.length > 0 ||
 						(!!view.lines &&
 							(!!item.excerpt || !!item.descriptionDeferred) &&
@@ -177,21 +188,23 @@ function TaskRow({
 							/>
 						</WikiButton>
 					)}
-				</span>
-			</div>
-			{expanded && (
-				<div className="wiki-related-extra">
-					{zone(extra)}
-					{!!view.lines && !compact && task.excerpt && (
-						<span
-							className="wiki-entity-card-excerpt"
-							style={{ WebkitLineClamp: view.lines }}
-						>
-							{task.excerpt}
-						</span>
-					)}
-				</div>
-			)}
-		</li>
+				</>
+			}
+			details={
+				expanded ? (
+					<>
+						{zone(extra)}
+						{!!view.lines && !compact && task.excerpt && (
+							<span
+								className="wiki-entity-card-excerpt"
+								style={{ WebkitLineClamp: view.lines }}
+							>
+								{task.excerpt}
+							</span>
+						)}
+					</>
+				) : undefined
+			}
+		/>
 	);
 }

@@ -58,7 +58,7 @@ function baselineQuery(db) {
   return sql(db, `
     SELECT format('SELECT %L, to_jsonb(t) FROM (SELECT %s FROM public.%I) t ORDER BY 2;',
       table_name, string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position), table_name)
-    FROM information_schema.columns WHERE table_schema='public' AND table_name<>'wiki_migration'
+    FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('wiki_migration','wiki_material_head')
     GROUP BY table_name ORDER BY table_name
   `);
 }
@@ -90,6 +90,9 @@ function seed(db, baseline) {
     INSERT INTO wiki_asset (workspace_id, project_id, page_id, id, filename, mime_type, size, object_key, status)
       VALUES ('w', 'p', 'page', 'file', 'notes.txt', 'text/plain', 13, 'wiki/notes.txt', 'ready');
     INSERT INTO wiki_page_task VALUES ('w', 'p', 'page', 'task');
+    INSERT INTO wiki_document_link (workspace_id,project_id,page_id,id,title,url) VALUES
+      ('w','p','page','internal','Stable alias','/dashboard/workspace/w/plugin/wiki/docs#project=p&page=old-labels'),
+      ('w','p','page','external','External guide','https://example.org/guide');
     INSERT INTO wiki_revision_material (workspace_id, project_id, page_id, revision, asset_ids, task_ids, documents)
       SELECT * FROM wiki_material_head;
     -- Yjs paragraph containing "Release notes" and its state vector.
@@ -135,6 +138,16 @@ try {
       assert.equal(sql(db, "SELECT count(*) FROM wiki_revision_material WHERE tags IS NOT NULL"), "0", "Legacy history has no label identity evidence");
       assert.equal(sql(db, "SELECT current AND supported FROM wiki_task_projection WHERE page_id='page'"), "t");
       assert.equal(sql(db, "SELECT count(*) FROM wiki_task_occurrence"), "0");
+      const backfill = (...flags) => JSON.parse(execFileSync(process.execPath,
+        ["dist/backfill-document-targets.mjs", "w", "p", ...flags],
+        { cwd, env: { PATH: env.PATH, WIKI_DATABASE_URL: new URL(`/${db}`, url).href }, encoding: "utf8" }));
+      assert.equal(backfill().matched, 1, "Only the resolvable local page is eligible");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_document_link WHERE target_page_id IS NOT NULL"), "0");
+      assert.equal(backfill("--apply").matched, 1);
+      assert.equal(backfill("--apply").matched, 0, "Backfill must be repeatable");
+      assert.equal(contents(db, query), original, "Backfill must preserve old links and revisions");
+      assert.equal(sql(db, "SELECT target_project_id, target_page_id FROM wiki_document_link WHERE id='internal'"), "p|old-labels");
+      assert.equal(sql(db, "SELECT target_page_id IS NULL AND target_project_id IS NULL FROM wiki_document_link WHERE id='external'"), "t");
       return { before, backup, original, query };
     });
     withDatabase(db => {

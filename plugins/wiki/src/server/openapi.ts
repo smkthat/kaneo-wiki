@@ -347,6 +347,7 @@ const operations: Operation[] = [
 		path: `${document}/documents`,
 		method: "get",
 		id: "listWikiDocumentLinks",
+		query: workspaceQuery,
 		result: z.array(documentLinkSchema),
 	},
 	{

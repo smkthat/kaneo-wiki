@@ -383,13 +383,16 @@ it.each(["manual", "live"])(
 				),
 			);
 			await settle(() =>
-				expect(host.querySelector(".wiki-label-field button")).toBeTruthy(),
+				expect(host.querySelector(".wiki-label-trigger")).toBeTruthy(),
 			);
 			await act(async () =>
 				host
-					.querySelector<HTMLButtonElement>(".wiki-label-field button")
+					.querySelector<HTMLButtonElement>(".wiki-label-trigger")
 					?.click(),
 			);
+			const assigned = document.querySelector<HTMLButtonElement>('[role="option"][aria-label="A"][aria-selected="true"]');
+			expect(assigned).toBeTruthy();
+			await act(async () => assigned?.click());
 			allowed = false;
 			if (mode === "manual") await poll();
 			else
@@ -397,7 +400,7 @@ it.each(["manual", "live"])(
 					await expect(openedSession?.flush()).rejects.toThrow();
 				});
 			await settle(() => {
-				expect(host.querySelector(".wiki-label-field")).toBeNull();
+				expect(host.querySelector(".wiki-label-editor")).toBeNull();
 				expect(host.querySelector(".wiki-labels")?.textContent).toBe("B");
 				expect(guard.current).not.toBeNull();
 				expect(host.querySelector("textarea")).toBeTruthy();
@@ -406,10 +409,10 @@ it.each(["manual", "live"])(
 			await poll();
 			await settle(() =>
 				expect(
-					host.querySelector(".wiki-label-field button")?.textContent,
+					host.querySelector(".wiki-label-trigger")?.textContent,
 				).toContain("B"),
 			);
-			expect(host.querySelectorAll(".wiki-label-field button")).toHaveLength(1);
+			expect(host.querySelectorAll(".wiki-label-trigger")).toHaveLength(1);
 		} finally {
 			await act(async () => guard.current?.discard());
 			await act(async () => root.unmount());

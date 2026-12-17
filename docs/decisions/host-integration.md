@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.0.6"
+version: "1.1.0"
 date: "2026-12-17"
-reason: "Document emoji handling during Yjs synchronization."
+reason: "Describe shared related rows and isolation from native board styles."
 tags: [technical, wiki, plugins]
 ---
 
@@ -54,11 +54,20 @@ when the host handles nested states independently. Run the
 [editor tests](../../plugins/wiki/tests/wiki-editor-view.test.tsx) and repeat the
 [checklist checks](../development/host-check.md#pilot-checks) in English and Russian.
 
-The SDK on `ed9a40fb` does not export the List view task row. Wiki uses
-its own row with the shared card field preferences, task data and SDK task
-opener. Replace this fallback when the SDK offers a scoped row with
-separate accessible open, find and pin actions, a 144 px title minimum
-and wrapping at panel widths up to 650 px.
+### ListView and stylesheet isolation
+
+The SDK on `ed9a40fb` has no ListView row export. Wiki renders related pages and
+related tasks with [one row component](../../plugins/wiki/src/web/related-list-row.tsx).
+Tasks supply their own fields, preferences, opener, finder and pin actions.
+Consider an SDK replacement when it supports both row types, independent actions
+and narrow layouts that preserve the title.
+
+Kaneo loads enabled plugins’ stylesheets in the host document, including on the
+board. Wiki scopes its layout rules to plugin elements. Its math stylesheet
+uses Wiki editor containers and private font family names. The
+[browser comparison](../../ops/check-browser-board-css.mjs) switches the packaged
+Wiki stylesheet on and off on the same board. It compares native row geometry,
+typography and pixels after direct navigation and after returning from Wiki.
 
 ## Data ownership
 

@@ -1,7 +1,7 @@
 import { Input, Spinner } from "@kaneo/plugin-sdk/ui";
 import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Check, FileText, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { type DocumentLink, pagePath } from "../contracts.js";
 import {
@@ -9,11 +9,16 @@ import {
 	readDocumentLink,
 } from "../domain/document-url.js";
 import { WikiButton as Button, LoadState } from "./components.js";
+import { groupChips } from "./editor/entities/card-chips.js";
+import { cardDate } from "./editor/entities/card-text.js";
+import { MaterialsSection } from "./materials-section.js";
+import { RelatedListRow } from "./related-list-row.js";
 import {
 	useWorkspaceApi,
 	type WikiScope,
 	wikiFreshness,
 	wikiKey,
+	workspacePath,
 } from "./wiki-data.js";
 
 export function PageDocuments({
@@ -35,8 +40,13 @@ export function PageDocuments({
 	const links = useQuery({
 		...wikiFreshness,
 		queryKey,
-		queryFn: () => api.get<DocumentLink[]>(path),
+		queryFn: () =>
+			api.get<DocumentLink[]>(workspacePath(path, scope.workspaceId)),
+		refetchInterval: 30_000,
+		gcTime: 0,
+		retry: false,
 	});
+	const ready = links.isSuccess && links.isFetchedAfterMount;
 	const [adding, setAdding] = useState(false),
 		[title, setTitle] = useState(""),
 		[url, setUrl] = useState(""),
@@ -79,81 +89,116 @@ export function PageDocuments({
 	}, [adding, mutation.isPending, headingId]);
 
 	return (
-		<section
-			aria-labelledby={headingId}
+		<MaterialsSection
+			kind="documents"
+			label={t("linkedDocuments")}
+			count={ready ? links.data.length : undefined}
+			headingId={headingId}
 			className="wiki-work-panel wiki-document-links"
+			actions={
+				<>
+					{canWrite ? (
+						<Button
+							ref={trigger}
+							size="icon-xs"
+							variant="ghost"
+							aria-label={t("addDocument")}
+							title={t("addDocument")}
+							aria-expanded={adding}
+							disabled={
+								adding || !ready || links.data.length >= MAX_DOCUMENT_LINKS
+							}
+							onClick={() => {
+								mutation.reset();
+								setAdding(true);
+							}}
+						>
+							<Plus aria-hidden="true" size={14} />
+						</Button>
+					) : null}
+				</>
+			}
 		>
-			<div className="wiki-panel-heading-row">
-				<h3 id={headingId} tabIndex={-1}>
-					{t("linkedDocuments")}
-				</h3>
-				{canWrite ? (
-					<Button
-						ref={trigger}
-						size="icon-xs"
-						variant="ghost"
-						aria-label={t("addDocument")}
-						title={t("addDocument")}
-						aria-expanded={adding}
-						disabled={
-							adding ||
-							!links.isSuccess ||
-							links.data.length >= MAX_DOCUMENT_LINKS
-						}
-						onClick={() => {
-							mutation.reset();
-							setAdding(true);
-						}}
-					>
-						<Plus aria-hidden="true" size={14} />
-					</Button>
-				) : null}
-			</div>
-			{links.isPending || links.isError ? (
+			{!ready ? (
 				<LoadState error={links.isError} retry={() => void links.refetch()} />
 			) : links.data.length ? (
-				<ul className="wiki-panel-list">
+				<ul className="wiki-panel-list wiki-related-list">
 					{links.data.map((link) => {
 						const external =
 							new URL(link.url, window.location.origin).origin !==
 							window.location.origin;
+						const updated = link.target?.updatedAt;
+						const date = updated && cardDate(updated, t("locale"));
+						const labels = link.target?.labels ?? [];
 						return (
-							<li className="wiki-panel-row" key={link.id}>
-								<a
-									className="wiki-document-link"
-									href={link.url}
-									target={external ? "_blank" : undefined}
-									rel={external ? "noopener noreferrer" : undefined}
-									title={link.url}
-								>
-									{external ? (
-										<ArrowUpRight aria-hidden="true" size={14} />
-									) : (
-										<FileText aria-hidden="true" size={14} />
-									)}
-									<span>{link.title}</span>
-								</a>
-								{canWrite ? (
-									<Button
-										aria-label={t("unlinkDocument", { title: link.title })}
-										title={t("unlink")}
-										size="icon-xs"
-										variant="ghost"
-										disabled={mutation.isPending}
-										onClick={() =>
-											mutation.mutate({ kind: "remove", id: link.id })
-										}
+							<RelatedListRow
+								key={link.id}
+								kind="document"
+								title={
+									<a
+										className="wiki-related-title wiki-document-link"
+										href={link.url}
+										target={external ? "_blank" : undefined}
+										rel={external ? "noopener noreferrer" : undefined}
+										title={link.title}
 									>
-										{mutation.isPending &&
-										mutation.variables.kind === "remove" &&
-										mutation.variables.id === link.id ? (
-											<Spinner />
-										) : (
-											<X aria-hidden="true" size={14} />
-										)}
-									</Button>
-								) : null}
-							</li>
+										{link.title}
+									</a>
+								}
+								labels={
+									labels.length
+										? groupChips(
+												labels.map((label) => ({
+													id: label.id,
+													color: label.color,
+													text: label.name,
+													expanded: label.name,
+												})),
+												t("entityMoreLabels", { total: labels.length - 2 }),
+												true,
+											)
+										: undefined
+								}
+								date={
+									date ? (
+										<time
+											dateTime={updated}
+											title={t("documentPageUpdated", {
+												date: cardDate(updated ?? "", t("locale"), true),
+											})}
+										>
+											<span className="wiki-visually-hidden">
+												{t("documentPageUpdated", {
+													date: cardDate(updated ?? "", t("locale"), true),
+												})}
+											</span>
+											<span aria-hidden="true">{date}</span>
+										</time>
+									) : undefined
+								}
+								actions={
+									canWrite ? (
+										<Button
+											aria-label={t("unlinkDocument", { title: link.title })}
+											title={t("unlink")}
+											size="icon-xs"
+											variant="ghost"
+											disabled={mutation.isPending}
+											onClick={() =>
+												mutation.mutate({ kind: "remove", id: link.id })
+											}
+										>
+											{mutation.isPending &&
+											mutation.variables.kind === "remove" &&
+											mutation.variables.id === link.id ? (
+												<Spinner />
+											) : (
+												<X aria-hidden="true" size={14} />
+											)}
+										</Button>
+									) : undefined
+								}
+							/>
 						);
 					})}
 				</ul>
@@ -238,6 +283,6 @@ export function PageDocuments({
 					)}
 				</p>
 			) : null}
-		</section>
+		</MaterialsSection>
 	);
 }

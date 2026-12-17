@@ -7,6 +7,7 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { LabelChip, labelColor } from "../../tags/label-chip.js";
 
 function localAvatar(value?: string) {
 	if (!value?.trim()) return null;
@@ -41,34 +42,6 @@ export function CardAvatar({ name, image }: { name: string; image?: string }) {
 			)}
 		</span>
 	);
-}
-
-// Adapt the pilot board tokens locally. External callers only provide a color.
-const labelTones = new Map([
-	["gray", "stone-500"],
-	["dark-gray", "slate-500"],
-	["purple", "violet-500"],
-	["teal", "emerald-600"],
-	["green", "green-600"],
-	["yellow", "amber-600"],
-	["orange", "orange-600"],
-	["pink", "rose-600"],
-	["red", "red-600"],
-	["blue", "blue-600"],
-	["sky", "sky-500"],
-	["cyan", "cyan-600"],
-	["fuchsia", "fuchsia-600"],
-]);
-
-function labelColor(color: string) {
-	const tone = labelTones.get(color);
-	if (tone) return `var(--color-${tone}, var(--muted-foreground))`;
-	if (
-		/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(color) ||
-		(typeof CSS !== "undefined" && CSS.supports?.("color", color))
-	)
-		return color;
-	return "var(--muted-foreground)";
 }
 
 const priorities = new Map([
@@ -158,10 +131,18 @@ export function Chip({ text, label, color, icon: Icon }: ChipProps) {
 
 export type GroupEntry = ChipProps & { id: string; expanded: string };
 
-export function groupChips(entries: GroupEntry[], title: string) {
+export function groupChips(
+	entries: GroupEntry[],
+	title: string,
+	labels = false,
+) {
 	const more = entries.slice(2);
 	return entries.slice(0, 2).map((entry, index) => {
-		const chip = <Chip key={entry.id} {...entry} />;
+		const chip = labels ? (
+			<LabelChip key={entry.id} name={entry.text ?? ""} color={entry.color} />
+		) : (
+			<Chip key={entry.id} {...entry} />
+		);
 		if (index !== 1 || !more.length) return chip;
 		return (
 			<span key={entry.id} className="wiki-entity-tail">
@@ -186,11 +167,15 @@ export function groupChips(entries: GroupEntry[], title: string) {
 								<ul>
 									{more.map((row) => (
 										<li key={row.id}>
-											<Chip
-												color={row.color}
-												icon={row.icon}
-												text={row.expanded}
-											/>
+											{labels ? (
+												<LabelChip name={row.expanded} color={row.color} />
+											) : (
+												<Chip
+													color={row.color}
+													icon={row.icon}
+													text={row.expanded}
+												/>
+											)}
 										</li>
 									))}
 								</ul>

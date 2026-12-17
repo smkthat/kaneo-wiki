@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import type { WikiPage } from "../src/contracts.js";
+import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
 import { LivePageForm } from "../src/web/live/live-page-form.js";
 import { encode } from "../src/web/live/session.js";
 import { useAssetDownload } from "../src/web/page-assets.js";
@@ -16,7 +17,6 @@ import { hasDraft, PageForm } from "../src/web/page-form.js";
 import { PageHistory } from "../src/web/page-history.js";
 import { translations } from "../src/web/translations.js";
 import { wikiKey } from "../src/web/wiki-data.js";
-import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
 import { WikiDocument } from "../src/web/wiki-document.js";
 import { translate } from "./translate.js";
 
@@ -227,7 +227,7 @@ beforeEach(() => {
 			return { create: false, update: false, remove: false };
 		if (path.endsWith("/review/summary"))
 			return { revision: page.revision, pending: 0, anchors: [] };
-		if (path.endsWith("/documents"))
+		if (path.split("?")[0].endsWith("/documents"))
 			return page.revision === 2
 				? []
 				: [{ id: "doc", title: "Remote link", url: "/docs" }];
@@ -352,17 +352,33 @@ it.each([true, "live"] as const)(
 			.mockImplementation(save);
 		api.patch.mockImplementation(save);
 		await render(edit);
-		await until(() => !!host.querySelector(".wiki-label-field input"));
+		await until(() => !!host.querySelector(".wiki-label-trigger"));
+		await click("Edit labels");
 		await act(async () =>
-			host.querySelector<HTMLInputElement>(".wiki-label-field input")?.click(),
+			document
+				.querySelector<HTMLButtonElement>('[role="option"][aria-label="Team"]')
+				?.click(),
 		);
-		await click("Team");
 		if (edit === true) {
 			const original = button("Initial")?.textContent ?? "";
 			expect(original).toContain("Team");
 			editedSource = original.replace('"Team"', '"eam","Other"');
 			await click("Initial");
-			await click("Remove Other");
+			await click("Edit labels");
+			await act(async () =>
+				document
+					.querySelector<HTMLButtonElement>(
+						'[role="option"][aria-label="Other"]',
+					)
+					?.click(),
+			);
+			await act(async () =>
+				document
+					.querySelector<HTMLInputElement>(".wiki-label-picker input")
+					?.dispatchEvent(
+						new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+					),
+			);
 			editedSource = original;
 			await click("Initial");
 		}
@@ -370,9 +386,14 @@ it.each([true, "live"] as const)(
 		const submit = edit === "live" ? "Done" : "Save";
 		await click(submit);
 		await until(() => host.textContent.includes("renamed or deleted"));
-		expect(button("Remove Team")).toBeTruthy();
-		await click("Remove Team");
-		await click("Team");
+		await click("Edit labels");
+		const option = () =>
+			document.querySelector<HTMLButtonElement>(
+				'[role="option"][aria-label="Team"]',
+			);
+		expect(option()).toBeTruthy();
+		await act(async () => option()?.click());
+		await act(async () => option()?.click());
 		await click(submit);
 		await until(() => selections.length === 2);
 		expect(selections).toEqual([[first], [current]]);
@@ -1067,8 +1088,11 @@ it("compares both complete headers and submits the reviewed label's chosen color
 		Object.assign(new Error("conflict"), { status: 409 }),
 	);
 	await render(true);
-	await until(() => !!host.querySelector(".wiki-label-field input"));
-	const field = host.querySelector<HTMLInputElement>(".wiki-label-field input");
+	await until(() => !!host.querySelector(".wiki-label-trigger"));
+	await click("Edit labels");
+	const field = document.querySelector<HTMLInputElement>(
+		".wiki-label-picker input",
+	);
 	if (!field) throw new Error("Missing labels field");
 	await act(async () => {
 		Object.getOwnPropertyDescriptor(
@@ -1261,7 +1285,7 @@ it("refreshes label access after a refused manual save and keeps the draft", asy
 		return get?.(path);
 	});
 	await render(true);
-	await until(() => !!host.querySelector(".wiki-label-field input"));
+	await until(() => !!host.querySelector(".wiki-label-trigger"));
 	await click("Initial");
 	allowed = false;
 	api.patch.mockRejectedValueOnce(
@@ -1269,8 +1293,75 @@ it("refreshes label access after a refused manual save and keeps the draft", asy
 	);
 	await click("Save");
 	await until(() => !!host.querySelector('[role="alert"]'));
-	await until(() => !host.querySelector(".wiki-label-field input"));
+	await until(() => !host.querySelector(".wiki-label-trigger"));
 	expect(hasDraft(scope.userId, host.id)).toBe(true);
 	expect(button("Draft")).toBeTruthy();
 	expect(api.patch).toHaveBeenCalledTimes(1);
+});
+
+it("uses confirmed material counts in both TOCs and opens a closed section before heading focus", async () => {
+	const scroll = vi.fn();
+	const priorScroll = HTMLElement.prototype.scrollIntoView;
+	HTMLElement.prototype.scrollIntoView = scroll;
+	try {
+		await renderDocument();
+		await until(
+			() =>
+				host.querySelector(
+					'[data-material-kind="attachments"] .wiki-material-count',
+				)?.textContent === "1",
+		);
+		const attachmentToggle = host.querySelector<HTMLButtonElement>(
+			'[data-material-kind="attachments"] h3 button',
+		);
+		const documentsToggle = host.querySelector<HTMLButtonElement>(
+			'[data-material-kind="documents"] h3 button',
+		);
+		const attachmentBody = host.querySelector<HTMLElement>(
+			'[data-material-kind="attachments"] .wiki-material-body',
+		);
+		if (!attachmentToggle || !documentsToggle || !attachmentBody)
+			throw new Error("Missing material sections");
+		expect(attachmentToggle.getAttribute("aria-expanded")).toBe("true");
+		expect(documentsToggle.getAttribute("aria-expanded")).toBe("false");
+		for (const selector of [".wiki-toc", ".wiki-toc-mobile"]) {
+			const toc = host.querySelector(selector);
+			expect(toc?.textContent).toContain("Attachments");
+			expect(toc?.textContent).not.toContain("Linked documents");
+			expect(toc?.textContent).not.toContain("Linked tasks");
+		}
+		await act(async () => attachmentToggle.click());
+		expect(attachmentBody.hidden).toBe(true);
+		const tocAttachment = Array.from(
+			host.querySelectorAll<HTMLButtonElement>(".wiki-toc button"),
+		).find((item) => item.textContent === "Attachments");
+		if (!tocAttachment) throw new Error("Missing attachment TOC child");
+		await act(async () => tocAttachment.click());
+		await until(
+			() =>
+				document.activeElement ===
+				host.querySelector('[data-material-kind="attachments"] h3'),
+		);
+		expect(attachmentBody.hidden).toBe(false);
+		expect(scroll).toHaveBeenCalledWith({ block: "start" });
+		files = [];
+		await act(async () => {
+			await client.invalidateQueries({
+				queryKey: [...wikiKey(scope), "assets", page.id],
+			});
+		});
+		await until(
+			() =>
+				host.querySelector(
+					'[data-material-kind="attachments"] .wiki-material-count',
+				)?.textContent === "0",
+		);
+		expect(host.querySelector(".wiki-toc")?.textContent).not.toContain(
+			"Attachments",
+		);
+		expect(host.querySelector(".wiki-toc")?.textContent).toContain("Materials");
+	} finally {
+		if (priorScroll) HTMLElement.prototype.scrollIntoView = priorScroll;
+		else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+	}
 });

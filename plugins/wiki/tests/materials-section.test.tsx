@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import type { ButtonProps } from "@kaneo/plugin-sdk/ui";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import {
+	MaterialsContext,
+	MaterialsSection,
+	useMaterials,
+} from "../src/web/materials-section.js";
+
+function Button({ size: _size, variant: _variant, ...props }: ButtonProps) {
+	return <button {...props} />;
+}
+function Harness({
+	page,
+	count,
+	show = true,
+}: {
+	page: string;
+	count?: number;
+	show?: boolean;
+}) {
+	const state = useMaterials(page);
+	return (
+		<MaterialsContext.Provider value={state}>
+			<button type="button" data-bulk onClick={state.toggleAll}>
+				All
+			</button>
+			<output>{JSON.stringify(state.sections)}</output>
+			<MaterialsSection
+				kind="documents"
+				label="Documents"
+				count={count}
+				headingId="documents"
+				actions={<button type="button">Add</button>}
+			>
+				{show && <input aria-label="Saved form" defaultValue="draft" />}
+			</MaterialsSection>
+			<MaterialsSection
+				kind="tasks"
+				label="Tasks"
+				count={0}
+				headingId="tasks"
+				actions={null}
+			>
+				No tasks
+			</MaterialsSection>
+		</MaterialsContext.Provider>
+	);
+}
+
+it("keeps manual disclosure across async counts, bulk toggles and page navigation", async () => {
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+	vi.stubGlobal("__KANEO_PLUGIN_HOST__", {
+		ui: { Button },
+	});
+	const host = document.createElement("div");
+	document.body.append(host);
+	const root = createRoot(host);
+	const render = async (page: string, count?: number, show = true) =>
+		act(async () =>
+			root.render(<Harness page={page} count={count} show={show} />),
+		);
+	function element<T extends HTMLElement>(selector: string) {
+		const result = host.querySelector<T>(selector);
+		if (!result) throw new Error(`Missing ${selector}`);
+		return result;
+	}
+	const toggle = () => element<HTMLButtonElement>("#documents button");
+	const content = () => element<HTMLElement>("#documents-content");
+	try {
+		await render("first");
+		expect(
+			host.querySelector(
+				'[data-material-kind="documents"] .wiki-material-count',
+			),
+		).toBeNull();
+		await act(async () => toggle().click());
+		await render("first", 0);
+		expect(toggle().getAttribute("aria-expanded")).toBe("true");
+		const field = element<HTMLInputElement>("input");
+		field.value = "unsaved";
+		await act(async () => toggle().click());
+		expect(content().hidden).toBe(true);
+		expect(host.querySelector("input")).toBe(field);
+		await act(async () => element<HTMLButtonElement>("[data-bulk]").click());
+		expect(content().hidden).toBe(false);
+		expect(element<HTMLElement>("#tasks-content").hidden).toBe(false);
+		expect(field.value).toBe("unsaved");
+		await render("first", 2);
+		expect(
+			host.querySelector(
+				'[data-material-kind="documents"] .wiki-material-count',
+			)?.textContent,
+		).toBe("2");
+		await act(async () => element<HTMLButtonElement>("[data-bulk]").click());
+		expect(content().hidden).toBe(true);
+		await render("first");
+		expect(content().hidden).toBe(false); // Retry/loading feedback remains reachable.
+		expect(
+			host.querySelector(
+				'[data-material-kind="documents"] .wiki-material-count',
+			),
+		).toBeNull();
+		await render("second", 2);
+		expect(toggle().getAttribute("aria-expanded")).toBe("true");
+		await render("third", 0);
+		expect(content().hidden).toBe(true);
+		await act(async () =>
+			element<HTMLButtonElement>(".wiki-actions button").click(),
+		);
+		expect(content().hidden).toBe(false);
+		await act(async () => element<HTMLInputElement>("input").focus());
+		const outside = element<HTMLButtonElement>("[data-bulk]");
+		await act(async () => outside.focus());
+		await render("third", 0, false);
+		expect(document.activeElement).toBe(outside);
+		await render("third", 1, true);
+		await act(async () => element<HTMLInputElement>("input").focus());
+		await render("third", 0, false);
+		expect(document.activeElement).toBe(element<HTMLElement>("#documents"));
+	} finally {
+		await act(async () => root.unmount());
+		host.remove();
+		vi.unstubAllGlobals();
+	}
+});

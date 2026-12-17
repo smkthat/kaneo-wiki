@@ -158,7 +158,7 @@ await api("GET", page, undefined, [404]);
 await api("PUT", `/plugins/wiki/workspace/${workspace.id}`, { enabled: true }, [200]);
 assert.equal((await api("GET", page, undefined, [200])).title, linkedTitle);
 
-await checkAccess({ api, session, projectPath, page, task, path, first });
+await checkAccess({ api, viewerApi, session, projectPath, page, task, path, first });
 await checkTransfer({ api, other, workspace });
 
 if (process.argv[2]) {

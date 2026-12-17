@@ -29,6 +29,16 @@ export const documentLinkSchema = z.object({
 	id: z.string(),
 	title: z.string(),
 	url: z.string(),
+	target: z
+		.object({
+			projectId: z.string(),
+			pageId: z.string(),
+			updatedAt: z.iso.datetime(),
+			labels: z.array(
+				z.object({ id: z.string(), name: z.string(), color: z.string() }),
+			),
+		})
+		.optional(),
 });
 export function relatedDocumentsMarkdown(
 	links: { title: string; url: string }[],

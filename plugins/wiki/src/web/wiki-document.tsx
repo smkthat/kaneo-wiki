@@ -1,13 +1,27 @@
+import {
+	materialKinds,
+	MaterialsContext,
+	useMaterials,
+	type MaterialKind,
+} from "./materials-section.js";
 import { PageLabels } from "./tags/labels.js";
 import { Menu } from "@base-ui/react/menu";
 import { Badge, Separator } from "@kaneo/plugin-sdk/ui";
 import { useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
-import { Download, Maximize, Minimize } from "lucide-react";
+import {
+	ChevronsDownUp,
+	ChevronsUpDown,
+	Download,
+	Maximize,
+	Minimize,
+} from "lucide-react";
 import {
 	type RefObject,
+	useCallback,
 	useContext,
+	useMemo,
 	useEffect,
 	useId,
 	useRef,
@@ -27,7 +41,7 @@ import { PageMove } from "./page-move.js";
 import { PageRelations } from "./page-relations.js";
 import { pageAncestors } from "./page-tree.js";
 import { ReviewTools } from "./review/index.js";
-import { activeTocIndex } from "./toc-position.js";
+import { activeTocIndex, materialTocKinds } from "./toc-position.js";
 import { useMaterialRevision } from "./use-material-revision.js";
 import { useWorkspaceApi, type WikiScope, wikiKey } from "./wiki-data.js";
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
@@ -105,6 +119,26 @@ export function WikiDocument({
 }) {
 	const t = useT();
 	const materialsId = useId();
+	const materials = useMaterials(
+		JSON.stringify([scope.userId, scope.workspaceId, scope.projectId, page.id]),
+	);
+	const sectionHeadings = useRef<HTMLDivElement>(null);
+	const sectionLabels = {
+		documents: t("linkedDocuments"),
+		tasks: t("linkedTasks"),
+		attachments: t("attachments"),
+	};
+	const visibleSections = useMemo(
+		() => materialTocKinds(materialKinds, materials.sections),
+		[materials.sections],
+	);
+	const materialHeading = useCallback((kind: MaterialKind) => {
+		return (
+			sectionHeadings.current?.querySelector<HTMLElement>(
+				`[data-material-kind="${kind}"] h3`,
+			) ?? null
+		);
+	}, []);
 	const title = useRef<HTMLHeadingElement>(null);
 	const location = useContext(WikiLocation);
 	useEffect(() => {
@@ -130,7 +164,9 @@ export function WikiDocument({
 		};
 	}, [guard, reviewBusy, canWrite]);
 	const materialsHeading = useRef<HTMLHeadingElement>(null);
-	const [activeId, setActiveId] = useState<number | "materials" | null>(null);
+	const [activeId, setActiveId] = useState<
+		number | "materials" | MaterialKind | null
+	>(null);
 	const pageExport = useWikiExport({
 		scope,
 		pageId: page.id,
@@ -218,6 +254,10 @@ export function WikiDocument({
 		const targets = [
 			...headings,
 			{ element: material, id: "materials" as const },
+			...visibleSections.flatMap((kind) => {
+				const element = materialHeading(kind);
+				return element ? [{ element, id: kind }] : [];
+			}),
 		];
 		let frame = 0;
 		function update() {
@@ -256,6 +296,7 @@ export function WikiDocument({
 		const observer = new ResizeObserver(schedule);
 		observer.observe(content);
 		observer.observe(material);
+		if (sectionHeadings.current) observer.observe(sectionHeadings.current);
 		schedule();
 		return () => {
 			document.removeEventListener("scroll", schedule, true);
@@ -263,8 +304,11 @@ export function WikiDocument({
 			observer.disconnect();
 			cancelAnimationFrame(frame);
 		};
-	}, [headings]);
-	function goToHeading(heading: HTMLElement, id: number | "materials") {
+	}, [headings, visibleSections, materialHeading]);
+	function goToHeading(
+		heading: HTMLElement,
+		id: number | "materials" | MaterialKind,
+	) {
 		heading.setAttribute("tabindex", "-1");
 		heading.focus({ preventScroll: true });
 		heading.scrollIntoView({ block: "start" });
@@ -320,6 +364,32 @@ export function WikiDocument({
 				>
 					{t("materials")}
 				</WikiButton>
+				{visibleSections.length > 0 && (
+					<ul className="wiki-list wiki-toc-list">
+						{visibleSections.map((kind) => (
+							<li key={kind}>
+								<WikiButton
+									className="wiki-toc-link"
+									style={{
+										paddingInlineStart: `${0.375 + (3 - tocBaseLevel) * 0.625}rem`,
+									}}
+									aria-current={activeId === kind ? "location" : undefined}
+									size="xs"
+									variant="ghost"
+									onClick={() => {
+										materials.setOpen(kind, true);
+										requestAnimationFrame(() => {
+											const heading = materialHeading(kind);
+											if (heading) goToHeading(heading, kind);
+										});
+									}}
+								>
+									{sectionLabels[kind]}
+								</WikiButton>
+							</li>
+						))}
+					</ul>
+				)}
 			</li>
 		</ul>
 	);
@@ -440,7 +510,12 @@ export function WikiDocument({
 						) : null}
 					</div>
 				</div>
-				<h1 ref={title} id="wiki-page-heading" className="wiki-title" tabIndex={-1}>
+				<h1
+					ref={title}
+					id="wiki-page-heading"
+					className="wiki-title"
+					tabIndex={-1}
+				>
 					{page.title}
 				</h1>
 				<PageLabels scope={scope} source={page.content} />
@@ -535,25 +610,56 @@ export function WikiDocument({
 						)}
 					</div>
 					<section className="wiki-materials" aria-labelledby={materialsId}>
-						<h2 id={materialsId} ref={materialsHeading} tabIndex={-1}>
-							{t("materials")}
-						</h2>
-						<PageDocuments canWrite={canWrite} pageId={page.id} scope={scope} />
-						<Separator />
-						<PageRelations
-							editor={editor}
-							canWrite={canWrite}
-							pageId={page.id}
-							scope={scope}
-						/>
-						<Separator />
-						<PageAssets
-							embedded
-							downloading={assets.downloading}
-							onAssetClick={assets.onAssetClick}
-							pageId={page.id}
-							scope={scope}
-						/>
+						<div className="wiki-materials-heading">
+							<h2 id={materialsId} ref={materialsHeading} tabIndex={-1}>
+								{t("materials")}
+							</h2>
+							<WikiButton
+								size="icon-xs"
+								variant="ghost"
+								aria-label={t(
+									materials.anyOpen
+										? "collapseAllMaterials"
+										: "expandAllMaterials",
+								)}
+								title={t(
+									materials.anyOpen
+										? "collapseAllMaterials"
+										: "expandAllMaterials",
+								)}
+								onClick={materials.toggleAll}
+							>
+								{materials.anyOpen ? (
+									<ChevronsDownUp aria-hidden="true" size={14} />
+								) : (
+									<ChevronsUpDown aria-hidden="true" size={14} />
+								)}
+							</WikiButton>
+						</div>
+						<MaterialsContext.Provider value={materials}>
+							<div className="wiki-materials-sections" ref={sectionHeadings}>
+								<PageDocuments
+									canWrite={canWrite}
+									pageId={page.id}
+									scope={scope}
+								/>
+								<Separator />
+								<PageRelations
+									editor={editor}
+									canWrite={canWrite}
+									pageId={page.id}
+									scope={scope}
+								/>
+								<Separator />
+								<PageAssets
+									embedded
+									downloading={assets.downloading}
+									onAssetClick={assets.onAssetClick}
+									pageId={page.id}
+									scope={scope}
+								/>
+							</div>
+						</MaterialsContext.Provider>
 						{panel !== "history" && assets.downloadStatus}
 					</section>
 				</article>

@@ -1,3 +1,4 @@
+import { MaterialsSection } from "./materials-section.js";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
 import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -133,7 +134,6 @@ export function PageAssets({
 	const client = useQueryClient();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const headingId = useId();
-	const Heading = embedded ? "h3" : "h2";
 	const [sizeError, setSizeError] = useState(false);
 	const path = `${pagePath(scope.projectId, pageId)}/assets`;
 	const queryKey = [...wikiKey(scope), "assets", pageId];
@@ -164,58 +164,70 @@ export function PageAssets({
 	});
 	const upload = useAssetUpload(scope, pageId);
 
-	if (isPluginApiError(files.error) && files.error.status === 503) return null;
+	if (!embedded && isPluginApiError(files.error) && files.error.status === 503)
+		return null;
 
 	return (
-		<section
-			aria-labelledby={headingId}
+		<MaterialsSection
+			kind="attachments"
+			label={t("attachments")}
+			count={
+				files.isSuccess && files.isFetchedAfterMount
+					? files.data.length
+					: undefined
+			}
+			headingId={headingId}
+			embedded={embedded}
 			className={
 				embedded ? "wiki-work-panel" : "wiki-work-panel wiki-work-panel--card"
 			}
-		>
-			<div className="wiki-panel-heading-row">
-				<Heading id={headingId}>{t("attachments")}</Heading>
-				<div className="wiki-actions">
-					{onInsert && files.isSuccess ? (
+			actions={
+				<>
+					<div className="wiki-actions">
+						{onInsert && files.isSuccess ? (
+							<Button
+								size="icon-xs"
+								variant="ghost"
+								aria-label={t("attach")}
+								title={t("attach")}
+								type="button"
+								disabled={upload.isPending || unlink.isPending}
+								onClick={() => inputRef.current?.click()}
+							>
+								{upload.isPending ? (
+									<Spinner />
+								) : (
+									<Plus aria-hidden="true" size={14} />
+								)}
+							</Button>
+						) : null}
 						<Button
 							size="icon-xs"
-							variant="ghost"
-							aria-label={t("attach")}
-							title={t("attach")}
 							type="button"
-							disabled={upload.isPending || unlink.isPending}
-							onClick={() => inputRef.current?.click()}
+							variant="ghost"
+							disabled={
+								exportMutation.isPending ||
+								!files.isSuccess ||
+								!files.data.length
+							}
+							onClick={() => exportMutation.mutate()}
+							aria-label={t(
+								exportMutation.isPending ? "exporting" : "exportAttachments",
+							)}
+							title={t(
+								exportMutation.isPending ? "exporting" : "exportAttachments",
+							)}
 						>
-							{upload.isPending ? (
+							{exportMutation.isPending ? (
 								<Spinner />
 							) : (
-								<Plus aria-hidden="true" size={14} />
+								<DownloadIcon aria-hidden="true" size={14} />
 							)}
 						</Button>
-					) : null}
-					<Button
-						size="icon-xs"
-						type="button"
-						variant="ghost"
-						disabled={
-							exportMutation.isPending || !files.isSuccess || !files.data.length
-						}
-						onClick={() => exportMutation.mutate()}
-						aria-label={t(
-							exportMutation.isPending ? "exporting" : "exportAttachments",
-						)}
-						title={t(
-							exportMutation.isPending ? "exporting" : "exportAttachments",
-						)}
-					>
-						{exportMutation.isPending ? (
-							<Spinner />
-						) : (
-							<DownloadIcon aria-hidden="true" size={14} />
-						)}
-					</Button>
-				</div>
-			</div>
+					</div>
+				</>
+			}
+		>
 			{files.isPending || files.isError ? (
 				<LoadState error={files.isError} retry={() => void files.refetch()} />
 			) : files.data.length ? (
@@ -324,6 +336,6 @@ export function PageAssets({
 				returnFocus={removal?.trigger}
 			/>
 			<WikiExportStatus mutation={exportMutation} mode="attachments" />
-		</section>
+		</MaterialsSection>
 	);
 }

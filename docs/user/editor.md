@@ -2,15 +2,16 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.5.13"
+version: "0.6.0"
 date: "2026-12-17"
-reason: "Explain how to recover a changed label selection and retry loading linked tasks."
+reason: "Explain materials navigation, linked page metadata and the page label picker."
 tags: [guide, wiki, plugins]
 ---
 
 # Editing and reviewing Wiki pages
 
-Open **Wiki** in the workspace menu and choose a project. You can also use
+Open **Wiki** in the workspace menu. Choose a project below the welcome message
+or from the sidebar. You can also use
 **Open project Wiki** in the command palette or follow a link from a task.
 **Edit** publishes live changes as you work. Choose **Suggest changes** before
 typing if you want a review first. Earlier saves stay visible.
@@ -38,16 +39,22 @@ restore it first or choose **Restore to project root**.
 
 **On this page** highlights your position as you scroll. Choose **Materials**
 to reach tasks, documents and attachments, even on a page without headings.
+Populated sections also appear as children of **Materials**. Selecting one opens
+the section and moves focus to its heading. Select a section heading to toggle
+it, or use the icon beside **Materials** to collapse all sections when any are
+open and expand them when all are closed.
 
 ### Page labels
 
-Choose **Add…** below the title. Select an existing label, or enter a name,
-choose **Create** and save the page. Each new label starts with Stone. Choose
-another preset or a custom color in the dialog if needed.
-Remove a chip to detach the label from this page. Names ignore case and outer spaces.
-If someone renames or deletes a label you just selected, remove its chip and
-choose the current entry before saving. This prevents a different label with
-the old name from taking its place.
+When editing, choose **Add labels** below the page title, or open the picker
+using the selected labels. Search for a project label and select it to add it.
+Select it again to remove it. To create a label, enter a new name, choose
+**Create**, then choose Stone, another preset or a custom color. Choose **Done**
+in the live editor or **Save** in the page form to save your assignments.
+Names ignore case and outer spaces.
+If someone renames or deletes a label you just selected, open the picker,
+deselect the old label and choose the current entry before saving. This
+prevents a different label with the old name from taking its place.
 
 Choose labels in **Search pages** to filter by them. Add text to narrow the
 results further. Choosing a label preserves the search text unless it matches that label
@@ -99,6 +106,9 @@ In **Related documents**, choose `+`, enter a name and URL, then choose **Link**
 Use an internal path starting with a single `/` or an HTTP(S) URL without credentials.
 Each page accepts up to 100 distinct document URLs. External links open in
 a new tab. Wiki stores the links with the page, separately from its Markdown.
+In the materials list, an accessible linked Wiki page shows its labels and last
+update date. The date describes the target page. Task rows show the task due
+date when enabled in card settings. External links can show their hostname.
 The server does not fetch external documents. Removing a link leaves the
 document and any inline links intact.
 

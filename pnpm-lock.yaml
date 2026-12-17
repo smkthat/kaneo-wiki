@@ -245,6 +245,9 @@ importers:
       pg:
         specifier: ^8.16.0
         version: 8.23.1
+      postcss:
+        specifier: 8.5.35
+        version: 8.5.35
       react:
         specifier: ^19.2.0
         version: 19.3.1

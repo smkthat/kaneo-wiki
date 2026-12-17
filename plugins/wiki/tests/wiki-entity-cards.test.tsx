@@ -10,12 +10,12 @@ import {
 } from "../src/card-preferences.js";
 import { storageKey } from "../src/web/cards/personal.js";
 import { CardProvider } from "../src/web/cards/preferences.js";
-import { LinkedTaskRow } from "../src/web/linked-task-row.js";
-import { PageRelations } from "../src/web/page-relations.js";
-import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
 import { LiveCard } from "../src/web/editor/entities/card-body.js";
 import { CardPreview } from "../src/web/editor/entities/card-preview.js";
+import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
 import type { EntityRecord } from "../src/web/editor/entities/data.js";
+import { LinkedTaskRow } from "../src/web/linked-task-row.js";
+import { PageRelations } from "../src/web/page-relations.js";
 import { translate } from "./translate.js";
 
 const scope = {
@@ -336,7 +336,8 @@ it("deduplicates scoped reads, keeps independent overflow actions and removes de
 	expect(card?.textContent).not.toContain("Ready");
 	expect(card?.querySelector(".wiki-entity-card-id")?.textContent).toBe("Task");
 	const texts = Array.from(
-		card?.querySelectorAll(".wiki-entity-chip-text") ?? [],
+		card?.querySelectorAll(".wiki-entity-chip-text, .wiki-label-chip > span") ??
+			[],
 		(el) => el.textContent,
 	);
 	expect(texts.slice(0, 6)).toEqual([
@@ -519,4 +520,75 @@ it("uses the same compact renderer in the preview without task reads", async () 
 	);
 	expect(host.textContent).toContain("3/7");
 	expect(get.mock.calls.flat()).toEqual(["/projects/project/card-defaults"]);
+});
+
+it("uses the narrow fallback for labels with due date and assignee while keeping simple task rows compact", async () => {
+	const originalGet = get.getMockImplementation();
+	if (!originalGet) throw new Error("Missing API fixture");
+	get.mockImplementation(async (path) => {
+		const value = await originalGet(path);
+		return path === "/task/t?view=board"
+			? { ...value, assigneeName: "Sam A." }
+			: value;
+	});
+	const view: CardPreferences = {
+		lines: 0,
+		visible: {
+			number: true,
+			priority: false,
+			status: false,
+			labels: true,
+			due: true,
+			person: true,
+			sub: false,
+			list: false,
+		},
+		order: ["number", "labels", "due", "person"],
+	};
+	try {
+		preferences({ task: view });
+		await act(async () =>
+			root.render(
+				<QueryClientProvider client={queryClient}>
+					<CardProvider scope={scope} allowed settings={false}>
+						<ul>
+							<LinkedTaskRow
+								row={{ taskId: "t", manual: true, count: 0 }}
+								context={context}
+								canWrite
+								canFind
+								pending={false}
+								onPin={vi.fn()}
+								onFind={vi.fn()}
+							/>
+						</ul>
+					</CardProvider>
+				</QueryClientProvider>,
+			),
+		);
+		await until(() =>
+			expect(
+				host.querySelector(".wiki-related-row")?.getAttribute("data-narrow"),
+			).toBe("true"),
+		);
+		expect(
+			host.querySelector(".wiki-related-row")?.hasAttribute("data-dense"),
+		).toBe(false);
+		expect(host.querySelector(".wiki-related-progress")).toBeNull();
+		await act(async () =>
+			preferences({
+				task: { ...view, visible: { ...view.visible, labels: false } },
+			}),
+		);
+		await until(() =>
+			expect(
+				host.querySelector(".wiki-related-row")?.hasAttribute("data-narrow"),
+			).toBe(false),
+		);
+		expect(
+			host.querySelector(".wiki-related-row")?.hasAttribute("data-dense"),
+		).toBe(false);
+	} finally {
+		if (originalGet) get.mockImplementation(originalGet);
+	}
 });
