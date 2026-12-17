@@ -918,12 +918,11 @@
 	font-size: 0.875rem;
 	display: flex;
 	flex-direction: column;
-	inline-size: min(240px, calc(100% - 44px));
+	inline-size: 100%;
 	block-size: 100%;
 	min-block-size: 0;
 	background: var(--sidebar, var(--background));
 	color: var(--foreground);
-	border-inline-end: 1px solid var(--border);
 	outline: none;
 	transform: translateX(var(--drawer-swipe-movement-x, 0px));
 	transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);

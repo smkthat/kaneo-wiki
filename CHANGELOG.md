@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.3"
-date: "2026-12-17"
-reason: "Record reader download recovery and accessible disclosure during loading."
+version: "1.6.4"
+date: "2026-12-18"
+reason: "Record the full-screen Pages drawer."
 tags: [technical, wiki, plugins]
 ---
 
@@ -30,7 +30,7 @@ Releases. The document version in the header tracks edits to this log.
 - Expand or collapse materials sections individually or together. The contents
   menu links directly to populated sections. See [navigation](docs/user/editor.md#navigation-and-links).
 - Switch between **Page** and **Materials** on screens up to 390 px wide.
-  Open the page tree from the same toolbar.
+  Open the full-screen page tree from the same toolbar.
 - Choose a project directly from the Wiki welcome screen. Use the
   [page label picker](docs/user/editor.md#page-labels) to assign and remove labels.
 

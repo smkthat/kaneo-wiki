@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.2"
-date: "2026-12-17"
-reason: "Explain download recovery and disclosure while materials are loading."
+version: "0.7.3"
+date: "2026-12-18"
+reason: "Describe the full-screen Pages drawer on narrow layouts."
 tags: [guide, wiki, plugins]
 ---
 
@@ -29,7 +29,9 @@ or expands all branches. When opening Wiki, choose a project below the
 documentation prompt or in the sidebar. On screens up to 390 px wide, the
 reader opens on **Page**. Switch to **Materials** for documents, linked tasks
 and attachments. The tree icon at the right of that toolbar opens **Pages**.
-On larger screens, materials appear below the article.
+When the page tree opens as a drawer, it fills the screen. Scroll the tree and
+use **Close** or press Escape to return. On larger screens, materials appear
+below the article.
 
 On desktop, drag the divider or use the arrow keys to resize the panel.
 Double-click to reset it to 240 px. **Hide pages** collapses the panel.

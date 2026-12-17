@@ -90,10 +90,33 @@ export async function checkBrowserMaterials(owner, pageUrl, pagePath) {
       assert.equal(await preview.locator(".wiki-materials").isVisible(), false);
       if (directory) await preview.screenshot({path:join(directory,`page_${width}.png`), animations:"disabled"});
       await tree.click();
-      await preview.getByRole("dialog").waitFor();
-      await preview.keyboard.press("Escape");
+      const drawer = preview.getByRole("dialog", {name:"Pages",exact:true});
+      await drawer.waitFor();
+      await drawer.evaluate(async el => {
+        await Promise.all(el.getAnimations().map(animation => animation.finished));
+      });
+      const bounds = await drawer.boundingBox();
+      assert.ok(bounds && Math.abs(bounds.x) <= 1 && Math.abs(bounds.y) <= 1 &&
+        Math.abs(bounds.width - width) <= 1 && Math.abs(bounds.height - 844) <= 1, JSON.stringify({width,bounds}));
+      if (directory) await drawer.screenshot({path:join(directory,`pages_drawer_${width}.png`),animations:"disabled"});
+      const close = drawer.getByRole("button", {name:"Close",exact:true});
+      if (width === 320) {
+        await preview.setViewportSize({width,height:220});
+        const before = await close.boundingBox();
+        const content = drawer.locator(".wiki-drawer-content");
+        const scrolled = await content.evaluate(el => {
+          el.scrollTop = el.scrollHeight;
+          return el.scrollTop;
+        });
+        assert.ok(scrolled > 0, "The page tree should scroll independently of the drawer header");
+        assert.deepEqual(await close.boundingBox(), before);
+        await close.click();
+      } else {
+        await preview.keyboard.press("Escape");
+      }
       await preview.getByRole("dialog").waitFor({state:"hidden"});
       await preview.waitForFunction(() => document.activeElement?.matches(".wiki-reader-pages-button"));
+      await preview.setViewportSize({width,height:844});
       await showCompactMaterials(preview);
       assert.equal(await heading.isVisible(), false);
       for (const kind of ["documents","tasks","attachments"]) {
