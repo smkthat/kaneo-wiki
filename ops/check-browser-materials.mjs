@@ -127,10 +127,35 @@ export async function checkBrowserMaterials(owner, pageUrl) {
     await taskToggle.click();
     // A permitted reader can attach from the group and download the resulting archive.
     const files = preview.locator('[data-material-kind="attachments"]');
-    const chosen = preview.waitForEvent("filechooser");
-    await files.getByRole("button",{name:"Attach a file",exact:true}).click();
-    await (await chosen).setFiles({name:"release-notes.txt",mimeType:"text/plain",buffer:Buffer.from("Review notes")});
-    await files.getByRole("button",{name:"release-notes.txt",exact:true}).waitFor();
+    const samples = [
+      {name: "release-notes.txt", mimeType: "text/plain", buffer: Buffer.from("Review notes"), size: "12B"},
+      {name: "release-handbook-resource-index.json", mimeType: "application/vnd.api+json", buffer: Buffer.from('{"data":[]}'.padEnd(2400)), size: "2.4kB"},
+    ];
+    for (const {name, mimeType, buffer, size} of samples) {
+      const chosen = preview.waitForEvent("filechooser");
+      await files.getByRole("button", {name:"Attach a file", exact:true}).click();
+      await (await chosen).setFiles({name, mimeType, buffer});
+      const row = files.locator('[data-kind="attachment"]').filter({has: preview.getByRole("button", {name, exact:true})});
+      await row.waitFor();
+      assert.equal(await row.locator(".wiki-asset-mime").textContent(), mimeType);
+      assert.equal(await row.locator(".wiki-asset-size").textContent(), size);
+      assert.equal(await row.locator("svg").count(), 0);
+    }
+    const lastRow = files.locator('[data-kind="attachment"]').last();
+    for (const width of [320,390,391,1440]) {
+      await preview.setViewportSize({width,height:844});
+      await lastRow.scrollIntoViewIfNeeded();
+      for (const row of await files.locator('[data-kind="attachment"]').all()) {
+        const [title, mime, size] = await Promise.all([".wiki-related-title",".wiki-asset-mime",".wiki-asset-size"].map(selector => row.locator(selector).boundingBox()));
+        const box = await row.boundingBox();
+        assert.ok(box && box.height === 40 && title && mime && size && title.width > 0 && mime.width > 0);
+        assert.ok(title.x + title.width <= mime.x + 1 && mime.x + mime.width <= size.x + 1 && size.x + size.width <= box.x + box.width);
+      }
+      assert.equal(await lastRow.evaluate(el => getComputedStyle(el).borderBottomWidth), "0px");
+      if (directory) await files.screenshot({path:join(directory,`attachments_${width}.png`),animations:"disabled"});
+    }
+    await preview.setViewportSize({width:390,height:844});
+    await showCompactMaterials(preview);
     const archive = files.getByRole("button",{name:"Download attachments ZIP",exact:true});
     const [download] = await Promise.all([preview.waitForEvent("download"), archive.click()]);
     assert.equal(download.suggestedFilename(), "attachments.zip");

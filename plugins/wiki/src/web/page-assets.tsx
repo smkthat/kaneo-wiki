@@ -1,9 +1,11 @@
+import { RelatedListRow } from "./related-list-row.js";
 import { MaterialsSection } from "./materials-section.js";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
 import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download as DownloadIcon, FileText, Plus, X } from "lucide-react";
+import { Download as DownloadIcon, Link2, Plus, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import type { Asset } from "../domain/assets.js";
 import { pagePath } from "../contracts.js";
 import { LoadState } from "./components.js";
 import {
@@ -16,7 +18,6 @@ import {
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";
 import { WikiConfirm } from "./wiki-panel-controls.js";
 
-type Asset = { id: string; filename: string; mimeType: string; size: number };
 type Download = { url: string };
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -27,6 +28,18 @@ export const assetDownloadPath = (
 	assetId: string,
 ) =>
 	`${API_PREFIX}${pagePath(projectId, pageId)}/assets/${encodeURIComponent(assetId)}/download`;
+
+function formatAssetSize(bytes: number, locale: string) {
+	const unit =
+		bytes >= 1_000_000 ? "megabyte" : bytes >= 1_000 ? "kilobyte" : "byte";
+	const divisor = { byte: 1, kilobyte: 1_000, megabyte: 1_000_000 }[unit];
+	return new Intl.NumberFormat(locale, {
+		style: "unit",
+		unit,
+		unitDisplay: "narrow",
+		maximumFractionDigits: 1,
+	}).format(bytes / divisor);
+}
 
 function openSignedLink(result: Download, tab: Window | null) {
 	const url = new URL(result.url);
@@ -234,56 +247,74 @@ export function PageAssets({
 			{files.isPending || files.isError ? (
 				<LoadState error={files.isError} retry={() => void files.refetch()} />
 			) : files.data.length ? (
-				<ul className="wiki-panel-list">
-					{files.data.map(({ id, filename }) => {
+				<ul className="wiki-panel-list wiki-related-list">
+					{files.data.map(({ id, filename, mimeType, size }) => {
 						const url = assetDownloadPath(scope.projectId, pageId, id);
 						const safeLabel = filename
 							.replace(/[\x5b\x5d\\]/g, "\\$&")
 							.replace(/[\r\n]/g, " ");
 						return (
-							<li className="wiki-panel-row" key={id}>
-								<Button
-									className="wiki-panel-row-button"
-									disabled={downloading}
-									onClick={() => onAssetClick(url)}
-									size="sm"
-									type="button"
-									variant="ghost"
-								>
-									<FileText aria-hidden="true" />
-									<span>{filename}</span>
-								</Button>
-								{onInsert ? (
+							<RelatedListRow
+								key={id}
+								kind="attachment"
+								title={
+									<button
+										className="wiki-related-title"
+										disabled={downloading}
+										onClick={() => onAssetClick(url)}
+										title={filename}
+										type="button"
+									>
+										{filename}
+									</button>
+								}
+								metadata={
 									<>
-										<Button
-											onClick={() => onInsert(`[${safeLabel}](${url})`)}
-											size="sm"
-											type="button"
-											variant="outline"
-										>
-											{t("insertAttachment")}
-										</Button>
-										<Button
-											type="button"
-											size="icon-xs"
-											variant="ghost"
-											aria-label={t("unlinkAttachment", { filename })}
-											title={t("unlink")}
-											disabled={upload.isPending || unlink.isPending}
-											onClick={(event) => {
-												unlink.reset();
-												setRemoval({
-													id,
-													filename,
-													trigger: event.currentTarget,
-												});
-											}}
-										>
-											<X aria-hidden="true" size={14} />
-										</Button>
+										<span className="wiki-asset-mime" title={mimeType}>
+											{mimeType}
+										</span>
+										<span className="wiki-asset-size">
+											{formatAssetSize(size, t("locale"))}
+										</span>
 									</>
-								) : null}
-							</li>
+								}
+								actions={
+									onInsert ? (
+										<>
+											<Button
+												onClick={() => onInsert(`[${safeLabel}](${url})`)}
+												size="icon-xs"
+												title={t("insertAttachment")}
+												type="button"
+												variant="ghost"
+											>
+												<Link2 aria-hidden="true" size={14} />
+												<span className="wiki-visually-hidden">
+													{t("insertAttachment")}
+												</span>
+											</Button>
+											<Button
+												type="button"
+												size="icon-xs"
+												variant="ghost"
+												aria-label={t("unlinkAttachment", { filename })}
+												title={t("unlink")}
+												disabled={upload.isPending || unlink.isPending}
+												onClick={(event) => {
+													unlink.reset();
+													setRemoval({
+														id,
+														filename,
+														trigger: event.currentTarget,
+													});
+												}}
+											>
+												<X aria-hidden="true" size={14} />
+											</Button>
+										</>
+									) : null
+								}
+							/>
 						);
 					})}
 				</ul>

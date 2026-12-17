@@ -700,6 +700,10 @@
 .wiki-related-leading .wiki-entity-chip-text { max-width:84px; }
 .wiki-related-subject { flex:1; overflow:hidden; }
 .wiki-related-progress, .wiki-related-actions, .wiki-related-due { flex:none; white-space:nowrap; }
+.wiki-related-metadata { display:flex; align-items:center; gap:inherit; max-width:48%; min-width:0; color:var(--muted-foreground); font-size:12px; white-space:nowrap; }
+.wiki-asset-mime { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.wiki-asset-size { flex:none; font-variant-numeric:tabular-nums; }
+.wiki-related-list li:last-child .wiki-related-row[data-kind="attachment"] { border-bottom:0; }
 .wiki-related-due { justify-content:flex-end; color:var(--muted-foreground); font-size:12px; }
 .wiki-related-due .wiki-entity-chip { border-color:transparent; padding-inline:0; }
 .wiki-related-row[data-completed] .wiki-related-title { text-decoration:line-through; color:var(--muted-foreground); }

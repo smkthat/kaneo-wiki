@@ -5,6 +5,7 @@ export function RelatedListRow({
 	title,
 	leading,
 	date,
+	metadata,
 	count,
 	actions,
 	rowRef,
@@ -14,11 +15,12 @@ export function RelatedListRow({
 	title: ReactNode;
 	leading?: ReactNode;
 	date?: ReactNode;
+	metadata?: ReactNode;
 	count?: ReactNode;
 	actions?: ReactNode;
 	rowRef?: Ref<HTMLDivElement>;
 	completed?: boolean;
-	kind?: "task" | "document";
+	kind?: "task" | "document" | "attachment";
 }) {
 	return (
 		<li>
@@ -30,6 +32,7 @@ export function RelatedListRow({
 			>
 				{leading && <span className="wiki-related-leading">{leading}</span>}
 				<div className="wiki-related-subject">{title}</div>
+				{metadata && <span className="wiki-related-metadata">{metadata}</span>}
 				{date && <span className="wiki-related-due">{date}</span>}
 				{count && <span className="wiki-related-progress">{count}</span>}
 				{actions && <span className="wiki-related-actions">{actions}</span>}

@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.0"
+version: "0.7.1"
 date: "2026-12-17"
-reason: "Describe compact reader tabs, project selection and the one-line materials rows."
+reason: "Describe file metadata and download actions in attachment rows."
 tags: [guide, wiki, plugins]
 ---
 
@@ -121,7 +121,8 @@ document and any inline links intact.
 
 Both downloads require [file storage](../operations/maintenance.md#storage).
 Editors can attach a file from `+` in **Attachments** on a saved page.
-In the editor, choose **Insert link** to reference it in the page body.
+Each attachment row shows the filename, MIME type and file size. Select the
+filename to download the file. In the editor, choose **Insert link** to reference it in the page body.
 
 - **Page actions → Export ZIP** includes Markdown and available attachments
   referenced in the body. Wiki appends **Related documents** links to the
