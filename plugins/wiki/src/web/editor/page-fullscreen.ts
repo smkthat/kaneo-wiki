@@ -11,10 +11,12 @@ function contentTop(page: HTMLElement, control: HTMLElement, editor: Editor) {
 // Keep the document mounted in its original scroll container. Portals for menus,
 // review and Kaneo task dialogs remain available outside the workspace.
 export function usePageFullscreen(editor: Editor | null, control: RefObject<HTMLElement | null>) {
-  const [page, setPage] = useState<HTMLElement | null>(null);
+  const pageRef = useRef<HTMLElement | null>(null);
+  const [available, setAvailable] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const anchor = useRef<{ pos: number; top: number } | null>(null);
   const toggle = useCallback(() => {
+    const page = pageRef.current;
     const trigger = control.current;
     if (!page || !trigger) return;
     // Track the visible line, which can be far from the caret after scrolling.
@@ -33,13 +35,15 @@ export function usePageFullscreen(editor: Editor | null, control: RefObject<HTML
         };
     }
     setExpanded((current) => !current);
-  }, [editor, control, page]);
+  }, [editor, control]);
 
   useLayoutEffect(() => {
-    setPage(control.current?.closest<HTMLElement>(".wiki-main") ?? null);
+    pageRef.current = control.current?.closest<HTMLElement>(".wiki-main") ?? null;
+    setAvailable(!!pageRef.current);
   }, [control]);
 
   useLayoutEffect(() => {
+    const page = pageRef.current;
     if (!page || !expanded) return;
     const doc = page.ownerDocument;
     const restore = isolateWikiSurface(page);
@@ -60,10 +64,11 @@ export function usePageFullscreen(editor: Editor | null, control: RefObject<HTML
       delete page.dataset.fullscreen;
       restore();
     };
-  }, [expanded, page, editor, toggle]);
+  }, [expanded, editor, toggle, control]);
 
   const wasExpanded = useRef(false);
   useLayoutEffect(() => {
+    const page = pageRef.current;
     if (!page || wasExpanded.current === expanded) return;
     wasExpanded.current = expanded;
     const line = anchor.current;
@@ -79,9 +84,9 @@ export function usePageFullscreen(editor: Editor | null, control: RefObject<HTML
       .setMeta("wiki-selection-bubble", "updatePosition")
       .setMeta("wiki-table-bubble", "updatePosition")
       .run();
-  }, [expanded, page, editor, control]);
+  }, [expanded, editor, control]);
 
-  return page ? { expanded, toggle } : null;
+  return available ? { expanded, toggle } : null;
 }
 
 export function isolateWikiSurface(page: HTMLElement) {

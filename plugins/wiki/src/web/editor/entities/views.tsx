@@ -1,8 +1,5 @@
-import { Menu } from "@base-ui/react/menu";
-import { Popover } from "@base-ui/react/popover";
-import { Button } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
-import type { Editor, MarkViewProps, Range } from "@tiptap/core";
+import type { MarkViewProps } from "@tiptap/core";
 import {
   MarkViewContent,
   type NodeViewProps,
@@ -10,28 +7,19 @@ import {
   ReactMarkView,
   ReactNodeViewRenderer,
 } from "@tiptap/react";
-import { ArrowUpRight, CircleAlert, Ellipsis } from "lucide-react";
+import { ArrowUpRight, CircleAlert } from "lucide-react";
 import { type ReactNode, useRef } from "react";
-import { wikiHref } from "../../navigation.js";
 import { LiveCard } from "./card-body.js";
-import { CardAvatar } from "./card-chips.js";
-import { entityMarkRange, switchEntityDisplay } from "./commands.js";
-import { useEntityContext, useEntityRecord } from "./context.js";
-import type { EntityRecord } from "./data.js";
+import { entityMarkRange } from "./commands.js";
+import { type EntityContext, useEntityContext, useEntityRecord } from "./context.js";
 import { entityGlyphs } from "./glyphs.js";
-import { displayKeys, kindKeys, roleLabel } from "./labels.js";
+import { kindKeys } from "./labels.js";
 import { EntityPickerExtension } from "./picker-state.js";
-import {
-  createEntitySchema,
-  type EntityDisplay,
-  type EntityReference,
-  type EntityTranslator,
-  entityNames,
-  readEntity,
-} from "./schema.js";
+import { createEntitySchema, type EntityReference, type EntityTranslator, entityNames, readEntity } from "./schema.js";
+import { DisplayMenu, ReferenceAction } from "./reference-actions.js";
 
 type ResolvedEntity = ReturnType<typeof useEntityRecord>;
-type EntityContext = NonNullable<ReturnType<typeof useEntityContext>>;
+
 type EntityRender = (resolved: ResolvedEntity, context?: EntityContext) => ReactNode;
 
 function ReferenceResolver({ reference, children }: { reference: EntityReference | null; children: EntityRender }) {
@@ -55,135 +43,6 @@ function ScopedReference({
   children: EntityRender;
 }) {
   return children(useEntityRecord(context, reference), context);
-}
-
-function DisplayMenu({
-  display,
-  editor,
-  reference,
-  range,
-}: {
-  display: EntityDisplay;
-  editor: Editor;
-  reference: EntityReference;
-  range: () => Range | undefined;
-}) {
-  const t = useT();
-  return (
-    <Menu.Root>
-      <Menu.Trigger
-        aria-label={t("entityChangeDisplay")}
-        className="wiki-entity-display-trigger"
-        render={<Button size="icon-xs" type="button" variant="ghost" />}
-        title={t("entityChangeDisplay")}
-      >
-        <Ellipsis aria-hidden="true" size={14} />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner align="end" className="wiki-entity-positioner" sideOffset={4}>
-          <Menu.Popup className="wiki-entity-menu">
-            {Object.entries(displayKeys).map(([key, label]) => {
-              const mode = key as EntityDisplay;
-              return (
-                <Menu.Item
-                  className="wiki-entity-menu-item"
-                  disabled={mode === display}
-                  key={mode}
-                  onClick={() => {
-                    const selected = range();
-                    if (selected && switchEntityDisplay(editor, selected, reference, display, mode, t))
-                      editor.view.focus();
-                  }}
-                >
-                  {t(label)}
-                </Menu.Item>
-              );
-            })}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
-  );
-}
-
-function UserDetails({
-  item,
-  workspaceId,
-  className,
-  children,
-}: {
-  item: EntityRecord;
-  workspaceId: string;
-  className: string;
-  children: ReactNode;
-}) {
-  const t = useT();
-  return (
-    <Popover.Root>
-      <Popover.Trigger className={className} type="button">
-        {children}
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Positioner align="start" className="wiki-entity-positioner" sideOffset={4}>
-          <Popover.Popup className="wiki-entity-profile">
-            <div className="wiki-entity-profile-heading">
-              <CardAvatar name={item.title} />
-              <div>
-                <Popover.Title>{item.title}</Popover.Title>
-                {item.role && <Popover.Description>{roleLabel(item.role, t)}</Popover.Description>}
-              </div>
-            </div>
-            <a href={`/dashboard/workspace/${encodeURIComponent(workspaceId)}/members`}>
-              {t("entityMembers")} <ArrowUpRight aria-hidden="true" size={14} />
-            </a>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
-function entityHref(scope: EntityContext["scope"], item: EntityRecord) {
-  switch (item.kind) {
-    case "page":
-      return wikiHref(scope.workspaceId, scope.projectId, item.id);
-    case "project":
-      return `/dashboard/workspace/${encodeURIComponent(scope.workspaceId)}/project/${encodeURIComponent(item.id)}`;
-    default:
-      return undefined;
-  }
-}
-
-function ReferenceAction({
-  className,
-  item,
-  context,
-  children,
-}: {
-  className: string;
-  item: EntityRecord;
-  context: EntityContext;
-  children: ReactNode;
-}) {
-  if (item.kind === "task") {
-    return (
-      <button className={className} onClick={() => context.openTask(item.id)} type="button" title={item.title}>
-        {children}
-      </button>
-    );
-  }
-  if (item.kind === "user") {
-    return (
-      <UserDetails className={className} item={item} workspaceId={context.scope.workspaceId}>
-        {children}
-      </UserDetails>
-    );
-  }
-  return (
-    <a className={className} href={entityHref(context.scope, item)} title={item.title}>
-      {children}
-    </a>
-  );
 }
 
 function Unavailable({ reference, loading }: { reference: EntityReference | null; loading: boolean }) {

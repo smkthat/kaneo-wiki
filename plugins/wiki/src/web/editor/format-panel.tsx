@@ -4,26 +4,12 @@ import type { Editor } from "@tiptap/core";
 import { FindAndReplacePluginKey } from "@tiptap/extension-find-and-replace";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
-import {
-  AlignCenter,
-  AlignJustify,
-  AlignLeft,
-  AlignRight,
-  ArrowDown,
-  ArrowUp,
-  CaseSensitive,
-  Pilcrow,
-  Regex,
-  RemoveFormatting,
-  Subscript,
-  Superscript,
-  WholeWord,
-  X,
-} from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { WikiSelect } from "../wiki-panel-controls.js";
+import { ArrowDown, ArrowUp, CaseSensitive, Regex, WholeWord, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { localEmoji } from "./rich-extensions.js";
 import { isSafeWikiHref } from "./wiki-href.js";
+import { Toggle } from "./format-toggle.js";
+import { StyleTools } from "./style-tools.js";
 
 export type PanelName =
   | "editorLink"
@@ -39,168 +25,6 @@ type Props = {
   panel: (name?: PanelName) => void;
 };
 type Tools = { editor: Editor; close: () => void };
-
-function Toggle({
-  className,
-  active,
-  label,
-  run,
-  children,
-}: {
-  className?: string;
-  active?: boolean;
-  label: string;
-  run: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Button
-      className={className}
-      size="icon-xs"
-      type="button"
-      aria-label={label}
-      title={label}
-      variant="ghost"
-      aria-pressed={active}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={run}
-    >
-      {children}
-    </Button>
-  );
-}
-
-const tones = ["#dc2626", "#d97706", "#16a34a", "#0d9488", "#2563eb", "#7c3aed", "#db2777"];
-function StyleTools({ editor: e, panel }: Props) {
-  const t = useT();
-  useEditorState({
-    editor: e,
-    selector: ({ transactionNumber }) => transactionNumber,
-  });
-  const style = e.getAttributes("textStyle");
-  const chain = () => e.chain().focus();
-  return (
-    <>
-      {(
-        [
-          ["left", "editorAlignLeft", AlignLeft],
-          ["center", "editorAlignCenter", AlignCenter],
-          ["right", "editorAlignRight", AlignRight],
-          ["justify", "editorAlignJustify", AlignJustify],
-        ] as const
-      ).map(([value, label, Icon]) => (
-        <Toggle
-          key={value}
-          label={t(label)}
-          active={e.isActive({ textAlign: value })}
-          run={() => chain().setTextAlign(value).run()}
-        >
-          <Icon size={15} />
-        </Toggle>
-      ))}
-      <WikiSelect
-        compact
-        hideLabel
-        label={t("editorFont")}
-        value={style.fontFamily ?? ""}
-        onChange={(value) => (value ? chain().setFontFamily(value).run() : chain().unsetFontFamily().run())}
-        options={[
-          { value: "", label: t("editorDefaultFont") },
-          { value: "sans-serif", label: t("editorSansSerif") },
-          { value: "serif", label: t("editorSerif") },
-          { value: "monospace", label: t("editorMonospace") },
-          { value: "Georgia", label: "Georgia" },
-          { value: "Verdana", label: "Verdana" },
-        ]}
-      />
-      <WikiSelect
-        compact
-        hideLabel
-        label={t("editorFontSize")}
-        value={style.fontSize ?? ""}
-        onChange={(value) => (value ? chain().setFontSize(value).run() : chain().unsetFontSize().run())}
-        options={[
-          { value: "", label: t("editorSize") },
-          ...[10, 12, 14, 16, 18, 20, 24, 30, 36, 48, 64].map((size) => ({
-            value: `${size}px`,
-            label: `${size}px`,
-          })),
-        ]}
-      />
-      <WikiSelect
-        compact
-        hideLabel
-        label={t("editorLineHeight")}
-        value={style.lineHeight ?? ""}
-        onChange={(value) => (value ? chain().setLineHeight(value).run() : chain().unsetLineHeight().run())}
-        options={[
-          { value: "", label: t("editorSpacing") },
-          ...[1, 1.25, 1.5, 1.75, 2, 2.5].map((height) => ({
-            value: String(height),
-            label: height.toLocaleString(t("locale")),
-          })),
-        ]}
-      />
-      <Toggle label={t("editorSubscript")} active={e.isActive("subscript")} run={() => chain().toggleSubscript().run()}>
-        <Subscript size={15} />
-      </Toggle>
-      <Toggle
-        label={t("editorSuperscript")}
-        active={e.isActive("superscript")}
-        run={() => chain().toggleSuperscript().run()}
-      >
-        <Superscript size={15} />
-      </Toggle>
-      <Button type="button" size="xs" variant="ghost" onClick={() => panel("editorRubyText")}>
-        {t("editorRubyText")}
-      </Button>
-      <Toggle
-        label={t("editorShowInvisible")}
-        active={e.storage.invisibleCharacters.visibility()}
-        run={() => chain().toggleInvisibleCharacters().run()}
-      >
-        <Pilcrow size={15} />
-      </Toggle>
-      <Toggle
-        label={t("editorClearFormatting")}
-        run={() => chain().unsetAllMarks().clearNodes().unsetTextAlign().run()}
-      >
-        <RemoveFormatting size={15} />
-      </Toggle>
-      {(["editorText", "editorHighlight", "editorBackground"] as const).map((kind) => (
-        <div key={kind} className="wiki-colors">
-          {t(kind)}
-          {[null, ...tones].map((tone) => {
-            const color = tone && (kind === "editorText" ? tone : `${tone}40`);
-            const label = t("editorColor", {
-              kind: t(kind),
-              color: color ?? t("editorDefaultColor"),
-            });
-            return (
-              <button
-                key={tone ?? "default"}
-                type="button"
-                aria-label={label}
-                title={label}
-                style={{ backgroundColor: color ?? "transparent" }}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  if (kind === "editorText") color ? chain().setColor(color).run() : chain().unsetColor().run();
-                  if (kind === "editorHighlight")
-                    color ? chain().setHighlight({ color }).run() : chain().unsetHighlight().run();
-                  if (kind === "editorBackground")
-                    color ? chain().setBackgroundColor(color).run() : chain().unsetBackgroundColor().run();
-                }}
-              >
-                {!color && <X size={12} />}
-              </button>
-            );
-          })}
-        </div>
-      ))}
-    </>
-  );
-}
 
 function FindTools({ editor }: Tools) {
   const t = useT();
@@ -428,7 +252,7 @@ export function FormatPanel(props: Props) {
       }}
     >
       {name === "editorStyle" ? (
-        <StyleTools {...props} />
+        <StyleTools editor={editor} onRuby={() => panel("editorRubyText")} />
       ) : name === "editorFind" ? (
         <FindTools editor={editor} close={close} />
       ) : name === "editorEmoji" ? (

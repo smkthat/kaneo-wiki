@@ -8,57 +8,19 @@ import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import {
   AtSign,
-  BetweenHorizontalEnd,
-  BetweenHorizontalStart,
-  BetweenVerticalEnd,
-  BetweenVerticalStart,
-  Bold,
-  Braces,
-  Code,
-  Columns3,
-  Grid2x2X,
   GripVertical,
-  Heading2,
-  Heading3,
-  Heading4,
-  Heading5,
-  Heading6,
-  Highlighter,
-  Italic,
   Link,
-  List,
-  ListOrdered,
-  ListTodo,
   type LucideIcon,
   Maximize,
-  Merge,
   MessageSquarePlus,
   Minimize,
   Palette,
-  PanelLeft,
-  PanelTop,
   Plus,
-  Quote,
   Redo2,
-  Rows3,
   Search,
-  Split,
-  Square,
-  Strikethrough,
-  Table2,
-  Underline,
   Undo2,
 } from "lucide-react";
-import {
-  Fragment,
-  type KeyboardEvent as ReactKeyboardEvent,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { openComment } from "../review/highlights.js";
 import { WikiSelect } from "../wiki-panel-controls.js";
 import { BlockPicker, showBlocks } from "./block-picker.js";
@@ -66,129 +28,8 @@ import { openEntityPicker, WikiEntityTrigger } from "./entities/index.js";
 import { FormatPanel, type PanelName } from "./format-panel.js";
 import { usePageFullscreen } from "./page-fullscreen.js";
 import { languages } from "./rich-extensions.js";
-import type { EditorTranslationKey } from "./translations.js";
-
-type FormatAction = {
-  title: EditorTranslationKey;
-  icon: LucideIcon;
-  mark?: string;
-  attrs?: { level: number };
-  run: (editor: Editor) => boolean;
-};
-
-const blocks: FormatAction[] = [
-  ...(
-    [
-      { level: 2, title: "editorHeadingTwo", icon: Heading2 },
-      { level: 3, title: "editorHeadingThree", icon: Heading3 },
-      { level: 4, title: "editorHeadingFour", icon: Heading4 },
-      { level: 5, title: "editorHeadingFive", icon: Heading5 },
-      { level: 6, title: "editorHeadingSix", icon: Heading6 },
-    ] as const
-  ).map(({ level, title, icon }) => ({
-    title,
-    icon,
-    mark: "heading",
-    attrs: { level },
-    run: (editor: Editor) => editor.chain().focus().toggleHeading({ level }).run(),
-  })),
-  {
-    title: "editorBulletList",
-    icon: List,
-    mark: "bulletList",
-    run: (editor) => editor.chain().focus().toggleBulletList().run(),
-  },
-  {
-    title: "editorTaskList",
-    icon: ListTodo,
-    mark: "taskList",
-    run: (editor) => editor.chain().focus().toggleTaskList().run(),
-  },
-  {
-    title: "editorOrderedList",
-    icon: ListOrdered,
-    mark: "orderedList",
-    run: (editor) => editor.chain().focus().toggleOrderedList().run(),
-  },
-  {
-    title: "editorQuote",
-    icon: Quote,
-    mark: "blockquote",
-    run: (editor) => editor.chain().focus().toggleBlockquote().run(),
-  },
-  {
-    title: "editorCodeBlock",
-    icon: Braces,
-    mark: "codeBlock",
-    run: (editor) => editor.chain().focus().toggleCodeBlock().run(),
-  },
-  {
-    title: "editorInsertTable",
-    icon: Table2,
-    run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-  },
-];
-
-const marks: FormatAction[] = [
-  {
-    title: "editorBold",
-    icon: Bold,
-    mark: "bold",
-    run: (editor) => editor.chain().focus().toggleBold().run(),
-  },
-  {
-    title: "editorItalic",
-    icon: Italic,
-    mark: "italic",
-    run: (editor) => editor.chain().focus().toggleItalic().run(),
-  },
-  {
-    title: "editorCode",
-    icon: Code,
-    mark: "code",
-    run: (editor) => editor.chain().focus().toggleCode().run(),
-  },
-  {
-    title: "editorUnderline",
-    icon: Underline,
-    mark: "underline",
-    run: (e) => e.chain().focus().toggleUnderline().run(),
-  },
-  {
-    title: "editorStrike",
-    icon: Strikethrough,
-    mark: "strike",
-    run: (e) => e.chain().focus().toggleStrike().run(),
-  },
-  {
-    title: "editorHighlight",
-    icon: Highlighter,
-    mark: "highlight",
-    run: (e) => e.chain().focus().toggleHighlight({ color: "#facc1555" }).run(),
-  },
-];
-
-const tableActions = [
-  { command: "addColumnBefore", icon: BetweenVerticalStart },
-  { command: "addColumnAfter", icon: BetweenVerticalEnd },
-  {
-    command: "deleteColumn",
-    icon: Columns3,
-    destructive: true,
-    separator: true,
-  },
-  { command: "addRowBefore", icon: BetweenHorizontalStart },
-  { command: "addRowAfter", icon: BetweenHorizontalEnd },
-  { command: "deleteRow", icon: Rows3, destructive: true, separator: true },
-  { command: "toggleHeaderRow", icon: PanelTop },
-  { command: "toggleHeaderColumn", icon: PanelLeft },
-  { command: "toggleHeaderCell", icon: Square },
-  { command: "mergeCells", icon: Merge },
-  { command: "splitCell", icon: Split, separator: true },
-  { command: "deleteTable", icon: Grid2x2X, destructive: true },
-] as const;
-
-const formatActions = [...marks, ...blocks];
+import { marks, formatActions, tableActions } from "./format-actions.js";
+import { useToolbarFocus } from "./use-toolbar-focus.js";
 
 const showTableTools = ({
   editor,
@@ -263,11 +104,9 @@ export function WikiEditorToolbar({ editor, canReview }: { editor: Editor; canRe
     selector: ({ editor }) => formatActions.map(({ mark, attrs }) => (mark ? editor.isActive(mark, attrs) : undefined)),
   });
 
-  const toolbarRef = useRef<HTMLDivElement>(null);
-  const screen = usePageFullscreen(editor, toolbarRef);
-  const tableMenuRef = useRef<HTMLDivElement>(null);
   const [tableVisible, setTableVisible] = useState(false);
-  const focusTableOnShow = useRef(false);
+  const { toolbarRef, tableMenuRef, returnToEditor } = useToolbarFocus(editor, tableVisible, setPanel);
+  const screen = usePageFullscreen(editor, toolbarRef);
   const menuParent = useCallback(
     () => editor.view.dom.closest<HTMLElement>(".wiki-editor") ?? editor.view.dom.ownerDocument.body,
     [editor],
@@ -286,7 +125,7 @@ export function WikiEditorToolbar({ editor, canReview }: { editor: Editor; canRe
         top: (toolbarRef.current?.parentElement?.getBoundingClientRect().bottom ?? 0) + 8,
       },
     }),
-    [],
+    [toolbarRef],
   );
   const tableOptions = useMemo(
     () => ({
@@ -299,65 +138,6 @@ export function WikiEditorToolbar({ editor, canReview }: { editor: Editor; canRe
     }),
     [menuParent, flipBelowToolbar],
   );
-  useLayoutEffect(() => {
-    if (!tableVisible) return;
-    editor.commands.setMeta("wiki-table-bubble", "updatePosition");
-    if (!focusTableOnShow.current) return;
-    const frame = requestAnimationFrame(() => {
-      focusTableOnShow.current = false;
-      tableMenuRef.current?.querySelector("button")?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [editor, tableVisible]);
-
-  useEffect(() => {
-    const surface = editor.view.dom;
-    function focusTools(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && !event.isComposing) {
-        const key = event.key.toLowerCase();
-        if (key === "f" || key === "k") {
-          event.preventDefault();
-          setPanel(key === "f" ? "editorFind" : "editorLink");
-          return;
-        }
-        if (event.shiftKey && (key === "arrowup" || key === "arrowdown") && event.altKey) {
-          event.preventDefault();
-          showBlocks(editor, "block");
-          return;
-        }
-      }
-      if (!event.altKey || event.key !== "F10") return;
-      event.preventDefault();
-      const inTable =
-        editor.isActive("table") && (editor.state.selection.empty || editor.state.selection instanceof CellSelection);
-      if (inTable && !tableMenuRef.current?.querySelector("button")?.isConnected) {
-        focusTableOnShow.current = true;
-        editor.commands.setMeta("wiki-table-bubble", "show");
-        return;
-      }
-      const tools = inTable ? tableMenuRef.current : toolbarRef.current;
-      requestAnimationFrame(() => {
-        if (!tools?.isConnected) return;
-        (tools.querySelector<HTMLButtonElement>('button[tabindex="0"]') ?? tools.querySelector("button"))?.focus();
-      });
-    }
-    surface.addEventListener("keydown", focusTools, true);
-    const editMath = (event: Event) =>
-      setPanel((event as CustomEvent<string>).detail === "inlineMath" ? "editorInlineMath" : "editorMathBlock");
-    surface.addEventListener("wiki-math", editMath);
-    return () => {
-      surface.removeEventListener("wiki-math", editMath);
-      surface.removeEventListener("keydown", focusTools, true);
-    };
-  }, [editor]);
-
-  function returnToEditor(event: ReactKeyboardEvent) {
-    if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-    // Base UI tooltips consume Escape while the event bubbles through the button.
-    event.preventDefault();
-    event.stopPropagation();
-    editor.view.focus();
-  }
 
   return (
     <Tooltip.Provider>
