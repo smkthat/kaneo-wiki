@@ -15,15 +15,18 @@ for (const name of ["config", "bug", "change"]) {
     assert.equal(form.blank_issues_enabled, false);
     for (const link of form.contact_links) assert.equal(new URL(link.url).protocol, "https:");
   } else {
-    const fields = form.body.filter(item => item.type !== "markdown");
+    const fields = form.body.filter((item) => item.type !== "markdown");
     assert(form.name && form.description && fields.length > 0, file);
-    assert.equal(new Set(fields.map(item => item.id)).size, fields.length, file);
+    assert.equal(new Set(fields.map((item) => item.id)).size, fields.length, file);
     for (const item of fields) assert(item.id && item.attributes.label, file);
   }
 }
 const anchors = new Map();
 const links = [];
-const overview = new Map([["README.md", "en"], ["README.ru.md", "ru"]]);
+const overview = new Map([
+  ["README.md", "en"],
+  ["README.ru.md", "ru"],
+]);
 const media = new Map();
 function collectHtmlLinks(file, html) {
   let titles = 0;
@@ -67,7 +70,7 @@ for (const file of files) {
   for (const [i, token] of tokens.entries()) {
     if (token.type === "heading_open") {
       if (token.tag === "h1") titles++;
-      ids.add(slugger.slug(tokens[i + 1].children.map(t => t.content).join("")));
+      ids.add(slugger.slug(tokens[i + 1].children.map((t) => t.content).join("")));
     }
     for (const t of [token, ...(token.children ?? [])]) {
       if (t.type === "html_inline" || t.type === "html_block") {

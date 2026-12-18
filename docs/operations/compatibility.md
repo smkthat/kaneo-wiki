@@ -25,13 +25,13 @@ Wiki 0.3.0 needs [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested hos
 reports `2.50.0` internally. Matching the [manifest](../../plugins/wiki/package.json)
 version alone cannot establish compatibility.
 
-| Kaneo build | Wiki 0.3.0 | Evidence |
-| --- | --- | --- |
-| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested | [Pilot](#wiki-pilot), [preview and development](#local-compose-checks) |
-| [`91e5d74f`][preview] | Previously tested | [Earlier preview](#local-compose-checks) |
-| [v2.52.0][release] | Incompatible | No Plugin Host |
-| [v2.53.0][release53] | Incompatible | [Release source check][guard53] excludes Plugin Host and the plugin loader |
-| Other builds | Unverified | [Test the exact build and package together](../development/host-check.md) |
+| Kaneo build                                     | Wiki 0.3.0        | Evidence                                                                   |
+| ----------------------------------------------- | ----------------- | -------------------------------------------------------------------------- |
+| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested            | [Pilot](#wiki-pilot), [preview and development](#local-compose-checks)     |
+| [`91e5d74f`][preview]                           | Previously tested | [Earlier preview](#local-compose-checks)                                   |
+| [v2.52.0][release]                              | Incompatible      | No Plugin Host                                                             |
+| [v2.53.0][release53]                            | Incompatible      | [Release source check][guard53] excludes Plugin Host and the plugin loader |
+| Other builds                                    | Unverified        | [Test the exact build and package together](../development/host-check.md)  |
 
 ## Wiki pilot
 

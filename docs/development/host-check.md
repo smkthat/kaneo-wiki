@@ -93,17 +93,17 @@ it. Keep this file private, outside Git, shared logs and the runtime mount.
 While paused, sign in with each role in a separate browser profile. See the
 [editor guide](../user/editor.md) for controls. Press Enter when finished.
 
-| Area | Check in separate browser sessions |
-| --- | --- |
-| Blocks | Use keyboard and touch, move a block, reopen and compare source. |
+| Area       | Check in separate browser sessions                                                                                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blocks     | Use keyboard and touch, move a block, reopen and compare source.                                                                                                                                                      |
 | Checklists | In English and Russian, check wrapped labels and disabled boxes as a reader. In Edit, toggle a parent and subitem independently with Space. Verify focus stays on the checkbox, reopen the page and compare Markdown. |
-| References | Try all four displays. Verify restricted details stay hidden. Open a task. |
-| Cards | Reorder a field, refresh, reset it and try a stale default save. |
-| Media | Verify no external request precedes consent. Test file export. |
-| Live | Edit as two users, disconnect one and reconnect. Verify both edits in both sessions and as a reader. |
-| Review | Comment, remove a target, reject one proposal and accept a group. |
-| History | Compare old revisions. Verify that stale and unauthorized restores fail. |
-| Files | Unlink and restore a file. Check its bytes and both link lists. |
+| References | Try all four displays. Verify restricted details stay hidden. Open a task.                                                                                                                                            |
+| Cards      | Reorder a field, refresh, reset it and try a stale default save.                                                                                                                                                      |
+| Media      | Verify no external request precedes consent. Test file export.                                                                                                                                                        |
+| Live       | Edit as two users, disconnect one and reconnect. Verify both edits in both sessions and as a reader.                                                                                                                  |
+| Review     | Comment, remove a target, reject one proposal and accept a group.                                                                                                                                                     |
+| History    | Compare old revisions. Verify that stale and unauthorized restores fail.                                                                                                                                              |
+| Files      | Unlink and restore a file. Check its bytes and both link lists.                                                                                                                                                       |
 
 Repeat navigation, focus and toolbar checks on mobile and desktop in both
 themes. Include an older revision without material history and verify that

@@ -5,11 +5,11 @@ import Typography from "@tiptap/extension-typography";
 import { CharacterCount, Focus, Selection } from "@tiptap/extensions";
 
 export const editingExtensions = [
-	Focus.configure({ mode: "shallowest", className: "wiki-focused-block" }),
-	Selection,
-	CharacterCount,
-	Typography,
-	NodeRange.configure({ key: "Mod" }),
-	InvisibleCharacters.configure({ visible: false }),
-	FindAndReplace.configure({ searchDebounceMs: 0, injectCSS: false }),
+  Focus.configure({ mode: "shallowest", className: "wiki-focused-block" }),
+  Selection,
+  CharacterCount,
+  Typography,
+  NodeRange.configure({ key: "Mod" }),
+  InvisibleCharacters.configure({ visible: false }),
+  FindAndReplace.configure({ searchDebounceMs: 0, injectCSS: false }),
 ];

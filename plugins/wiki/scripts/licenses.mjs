@@ -10,7 +10,11 @@ import { migrationName } from "./migration-name.mjs";
 const root = dirname(import.meta.dirname);
 const notices = "THIRD_PARTY_NOTICES.txt";
 const read = (file) => readFileSync(resolve(root, file));
-const text = (file) => read(file).toString().replace(/[ \t]+$/gm, "").trim();
+const text = (file) =>
+  read(file)
+    .toString()
+    .replace(/[ \t]+$/gm, "")
+    .trim();
 const list = (dir) => readdirSync(resolve(root, dir)).sort();
 const vite = import.meta.resolve("vite");
 const virtual = new Map([
@@ -56,33 +60,39 @@ function inventory() {
 
 // Module IDs cover entire files. Keep separate credits for the sources named inside them.
 function embeddedCredits(name, modules) {
-  if (name === "linkifyjs" && modules.has("dist/linkify.mjs")) return [
-    "Linkify's top-level domain list comes from IANA: https://data.iana.org/TLD/tlds-alpha-by-domain.txt",
-    "stringToArray adapts core-js internals/string-multibyte.js (MIT), revision 2d69cf5f99ab3ea3463c395df81e5a15b68f49d9.",
-    text("scripts/licenses/core-js.txt"),
-  ];
-  if (name === "highlight.js" && modules.has("es/languages/wasm.js")) return [
-    "The WebAssembly number and math operation patterns are adapted from Prism (MIT).",
-    text("scripts/licenses/prism.txt"),
-  ];
-  if (name === "pg" && modules.has("lib/utils.js")) return [
-    "escapeIdentifier and escapeLiteral were ported from PostgreSQL 9.2.4, src/interfaces/libpq/fe-exec.c.",
-    "Portions Copyright (c) 1996-2012, PostgreSQL Global Development Group\nPortions Copyright (c) 1994, Regents of the University of California",
-    text("scripts/licenses/postgresql.txt"),
-  ];
-  if (name === "katex" && modules.has("dist/katex.mjs")) return [
-    "KaTeX adapted hyphenate and escape from React under the Apache License, Version 2.0.\nCopyright 2013-2014 Facebook, Inc.",
-    text("scripts/licenses/react-apache.txt"),
-  ];
-  if (name === "micromark-util-html-tag-name" && modules.has("index.js")) return [
-    "The HTML tag lists follow the CommonMark Spec by John MacFarlane. Compared with 0.30, the arrays add search and omit source. They match 0.31.2.\nhttps://spec.commonmark.org/0.30/#html-blocks\nhttps://spec.commonmark.org/0.31.2/#html-blocks\nSpecification: https://creativecommons.org/licenses/by-sa/4.0/",
-  ];
-  if (name === "zod" && modules.has("v4/core/regexes.js")) return [
-    "Sources for Zod's adapted validation patterns:",
-    "ISO 8601: Brock Adams, answer to “Regex to match an ISO 8601 datetime string”, Stack Overflow, https://stackoverflow.com/a/3143231\nZod added calendar and leap-year checks.\nOriginal answer: https://creativecommons.org/licenses/by-sa/2.5/",
-    "Base64: Zod cites “Determine if string is in base64 using JavaScript” on Stack Overflow. Its initial pattern matches Anders Tornblad's answer, https://stackoverflow.com/a/7874175\nThe current pattern uses noncapturing groups and explicitly accepts empty input.\nOriginal answer: https://creativecommons.org/licenses/by-sa/3.0/",
-    "E.164: Regular Expressions Cookbook by Jan Goyvaerts and Steven Levithan, https://blog.stevenlevithan.com/archives/validate-phone-number#r4-3\nZod disallows spaces and requires a nonzero first digit.",
-  ];
+  if (name === "linkifyjs" && modules.has("dist/linkify.mjs"))
+    return [
+      "Linkify's top-level domain list comes from IANA: https://data.iana.org/TLD/tlds-alpha-by-domain.txt",
+      "stringToArray adapts core-js internals/string-multibyte.js (MIT), revision 2d69cf5f99ab3ea3463c395df81e5a15b68f49d9.",
+      text("scripts/licenses/core-js.txt"),
+    ];
+  if (name === "highlight.js" && modules.has("es/languages/wasm.js"))
+    return [
+      "The WebAssembly number and math operation patterns are adapted from Prism (MIT).",
+      text("scripts/licenses/prism.txt"),
+    ];
+  if (name === "pg" && modules.has("lib/utils.js"))
+    return [
+      "escapeIdentifier and escapeLiteral were ported from PostgreSQL 9.2.4, src/interfaces/libpq/fe-exec.c.",
+      "Portions Copyright (c) 1996-2012, PostgreSQL Global Development Group\nPortions Copyright (c) 1994, Regents of the University of California",
+      text("scripts/licenses/postgresql.txt"),
+    ];
+  if (name === "katex" && modules.has("dist/katex.mjs"))
+    return [
+      "KaTeX adapted hyphenate and escape from React under the Apache License, Version 2.0.\nCopyright 2013-2014 Facebook, Inc.",
+      text("scripts/licenses/react-apache.txt"),
+    ];
+  if (name === "micromark-util-html-tag-name" && modules.has("index.js"))
+    return [
+      "The HTML tag lists follow the CommonMark Spec by John MacFarlane. Compared with 0.30, the arrays add search and omit source. They match 0.31.2.\nhttps://spec.commonmark.org/0.30/#html-blocks\nhttps://spec.commonmark.org/0.31.2/#html-blocks\nSpecification: https://creativecommons.org/licenses/by-sa/4.0/",
+    ];
+  if (name === "zod" && modules.has("v4/core/regexes.js"))
+    return [
+      "Sources for Zod's adapted validation patterns:",
+      "ISO 8601: Brock Adams, answer to “Regex to match an ISO 8601 datetime string”, Stack Overflow, https://stackoverflow.com/a/3143231\nZod added calendar and leap-year checks.\nOriginal answer: https://creativecommons.org/licenses/by-sa/2.5/",
+      "Base64: Zod cites “Determine if string is in base64 using JavaScript” on Stack Overflow. Its initial pattern matches Anders Tornblad's answer, https://stackoverflow.com/a/7874175\nThe current pattern uses noncapturing groups and explicitly accepts empty input.\nOriginal answer: https://creativecommons.org/licenses/by-sa/3.0/",
+      "E.164: Regular Expressions Cookbook by Jan Goyvaerts and Steven Levithan, https://blog.stevenlevithan.com/archives/validate-phone-number#r4-3\nZod disallows spaces and requires a nonzero first digit.",
+    ];
   return [];
 }
 
@@ -92,14 +102,20 @@ function licenseText(dir, name, key, packages) {
   const parts = names.map(from);
   if (name === "vite") return from("LICENSE.md").split("# Licenses of bundled dependencies")[0].trim();
   if (["pg-types@2.2.0", "pgpass@1.0.5"].includes(key)) {
-    parts.push(from("README.md").split(/^## license$/im)[1].trim());
+    parts.push(
+      from("README.md")
+        .split(/^## license$/im)[1]
+        .trim(),
+    );
   }
   if (key === "is-emoji-supported@0.0.5") parts.push(text("scripts/licenses/is-emoji-supported.txt"));
-  if ([
-    "@aws-sdk/credential-provider-http@3.972.91",
-    "@aws-sdk/credential-provider-login@3.972.96",
-    "@aws-sdk/nested-clients@3.998.7",
-  ].includes(key)) {
+  if (
+    [
+      "@aws-sdk/credential-provider-http@3.972.91",
+      "@aws-sdk/credential-provider-login@3.972.96",
+      "@aws-sdk/nested-clients@3.998.7",
+    ].includes(key)
+  ) {
     // The monorepo's root LICENSE also ships with @aws-sdk/core.
     const sdk = [...packages.keys()].find((path) => path.endsWith("/@aws-sdk/core"));
     parts.push(text(join(sdk, "LICENSE")));
@@ -112,8 +128,13 @@ function licenseText(dir, name, key, packages) {
   if (name === "@tiptap/extension-emoji") {
     assert.equal(key, "@tiptap/extension-emoji@3.32.0", "Review generated emoji data in src/generate.ts");
     const emoji = createRequire(join(dir, "package.json")).resolve("emojibase-data/package.json");
-    parts.push("Emojibase data", text(join(dirname(emoji), "LICENSE")),
-      "emoji-datasource metadata", text("scripts/licenses/emoji-data.txt"), text("scripts/licenses/unicode.txt"));
+    parts.push(
+      "Emojibase data",
+      text(join(dirname(emoji), "LICENSE")),
+      "emoji-datasource metadata",
+      text("scripts/licenses/emoji-data.txt"),
+      text("scripts/licenses/unicode.txt"),
+    );
   }
   if (name === "@smithy/core") {
     assert.equal(key, "@smithy/core@3.42.0", "Review the upstream Smithy NOTICE");
@@ -126,7 +147,12 @@ function licenseText(dir, name, key, packages) {
   // These source headers differ from the copyright lines in the package licenses.
   if (name === "pg-connection-string") parts.push(from("index.js").match(/^\/\/Parse method.*?\/\/MIT License/ms)[0]);
   if (name === "split2") parts.push(from("index.js").split("*/")[0].slice(2).trim());
-  if (name === "marked") parts.push(from("lib/marked.esm.js").match(/^.*Copyright .*$/gm).join("\n"));
+  if (name === "marked")
+    parts.push(
+      from("lib/marked.esm.js")
+        .match(/^.*Copyright .*$/gm)
+        .join("\n"),
+    );
   return [...parts, ...embeddedCredits(name, packages.get(dir).modules)].join("\n\n");
 }
 
@@ -136,11 +162,17 @@ function fonts() {
   const bytes = names.map((name) => read(join(dir, name)));
   const css = text("dist/web/index.css");
   const urls = [...css.matchAll(/url\(([^)]+)\)/g)].map((match) => sha256(match[1])).sort();
-  assert.deepEqual(urls, bytes.map((data) => sha256(`data:font/woff2;base64,${data.toString("base64")}`)).sort(),
-    "Review changed or additional CSS assets");
+  assert.deepEqual(
+    urls,
+    bytes.map((data) => sha256(`data:font/woff2;base64,${data.toString("base64")}`)).sort(),
+    "Review changed or additional CSS assets",
+  );
   const hash = sha256(Buffer.concat(names.flatMap((name, i) => [Buffer.from(name), bytes[i]])));
-  assert.equal(hash, "254c879d05661407a7d62a2330ac1bc37aac030b068b7ecfa7e46ef88b633726",
-    "Review KaTeX font metadata and reserved names before updating this digest");
+  assert.equal(
+    hash,
+    "254c879d05661407a7d62a2330ac1bc37aac030b068b7ecfa7e46ef88b633726",
+    "Review KaTeX font metadata and reserved names before updating this digest",
+  );
   const families = [...new Set(names.map((name) => name.split("-")[0]))];
   return `KaTeX fonts (web, unmodified embedded WOFF2)
 ${names.join("\n")}
@@ -178,13 +210,16 @@ function render(packages) {
 }
 
 function checkArchive(archive, files) {
-  const tar = (flags, ...args) => execFileSync("tar", [flags, resolve(archive), ...args],
-    { maxBuffer: 32 * 1024 * 1024 });
+  const tar = (flags, ...args) =>
+    execFileSync("tar", [flags, resolve(archive), ...args], { maxBuffer: 32 * 1024 * 1024 });
   const members = tar("-tzf").toString().trim().split("\n");
   const migrations = list("migrations").map((file) => `migrations/${migrationName(file)}`);
   const expected = ["package.json", "LICENSE", notices, ...files, ...migrations];
-  assert.deepEqual([...members].sort(), expected.map((file) => `package/${file}`).sort(),
-    "Review missing or unexpected archive members");
+  assert.deepEqual(
+    [...members].sort(),
+    expected.map((file) => `package/${file}`).sort(),
+    "Review missing or unexpected archive members",
+  );
   // pnpm rewrites the manifest. Compare all other files byte for byte.
   for (const file of expected) {
     const packed = tar("-xOzf", `package/${file}`);
@@ -194,8 +229,10 @@ function checkArchive(archive, files) {
 }
 
 const [mode, archive, ...rest] = process.argv.slice(2);
-assert(!rest.length && (mode === "--check" || (mode === "--write" && !archive)),
-  "Usage: node plugins/wiki/scripts/licenses.mjs --check [archive.tgz] | --write");
+assert(
+  !rest.length && (mode === "--check" || (mode === "--write" && !archive)),
+  "Usage: node plugins/wiki/scripts/licenses.mjs --check [archive.tgz] | --write",
+);
 const { packages, files } = inventory();
 const upstream = "Copyright (c) 2024 Andrej Acevski\n";
 assert(text("LICENSE").includes(upstream), "Missing upstream MIT notice");

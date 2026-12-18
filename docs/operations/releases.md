@@ -37,12 +37,12 @@ Plugin API versions have separate numbering.
 Use [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the following
 pre-1.0 convention. Choose the largest bump required by pending changes.
 
-| Change | Before 1.0 | From 1.0 |
-| --- | --- | --- |
-| Compatible defect or packaging fix | 0.3.0 → 0.3.1 | 1.2.0 → 1.2.1 |
-| Compatible feature or optional setting | 0.3.0 → 0.4.0 | 1.2.0 → 1.3.0 |
-| Incompatible change | 0.3.0 → 0.4.0 | 1.2.0 → 2.0.0 |
-| Documentation, tests or internal cleanup only | Keep version | Keep version |
+| Change                                        | Before 1.0    | From 1.0      |
+| --------------------------------------------- | ------------- | ------------- |
+| Compatible defect or packaging fix            | 0.3.0 → 0.3.1 | 1.2.0 → 1.2.1 |
+| Compatible feature or optional setting        | 0.3.0 → 0.4.0 | 1.2.0 → 1.3.0 |
+| Incompatible change                           | 0.3.0 → 0.4.0 | 1.2.0 → 2.0.0 |
+| Documentation, tests or internal cleanup only | Keep version  | Keep version  |
 
 An additive SQL migration can accompany a compatible feature. For incompatible
 changes, such as removing a Markdown directive, changing a required HTTP field

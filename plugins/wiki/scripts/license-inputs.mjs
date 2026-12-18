@@ -13,18 +13,13 @@ export function licenseInputs(target) {
       const modules = new Set();
       const files = {};
       for (const [file, output] of Object.entries(bundle)) {
-        files[resolve(options.dir, file)] = sha256(
-          output.type === "chunk" ? output.code : output.source,
-        );
+        files[resolve(options.dir, file)] = sha256(output.type === "chunk" ? output.code : output.source);
         if (output.type === "chunk") {
           for (const id of output.moduleIds) modules.add(id);
         }
       }
       mkdirSync(".cache", { recursive: true });
-      writeFileSync(
-        `.cache/licenses-${target}.json`,
-        JSON.stringify({ modules: [...modules].sort(), files }, null, 2),
-      );
+      writeFileSync(`.cache/licenses-${target}.json`, JSON.stringify({ modules: [...modules].sort(), files }, null, 2));
     },
   };
 }

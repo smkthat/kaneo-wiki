@@ -6,7 +6,9 @@ import { publish } from "./publish-wiki.mjs";
 const sha = "a".repeat(40);
 const repo = "owner/plugins";
 const pr = {
-  merged: true, merged_by: { login: "owner" }, merge_commit_sha: sha,
+  merged: true,
+  merged_by: { login: "owner" },
+  merge_commit_sha: sha,
   head: { ref: "release/wiki-31-v0.3.1", repo: { full_name: repo } },
   base: { ref: "develop", repo: { full_name: repo } },
 };
@@ -24,12 +26,18 @@ test("only the owner's merged release PR at this commit is eligible", () => {
   assert.equal(candidate(pr, repo, sha), "0.3.1");
   assert.equal(candidate(null, repo, sha), null);
   assert.equal(candidate({ ...pr, head: { ref: "feat/wiki-20" } }, repo, sha), null);
-  assert.throws(() => candidate({ ...pr, head: { ...pr.head, ref: "Release/wiki-31-v0.3.1" } }, repo, sha),
-    /Expected release/);
+  assert.throws(
+    () => candidate({ ...pr, head: { ...pr.head, ref: "Release/wiki-31-v0.3.1" } }, repo, sha),
+    /Expected release/,
+  );
   for (const change of [
-    { merged: false }, { merged_by: { login: "other" } }, { merge_commit_sha: "b".repeat(40) },
-    { base: { ...pr.base, ref: "main" } }, { head: { ...pr.head, repo: { full_name: "fork/plugins" } } },
-  ]) assert.throws(() => candidate({ ...pr, ...change }, repo, sha));
+    { merged: false },
+    { merged_by: { login: "other" } },
+    { merge_commit_sha: "b".repeat(40) },
+    { base: { ...pr.base, ref: "main" } },
+    { head: { ...pr.head, repo: { full_name: "fork/plugins" } } },
+  ])
+    assert.throws(() => candidate({ ...pr, ...change }, repo, sha));
 });
 
 const notes = `## Unreleased
@@ -87,7 +95,9 @@ test("pick the previous stable release, excluding the version being retried", ()
 
 test("publish via a draft, recover an interrupted upload and refuse conflicting content", async () => {
   const assets = new Map();
-  let release, ref, writes = 0;
+  let release,
+    ref,
+    writes = 0;
   const tag = "wiki-v0.3.1";
   const request = async (path, method = "GET", data) => {
     if (method !== "GET") writes++;
@@ -102,7 +112,7 @@ test("publish via a draft, recover an interrupted upload and refuse conflicting 
     if (method === "DELETE") {
       assert.equal(path, "/releases/assets/404");
       assert(release.draft);
-      release.assets = release.assets.filter(asset => asset.id !== 404);
+      release.assets = release.assets.filter((asset) => asset.id !== 404);
       return;
     }
     if (path.startsWith("/releases/1/assets?name=")) {
@@ -125,18 +135,36 @@ test("publish via a draft, recover an interrupted upload and refuse conflicting 
   };
   const files = { "local-kaneo-wiki-0.3.1.tgz": Buffer.from("archive"), SHA256SUMS: Buffer.from("digest") };
   const run = () => publish(request, tag, sha, "Notes", files);
-  await assert.rejects(publish(async (...args) => {
-    if (args[0].endsWith("=SHA256SUMS")) {
-      release.assets.push({ name: "SHA256SUMS", id: 404, state: "starter", size: 0 });
-      throw Error("offline");
-    }
-    return request(...args);
-  }, tag, sha, "Notes", files), /offline/);
+  await assert.rejects(
+    publish(
+      async (...args) => {
+        if (args[0].endsWith("=SHA256SUMS")) {
+          release.assets.push({ name: "SHA256SUMS", id: 404, state: "starter", size: 0 });
+          throw Error("offline");
+        }
+        return request(...args);
+      },
+      tag,
+      sha,
+      "Notes",
+      files,
+    ),
+    /offline/,
+  );
   assert.equal(release.draft, true);
-  await assert.rejects(publish(async (...args) => {
-    if (args[0] === "/releases/1" && !args[1]) return { ...release, body: "Edited" };
-    return request(...args);
-  }, tag, sha, "Notes", files), /notes changed/);
+  await assert.rejects(
+    publish(
+      async (...args) => {
+        if (args[0] === "/releases/1" && !args[1]) return { ...release, body: "Edited" };
+        return request(...args);
+      },
+      tag,
+      sha,
+      "Notes",
+      files,
+    ),
+    /notes changed/,
+  );
   assert(release.draft);
   await run();
   assert.equal(release.draft, false);

@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-test("guide links cannot depend on working files, even when those files exist locally", t => {
+test("guide links cannot depend on working files, even when those files exist locally", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "wiki-guides-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  cpSync(new URL("../.github/ISSUE_TEMPLATE", import.meta.url), join(cwd, ".github/ISSUE_TEMPLATE"),
-    { recursive: true });
+  cpSync(new URL("../.github/ISSUE_TEMPLATE", import.meta.url), join(cwd, ".github/ISSUE_TEMPLATE"), {
+    recursive: true,
+  });
   mkdirSync(join(cwd, "docs"));
   const header = `---
 title: Guide
@@ -25,8 +26,10 @@ tags: [wiki]
 `;
   function check(body, failure) {
     writeFileSync(join(cwd, "docs/index.md"), `${header}${body}\n`);
-    const result = spawnSync(process.execPath, [join(import.meta.dirname, "check-docs.mjs")],
-      { cwd, encoding: "utf8" });
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, "check-docs.mjs")], {
+      cwd,
+      encoding: "utf8",
+    });
     if (result.error) throw result.error;
     assert.equal(result.status, failure ? 1 : 0, `${body}\n${result.stderr}`);
     if (failure) assert.match(result.stderr, failure);

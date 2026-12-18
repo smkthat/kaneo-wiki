@@ -15,20 +15,20 @@ See [setup](setup.md) for prerequisites and [ops](../../ops) for the scripts.
 
 ## Routine work
 
-| Command | Result |
-| --- | --- |
-| `make help` | List targets and their purpose. |
-| `make doctor` | Check tools, Docker, the host image revision and local ports. Busy ports are informational. |
-| `make install` | Install dependencies from the frozen pnpm lockfile. |
-| `make build` | Build the SDK, plugin, OpenAPI contract and migrator. Verify bundled notices. |
-| `make typecheck` | Build SDK declarations and check the plugin. |
-| `make lint` | Run Biome on the plugin and operations scripts. |
-| `make test` | Run Node tests for tools and fast Vitest tests for Wiki. Skip database and S3 scenarios. |
-| `make docs-check` | Check Markdown style, metadata, headings, links and issue forms. External URLs are syntax-checked only. |
-| `make prepare-develop` | Stage removal of tracked `.work/` files while keeping local copies. |
-| `make check-develop` | Verify that HEAD and the index contain no `.work/` entries. |
-| `make check` | Run documentation, type, lint and fast test checks together. |
-| `make pack` | Build and verify the archive. Print its SHA-256 and path under `output/wiki-release/`. |
+| Command                | Result                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `make help`            | List targets and their purpose.                                                                         |
+| `make doctor`          | Check tools, Docker, the host image revision and local ports. Busy ports are informational.             |
+| `make install`         | Install dependencies from the frozen pnpm lockfile.                                                     |
+| `make build`           | Build the SDK, plugin, OpenAPI contract and migrator. Verify bundled notices.                           |
+| `make typecheck`       | Build SDK declarations and check the plugin.                                                            |
+| `make lint`            | Run Biome on the plugin and operations scripts.                                                         |
+| `make test`            | Run Node tests for tools and fast Vitest tests for Wiki. Skip database and S3 scenarios.                |
+| `make docs-check`      | Check Markdown style, metadata, headings, links and issue forms. External URLs are syntax-checked only. |
+| `make prepare-develop` | Stage removal of tracked `.work/` files while keeping local copies.                                     |
+| `make check-develop`   | Verify that HEAD and the index contain no `.work/` entries.                                             |
+| `make check`           | Run documentation, type, lint and fast test checks together.                                            |
+| `make pack`            | Build and verify the archive. Print its SHA-256 and path under `output/wiki-release/`.                  |
 
 Use `make test TEST=tests/rich-content.test.ts` to select one plugin test file.
 The Node tests still run.

@@ -40,11 +40,11 @@ Use an isolated local Docker Engine with the same architecture and PostgreSQL ve
 2. Run `./wiki plan` with the saved port. Load the saved image under the printed tag.
    Create an empty volume with the printed name and these labels.
 
-   | Label | Value |
-   | --- | --- |
-   | `app.kaneo.wiki.preview` | `PREVIEW_ID` from the saved `preview.env` |
-   | `com.docker.compose.project` | Printed project name |
-   | `com.docker.compose.volume` | `data` |
+   | Label                        | Value                                     |
+   | ---------------------------- | ----------------------------------------- |
+   | `app.kaneo.wiki.preview`     | `PREVIEW_ID` from the saved `preview.env` |
+   | `com.docker.compose.project` | Printed project name                      |
+   | `com.docker.compose.volume`  | `data`                                    |
 
 3. Extract `data.tar` at the volume root, preserving ownership. Stop if `PG_VERSION`
    or `global/pg_control` is missing or empty. Start with `./wiki`, setting `WIKI_PORT`
@@ -129,16 +129,16 @@ For older archives without `dist/migrate.mjs`, use the matching source checkout,
 frozen dependencies and the same database URL. From the repository root, run
 `pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs`.
 
-| [Migration](../../plugins/wiki/migrations) | Data |
-| --- | --- |
-| 001–003 | Pages, assets and document links |
-| 004 | Materials for each page’s current revision. See [history limits](../user/editor.md#history-and-restore). |
-| 005–006 | Collaboration state, threads and suggestions |
-| 007 | Versioned card defaults per project and entity type |
-| 008 | Workspace transfer approvals and receipts |
-| 009 | Project label directory, page assignments and revision labels. See the [label upgrade procedure](compatibility.md#upgrade-to-the-build-with-project-labels). |
-| 010 | Saved task occurrences and index coverage. See [task index recovery](#task-links-after-a-database-outage). |
-| 011 | Optional project/page references for related Wiki documents |
+| [Migration](../../plugins/wiki/migrations) | Data                                                                                                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 001–003                                    | Pages, assets and document links                                                                                                                             |
+| 004                                        | Materials for each page’s current revision. See [history limits](../user/editor.md#history-and-restore).                                                     |
+| 005–006                                    | Collaboration state, threads and suggestions                                                                                                                 |
+| 007                                        | Versioned card defaults per project and entity type                                                                                                          |
+| 008                                        | Workspace transfer approvals and receipts                                                                                                                    |
+| 009                                        | Project label directory, page assignments and revision labels. See the [label upgrade procedure](compatibility.md#upgrade-to-the-build-with-project-labels). |
+| 010                                        | Saved task occurrences and index coverage. See [task index recovery](#task-links-after-a-database-outage).                                                   |
+| 011                                        | Optional project/page references for related Wiki documents                                                                                                  |
 
 Existing links keep their title and URL. To persist verified target references
 for a project after migration 011, set `WIKI_DATABASE_URL` to the dedicated Wiki
@@ -162,12 +162,12 @@ Grant permissions through Kaneo roles and project membership. The server checks
 each request, including scoped API keys. The project access response reports
 `canWrite` and `canRestore` separately.
 
-| Action | Required permissions |
-| --- | --- |
-| Read | `project:read` |
-| Edit | `project:read`, `task:update` |
-| Link or unlink a task | Edit permissions plus `task:read` on that task in the same project |
-| Restore a revision or save shared card defaults | `project:read`, `workspace:manage_settings` |
+| Action                                          | Required permissions                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------ |
+| Read                                            | `project:read`                                                     |
+| Edit                                            | `project:read`, `task:update`                                      |
+| Link or unlink a task                           | Edit permissions plus `task:read` on that task in the same project |
+| Restore a revision or save shared card defaults | `project:read`, `workspace:manage_settings`                        |
 
 Before moving a project, [approve the transfer](transfer.md#before-moving-the-project).
 Wiki data stays in the source workspace until both sides authorize the move.

@@ -45,7 +45,7 @@ try {
 
 // The packed server provides the same typed decoder as live saves and fallback reads.
 const { rebuildTaskProjection } = await import(new URL("../dist/server.js", import.meta.url).href);
-const pool = new pg.Pool({connectionString: databaseUrl});
+const pool = new pg.Pool({ connectionString: databaseUrl });
 try {
   await rebuildTaskProjection(pool);
 } finally {

@@ -40,16 +40,16 @@ language, timezone, fonts and permissions. For the card sequence, a 1520 × 950 
 at device scale 2 yields a 3040 × 1900 source. Re-measure every target after a layout change.
 Wait for fonts, images, remote carets and the expected saved state before sampling.
 
-| Event | Capture in the host | Check before moving on |
-| --- | --- | --- |
-| Editing | Record the populated page, actual selection, menu choice, toolbar feedback and finished block. | Selection and cursor refer to the same words. Use the template as an ordinary page. |
-| Card | Open the personal settings, expand Preview and record each real toggle. Use the settings page for line count and ordering. | The built-in example changes in place. Return to the live card, check its order and verify the document revision is unchanged. |
-| Drag | Read both grip centers. Scroll until the sticky preview and both rows fit. Press the grip, cross the real drag threshold and sample every step to release. | Track both rows and the pointer. Sample the neighboring CSS transition at frame time so capture latency cannot skip it. Verify the saved order after release. |
-| Linking | Record the card insertion and the separate attachment in Linked tasks. | Open the page from Linked Wiki pages as the second user. |
-| Collaboration | Capture Mia's screen while Alex edits another line in his own session. Stagger the starts, allow overlap and wait for both saves. | Both sessions show the same text. Exit live editing before Alex opens Suggest changes. |
-| Review | Capture the note, pending suggestion, original, proposed wording, acceptance and saved result. | Check one additional revision after acceptance and preservation of the untouched line. |
-| History | Select an older revision, return to current and choose a comparison. | Verify the two texts against the accepted edit. Keep restoration out of this flow. |
-| Status | Update the actual task in Kaneo. Return to the page and wait for the real card refresh. | The document revision stays the same while the task state changes. |
+| Event         | Capture in the host                                                                                                                                        | Check before moving on                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editing       | Record the populated page, actual selection, menu choice, toolbar feedback and finished block.                                                             | Selection and cursor refer to the same words. Use the template as an ordinary page.                                                                           |
+| Card          | Open the personal settings, expand Preview and record each real toggle. Use the settings page for line count and ordering.                                 | The built-in example changes in place. Return to the live card, check its order and verify the document revision is unchanged.                                |
+| Drag          | Read both grip centers. Scroll until the sticky preview and both rows fit. Press the grip, cross the real drag threshold and sample every step to release. | Track both rows and the pointer. Sample the neighboring CSS transition at frame time so capture latency cannot skip it. Verify the saved order after release. |
+| Linking       | Record the card insertion and the separate attachment in Linked tasks.                                                                                     | Open the page from Linked Wiki pages as the second user.                                                                                                      |
+| Collaboration | Capture Mia's screen while Alex edits another line in his own session. Stagger the starts, allow overlap and wait for both saves.                          | Both sessions show the same text. Exit live editing before Alex opens Suggest changes.                                                                        |
+| Review        | Capture the note, pending suggestion, original, proposed wording, acceptance and saved result.                                                             | Check one additional revision after acceptance and preservation of the untouched line.                                                                        |
+| History       | Select an older revision, return to current and choose a comparison.                                                                                       | Verify the two texts against the accepted edit. Keep restoration out of this flow.                                                                            |
+| Status        | Update the actual task in Kaneo. Return to the page and wait for the real card refresh.                                                                    | The document revision stays the same while the task state changes.                                                                                            |
 
 The approved search illustration belongs inside the design section. Keep its proposal
 label visible at the closest crop. Capture the disclosure opening. Leave the search
@@ -105,15 +105,15 @@ Keep the [English](../../README.md) and [Russian](../../README.ru.md) root overv
 free of YAML frontmatter. Use one local file per `src` or `srcset` attribute.
 Keep filenames paired under [en](../assets/readme/en) and [ru](../assets/readme/ru).
 
-| Asset | Verification |
-| --- | --- |
-| `cover.webp` | Check heading and illustration at desktop and mobile widths, in light and dark themes. |
-| `demo.webp` | Watch two loops. Check the join and the click target. Retain the existing DOC-24 preview when updating only the film. |
-| `demo-small.webp` | At 540 px and below, verify the narrow version loads and the action remains legible. |
-| `demo-still.webp` | Put the reduced-motion source first. Verify that it wins even on a narrow screen and that the link still opens the film. |
-| `promo.mp4` | Follow the short preview and the centered link below the catalog button to the matching MP4 file. |
-| Gallery and ideas | Review all four rows in the two-column gallery and the concept labels. Follow the tool links and read the overview with images off. |
-| [Social preview](../assets/readme/social-preview.png) | Check the separate 1280 × 640 image. Changing this file leaves GitHub settings unchanged. |
+| Asset                                                 | Verification                                                                                                                        |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `cover.webp`                                          | Check heading and illustration at desktop and mobile widths, in light and dark themes.                                              |
+| `demo.webp`                                           | Watch two loops. Check the join and the click target. Retain the existing DOC-24 preview when updating only the film.               |
+| `demo-small.webp`                                     | At 540 px and below, verify the narrow version loads and the action remains legible.                                                |
+| `demo-still.webp`                                     | Put the reduced-motion source first. Verify that it wins even on a narrow screen and that the link still opens the film.            |
+| `promo.mp4`                                           | Follow the short preview and the centered link below the catalog button to the matching MP4 file.                                   |
+| Gallery and ideas                                     | Review all four rows in the two-column gallery and the concept labels. Follow the tool links and read the overview with images off. |
+| [Social preview](../assets/readme/social-preview.png) | Check the separate 1280 × 640 image. Changing this file leaves GitHub settings unchanged.                                           |
 
 Run `make docs-check` from the repository root for Markdown, metadata, anchors, links and
 media name parity. Run `make check` for the everyday suite. Check the rendered overviews

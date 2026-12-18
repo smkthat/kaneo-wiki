@@ -8,9 +8,17 @@ import { join } from "node:path";
 const [, , archive, previous] = process.argv;
 assert(archive && previous, "Usage: node ops/check-wiki-upgrade.mjs <package.tgz> <previous-migrations-directory>");
 const url = URL.parse(process.env.WIKI_TEST_DATABASE_URL);
-assert(url && ["postgres:", "postgresql:"].includes(url.protocol) && url.hostname && url.username &&
-  /^\/[\w-]+$/.test(url.pathname) && !url.search && !url.hash && url.port !== "41872",
-  "Set WIKI_TEST_DATABASE_URL to a disposable PostgreSQL service with CREATEDB, without URL options");
+assert(
+  url &&
+    ["postgres:", "postgresql:"].includes(url.protocol) &&
+    url.hostname &&
+    url.username &&
+    /^\/[\w-]+$/.test(url.pathname) &&
+    !url.search &&
+    !url.hash &&
+    url.port !== "41872",
+  "Set WIKI_TEST_DATABASE_URL to a disposable PostgreSQL service with CREATEDB, without URL options",
+);
 
 // Keep credentials out of argv and ignore ambient PG* overrides.
 const env = {
@@ -22,7 +30,9 @@ const env = {
 };
 function sql(db, input) {
   return execFileSync("psql", ["-XqAtw", "-v", "ON_ERROR_STOP=1", "--dbname", db], {
-    env, input, encoding: "utf8",
+    env,
+    input,
+    encoding: "utf8",
   }).trim();
 }
 
@@ -38,9 +48,11 @@ function withDatabase(test) {
 }
 
 function migrations(directory) {
-  const files = readdirSync(directory).filter(name => /^\d+[\w-]*\.sql$/.test(name)).sort();
+  const files = readdirSync(directory)
+    .filter((name) => /^\d+[\w-]*\.sql$/.test(name))
+    .sort();
   assert(files.length, "Missing Wiki migrations");
-  return files.map(name => {
+  return files.map((name) => {
     const source = readFileSync(join(directory, name), "utf8");
     const checksum = createHash("sha256").update(source).digest("hex");
     return { name, checksum, source };
@@ -49,18 +61,23 @@ function migrations(directory) {
 
 function snapshot(db, ...options) {
   // Recent clients generate a fresh psql restriction key for each plain dump.
-  return execFileSync("pg_dump", ["--dbname", db, ...options], { env, encoding: "utf8" })
-    .replace(/^\\(?:un)?restrict .*$/gm, "");
+  return execFileSync("pg_dump", ["--dbname", db, ...options], { env, encoding: "utf8" }).replace(
+    /^\\(?:un)?restrict .*$/gm,
+    "",
+  );
 }
 
 // Freeze the old column list before migration so added columns cannot hide changes to old data.
 function baselineQuery(db) {
-  return sql(db, `
+  return sql(
+    db,
+    `
     SELECT format('SELECT %L, to_jsonb(t) FROM (SELECT %s FROM public.%I) t ORDER BY 2;',
       table_name, string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position), table_name)
     FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('wiki_migration','wiki_material_head')
     GROUP BY table_name ORDER BY table_name
-  `);
+  `,
+  );
 }
 
 function contents(db, query) {
@@ -69,12 +86,14 @@ function contents(db, query) {
 
 // Reproduce the old migration ledger directly from its SQL, independently of the candidate runner.
 function seed(db, baseline) {
-  sql(db, `
+  sql(
+    db,
+    `
     BEGIN;
     CREATE TABLE wiki_migration (name text PRIMARY KEY, checksum text NOT NULL);
-    ${baseline.map(({ name, checksum, source }) =>
-      `${source}\nINSERT INTO wiki_migration VALUES ('${name}', '${checksum}');`
-    ).join("\n")}
+    ${baseline
+      .map(({ name, checksum, source }) => `${source}\nINSERT INTO wiki_migration VALUES ('${name}', '${checksum}');`)
+      .join("\n")}
     INSERT INTO wiki_page (workspace_id, project_id, id, position, title, content, revision)
       VALUES ('w', 'p', 'page', 0, 'Notes', 'Release notes', 2);
     INSERT INTO wiki_revision (workspace_id, project_id, page_id, revision, title, content)
@@ -100,7 +119,8 @@ function seed(db, baseline) {
       '\\x0103110007010764656661756c7403097061726167726170680700110006040011010d52656c65617365206e6f74657300', '\\x01110f');
     INSERT INTO wiki_card_default VALUES ('w', 'p', 'page', 2, '{"visible":{"revision":true}}');
     COMMIT;
-  `);
+  `,
+  );
 }
 
 const temporary = mkdtempSync(join(tmpdir(), "wiki-upgrade-"));
@@ -113,9 +133,11 @@ try {
   const ledger = candidate.map(({ name, checksum }) => `${name}|${checksum}`).join("\n");
 
   function migrate(db) {
-    const run = () => execFileSync(process.execPath, ["dist/migrate.mjs"], {
-      cwd, env: { PATH: env.PATH, WIKI_DATABASE_URL: new URL(`/${db}`, url).href },
-    });
+    const run = () =>
+      execFileSync(process.execPath, ["dist/migrate.mjs"], {
+        cwd,
+        env: { PATH: env.PATH, WIKI_DATABASE_URL: new URL(`/${db}`, url).href },
+      });
     run();
     assert.equal(sql(db, "SELECT name, checksum FROM wiki_migration ORDER BY name"), ledger);
     const first = snapshot(db);
@@ -126,7 +148,7 @@ try {
 
   const fresh = withDatabase(migrate);
   function rehearse(prior) {
-    const { before, backup, original, query } = withDatabase(db => {
+    const { before, backup, original, query } = withDatabase((db) => {
       seed(db, prior);
       const before = snapshot(db, "--exclude-table=public.wiki_material_head");
       const query = baselineQuery(db);
@@ -134,25 +156,51 @@ try {
       const backup = execFileSync("pg_dump", ["--dbname", db, "--format=custom"], { env });
       assert.equal(migrate(db), fresh, "Upgraded schema differs from fresh installation");
       assert.equal(contents(db, query), original, "Upgrade changed existing Wiki data");
-      assert.equal(sql(db, "SELECT count(*) FROM wiki_collaboration WHERE body_only"), "0", "Legacy sessions must rotate");
-      assert.equal(sql(db, "SELECT count(*) FROM wiki_revision_material WHERE tags IS NOT NULL"), "0", "Legacy history has no label identity evidence");
+      assert.equal(
+        sql(db, "SELECT count(*) FROM wiki_collaboration WHERE body_only"),
+        "0",
+        "Legacy sessions must rotate",
+      );
+      assert.equal(
+        sql(db, "SELECT count(*) FROM wiki_revision_material WHERE tags IS NOT NULL"),
+        "0",
+        "Legacy history has no label identity evidence",
+      );
       assert.equal(sql(db, "SELECT current AND supported FROM wiki_task_projection WHERE page_id='page'"), "t");
       assert.equal(sql(db, "SELECT count(*) FROM wiki_task_occurrence"), "0");
-      const backfill = (...flags) => JSON.parse(execFileSync(process.execPath,
-        ["dist/backfill-document-targets.mjs", "w", "p", ...flags],
-        { cwd, env: { PATH: env.PATH, WIKI_DATABASE_URL: new URL(`/${db}`, url).href }, encoding: "utf8" }));
+      const backfill = (...flags) =>
+        JSON.parse(
+          execFileSync(process.execPath, ["dist/backfill-document-targets.mjs", "w", "p", ...flags], {
+            cwd,
+            env: { PATH: env.PATH, WIKI_DATABASE_URL: new URL(`/${db}`, url).href },
+            encoding: "utf8",
+          }),
+        );
       assert.equal(backfill().matched, 1, "Only the resolvable local page is eligible");
       assert.equal(sql(db, "SELECT count(*) FROM wiki_document_link WHERE target_page_id IS NOT NULL"), "0");
       assert.equal(backfill("--apply").matched, 1);
       assert.equal(backfill("--apply").matched, 0, "Backfill must be repeatable");
       assert.equal(contents(db, query), original, "Backfill must preserve old links and revisions");
-      assert.equal(sql(db, "SELECT target_project_id, target_page_id FROM wiki_document_link WHERE id='internal'"), "p|old-labels");
-      assert.equal(sql(db, "SELECT target_page_id IS NULL AND target_project_id IS NULL FROM wiki_document_link WHERE id='external'"), "t");
+      assert.equal(
+        sql(db, "SELECT target_project_id, target_page_id FROM wiki_document_link WHERE id='internal'"),
+        "p|old-labels",
+      );
+      assert.equal(
+        sql(
+          db,
+          "SELECT target_page_id IS NULL AND target_project_id IS NULL FROM wiki_document_link WHERE id='external'",
+        ),
+        "t",
+      );
       return { before, backup, original, query };
     });
-    withDatabase(db => {
+    withDatabase((db) => {
       execFileSync("pg_restore", ["--dbname", db, "--exit-on-error"], { env, input: backup });
-      assert.equal(snapshot(db, "--exclude-table=public.wiki_material_head"), before, "Restore changed the schema or data");
+      assert.equal(
+        snapshot(db, "--exclude-table=public.wiki_material_head"),
+        before,
+        "Restore changed the schema or data",
+      );
       assert.equal(contents(db, query), original, "Restore changed the previous Wiki data");
     });
     console.log(`Verified upgrade and backup restore from ${prior.at(-1).name}.`);

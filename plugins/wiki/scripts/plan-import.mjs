@@ -1,24 +1,44 @@
 import { z } from "zod";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
-const scopeId = z.string().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/);
+const scopeId = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^[A-Za-z0-9_-]+$/);
 const timestamp = z.iso.datetime();
 const body = {
-  title: z.string(), content: z.string(), revision: z.number().int().positive(), author_id: scopeId.nullable(),
+  title: z.string(),
+  content: z.string(),
+  revision: z.number().int().positive(),
+  author_id: scopeId.nullable(),
 };
 const pageSchema = z.object({
-  ...body, id: scopeId, workspace_id: scopeId, project_id: scopeId.nullable(), parent_id: scopeId.nullable(),
-  position: z.number().int().nonnegative(), updated_at: timestamp, deleted_at: timestamp.nullable(),
+  ...body,
+  id: scopeId,
+  workspace_id: scopeId,
+  project_id: scopeId.nullable(),
+  parent_id: scopeId.nullable(),
+  position: z.number().int().nonnegative(),
+  updated_at: timestamp,
+  deleted_at: timestamp.nullable(),
   deletion_group_id: scopeId.nullable(),
 });
 const snapshotSchema = z.object({
-  format: z.literal(1), pages: z.array(pageSchema),
+  format: z.literal(1),
+  pages: z.array(pageSchema),
   revisions: z.array(z.object({ ...body, page_id: scopeId, created_at: timestamp })),
   links: z.array(z.object({ page_id: scopeId, task_id: scopeId })),
-  assets: z.array(z.object({
-    id: scopeId, page_id: scopeId, published_object_key: z.string().min(1), filename: z.string(),
-    mime_type: z.string(), size: z.number().int().nonnegative(),
-  })),
+  assets: z.array(
+    z.object({
+      id: scopeId,
+      page_id: scopeId,
+      published_object_key: z.string().min(1),
+      filename: z.string(),
+      mime_type: z.string(),
+      size: z.number().int().nonnegative(),
+    }),
+  ),
 });
 const manifestSchema = z.object({
   projects: z.array(z.object({ workspaceId: scopeId, projectId: scopeId })),
@@ -37,9 +57,13 @@ export function planImport(rawSnapshot, rawManifest) {
   for (const page of snapshot.pages) {
     if (ids.has(page.id)) throw new Error(`Duplicate page ID ${page.id}`);
     ids.add(page.id);
-    if (!page.project_id) { addIssue("workspacePages", page.id); continue; }
+    if (!page.project_id) {
+      addIssue("workspacePages", page.id);
+      continue;
+    }
     if (!projects.has(JSON.stringify([page.workspace_id, page.project_id]))) {
-      addIssue("missingProjects", page.id); continue;
+      addIssue("missingProjects", page.id);
+      continue;
     }
     pages.set(page.id, { ...page, deletion_root_id: null });
   }
@@ -58,8 +82,10 @@ export function planImport(rawSnapshot, rawManifest) {
       } else order(parent);
     }
     if (page.deleted_at) {
-      page.deletion_root_id = page.deletion_group_id && parent?.deletion_group_id === page.deletion_group_id && page.parent_id
-        ? parent.deletion_root_id ?? page.id : page.id;
+      page.deletion_root_id =
+        page.deletion_group_id && parent?.deletion_group_id === page.deletion_group_id && page.parent_id
+          ? (parent.deletion_root_id ?? page.id)
+          : page.id;
     }
     visiting.delete(page.id);
     visited.add(page.id);
@@ -70,9 +96,10 @@ export function planImport(rawSnapshot, rawManifest) {
   const revisions = snapshot.revisions.flatMap((revision) => {
     const page = pages.get(revision.page_id);
     if (!page) return [];
-    if (revision.revision > page.revision ||
-        (revision.revision === page.revision &&
-         (revision.title !== page.title || revision.content !== page.content))) {
+    if (
+      revision.revision > page.revision ||
+      (revision.revision === page.revision && (revision.title !== page.title || revision.content !== page.content))
+    ) {
       throw new Error(`Inconsistent revision history for page ${page.id}`);
     }
     return [{ ...scope(page), ...revision }];
@@ -81,7 +108,8 @@ export function planImport(rawSnapshot, rawManifest) {
     const page = pages.get(link.page_id);
     if (!page) return [];
     if (!tasks.has(JSON.stringify([page.project_id, link.task_id]))) {
-      addIssue("taskLinks", { pageId: page.id, taskId: link.task_id }); return [];
+      addIssue("taskLinks", { pageId: page.id, taskId: link.task_id });
+      return [];
     }
     return [{ ...scope(page), ...link }];
   });
@@ -89,13 +117,18 @@ export function planImport(rawSnapshot, rawManifest) {
     const page = pages.get(asset.page_id);
     return page ? [{ ...scope(page), ...asset }] : [];
   });
-  skipped.assets = snapshot.assets.filter((asset) => !pages.has(asset.page_id)).map(({ id, page_id }) => ({ id, pageId: page_id }));
+  skipped.assets = snapshot.assets
+    .filter((asset) => !pages.has(asset.page_id))
+    .map(({ id, page_id }) => ({ id, pageId: page_id }));
   const legacyMarkup = new Set();
   for (const row of [...ordered, ...revisions]) {
     const pending = [fromMarkdown(row.content)];
     while (pending.length) {
       const node = pending.pop();
-      if (node.type === "html") { legacyMarkup.add("page_id" in row ? row.page_id : row.id); break; }
+      if (node.type === "html") {
+        legacyMarkup.add("page_id" in row ? row.page_id : row.id);
+        break;
+      }
       if ("children" in node) pending.push(...node.children);
     }
   }

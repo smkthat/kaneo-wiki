@@ -14,24 +14,20 @@ export { generateWikiOpenApi } from "./server/openapi.js";
 export { createPoolProvider, registerWikiEvents, registerWikiRoutes };
 
 export default defineServer(wiki, {
-	setup(kaneo) {
-		const getPool = createPoolProvider(kaneo.options?.databaseUrl);
-		registerWikiRoutes(kaneo, getPool);
-		const objects = registerStorageRoutes(
-			kaneo,
-			getPool,
-			kaneo.options?.storage,
-		);
-		if (objects && kaneo.options?.databaseUrl) {
-			kaneo.schedule("cleanup-objects", "*/5 * * * *", async () => {
-				try {
-					await runCleanup(getPool(), objects, kaneo.log);
-				} catch {
-					// Queue errors may contain storage keys, SQL or connection details.
-					kaneo.log.error("Wiki object cleanup could not reach its queue");
-				}
-			});
-		}
-		if (kaneo.options?.databaseUrl) registerWikiEvents(kaneo, getPool);
-	},
+  setup(kaneo) {
+    const getPool = createPoolProvider(kaneo.options?.databaseUrl);
+    registerWikiRoutes(kaneo, getPool);
+    const objects = registerStorageRoutes(kaneo, getPool, kaneo.options?.storage);
+    if (objects && kaneo.options?.databaseUrl) {
+      kaneo.schedule("cleanup-objects", "*/5 * * * *", async () => {
+        try {
+          await runCleanup(getPool(), objects, kaneo.log);
+        } catch {
+          // Queue errors may contain storage keys, SQL or connection details.
+          kaneo.log.error("Wiki object cleanup could not reach its queue");
+        }
+      });
+    }
+    if (kaneo.options?.databaseUrl) registerWikiEvents(kaneo, getPool);
+  },
 });

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 const target = "output/wiki-release";
 const branch = execFileSync("git", ["branch", "--show-current"], { encoding: "utf8" }).trim();
 const { version } = JSON.parse(readFileSync("plugins/wiki/package.json", "utf8"));
-const read = file => readFileSync(`${target}/${file}`, "utf8").trim();
+const read = (file) => readFileSync(`${target}/${file}`, "utf8").trim();
 const draft = `## Wiki ${version} release review
 
 Source branch: ${branch || "(detached)"}.
