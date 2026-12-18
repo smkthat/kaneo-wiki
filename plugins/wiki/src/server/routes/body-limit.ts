@@ -46,6 +46,7 @@ export function boundedBody(maxBytes: number, timeoutMs = 15_000): MiddlewareHan
       headers.set("content-length", String(size));
       headers.delete("transfer-encoding");
       c.req.raw = new Request(c.req.raw, {
+        method: c.req.raw.method,
         body: bytes.subarray(0, size),
         headers,
       });
