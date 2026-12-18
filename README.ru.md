@@ -4,9 +4,7 @@
     alt="Выбран русский. Переключить на English"></a>
 </p>
 
-<h1 align="center">
-  <img src="docs/assets/readme/badges/wiki-title.svg" alt="Wiki for Kaneo">
-</h1>
+<h1 align="center">Wiki for Kaneo</h1>
 
 Вики — плагин, который можно включить в своей рабочей области Kaneo.
 Записывайте решения команды, пишите инструкции вместе и добавляйте в текст

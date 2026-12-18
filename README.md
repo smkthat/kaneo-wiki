@@ -4,9 +4,7 @@
     alt="English selected. Switch to Русский"></a>
 </p>
 
-<h1 align="center">
-  <img src="docs/assets/readme/badges/wiki-title.svg" alt="Wiki for Kaneo">
-</h1>
+<h1 align="center">Wiki for Kaneo</h1>
 
 Wiki is an optional plugin for Kaneo. Record team decisions, write guides together
 and add task cards that show the latest status right on the page.
