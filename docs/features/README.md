@@ -2,9 +2,9 @@
 title: "Feature catalog"
 description: "Keep guides, decisions and project notes in Wiki. Link a page to the Kaneo tasks that use it."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-18"
-reason: "Document Wiki features and link to the editor guide."
+reason: "Pair each illustration with its caption and link to the full promo."
 tags: [wiki, plugins, reference]
 ---
 
@@ -19,12 +19,13 @@ Keep guides, decisions and project notes in Wiki. Link a page to the Kaneo tasks
 <a href="#pages--organization"><img width="390"
   src="../assets/readme/en/use-2.webp"
   alt="A support page and its attachments"></a>
-<a href="#kaneo-tasks--references"><img width="390"
-  src="../assets/readme/en/use-5.webp"
-  alt="DOC-24 is assigned to MK, in progress and due June 19"></a>
 
 **[Project knowledge base](#pages--organization)** — Group guides by topic. Search the page
 tree for a guide, then jump to the step you need from its table of contents.
+
+<a href="#kaneo-tasks--references"><img width="390"
+  src="../assets/readme/en/use-5.webp"
+  alt="DOC-24 is assigned to MK, in progress and due June 19"></a>
 
 **[Docs and tasks](#kaneo-tasks--references)** — Add a task card to a guide to see its status
 and due date. Select the card to open the task in Kaneo.
@@ -32,12 +33,13 @@ and due date. Select the card to open the task in Kaneo.
 <a href="#collaboration--review"><img width="390"
   src="../assets/readme/en/use-3.webp"
   alt="Two authors editing meeting notes"></a>
-<a href="#writing--formatting"><img width="390"
-  src="../assets/readme/en/use-4.webp"
-  alt="Commands in a versioned guide"></a>
 
 **[Meeting notes](#collaboration--review)** — Take notes together. Mention the owner with `@`
 and place the Kaneo task next to the decision that prompted it.
+
+<a href="#writing--formatting"><img width="390"
+  src="../assets/readme/en/use-4.webp"
+  alt="Commands in a versioned guide"></a>
 
 **[Technical documentation](#writing--formatting)** — Write in Markdown or build a page with
 blocks. Add code with syntax highlighting, equations and tables.
@@ -45,12 +47,13 @@ blocks. Add code with syntax highlighting, equations and tables.
 <a href="#collaboration--review"><img width="390"
   src="../assets/readme/en/use-7.webp"
   alt="Accepting a suggested date change"></a>
-<a href="#kaneo-tasks--references"><img width="390"
-  src="../assets/readme/en/use-6.webp"
-  alt="A first-week checklist with a mentor"></a>
 
 **[Peer review](#collaboration--review)** — Suggest a change and discuss it with the author.
 Readers see the edit once it’s accepted. Compare revisions in the page history.
+
+<a href="#kaneo-tasks--references"><img width="390"
+  src="../assets/readme/en/use-6.webp"
+  alt="A first-week checklist with a mentor"></a>
 
 **[Onboarding](#kaneo-tasks--references)** — Give new teammates a first-week checklist with
 links to guides and a card for their mentor.
@@ -58,15 +61,25 @@ links to guides and a card for their mentor.
 <a href="#writing--formatting"><img width="390"
   src="../assets/readme/en/use-1.webp"
   alt="A note with the formatting toolbar open"></a>
-<a href="#files-media--export"><img width="390"
-  src="../assets/readme/en/highlight-8.webp"
-  alt="The release handbook’s attachments and export options"></a>
 
 **[Personal notes](#writing--formatting)** — Jot down an idea or make your own checklist on a
 project page. Anyone with read access to the project can see the notes too.
 
+<a href="#files-media--export"><img width="390"
+  src="../assets/readme/en/highlight-8.webp"
+  alt="The release handbook’s attachments and export options"></a>
+
 **[Handing work over](#files-media--export)** — Export a ZIP with the guide’s Markdown,
 available attachments referenced in the text and links to related documents.
+
+## Wiki in action
+
+Mia and Alex write a spec for page tags together. Later, Alex uses the revision history
+to find a missing test case.
+
+<p align="center">
+  <a href="../assets/readme/en/promo.mp4">Watch the full promo video</a>
+</p>
 
 ## Full feature list
 
