@@ -1,5 +1,6 @@
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 import { pagePath, type WikiPage } from "../../../contracts.js";
@@ -30,7 +31,7 @@ export function LivePageForm(props: LiveFormProps) {
 function ConnectionForm({ reload, ...props }: LiveFormProps & { reload: () => void }) {
   const { scope, page, formKey } = props;
   const api = useWorkspaceApi(scope);
-  const t = useT();
+  const t = useWikiT();
   const client = useQueryClient();
   const [connection, connect] = useState<Connection>("loading");
 

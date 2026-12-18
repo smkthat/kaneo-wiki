@@ -1,4 +1,4 @@
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { Pin, Search, X } from "lucide-react";
 import type { RelatedTask } from "../../../domain/task-occurrences.js";
 import { useCardPreferences } from "../cards/preferences.js";
@@ -32,7 +32,7 @@ export function LinkedTaskRow(props: Props) {
   return record.item ? <TaskRow {...props} item={record.item} /> : null;
 }
 function TaskRow({ row, context, canWrite, pending, onPin, onFind, item, canFind }: Props & { item: EntityRecord }) {
-  const t = useT();
+  const t = useWikiT();
   const { views, loading, priorityStyle, articleVisible } = useCardPreferences();
   const { ref, visible } = useCardVisibility();
   // Related rows need final-column state, but no article card details.

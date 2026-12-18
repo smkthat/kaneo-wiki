@@ -1,3 +1,4 @@
+import type { PlainKeys } from "../../i18n/locale.js";
 import { Mark, Node } from "@tiptap/core";
 import { entityTranslations } from "./translations.js";
 
@@ -14,7 +15,7 @@ export const entityNames = {
 export type EntityDisplay = keyof typeof entityNames;
 export type EntityReference = { kind: EntityKind; id: string };
 
-export type EntityTranslator = (key: keyof (typeof entityTranslations)["en-US"]) => string;
+export type EntityTranslator = (key: PlainKeys<(typeof entityTranslations)["en-US"]>) => string;
 const english: EntityTranslator = (key) => entityTranslations["en-US"][key];
 
 const referenceKeys = {

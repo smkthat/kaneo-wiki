@@ -1,11 +1,11 @@
-import { type TranslateFunction, useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT, type WikiTranslate } from "../../../hooks/use-wiki-t.js";
 import type { CardKind, CardView, CustomField } from "../../../../card-preferences.js";
 import { useCardPreferences } from "../../cards/preferences.js";
 import { CardBody } from "./card-body.js";
 import type { EntityRecord } from "./data.js";
 import "./entities.css";
 
-function sampleValue(type: string, t: TranslateFunction) {
+function sampleValue(type: string, t: WikiTranslate) {
   switch (type) {
     case "number":
       return "5";
@@ -22,7 +22,7 @@ function sampleValue(type: string, t: TranslateFunction) {
   }
 }
 
-function example(kind: CardKind, completed: boolean, custom: CustomField[], t: TranslateFunction): EntityRecord {
+function example(kind: CardKind, completed: boolean, custom: CustomField[], t: WikiTranslate): EntityRecord {
   const id = "preview";
   switch (kind) {
     case "task": {
@@ -84,7 +84,7 @@ function example(kind: CardKind, completed: boolean, custom: CustomField[], t: T
 }
 
 export function CardPreview({ kind, view, completed }: { kind: CardKind; view: CardView; completed: boolean }) {
-  const t = useT();
+  const t = useWikiT();
   const { custom } = useCardPreferences();
   return (
     <div className="wiki-entity-card wiki-entity-preview">

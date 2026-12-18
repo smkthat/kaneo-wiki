@@ -1,6 +1,7 @@
 import { useLabels, useLabelAccess, type LabelRow } from "../../hooks/queries/use-labels.js";
 import { Button, Input } from "@kaneo/plugin-sdk/ui";
-import { useT, isPluginApiError } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -18,7 +19,7 @@ type Impact = {
 };
 
 export function LabelDirectory({ scope, openPage }: { scope: WikiScope; openPage: (id: string) => void }) {
-  const t = useT(),
+  const t = useWikiT(),
     api = useWorkspaceApi(scope),
     client = useQueryClient();
   const labels = useLabels(scope);
@@ -213,11 +214,11 @@ export function LabelDirectory({ scope, openPage }: { scope: WikiScope; openPage
                   <LabelChip {...impact.tag} /> {form === "edit" && t("labelImpactCount", { count: impact.count })}
                 </p>
               )}
-              {form === "remove" ? (
+              {form === "remove" && impact ? (
                 <p>
                   {t("labelRemove", {
-                    name: impact?.tag.name ?? "",
-                    count: impact?.count ?? "…",
+                    name: impact.tag.name,
+                    count: impact.count,
                   })}
                 </p>
               ) : (

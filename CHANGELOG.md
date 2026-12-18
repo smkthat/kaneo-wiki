@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.7"
+version: "1.6.8"
 date: "2026-12-19"
-reason: "Record the new contributor checks and CI trigger."
+reason: "Record translation checks for contributors."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,10 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- [Typed translations](docs/development/commands.md#translate-wiki) catch missing keys and
+  incorrect arguments in the editor. English and Russian stay complete. Additional languages
+  can use Kaneo’s English fallback for individual messages.
 
 - Contributors get [staged formatting and lint checks](docs/development/commands.md#source-layout-and-checks).
   GitHub checks run only for pull requests targeting `develop`.

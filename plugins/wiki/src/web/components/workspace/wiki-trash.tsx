@@ -1,5 +1,5 @@
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useId } from "react";
@@ -22,7 +22,7 @@ export function WikiTrash({
   onClose: () => void;
   onRestore: (id: string) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const api = useWorkspaceApi(scope);
   const client = useQueryClient();
   const headingId = useId();

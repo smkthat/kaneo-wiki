@@ -4,7 +4,7 @@ import { MaterialsContext, useMaterials } from "../materials/materials-section.j
 import { PageLabels } from "../tags/labels.js";
 import { Menu } from "@base-ui/react/menu";
 import { Badge, Separator } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import { ChevronsDownUp, ChevronsUpDown, Download } from "lucide-react";
@@ -57,7 +57,7 @@ export function WikiDocument({
   onNewChild: () => void;
   onTrash: () => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const tabs = useReaderTabs(scope, page);
   const {
     compact,

@@ -1,5 +1,5 @@
 import { Drawer } from "@base-ui/react/drawer";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import {
   Check,
   ChevronDown,
@@ -30,7 +30,7 @@ type Props = {
 };
 import { SettingsFields, SaveBar } from "./settings-fields.js";
 export function CardSettings({ projectName, labelDirectory, initialKind, canManage, onBack, guard }: Props) {
-  const t = useT();
+  const t = useWikiT();
   const [kind, setKind] = useState(initialKind);
   const [showLabels, setShowLabels] = useState(false);
   const [project, setProject] = useState(false);

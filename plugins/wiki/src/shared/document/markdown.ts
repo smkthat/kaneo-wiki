@@ -64,7 +64,7 @@ const WikiImage = KaneoImage.extend({
 });
 
 export function createWikiExtensions(
-  placeholder = editorTranslations["en-US"].editorPlaceholder,
+  placeholder: string = editorTranslations["en-US"].editorPlaceholder,
   {
     entities,
     taskItem,

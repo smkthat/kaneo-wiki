@@ -1,4 +1,5 @@
-import { useCurrentUser, useT, type WorkspacePageProps } from "@kaneo/plugin-sdk/web";
+import { useCurrentUser, type WorkspacePageProps } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useWikiProjects } from "../../hooks/queries/use-wiki-projects.js";
 import { LoadState, WikiEmptyState } from "../primitives.js";
 import { WikiLocation, useWikiNavigation } from "../../lib/navigation.js";
@@ -20,7 +21,7 @@ export function WikiWorkspacePage({ workspaceId }: WorkspacePageProps) {
 }
 
 function WikiWorkspace({ workspaceId, userId }: { workspaceId: string; userId: string }) {
-  const t = useT();
+  const t = useWikiT();
   const navigation = useWikiNavigation(workspaceId);
   const projectsQuery = useWikiProjects(workspaceId, userId, navigation.selection.projectId);
   const projects = projectsQuery.data ?? [];

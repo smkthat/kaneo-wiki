@@ -1,5 +1,5 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Revision } from "../../../contracts.js";
@@ -21,7 +21,7 @@ export function ProposalDiff({
   content: string;
   published?: boolean;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(0);
   const diff = useMemo(() => {

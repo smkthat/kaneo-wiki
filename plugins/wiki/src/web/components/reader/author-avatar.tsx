@@ -1,4 +1,5 @@
-import { useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
+import { useKaneoApi } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useQuery } from "@tanstack/react-query";
 
 import { useState } from "react";
@@ -25,7 +26,7 @@ function authorImageUrl(image: string | null | undefined) {
 }
 
 export function AuthorAvatar({ scope, authorId }: { scope: WikiScope; authorId: WikiPage["authorId"] }) {
-  const t = useT();
+  const t = useWikiT();
   const kaneoApi = useKaneoApi();
   const members = useQuery({
     queryKey: ["wiki", scope.userId, scope.workspaceId, "members"],

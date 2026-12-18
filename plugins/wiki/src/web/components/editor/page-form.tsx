@@ -5,7 +5,8 @@ import { PageLabels, selectedLabels } from "../tags/labels.js";
 import type { Editor } from "@tiptap/core";
 import { PageRelations } from "../materials/page-relations.js";
 import { Button, Input, Label, Spinner } from "@kaneo/plugin-sdk/ui";
-import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH, pagePath, projectPath, type WikiPage } from "../../../contracts.js";
@@ -44,7 +45,7 @@ export function PageForm({
   onLeave: () => void;
   onSave: (page: WikiPage) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const api = useWorkspaceApi(scope);
   const queryClient = useQueryClient();
   const key = JSON.stringify([scope.userId, formKey]);
@@ -243,10 +244,12 @@ export function PageForm({
           </p>
           <WikiDisclosure label={t("latestRevision")}>
             <h2 className="wiki-panel-subheading">{conflict.title}</h2>
-            {[
-              ["savedHeader", conflict.content],
-              ["draftHeader", draft.content],
-            ].map(([label, content]) => (
+            {(
+              [
+                ["savedHeader", conflict.content],
+                ["draftHeader", draft.content],
+              ] as const
+            ).map(([label, content]) => (
               <div key={label}>
                 <h3 className="wiki-panel-subheading">{t(label)}</h3>
                 <pre className="wiki-editor-source-readonly">{splitWikiSource(content).prefix || "—"}</pre>

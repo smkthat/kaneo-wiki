@@ -1,12 +1,12 @@
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { usePluginApi } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import { useQuery } from "@tanstack/react-query";
 import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { ExternalLink, ImageOff, Play } from "lucide-react";
 import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 import { type WikiScope, wikiKey } from "../../../lib/wiki-data.js";
 import { downloadPath, type MediaScope, remoteSource, webURL } from "./sources.js";
-import type { mediaTranslations } from "./translations.js";
 
 export const MediaContext = createContext<MediaScope>({});
 
@@ -15,7 +15,7 @@ export function MediaProvider({ children, ...scope }: MediaScope & { children: R
 }
 
 function MissingMedia() {
-  const t = useT();
+  const t = useWikiT();
   return (
     <span className="wiki-media-missing">
       <ImageOff aria-hidden="true" size={15} /> {t("mediaUnavailable")}
@@ -39,7 +39,7 @@ function captionURL(value: unknown) {
 }
 
 function Player({ type, url, label, captions }: PlayerProps) {
-  const t = useT();
+  const t = useWikiT();
   const [failed, setFailed] = useState(false);
   const onError = () => setFailed(true);
   if (failed) return <MissingMedia />;
@@ -79,7 +79,7 @@ function LocalMedia({
   scope: WikiScope;
   path: string;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const api = usePluginApi();
   const request = useQuery({
     queryKey: [...wikiKey(scope), "preview", path],
@@ -98,14 +98,14 @@ function LocalMedia({
   return <Player {...player} url={url} key={url.href} />;
 }
 
-const loadLabels: Record<string, keyof (typeof mediaTranslations)["en-US"]> = {
-  image: "mediaLoadImage",
-  audio: "mediaLoadAudio",
-  video: "mediaLoadVideo",
-  youtube: "mediaLoadYouTube",
-  twitch: "mediaLoadTwitch",
-  embedBlock: "mediaLoadEmbed",
-};
+const loadLabels = new Map([
+  ["image", "mediaLoadImage" as const],
+  ["audio", "mediaLoadAudio" as const],
+  ["video", "mediaLoadVideo" as const],
+  ["youtube", "mediaLoadYouTube" as const],
+  ["twitch", "mediaLoadTwitch" as const],
+  ["embedBlock", "mediaLoadEmbed" as const],
+]);
 
 function RemoteMedia({
   type,
@@ -116,7 +116,7 @@ function RemoteMedia({
 }: PlayerProps & {
   link: boolean;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const [loaded, setLoaded] = useState(false);
   const player = link ? null : remoteSource(type, url);
   return (
@@ -126,7 +126,7 @@ function RemoteMedia({
         {player && !loaded && (
           <Button type="button" size="sm" variant="ghost" onClick={() => setLoaded(true)}>
             <Play aria-hidden="true" size={14} />
-            <span>{t(loadLabels[type], { host: player.host })}</span>
+            <span>{t(loadLabels.get(type) ?? "mediaLoadEmbed", { host: player.host })}</span>
           </Button>
         )}
         <a
@@ -144,7 +144,7 @@ function RemoteMedia({
 }
 
 export function MediaView({ node, editor, updateAttributes, selected }: NodeViewProps) {
-  const t = useT();
+  const t = useWikiT();
   const location = useContext(MediaContext);
   const type = node.type.name;
   const src = String(node.attrs.src ?? node.attrs.url ?? "");

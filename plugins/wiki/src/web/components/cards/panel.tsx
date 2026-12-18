@@ -1,11 +1,12 @@
-import { type SettingsPanelProps, useCurrentUser, useT } from "@kaneo/plugin-sdk/web";
+import { type SettingsPanelProps, useCurrentUser } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useState } from "react";
 import { LoadState, WikiButton, WikiIcon } from "../primitives.js";
 import { cardSettingsHref } from "../../lib/navigation.js";
 import { ProjectPicker } from "../workspace/wiki-sidebar.js";
 import { useWikiProjects } from "../../hooks/queries/use-wiki-projects.js";
 export function WikiSettingsPanel({ workspaceId }: SettingsPanelProps) {
-  const t = useT();
+  const t = useWikiT();
   const user = useCurrentUser();
   const projects = useWikiProjects(workspaceId, user?.id);
   const [selection, select] = useState<string | null>(null);

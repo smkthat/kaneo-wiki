@@ -4,7 +4,8 @@ import { PageLabels } from "../tags/labels.js";
 import { splitWikiSource } from "../../../domain/source-body.js";
 import { PageRelations } from "../materials/page-relations.js";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
+import { useKaneoApi } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import { Check, CloudOff, CodeXml, Download } from "lucide-react";
@@ -27,7 +28,7 @@ const statusKeys = {
   denied: "liveDenied",
   stale: "liveStale",
   invalid: "liveInvalid",
-};
+} as const;
 
 export function LiveDocument({
   scope,
@@ -40,7 +41,7 @@ export function LiveDocument({
   reload,
   source,
 }: LiveFormProps & { session: LiveSession; reload: () => void; source: () => void }) {
-  const t = useT();
+  const t = useWikiT();
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const { dirty, status, title, titleConflict, peers } = state;
   const labels = state.labels;
@@ -194,10 +195,12 @@ export function LiveDocument({
         <div className="wiki-panel-notice">
           <p role="alert">{t(labelsDenied ? "liveLabelsDenied" : "liveLabelsChanged")}</p>
           {!labelsDenied &&
-            [
-              ["liveSavedLabels", state.page.content],
-              ["liveLocalLabels", labels.source],
-            ].map(([label, source]) => (
+            (
+              [
+                ["liveSavedLabels", state.page.content],
+                ["liveLocalLabels", labels.source],
+              ] as const
+            ).map(([label, source]) => (
               <div key={label}>
                 <p>{t(label)}</p>
                 {readTags(source).length ? (

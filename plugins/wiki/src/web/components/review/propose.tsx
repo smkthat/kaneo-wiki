@@ -1,7 +1,7 @@
 import { readTags } from "../../../domain/tags.js";
 import { splitWikiSource } from "../../../domain/source-body.js";
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT, type WikiLabel } from "../../hooks/use-wiki-t.js";
 import { useEffect, useMemo, useState } from "react";
 import { MAX_CONTENT_LENGTH, type WikiPage } from "../../../contracts.js";
 import type { ReviewSuggestion } from "../../../shared/review/contracts.js";
@@ -14,7 +14,7 @@ import { reviewCodec } from "./codec.js";
 import { splitProposals } from "./split-proposals.js";
 import { ProposalDiff } from "./proposal-diff.js";
 
-const leafLabels: Record<string, string> = {
+const leafLabels: Record<string, WikiLabel> = {
   horizontalRule: "editorDivider",
   hardBreak: "reviewLineBreak",
   emoji: "editorEmoji",
@@ -46,7 +46,7 @@ export function Propose({
   setDirty: (dirty: boolean) => void;
   onSent: (id: string) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const [content, change] = useState(initial?.content ?? base.content);
   const [note, setNote] = useState("");
   const [preview, setPreview] = useState(false);

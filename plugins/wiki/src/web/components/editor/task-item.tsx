@@ -1,6 +1,6 @@
 // Adapted from Kaneo's task-item-with-checkbox.tsx @ 91e5d74f (MIT).
 
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { KaneoTaskItem } from "@local/kaneo-editor";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
@@ -8,7 +8,7 @@ import { Checkbox } from "./kaneo-checkbox.js";
 import { checkboxLabel } from "./node-labels.js";
 
 function TaskItemNodeView({ editor, node, updateAttributes }: NodeViewProps) {
-  const t = useT();
+  const t = useWikiT();
   const checked = Boolean(node.attrs.checked);
   const isEditable = editor.isEditable;
 

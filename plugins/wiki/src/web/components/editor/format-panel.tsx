@@ -1,5 +1,5 @@
 import { Button, Input } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import { FindAndReplacePluginKey } from "@tiptap/extension-find-and-replace";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -27,7 +27,7 @@ type Props = {
 type Tools = { editor: Editor; close: () => void };
 
 function FindTools({ editor }: Tools) {
-  const t = useT();
+  const t = useWikiT();
   const state = useEditorState({
     editor,
     selector: ({ editor }) => {
@@ -118,7 +118,7 @@ function FindTools({ editor }: Tools) {
 }
 
 function EmojiTools({ editor, close }: Tools) {
-  const t = useT();
+  const t = useWikiT();
   const [query, filter] = useState("");
   const items = localEmoji.filter(
     (item) =>
@@ -158,7 +158,7 @@ function EmojiTools({ editor, close }: Tools) {
 }
 
 function EditField({ editor: e, name, close }: { name: PanelName } & Tools) {
-  const t = useT();
+  const t = useWikiT();
   const link = name === "editorLink";
   const ruby = name === "editorRubyText";
   const inline = name === "editorInlineMath";
@@ -225,7 +225,7 @@ function EditField({ editor: e, name, close }: { name: PanelName } & Tools) {
 }
 
 export function FormatPanel(props: Props) {
-  const t = useT();
+  const t = useWikiT();
   const { name, editor, panel } = props;
   const row = useRef<HTMLFieldSetElement>(null);
   useEffect(() => {

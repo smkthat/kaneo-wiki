@@ -1,7 +1,8 @@
 import { RelatedListRow } from "./related-list-row.js";
 import { MaterialsSection } from "./materials-section.js";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { isPluginApiError, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError, usePluginApi } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download as DownloadIcon, Link2, Plus, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -47,7 +48,7 @@ function downloadTarget() {
 
 export function useAssetDownload(projectId: string, pageId: string) {
   const api = usePluginApi();
-  const t = useT();
+  const t = useWikiT();
   const [url, setUrl] = useState<string>();
   const mutation = useMutation({
     mutationFn: async ({ path, tab }: { path: string; tab: Window | null }) => {
@@ -127,7 +128,7 @@ export function PageAssets({
   embedded?: boolean;
   canWrite?: boolean;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const canUpload = canWrite || Boolean(onInsert);
   const api = useWorkspaceApi(scope);
   const client = useQueryClient();

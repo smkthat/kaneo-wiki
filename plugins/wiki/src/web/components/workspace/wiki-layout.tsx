@@ -1,5 +1,5 @@
 import { Drawer } from "@base-ui/react/drawer";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ChevronsLeft, ChevronsRight, ListTree, X } from "lucide-react";
 import {
   type ReactNode,
@@ -27,7 +27,7 @@ export const WikiReaderLayoutContext = createContext<{
 
 export function WikiReaderPagesButton() {
   const navigation = useContext(WikiReaderLayoutContext);
-  const t = useT();
+  const t = useWikiT();
   if (!navigation?.compact) return null;
   return (
     <WikiButton
@@ -56,7 +56,7 @@ export function WikiLayout({
   children: ReactNode;
   storageKey: string;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; width: number } | null>(null);

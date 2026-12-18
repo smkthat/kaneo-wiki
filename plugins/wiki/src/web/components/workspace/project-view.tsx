@@ -1,6 +1,7 @@
 import { LabelSearch } from "../tags/search.js";
 import { LabelDirectory } from "../tags/directory.js";
-import { usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { usePluginApi } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CardKind } from "../../../card-preferences.js";
@@ -36,7 +37,7 @@ export function ProjectView({
   projects: ProjectRef[];
   scope: WikiScope;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const api = usePluginApi();
   const client = useQueryClient();
   const key = wikiKey(scope);

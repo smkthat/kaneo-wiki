@@ -1,4 +1,5 @@
-import { type ApiClient, isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
+import { type ApiClient, isPluginApiError } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../use-wiki-t.js";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { NewThread, NewBatch, NewSuggestion, ReviewDecision } from "../../../../shared/review/contracts.js";
 import { createComment } from "../../../fetchers/review/create-comment.js";
@@ -20,7 +21,7 @@ type Options = {
 
 // One pending state protects all writes while switching review tabs.
 export function useCommentMutations({ api, path, root, key, revoke, flush, onAccepted }: Options) {
-  const t = useT();
+  const t = useWikiT();
   const client = useQueryClient();
   const reload = () => client.invalidateQueries({ queryKey: key });
   const mutation = useMutation({

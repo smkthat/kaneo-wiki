@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.7"
+version: "1.4.8"
 date: "2026-12-19"
-reason: "Link the Wiki source layout and contributor checks."
+reason: "Link the translation guide for contributors."
 tags: [wiki, plugins, reference]
 ---
 
@@ -32,6 +32,7 @@ tags: [wiki, plugins, reference]
 
 - [Set up a checkout](development/setup.md), review the [source layout](development/commands.md#source-layout-and-checks)
   and [run checks](development/commands.md).
+- [Add or check Wiki translations](development/commands.md#translate-wiki).
 - [Contribute a change](../CONTRIBUTING.md), [manage branch notes](development/commands.md#branch-materials)
   or [review the agent rules](../AGENTS.md).
 - [Plan README visuals](media/README.md), follow the [film screenplay](media/screenplay.md)

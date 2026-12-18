@@ -1,4 +1,4 @@
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import type { MarkViewProps } from "@tiptap/core";
 import {
   MarkViewContent,
@@ -52,9 +52,11 @@ function ScopedReference({
 }
 
 function Unavailable({ reference, loading }: { reference: EntityReference | null; loading: boolean }) {
-  const t = useT();
+  const t = useWikiT();
   const Icon = reference ? entityGlyphs[reference.kind] : CircleAlert;
-  const keys = reference ? kindKeys[reference.kind] : { loading: "entityLoading", unavailable: "entityUnavailable" };
+  const keys = reference
+    ? kindKeys[reference.kind]
+    : ({ loading: "entityLoading", unavailable: "entityUnavailable" } as const);
   return (
     <span className="wiki-entity-unavailable">
       <Icon aria-hidden="true" size={14} />
@@ -64,7 +66,7 @@ function Unavailable({ reference, loading }: { reference: EntityReference | null
 }
 
 function EntityNodeView({ node, getPos, editor }: NodeViewProps) {
-  const t = useT();
+  const t = useWikiT();
   const display =
     node.type.name === entityNames.card ? "card" : node.type.name === entityNames.mention ? "mention" : "inline";
   const reference = readEntity(node.attrs);
@@ -119,7 +121,7 @@ function EntityNodeView({ node, getPos, editor }: NodeViewProps) {
 }
 
 function EntityLinkView({ editor, mark }: MarkViewProps) {
-  const t = useT();
+  const t = useWikiT();
   const reference = readEntity(mark.attrs);
   const field = useRef<HTMLSpanElement>(null);
   return (

@@ -1,11 +1,11 @@
 import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { AtSign } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { insertMention, type Member, mentionParts, queryMention } from "./mentions.js";
 
 export function Message({ body, names }: { body: string; names: Map<string, string> }) {
-  const t = useT();
+  const t = useWikiT();
   return (
     <p className="wiki-review-message">
       {mentionParts(body, names).map((part, i) =>
@@ -32,7 +32,7 @@ export function MessageField({
   names: Map<string, string>;
   onSubmit?: () => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const wrap = useRef<HTMLDivElement>(null);
   const [caret, setCaret] = useState<number | null>(null);
   const [hover, select] = useState(0);
@@ -165,7 +165,7 @@ export function Byline({
   createdAt: string;
   names: Map<string, string>;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const locale = t("locale");
   const date = new Date(createdAt);
   return (

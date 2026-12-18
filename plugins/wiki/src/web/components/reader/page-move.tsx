@@ -1,6 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useMemo, useState } from "react";
 import { type PageSummary, pagePath } from "../../../contracts.js";
@@ -22,7 +22,7 @@ export function PageMove({
   onClose: () => void;
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const api = useWorkspaceApi(scope);
   const queryClient = useQueryClient();
   const candidates = useMemo(() => {

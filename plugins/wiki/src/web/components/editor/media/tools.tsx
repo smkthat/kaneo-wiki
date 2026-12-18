@@ -1,5 +1,5 @@
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { X } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -43,7 +43,7 @@ function ConnectedTools({ editor, scope, pageId }: { editor: Editor; scope: Wiki
 }
 
 function Tools({ editor, upload }: { editor: Editor; upload?: Upload }) {
-  const t = useT();
+  const t = useWikiT();
   const [open, setOpen] = useState("");
   const [error, setError] = useState<MediaKey | "">("");
   const [pending, setPending] = useState(0);

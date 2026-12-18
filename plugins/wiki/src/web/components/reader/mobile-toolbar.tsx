@@ -1,5 +1,5 @@
 import { WikiReaderPagesButton } from "../workspace/wiki-layout.js";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { WikiButton } from "../primitives.js";
 import type { ReactNode } from "react";
 import type { useReaderTabs } from "../../hooks/use-reader-tabs.js";
@@ -12,7 +12,7 @@ export function MobileToolbar({
   bulkControl: ReactNode;
 }) {
   const { toolbar, tab, switchTab, pageTabId, materialTabId, pagePanelId, materialPanelId } = tabs;
-  const t = useT();
+  const t = useWikiT();
   return (
     <div className="wiki-reader-mobile-toolbar" ref={toolbar} data-view={tab}>
       <div

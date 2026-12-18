@@ -1,4 +1,4 @@
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import { CircleCheckBig, CircleDashed, FileText, PanelsTopLeft } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import type { CardView } from "../../../../card-preferences.js";
@@ -37,7 +37,7 @@ function fitUserAvatar(details: HTMLSpanElement | null) {
 }
 
 export function CardBody({ item, view, action }: BodyProps) {
-  const t = useT();
+  const t = useWikiT();
   const { custom, priorityStyle } = useCardPreferences();
   const completed = item.kind === "task" && item.completed;
   const compact = !!completed && !view.visible.done;

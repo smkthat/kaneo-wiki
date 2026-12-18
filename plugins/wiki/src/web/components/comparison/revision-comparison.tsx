@@ -1,5 +1,5 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ArrowLeftRight, ChevronDown, ChevronUp, CodeXml } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Revision } from "../../../contracts.js";
@@ -23,7 +23,7 @@ export function RevisionComparison({
   onBaseline: (id: number) => void;
   onSwap: () => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const [asSource, setAsSource] = useState(false);
   const diff = useMemo(() => compareRevisions(baseline, selected, asSource), [baseline, selected, asSource]);
   const panes = useRef<HTMLDivElement>(null);

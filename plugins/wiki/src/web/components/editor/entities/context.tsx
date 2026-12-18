@@ -1,4 +1,5 @@
-import { useCurrentUser, useKaneoApi, useOpenTask, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { useCurrentUser, useKaneoApi, useOpenTask, usePluginApi } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext } from "react";
 import { authorizedRead, type WikiScope, wikiFreshness, wikiKey } from "../../../lib/wiki-data.js";
@@ -71,7 +72,7 @@ export function useEntityContext() {
 function directoryQuery(
   context: EntityContext,
   kind: Extract<EntityKind, "project" | "user">,
-  t: ReturnType<typeof useT>,
+  t: ReturnType<typeof useWikiT>,
 ) {
   return {
     ...queryOptions,
@@ -88,7 +89,7 @@ function directoryQuery(
 }
 
 export function useEntityRecord(context: EntityContext, reference: EntityReference, enabled = true) {
-  const t = useT();
+  const t = useWikiT();
   const { apis, scope } = context;
   const options = isDirectoryKind(reference.kind)
     ? directoryQuery(context, reference.kind, t)
@@ -116,7 +117,7 @@ export function useEntityRecord(context: EntityContext, reference: EntityReferen
 }
 
 export function useEntitySearch(context: EntityContext, kinds: readonly EntityKind[], term: string) {
-  const t = useT();
+  const t = useWikiT();
   const { apis, scope } = context;
   const queries = useQueries({
     queries: kinds.map((kind) =>

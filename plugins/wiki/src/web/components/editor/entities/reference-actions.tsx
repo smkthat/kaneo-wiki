@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import type { Editor, Range } from "@tiptap/core";
 import { ArrowUpRight, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
@@ -24,7 +24,7 @@ export function DisplayMenu({
   reference: EntityReference;
   range: () => Range | undefined;
 }) {
-  const t = useT();
+  const t = useWikiT();
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -73,7 +73,7 @@ function UserDetails({
   className: string;
   children: ReactNode;
 }) {
-  const t = useT();
+  const t = useWikiT();
   return (
     <Popover.Root>
       <Popover.Trigger className={className} type="button">

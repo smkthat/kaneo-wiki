@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { isPluginApiError, useKaneoApi, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError, useKaneoApi } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Columns2, History, RotateCcw, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -34,7 +35,7 @@ export function PageHistory({
   onAssetClick: (path: string, revision?: number) => void;
   downloadStatus?: ReactNode;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const api = useWorkspaceApi(scope);
   const kaneo = useKaneoApi();
   const client = useQueryClient();

@@ -1,6 +1,6 @@
 import { autoUpdate, computePosition, flip, offset, shift, size } from "@floating-ui/dom";
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
@@ -21,7 +21,7 @@ function caretRect(editor: Editor) {
 
 export function BlockPicker(props: BlockPickerProps) {
   const { editor } = props;
-  const t = useT();
+  const t = useWikiT();
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const hover = useRef(-1);

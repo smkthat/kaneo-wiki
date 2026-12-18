@@ -1,5 +1,5 @@
 import { Switch } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { RotateCcw } from "lucide-react";
 import type { CardKind } from "../../../card-preferences.js";
 import { WikiButton } from "../primitives.js";
@@ -19,7 +19,7 @@ export function SettingsFields({
   settings: Settings;
   preview: (order: string[] | null) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const { model, view, change } = settings;
   const name = fieldNames(t, model.custom);
   const personal = hasOverrides(model, kind);
@@ -119,7 +119,7 @@ export function SettingsFields({
 }
 
 export function SaveBar({ settings }: { settings: Settings }) {
-  const t = useT();
+  const t = useWikiT();
   const { dirty, pending, conflict, customError, failure } = settings;
   return (
     <div className="wiki-card-row wiki-card-save">

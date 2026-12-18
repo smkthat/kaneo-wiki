@@ -1,4 +1,4 @@
-import type { TranslateFunction } from "@kaneo/plugin-sdk/web";
+import { type WikiTranslate } from "../../../hooks/use-wiki-t.js";
 import {
   Calendar,
   CalendarDays,
@@ -60,7 +60,7 @@ function customEntries(item: EntityRecord, view: CardView, fields: CustomField[]
   return entries;
 }
 
-function repeatLabel(rule: Recurrence, t: TranslateFunction) {
+function repeatLabel(rule: Recurrence, t: WikiTranslate) {
   const units = {
     daily: "day",
     weekly: "week",
@@ -90,7 +90,7 @@ function taskFields(
   view: CardView,
   custom: CustomField[],
   priorityStyle: PriorityStyle,
-  t: TranslateFunction,
+  t: WikiTranslate,
   compact: boolean,
 ) {
   const cells = new Map<string, ReactNode>();
@@ -123,18 +123,20 @@ function taskFields(
     if (!value) continue;
     const date = cardDate(value, locale);
     if (!date) continue;
-    const key = {
-      due: "entityDue",
-      start: "entityStarts",
-      created: "entityCreated",
-    }[id];
+    const key = (
+      {
+        due: "entityDue",
+        start: "entityStarts",
+        created: "entityCreated",
+      } as const
+    )[id];
     const icon = { due: Calendar, start: CalendarDays, created: Clock3 }[id];
     cells.set(
       id,
       <Chip
         icon={icon}
         text={id === "due" ? date : t(key, { date })}
-        label={t(key, { date: cardDate(value, locale, true) })}
+        label={t(key, { date: cardDate(value, locale, true) ?? date })}
       />,
     );
   }
@@ -181,7 +183,7 @@ export function cardFields(
   view: CardView,
   custom: CustomField[],
   priorityStyle: PriorityStyle,
-  t: TranslateFunction,
+  t: WikiTranslate,
   compact: boolean,
 ) {
   if (item.kind === "task") return taskFields(item, view, custom, priorityStyle, t, compact);
@@ -206,7 +208,7 @@ export function cardFields(
           icon={Clock3}
           text={t("entityUpdated", { date })}
           label={t("entityUpdated", {
-            date: cardDate(item.updated ?? "", t("locale"), true),
+            date: cardDate(item.updated ?? "", t("locale"), true) ?? date,
           })}
         />,
       );
