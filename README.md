@@ -9,7 +9,7 @@
 Wiki is an optional plugin for Kaneo. Record team decisions, write guides together
 and add task cards that show the latest status right on the page.
 
-<p><img src="docs/assets/readme/badges/status-row-en.svg"
+<p align="center"><img src="docs/assets/readme/badges/status-row-en.svg"
   alt="Status Experimental preview · Plugin API v1 · License MIT"></p>
 
 <p align="center">

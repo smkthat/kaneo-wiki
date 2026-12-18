@@ -10,7 +10,7 @@
 Записывайте решения команды, пишите инструкции вместе и добавляйте в текст
 карточки задач с актуальным статусом.
 
-<p><img src="docs/assets/readme/badges/status-row-ru.svg"
+<p align="center"><img src="docs/assets/readme/badges/status-row-ru.svg"
   alt="Статус Экспериментальная версия · Plugin API v1 · Лицензия MIT"></p>
 
 <p align="center">
