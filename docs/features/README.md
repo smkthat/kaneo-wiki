@@ -1,19 +1,8 @@
----
-title: "Feature catalog"
-description: "Keep guides, decisions and project notes in Wiki. Link a page to the Kaneo tasks that use it."
-status: ACTIVE
-version: "1.0.2"
-date: "2026-12-18"
-reason: "Center catalog navigation and use the README language badges."
-tags: [wiki, plugins, reference]
----
-
 # Feature catalog
 
 <p align="center">
-  <a href="README.md"><img src="../assets/readme/badges/en-current.svg"
-    alt="English"></a><a href="README.ru.md"><img src="../assets/readme/badges/ru.svg"
-    alt="Русский"></a>
+  <a href="README.ru.md"><img src="../assets/readme/badges/languages-en.svg"
+    alt="English selected. Switch to Русский"></a>
 </p>
 
 Keep guides, decisions and project notes in Wiki. Link a page to the Kaneo tasks that use it.

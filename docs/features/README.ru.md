@@ -1,19 +1,8 @@
----
-title: "Каталог возможностей"
-description: "Ведите в Вики инструкции, решения и заметки проекта. Связывайте страницы с задачами Kaneo, в которых они нужны."
-status: ACTIVE
-version: "1.0.2"
-date: "2026-12-18"
-reason: "Выровнять навигацию по центру и использовать переключатель языка из README."
-tags: [wiki, plugins, reference]
----
-
 # Каталог возможностей
 
 <p align="center">
-  <a href="README.md"><img src="../assets/readme/badges/en.svg"
-    alt="English"></a><a href="README.ru.md"><img src="../assets/readme/badges/ru-current.svg"
-    alt="Русский"></a>
+  <a href="README.md"><img src="../assets/readme/badges/languages-ru.svg"
+    alt="Выбран русский. Переключить на English"></a>
 </p>
 
 Ведите в Вики инструкции, решения и заметки проекта. Связывайте страницы с задачами Kaneo, в

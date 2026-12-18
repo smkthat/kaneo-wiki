@@ -46,6 +46,8 @@ for (const file of files) {
   if (locale) {
     assert.doesNotMatch(source, /^(?:<!--\s*)?---\r?\n/, `${file}: omit frontmatter`);
     media.set(locale, new Set());
+  } else if (file === "docs/features/README.md" || file === "docs/features/README.ru.md") {
+    assert(!header, `${file}: omit frontmatter from the feature catalog`);
   } else if (!file.startsWith(".github/")) {
     assert(header, `${file}: missing frontmatter`);
     const meta = load(header[1]);
