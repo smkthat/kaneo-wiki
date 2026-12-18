@@ -72,7 +72,7 @@ smoke-files: pack ## Exercise the packed plugin with temporary S3 storage.
 upgrade-check: pack ## Rehearse installation, upgrade and restore on temporary data.
 	bash ops/check-local.sh upgrade
 
-ci: docs-check pack lint ## Run full local checks with PostgreSQL, S3 and Chromium.
+ci: docs-check format-check pack lint ## Run full local checks with PostgreSQL, S3 and Chromium.
 	pnpm typecheck
 	node ops/check-browser-math-styles.mjs
 	node --test ops/*.test.mjs

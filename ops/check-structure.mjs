@@ -9,7 +9,7 @@ export function checkFile(file, text) {
   const from = layer(file);
   const limit = test ? 600 : file.endsWith(".tsx") ? 400 : from === "server" ? 450 : 300;
   const lines = text.split(/\r?\n/).length - Number(text.endsWith("\n"));
-  const problems = lines > limit ? [`${lines} lines exceeds ${limit}`] : [];
+  const problems = lines > limit ? [`${lines} lines exceed the limit of ${limit}`] : [];
   if (test) return problems;
   const { module, errors } = parseSync(file, text);
   for (const error of errors) problems.push(error.message);
