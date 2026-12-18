@@ -162,7 +162,8 @@ export function registerLabelLifecycleTests({ call, root, pool }: DatabaseFixtur
       ["w2", project, "---\ntags: [Bench, Rare]\n---\nbody", "---\ntags: [Bench]\n---\nbody", total],
     );
     try {
-      expect((await call(path + "/tags/reconcile", "POST", {})).status).toBe(204);
+      const reconciled = await call(path + "/tags/reconcile", "POST", {});
+      expect({ status: reconciled.status, body: await reconciled.text() }).toEqual({ status: 204, body: "" });
       const labels = await (await call(path + "/tags")).json();
       const rare = labels.find((v: { name: string }) => v.name === "Rare"),
         bench = labels.find((v: { name: string }) => v.name === "Bench");

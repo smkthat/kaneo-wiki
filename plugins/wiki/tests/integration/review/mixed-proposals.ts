@@ -1,66 +1,75 @@
-import { assert, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import type { DatabaseFixture } from "../database.js";
 
 export function registerMixedProposalTests({ call, root }: DatabaseFixture) {
+  async function mixedProposal(prior: string, label: string, version: number, marked: string, mixedFirst = false) {
+    const title = "Mixed change";
+    const source = (text: string, label: string, version: number, mark: string) =>
+      `\ufeff---\r\n# retain\r\ntags: [${label}]\r\nversion: ${version}\r\n---\r\n${text}\r\n\r\nOther ${mark}\r\n`;
+    const base = source("Red river", "Old", 1, "__marked__");
+    const mixed = source("Blue river", "Docs", 1, "__marked__");
+    const peer = source(prior, label, version, marked);
+
+    const [first, second] = mixedFirst ? [mixed, peer] : [peer, mixed];
+    const page = await (await call(root, "POST", { title, content: base })).json();
+    const path = root + "/" + page.id;
+    const submit = async (content: string, author: string) => {
+      const response = await call(path + "/review/suggestions", "POST", { content, baseRevision: 1 }, author);
+      expect(response.status).toBe(201);
+      return (await response.json()).id as string;
+    };
+    const decide = (id: string, expectedRevision: number, key?: string) =>
+      call(path + "/review/decisions", "POST", { ids: [id], decision: "accept", expectedRevision }, "reviewer", key);
+    const firstId = await submit(first, "author-1");
+    const secondId = await submit(second, "author-2");
+    const initial = await decide(firstId, 1);
+
+    async function finish(status: number, revision: number) {
+      expect((await decide(secondId, 2)).status).toBe(status);
+      expect(await (await call(path)).json()).toMatchObject({
+        revision,
+        content: status === 200 ? source("Blue river", "Docs", version, marked) : first,
+      });
+      expect(await (await call(path + "/revisions")).json()).toHaveLength(revision);
+      expect(await (await call(path + "/review/summary")).json()).toMatchObject({
+        revision,
+        pending: status === 200 ? 0 : 1,
+      });
+    }
+    return { path, first, initial, decide, secondId, finish };
+  }
+
   it.each([
-    // Current body, label, version, emphasis, expected status and final revision.
+    ["Blue river", "Old", 2, "edited"],
+    ["Red river", "Old", 2, "*marked*"],
+  ] as const)(
+    "checks label assignment rights before merging a mixed proposal against %s, %s, version %s and %s",
+    async (prior, label, version, marked) => {
+      const { path, first, initial, decide, secondId, finish } = await mixedProposal(prior, label, version, marked);
+      expect(initial.status).toBe(200);
+      expect((await decide(secondId, 2, "update")).status).toBe(403);
+      expect(await (await call(path)).json()).toMatchObject({ revision: 2, content: first });
+      await finish(200, 3);
+    },
+  );
+
+  it("merges independent emphasis and text changes when the mixed proposal arrives first", async () => {
+    const page = await mixedProposal("Red river", "Old", 2, "*marked*", true);
+    expect(page.initial.status).toBe(200);
+    await page.finish(200, 3);
+  });
+
+  it.each([
     ["Blue river", "Docs", 1, "__marked__", 200, 2],
     ["Blue river", "Docs", 2, "edited", 200, 2],
-    ["Blue river", "Old", 2, "edited", 200, 3],
-    ["Red river", "Old", 2, "*marked*", 200, 3],
     ["Green river", "Old", 2, "**marked**", 409, 2],
     ["Blue river", "Other", 2, "**marked**", 409, 2],
   ] as const)(
     "checks a mixed proposal against %s, %s, version %s and %s",
     async (prior, label, version, marked, status, revision) => {
-      const title = "Mixed change";
-      const source = (text: string, label: string, version: number, mark: string) =>
-        `\ufeff---\r\n# retain\r\ntags: [${label}]\r\nversion: ${version}\r\n---\r\n${text}\r\n\r\nOther ${mark}\r\n`;
-      const base = source("Red river", "Old", 1, "__marked__");
-      const mixed = source("Blue river", "Docs", 1, "__marked__");
-      const peer = source(prior, label, version, marked);
-      // Independent changes to emphasis and text can arrive in either order.
-      const orders =
-        prior === "Red river"
-          ? [
-              [peer, mixed],
-              [mixed, peer],
-            ]
-          : [[peer, mixed]];
-      for (const [first, second] of orders) {
-        const page = await (await call(root, "POST", { title, content: base })).json();
-        const path = root + "/" + page.id;
-        const submit = async (content: string, author: string) => {
-          const response = await call(path + "/review/suggestions", "POST", { content, baseRevision: 1 }, author);
-          expect(response.status).toBe(201);
-          return (await response.json()).id as string;
-        };
-        const decide = (id: string, expectedRevision: number, key?: string) =>
-          call(
-            path + "/review/decisions",
-            "POST",
-            { ids: [id], decision: "accept", expectedRevision },
-            "reviewer",
-            key,
-          );
-        const firstId = await submit(first, "author-1");
-        const secondId = await submit(second, "author-2");
-        expect((await decide(firstId, 1)).status).toBe(200);
-        if (status === 200 && label === "Old" && second === mixed) {
-          assert.strictEqual((await decide(secondId, 2, "update")).status, 403);
-          assert.include(await (await call(path)).json(), { revision: 2, content: first });
-        }
-        expect((await decide(secondId, 2)).status).toBe(status);
-        expect(await (await call(path)).json()).toMatchObject({
-          revision,
-          content: status === 200 ? source("Blue river", "Docs", version, marked) : first,
-        });
-        expect(await (await call(path + "/revisions")).json()).toHaveLength(revision);
-        expect(await (await call(path + "/review/summary")).json()).toMatchObject({
-          revision,
-          pending: status === 200 ? 0 : 1,
-        });
-      }
+      const page = await mixedProposal(prior, label, version, marked);
+      expect(page.initial.status).toBe(200);
+      await page.finish(status, revision);
     },
   );
 
