@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.5"
+version: "1.6.6"
 date: "2026-12-18"
-reason: "Record the feature catalog link and expandable demo in both READMEs."
+reason: "Record the feature catalog link and full video link in both READMEs."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,7 +19,7 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
-- Both READMEs link to the localized feature catalog and show the full demo in an expandable section.
+- Both READMEs link to the localized feature catalog and the full promo video.
 
 ### Changed — Wiki materials and navigation
 

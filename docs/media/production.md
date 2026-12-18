@@ -2,9 +2,9 @@
 title: "Produce and verify Wiki media"
 description: "Capture real product states, assemble localized films and check README assets."
 status: ACTIVE
-version: "1.0.3"
+version: "1.0.4"
 date: "2026-12-18"
-reason: "Check the full WebP film and its original MP4 download in both READMEs."
+reason: "Check the preview and centered links to the localized MP4."
 tags: [wiki, technical, development]
 ---
 
@@ -111,8 +111,7 @@ Keep filenames paired under [en](../assets/readme/en) and [ru](../assets/readme/
 | `demo.webp` | Watch two loops. Check the join and the click target. Retain the existing DOC-24 preview when updating only the film. |
 | `demo-small.webp` | At 540 px and below, verify the narrow version loads and the action remains legible. |
 | `demo-still.webp` | Put the reduced-motion source first. Verify that it wins even on a narrow screen and that the link still opens the film. |
-| `promo.webp` | Expand the full film and follow the preview image link in each README. Check that the animation reaches the closing status. |
-| `promo.mp4` | Use the download link below the animation to save the full-resolution film in the matching language. |
+| `promo.mp4` | Follow the short preview and the centered link below the catalog button to the matching MP4 file. |
 | Gallery and ideas | Review all four rows in the two-column gallery and the concept labels. Follow the tool links and read the overview with images off. |
 | [Social preview](../assets/readme/social-preview.png) | Check the separate 1280 × 640 image. Changing this file leaves GitHub settings unchanged. |
 

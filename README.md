@@ -36,7 +36,7 @@ The short preview shows a task card on a release checklist. In the full video,
 Mia and Alex write a spec for a proposed feature, page tags. Alex uses the
 revision history to find a missing test case in his next task.
 
-<a href="docs/assets/readme/en/promo.webp">
+<a href="docs/assets/readme/en/promo.mp4">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/en/demo-still.webp">
   <source media="(max-width: 540px)" srcset="docs/assets/readme/en/demo-small.webp">
@@ -45,19 +45,16 @@ revision history to find a missing test case in his next task.
 </picture>
 </a>
 
+<p>&nbsp;</p>
+
 <p align="center">
   <a href="docs/features/README.md"><img src="docs/assets/readme/badges/catalog-en.svg"
     alt="Explore all features"></a>
 </p>
 
-<details>
-<summary align="center">Watch the full film · 2:12</summary>
-
-![Mia and Alex write and review a spec, then check its revision history.](docs/assets/readme/en/promo.webp)
-
-[Download the MP4](docs/assets/readme/en/promo.mp4?raw=true)
-
-</details>
+<p align="center">
+  <a href="docs/assets/readme/en/promo.mp4">Watch the full promo video</a>
+</p>
 
 ## Quick start
 
