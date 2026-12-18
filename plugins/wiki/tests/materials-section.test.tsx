@@ -8,7 +8,7 @@ import {
   materialReturnTarget,
   MaterialsSection,
   useMaterials,
-} from "../src/web/materials-section.js";
+} from "../src/web/components/materials/materials-section.js";
 
 function Button({ size: _size, variant: _variant, ...props }: ButtonProps) {
   return <button {...props} />;

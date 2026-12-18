@@ -2,7 +2,7 @@ import type { ButtonProps, SeparatorProps, TextareaProps } from "@kaneo/plugin-s
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, vi } from "vitest";
-import { WikiEditor } from "../src/web/editor/wiki-editor.js";
+import { WikiEditor } from "../src/web/components/editor/wiki-editor.js";
 import { translate } from "./translate.js";
 
 const ui = {

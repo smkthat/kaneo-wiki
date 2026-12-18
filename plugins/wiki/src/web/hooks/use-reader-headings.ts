@@ -1,6 +1,6 @@
-import { materialKinds, useMaterials, type MaterialKind } from "../materials-section.js";
+import { materialKinds, useMaterials, type MaterialKind } from "../components/materials/materials-section.js";
 import { useCallback, useMemo, useEffect, useRef, useState } from "react";
-import { activeTocIndex, materialTocKinds } from "../toc-position.js";
+import { activeTocIndex, materialTocKinds } from "../lib/toc-position.js";
 
 export function useReaderHeadings(
   materials: ReturnType<typeof useMaterials>,

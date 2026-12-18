@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { documentLinkInput, relatedDocumentsMarkdown } from "../src/domain/document-links.js";
 import { documentTarget, readDocumentLink } from "../src/domain/document-url.js";
-import { expandableIds } from "../src/web/page-tree.js";
+import { expandableIds } from "../src/web/lib/page-tree.js";
 
 it("accepts internal and external URLs and trims the title", () => {
   expect(

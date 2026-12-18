@@ -5,7 +5,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { createWikiExtensions } from "../src/shared/document/markdown.js";
 import { it, expect, vi } from "vitest";
-import { TaskFinder } from "../src/web/task-finder.js";
+import { TaskFinder } from "../src/web/components/materials/task-finder.js";
 import { createEntitySchema } from "../src/shared/document/entities/schema.js";
 import { translate } from "./translate.js";
 

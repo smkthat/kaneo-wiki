@@ -3,13 +3,13 @@ import { act, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { WikiPage } from "../src/contracts.js";
-import { LivePageForm } from "../src/web/live/live-page-form.js";
-import { useAssetDownload } from "../src/web/page-assets.js";
-import { PageForm } from "../src/web/page-form.js";
-import { PageHistory } from "../src/web/page-history.js";
-import { wikiKey } from "../src/web/wiki-data.js";
+import { LivePageForm } from "../src/web/components/live/live-page-form.js";
+import { useAssetDownload } from "../src/web/components/materials/page-assets.js";
+import { PageForm } from "../src/web/components/editor/page-form.js";
+import { PageHistory } from "../src/web/components/reader/page-history.js";
+import { wikiKey } from "../src/web/lib/wiki-data.js";
 import { translate } from "./translate.js";
-import { forgetDraft } from "../src/web/page-draft.js";
+import { forgetDraft } from "../src/web/lib/page-draft.js";
 export const scope = { workspaceId: "w", projectId: "p", userId: "u" };
 export const key = [...wikiKey(scope), "page", "one"];
 export const initial: WikiPage = {
@@ -81,7 +81,7 @@ vi.mock("@kaneo/plugin-sdk/web", () => ({
   isPluginApiError: (error?: Error) => error instanceof Error && "status" in error,
   useT: () => translate(state.locale),
 }));
-vi.mock("../src/web/editor/wiki-editor.js", () => ({
+vi.mock("../src/web/components/editor/wiki-editor.js", () => ({
   WikiEditor: ({
     value,
     onChange,
@@ -103,7 +103,7 @@ vi.mock("../src/web/editor/wiki-editor.js", () => ({
     </>
   ),
 }));
-vi.mock("../src/web/wiki-panel-controls.js", () => ({
+vi.mock("../src/web/components/panel-controls.js", () => ({
   WikiSelect: ({
     value,
     options,

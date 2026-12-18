@@ -1,8 +1,8 @@
-import { useMaterials } from "../../materials-section.js";
+import { useMaterials } from "../materials/materials-section.js";
 
 import { useT } from "@kaneo/plugin-sdk/web";
 
-import { WikiButton } from "../../components.js";
+import { WikiButton } from "../primitives.js";
 
 export function ReaderContents({
   materials,

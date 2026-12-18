@@ -13,7 +13,7 @@ import {
   WikiEntityPicker,
   WikiEntityProvider,
   WikiEntityTrigger,
-} from "../src/web/editor/entities/index.js";
+} from "../src/web/components/editor/entities/index.js";
 import { entityNames } from "../src/shared/document/entities/schema.js";
 import { translate } from "./translate.js";
 

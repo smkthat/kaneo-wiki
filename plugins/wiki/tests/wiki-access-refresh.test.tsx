@@ -4,25 +4,25 @@ import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi, onTestFinished } from "vitest";
-import { WikiWorkspacePage } from "../src/web/wiki-page.js";
-import { WikiTaskPanel } from "../src/web/task-panel.js";
-import { useMaterialRevision } from "../src/web/use-material-revision.js";
-import type { WikiScope } from "../src/web/wiki-data.js";
+import { WikiWorkspacePage } from "../src/web/components/workspace/wiki-page.js";
+import { WikiTaskPanel } from "../src/web/components/materials/task-panel.js";
+import { useMaterialRevision } from "../src/web/hooks/use-material-revision.js";
+import type { WikiScope } from "../src/web/lib/wiki-data.js";
 import { translate } from "./translate.js";
 
-vi.mock("../src/web/cards/settings.js", () => ({
+vi.mock("../src/web/components/cards/settings.js", () => ({
   CardSettings: ({ labelDirectory }: { labelDirectory: ReactNode }) => labelDirectory,
 }));
-vi.mock("../src/web/wiki-document.js", () => ({
+vi.mock("../src/web/components/reader/wiki-document.js", () => ({
   WikiDocument: ({ scope, page }: { scope: WikiScope; page: { id: string; title: string; revision: number } }) => {
     useMaterialRevision(scope, page);
     return <h1>{page.title}</h1>;
   },
 }));
-vi.mock("../src/web/live/live-page-form.js", () => ({
+vi.mock("../src/web/components/live/live-page-form.js", () => ({
   LivePageForm: () => null,
 }));
-vi.mock("../src/web/page-form.js", () => ({
+vi.mock("../src/web/components/editor/page-form.js", () => ({
   hasDraft: () => false,
   PageForm: () => null,
 }));

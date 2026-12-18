@@ -4,8 +4,8 @@ import type { Editor } from "@tiptap/core";
 import { Maximize, Minimize } from "lucide-react";
 import { useRef } from "react";
 
-import { WikiButton } from "../../components.js";
-import { usePageFullscreen } from "../../editor/page-fullscreen.js";
+import { WikiButton } from "../primitives.js";
+import { usePageFullscreen } from "../../hooks/use-page-fullscreen.js";
 
 export function ReaderFullscreen({ editor }: { editor: Editor | null }) {
   const t = useT();

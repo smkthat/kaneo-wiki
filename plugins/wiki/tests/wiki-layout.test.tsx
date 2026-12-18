@@ -3,7 +3,11 @@ import type { ButtonProps } from "@kaneo/plugin-sdk/ui";
 import { act, useContext, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { WikiLayout, WikiReaderLayoutContext, WikiReaderPagesButton } from "../src/web/wiki-layout.js";
+import {
+  WikiLayout,
+  WikiReaderLayoutContext,
+  WikiReaderPagesButton,
+} from "../src/web/components/workspace/wiki-layout.js";
 import { translate } from "./translate.js";
 
 const key = "test-sidebar";

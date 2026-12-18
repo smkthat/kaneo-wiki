@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { projectPath } from "../../../contracts.js";
 import type { LabelValue } from "../../../domain/input.js";
-import { projectRead, useWorkspaceApi, type WikiScope, wikiKey, workspacePath } from "../../wiki-data.js";
+import { projectRead, type WikiScope, wikiKey, workspacePath } from "../../lib/wiki-data.js";
+import { useWorkspaceApi } from "../../hooks/use-workspace-api.js";
 export type LabelRow = LabelValue & {
   id: string;
   count: number;

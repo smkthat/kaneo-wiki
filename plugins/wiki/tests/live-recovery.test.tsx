@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, useEffect } from "react";
 import { Editor } from "@tiptap/core";
-import { collaborativeExtensions } from "../src/web/live/extensions.js";
+import { collaborativeExtensions } from "../src/web/lib/live/extensions.js";
 import { inspectWikiSource } from "../src/shared/document/markdown-codec.js";
 import { createWikiExtensions } from "../src/shared/document/markdown.js";
 import { splitWikiSource } from "../src/domain/source-body.js";
@@ -11,11 +11,12 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi, onTestFinished } from "vitest";
 import { patchTags } from "../src/domain/tags.js";
 import { seedDocument } from "../src/server/collaboration/document.js";
-import { LivePageForm } from "../src/web/live/live-page-form.js";
-import { type LiveSession, hasPendingSession } from "../src/web/live/session.js";
-import type { LeaveGuard } from "../src/web/navigation.js";
-import { useProjectAccess, wikiKey, type WikiScope } from "../src/web/wiki-data.js";
-import { PageForm } from "../src/web/page-form.js";
+import { LivePageForm } from "../src/web/components/live/live-page-form.js";
+import { type LiveSession, hasPendingSession } from "../src/web/lib/live/session.js";
+import type { LeaveGuard } from "../src/web/lib/navigation.js";
+import { useProjectAccess } from "../src/web/hooks/queries/use-project-access.js";
+import { wikiKey, type WikiScope } from "../src/web/lib/wiki-data.js";
+import { PageForm } from "../src/web/components/editor/page-form.js";
 
 const api = vi.hoisted(() => ({
   post: vi.fn(),
@@ -37,13 +38,13 @@ vi.mock("@kaneo/plugin-sdk/ui", () => ({
   Label: "label",
   Spinner: () => null,
 }));
-vi.mock("../src/web/page-assets.js", () => ({
+vi.mock("../src/web/components/materials/page-assets.js", () => ({
   PageAssets: () => null,
   useAssetDownload: () => ({}),
 }));
-vi.mock("../src/web/page-relations.js", () => ({ PageRelations: () => null }));
+vi.mock("../src/web/components/materials/page-relations.js", () => ({ PageRelations: () => null }));
 vi.mock("../src/web/components/review/review-tools.js", () => ({ ReviewTools: () => null }));
-vi.mock("../src/web/editor/wiki-editor.js", () => ({
+vi.mock("../src/web/components/editor/wiki-editor.js", () => ({
   WikiEditor: ({
     value,
     onChange,

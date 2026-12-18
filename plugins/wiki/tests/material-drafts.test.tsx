@@ -20,8 +20,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { stubDomMethods } from "./stub-dom-methods.js";
 import * as Y from "yjs";
 import type { WikiPage } from "../src/contracts.js";
-import { encode } from "../src/web/live/session.js";
-import { hasDraft, PageForm } from "../src/web/page-form.js";
+import { encode } from "../src/web/lib/live/session.js";
+import { hasDraft, PageForm } from "../src/web/components/editor/page-form.js";
 import { translations } from "../src/web/translations.js";
 
 function emptySession() {

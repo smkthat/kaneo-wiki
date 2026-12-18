@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { WikiPage } from "../../../contracts.js";
 import { ReviewTools } from "./review-tools.js";
-import { wikiKey } from "../../wiki-data.js";
+import { wikiKey } from "../../lib/wiki-data.js";
 import { translate } from "../../../../tests/translate.js";
 
 const scope = { workspaceId: "workspace", projectId: "project", userId: "me" };

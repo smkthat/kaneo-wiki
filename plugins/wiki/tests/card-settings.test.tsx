@@ -4,9 +4,9 @@ import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type CardView, defaultCardView } from "../src/card-preferences.js";
-import { CardQuickMenu } from "../src/web/cards/quick.js";
-import { CardSettings } from "../src/web/cards/settings.js";
-import type { LeaveGuard } from "../src/web/navigation.js";
+import { CardQuickMenu } from "../src/web/components/cards/quick.js";
+import { CardSettings } from "../src/web/components/cards/settings.js";
+import type { LeaveGuard } from "../src/web/lib/navigation.js";
 import { translate } from "./translate.js";
 
 const custom = [{ id: "p", name: "Points", type: "number" }];
@@ -30,10 +30,10 @@ function preferences() {
   };
 }
 let model = preferences();
-vi.mock("../src/web/cards/preferences.js", () => ({
+vi.mock("../src/web/components/cards/preferences.js", () => ({
   useCardPreferences: () => model,
 }));
-vi.mock("../src/web/editor/entities/card-preview.js", () => ({
+vi.mock("../src/web/components/editor/entities/card-preview.js", () => ({
   CardPreview: ({ view }: { view: CardView }) => <output>{view.order.join(",")}</output>,
 }));
 

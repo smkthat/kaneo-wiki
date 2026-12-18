@@ -17,7 +17,7 @@ import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { translations } from "../src/web/translations.js";
-import { wikiKey } from "../src/web/wiki-data.js";
+import { wikiKey } from "../src/web/lib/wiki-data.js";
 import { translate } from "./translate.js";
 
 it("changes the language of an open comparison without changing the selected version", async () => {
@@ -114,7 +114,7 @@ it("requires a fresh review after a rejected restore and explains legacy revisio
 });
 
 it("paginates the task panel on demand and drops all links after fresh authorization fails", async () => {
-  const { WikiTaskPanel } = await import("../src/web/task-panel.js");
+  const { WikiTaskPanel } = await import("../src/web/components/materials/task-panel.js");
   let access = true;
   api.get.mockImplementation(async (path: string) => {
     if (!access) throw Object.assign(new Error("Moved"), { status: 404 });

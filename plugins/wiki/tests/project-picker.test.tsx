@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { ProjectPicker } from "../src/web/wiki-sidebar.js";
+import { ProjectPicker } from "../src/web/components/workspace/wiki-sidebar.js";
 import { translate } from "./translate.js";
 
 it("opens the welcome picker with the keyboard, selects a project and dismisses with Escape", async () => {

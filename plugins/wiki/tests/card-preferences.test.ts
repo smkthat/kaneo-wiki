@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultCardView, isCardPreferences, resolveCardView } from "../src/card-preferences.js";
-import { changePreference, priorityStyle, readPersonal, storageKey } from "../src/web/cards/personal.js";
+import { changePreference, priorityStyle, readPersonal, storageKey } from "../src/web/lib/cards/personal.js";
 
 const fields = [
   { id: "c1", type: "text", name: "Team" },

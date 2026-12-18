@@ -4,7 +4,8 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useRef } from "react";
 import { pagePath, type WikiPage } from "../../../../contracts.js";
 import type { ReviewThread } from "../../../../shared/review/contracts.js";
-import { authorizedRead, useWorkspaceApi, type WikiScope, wikiFreshness, wikiKey } from "../../../wiki-data.js";
+import { authorizedRead, type WikiScope, wikiFreshness, wikiKey } from "../../../lib/wiki-data.js";
+import { useWorkspaceApi } from "../../../hooks/use-workspace-api.js";
 import type { Member } from "../../../components/review/mentions.js";
 import {
   loadSnapshot,

@@ -5,7 +5,7 @@ import { ListChecks, MessageSquarePlus, PenLine, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { WikiPage } from "../../../contracts.js";
 import type { ReviewSuggestion } from "../../../shared/review/contracts.js";
-import { WikiConfirm } from "../../wiki-panel-controls.js";
+import { WikiConfirm } from "../panel-controls.js";
 import { type ReviewProps, useReview } from "../../hooks/queries/review/use-review.js";
 import { useHighlights } from "./highlights.js";
 import { Proposals } from "./proposals.js";

@@ -4,8 +4,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import type { DocumentLink } from "../src/contracts.js";
-import { PageDocuments } from "../src/web/page-documents.js";
-import { RelatedListRow } from "../src/web/related-list-row.js";
+import { PageDocuments } from "../src/web/components/materials/page-documents.js";
+import { RelatedListRow } from "../src/web/components/materials/related-list-row.js";
 import { translate } from "./translate.js";
 
 it("keeps independent controls and omits unused leading columns", async () => {

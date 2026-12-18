@@ -3,7 +3,7 @@ import { useT } from "@kaneo/plugin-sdk/web";
 import { MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ReviewAnchor } from "../../../shared/review/contracts.js";
-import { WikiConfirm, WikiSelect } from "../../wiki-panel-controls.js";
+import { WikiConfirm, WikiSelect } from "../panel-controls.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
 import { MessageField } from "./message.js";
 import { DiscussionContext } from "./discussion-context.js";

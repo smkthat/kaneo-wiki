@@ -1,9 +1,9 @@
-import { WikiReaderLayoutContext } from "../wiki-layout.js";
-import { materialReturnTarget } from "../materials-section.js";
+import { WikiReaderLayoutContext } from "../components/workspace/wiki-layout.js";
+import { materialReturnTarget } from "../components/materials/materials-section.js";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { type WikiPage } from "../../contracts.js";
-import { WikiLocation } from "../navigation.js";
-import { type WikiScope } from "../wiki-data.js";
+import { WikiLocation } from "../lib/navigation.js";
+import { type WikiScope } from "../lib/wiki-data.js";
 
 export function useReaderTabs(scope: WikiScope, page: WikiPage) {
   const materialsId = useId();

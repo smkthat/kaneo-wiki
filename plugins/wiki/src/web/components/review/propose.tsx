@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MAX_CONTENT_LENGTH, type WikiPage } from "../../../contracts.js";
 import type { ReviewSuggestion } from "../../../shared/review/contracts.js";
 import { inspectWikiSource } from "../../../shared/document/markdown-codec.js";
-import { WikiEditor } from "../../editor/wiki-editor.js";
+import { WikiEditor } from "../editor/wiki-editor.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
 import { MessageField } from "./message.js";
 import { proposalMarks } from "./proposal-marks.js";

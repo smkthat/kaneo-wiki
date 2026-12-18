@@ -5,10 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { LabelDirectory } from "../src/web/tags/directory.js";
-import { PageLabels } from "../src/web/tags/labels.js";
-import { LabelSearch } from "../src/web/tags/search.js";
-import { wikiKey } from "../src/web/wiki-data.js";
+import { LabelDirectory } from "../src/web/components/tags/directory.js";
+import { PageLabels } from "../src/web/components/tags/labels.js";
+import { LabelSearch } from "../src/web/components/tags/search.js";
+import { wikiKey } from "../src/web/lib/wiki-data.js";
 import { translate } from "./translate.js";
 
 const scope = { projectId: "p", workspaceId: "w", userId: "u" };

@@ -3,9 +3,9 @@ import { useT } from "@kaneo/plugin-sdk/web";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Revision } from "../../../contracts.js";
-import { compareRevisions } from "../../comparison/revision-diff.js";
-import { translateChange } from "../../comparison/translations.js";
-import { WikiEditor } from "../../editor/wiki-editor.js";
+import { compareRevisions } from "../../lib/comparison/revision-diff.js";
+import { translateChange } from "../comparison/translations.js";
+import { WikiEditor } from "../editor/wiki-editor.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
 
 export function ProposalDiff({

@@ -21,7 +21,7 @@ import { it, expect, vi } from "vitest";
 import { act } from "react";
 import { QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { ReviewTools } from "./review-tools.js";
-import { wikiKey } from "../../wiki-data.js";
+import { wikiKey } from "../../lib/wiki-data.js";
 
 it("switches the review locale without replacing the comment draft or author content", async () => {
   await click("Review");

@@ -17,12 +17,12 @@ import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { stubDomMethods } from "./stub-dom-methods.js";
-import { WikiReaderLayoutContext } from "../src/web/wiki-layout.js";
-import { WikiLocation } from "../src/web/navigation.js";
-import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
+import { WikiReaderLayoutContext } from "../src/web/components/workspace/wiki-layout.js";
+import { WikiLocation } from "../src/web/lib/navigation.js";
+import { WikiEntityProvider } from "../src/web/components/editor/entities/context.js";
 import { translations } from "../src/web/translations.js";
-import { wikiKey } from "../src/web/wiki-data.js";
-import { WikiDocument } from "../src/web/wiki-document.js";
+import { wikiKey } from "../src/web/lib/wiki-data.js";
+import { WikiDocument } from "../src/web/components/reader/wiki-document.js";
 import { translate } from "./translate.js";
 
 async function renderDocument(canWrite = false, compact = false, hash: string | null = null) {

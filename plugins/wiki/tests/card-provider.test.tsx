@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { storageKey } from "../src/web/cards/personal.js";
-import { CardProvider, useCardPreferences } from "../src/web/cards/preferences.js";
+import { storageKey } from "../src/web/lib/cards/personal.js";
+import { CardProvider, useCardPreferences } from "../src/web/components/cards/preferences.js";
 
 const scope = {
   workspaceId: "workspace",

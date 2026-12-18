@@ -5,14 +5,14 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type CardPreferences, defaultCardView } from "../src/card-preferences.js";
-import { storageKey } from "../src/web/cards/personal.js";
-import { CardProvider } from "../src/web/cards/preferences.js";
-import { LiveCard } from "../src/web/editor/entities/card-body.js";
-import { CardPreview } from "../src/web/editor/entities/card-preview.js";
-import { WikiEntityProvider } from "../src/web/editor/entities/context.js";
-import type { EntityRecord } from "../src/web/editor/entities/data.js";
-import { LinkedTaskRow } from "../src/web/linked-task-row.js";
-import { PageRelations } from "../src/web/page-relations.js";
+import { storageKey } from "../src/web/lib/cards/personal.js";
+import { CardProvider } from "../src/web/components/cards/preferences.js";
+import { LiveCard } from "../src/web/components/editor/entities/card-body.js";
+import { CardPreview } from "../src/web/components/editor/entities/card-preview.js";
+import { WikiEntityProvider } from "../src/web/components/editor/entities/context.js";
+import type { EntityRecord } from "../src/web/components/editor/entities/data.js";
+import { LinkedTaskRow } from "../src/web/components/materials/linked-task-row.js";
+import { PageRelations } from "../src/web/components/materials/page-relations.js";
 import { translate } from "./translate.js";
 
 const scope = {

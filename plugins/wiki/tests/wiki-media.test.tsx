@@ -7,9 +7,9 @@ import StarterKit from "@tiptap/starter-kit";
 import { act, type ButtonHTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, assert, beforeEach, expect, it, vi } from "vitest";
-import { MediaProvider, MediaTools, mediaViews, openMediaPicker } from "../src/web/editor/media/index.js";
+import { MediaProvider, MediaTools, mediaViews, openMediaPicker } from "../src/web/components/editor/media/index.js";
 import { createMediaExtensions } from "../src/shared/document/media/schema.js";
-import { wikiKey } from "../src/web/wiki-data.js";
+import { wikiKey } from "../src/web/lib/wiki-data.js";
 import { translate } from "./translate.js";
 
 const scope = {

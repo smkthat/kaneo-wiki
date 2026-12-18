@@ -15,7 +15,7 @@ import {
 } from "./review-fixture.js";
 import { it, expect } from "vitest";
 import { act } from "react";
-import { wikiKey } from "../../wiki-data.js";
+import { wikiKey } from "../../lib/wiki-data.js";
 
 it("requests only positions and a count until the review opens", async () => {
   expect(api.get.mock.calls.map(([path]) => path)).toEqual([expect.stringMatching(/review\/summary$/)]);

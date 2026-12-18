@@ -1,6 +1,6 @@
 import type { ApiClient } from "@kaneo/plugin-sdk/web";
 import type { ReviewChanges, ReviewThread, ReviewSuggestion } from "../../../shared/review/contracts.js";
-import { authorizedRead } from "../../wiki-data.js";
+import { authorizedRead } from "../../lib/wiki-data.js";
 
 async function all<T extends { id: string }>(api: ApiClient, path: string, limit: number) {
   const result = new Map<string, T>();

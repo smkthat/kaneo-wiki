@@ -20,7 +20,7 @@ includes Andrej Acevski's 2024 notice. Distribute it together with
 
 The [editor](../../vendor/kaneo-editor/UPSTREAM.md) and
 [SDK](../../vendor/kaneo-sdk/UPSTREAM.md) come from the same
-[Kaneo revision][kaneo]. The [checkbox](../../plugins/wiki/src/web/editor/kaneo-checkbox.tsx)
+[Kaneo revision][kaneo]. The [checkbox](../../plugins/wiki/src/web/components/editor/kaneo-checkbox.tsx)
 also comes from this revision. Preserve both provenance records, the
 [editor license](../../vendor/kaneo-editor/LICENSE), the
 [SDK license](../../vendor/kaneo-sdk/LICENSE) and the separate notices for

@@ -3,7 +3,7 @@ import { useT } from "@kaneo/plugin-sdk/web";
 import { Check, MessageSquare, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ReviewSuggestion } from "../../../shared/review/contracts.js";
-import { WikiSelect } from "../../wiki-panel-controls.js";
+import { WikiSelect } from "../panel-controls.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
 import { Byline, Message } from "./message.js";
 import { suggestionsWithin } from "./proposal-marks.js";

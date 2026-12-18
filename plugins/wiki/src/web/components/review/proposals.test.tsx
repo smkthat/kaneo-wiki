@@ -19,7 +19,7 @@ import {
 import { it, expect } from "vitest";
 import { act } from "react";
 import type { Editor } from "@tiptap/core";
-import { wikiKey } from "../../wiki-data.js";
+import { wikiKey } from "../../lib/wiki-data.js";
 
 it("filters proposals by status and author and clears the previous selection", async () => {
   await click("Review");

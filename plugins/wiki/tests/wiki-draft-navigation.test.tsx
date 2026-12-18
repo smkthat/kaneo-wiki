@@ -2,7 +2,7 @@
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { useWikiNavigation, wikiHref } from "../src/web/navigation.js";
+import { useWikiNavigation, wikiHref } from "../src/web/lib/navigation.js";
 
 let navigation: ReturnType<typeof useWikiNavigation>;
 function Page({ match }: { match: string }) {

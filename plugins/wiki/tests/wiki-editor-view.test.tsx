@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { splitWikiSource } from "../src/domain/source-body.js";
-import { WikiEditor } from "../src/web/editor/wiki-editor.js";
+import { WikiEditor } from "../src/web/components/editor/wiki-editor.js";
 import { translate } from "./translate.js";
 import { setupEditorView, Draft } from "./wiki-editor-fixture.js";
 

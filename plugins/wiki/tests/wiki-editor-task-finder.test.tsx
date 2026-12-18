@@ -2,14 +2,14 @@
 import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
-import { WikiEditor } from "../src/web/editor/wiki-editor.js";
+import { WikiEditor } from "../src/web/components/editor/wiki-editor.js";
 import { translate } from "./translate.js";
 import { setupEditorView, Draft } from "./wiki-editor-fixture.js";
 
 const fixture = setupEditorView();
 
 it("updates the finder while typing without scrolling back to the match", async () => {
-  const { TaskFinder } = await import("../src/web/task-finder.js");
+  const { TaskFinder } = await import("../src/web/components/materials/task-finder.js");
   const card = {
     type: "wikiEntityCard",
     attrs: { kind: "task", id: "a" },
@@ -57,7 +57,7 @@ it.each(["en-US", "ru-RU"] as const)(
   "cycles in the typed reader and editor without changing selection or source (%s)",
   async (lang) => {
     fixture.locale = lang;
-    const { TaskFinder } = await import("../src/web/task-finder.js");
+    const { TaskFinder } = await import("../src/web/components/materials/task-finder.js");
     const attrs = { kind: "task", id: "a" };
     const source =
       "---\ntags: [QA]\n---\n" +

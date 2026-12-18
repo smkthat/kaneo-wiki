@@ -1,7 +1,7 @@
 import { splitWikiSource } from "../../../domain/source-body.js";
 import { useT } from "@kaneo/plugin-sdk/web";
 import { parseWikiMarkdown } from "../../../shared/document/markdown.js";
-import { WikiEditor } from "../../editor/wiki-editor.js";
+import { WikiEditor } from "../editor/wiki-editor.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
 import { useEffect, useMemo, useRef } from "react";
 import { anchorHighlights } from "./anchors.js";

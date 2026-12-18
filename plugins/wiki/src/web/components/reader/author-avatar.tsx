@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { type WikiPage } from "../../../contracts.js";
 
-import { type WikiScope } from "../../wiki-data.js";
+import { type WikiScope } from "../../lib/wiki-data.js";
 
 function authorImageUrl(image: string | null | undefined) {
   if (!image?.trim()) return null;

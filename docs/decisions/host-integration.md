@@ -37,7 +37,7 @@ The SDK has no board card export. Wiki adapts the host styling. If the SDK
 adds a card, compare permission filtering, keyboard interaction and project
 layouts before switching.
 
-The [adapter](../../plugins/wiki/src/web/cards/personal.ts) reads only the
+The [adapter](../../plugins/wiki/src/web/lib/cards/personal.ts) reads only the
 priority icon style from `user-preferences` and defaults to marks. Replace
 this read when the SDK exposes the setting. Run the
 [preference tests](../../plugins/wiki/tests/card-preferences.test.ts) for
@@ -46,10 +46,10 @@ classic icons and malformed storage, then check both styles on task cards.
 ### Checklist compatibility
 
 The [pinned SDK](../development/setup.md#compatibility) does not export a checkbox.
-Wiki bundles [Kaneo's Base UI checkbox](../../plugins/wiki/src/web/editor/kaneo-checkbox.tsx)
-with the original classes. The [task item view](../../plugins/wiki/src/web/editor/task-item.tsx)
+Wiki bundles [Kaneo's Base UI checkbox](../../plugins/wiki/src/web/components/editor/kaneo-checkbox.tsx)
+with the original classes. The [task item view](../../plugins/wiki/src/web/components/editor/task-item.tsx)
 uses Wiki translations. The host strikes all paragraphs under a completed item, so
-[Wiki's styles](../../plugins/wiki/src/web/editor/wiki-editor.css) clear that decoration
+[Wiki's styles](../../plugins/wiki/src/web/components/editor/wiki-editor.css) clear that decoration
 on the label of an open subitem.
 
 Switch to the host component when the SDK exports it. Remove the style override
@@ -60,7 +60,7 @@ when the host handles nested states independently. Run the
 ### ListView and stylesheet isolation
 
 The SDK on `ed9a40fb` has no ListView row export. Wiki renders related pages and
-related tasks with [one row component](../../plugins/wiki/src/web/related-list-row.tsx).
+related tasks with [one row component](../../plugins/wiki/src/web/components/materials/related-list-row.tsx).
 Tasks supply an identifier, priority and due date when available. Pages supply
 their last update. A mentioned task has separate finder and pin controls.
 Editor card preferences apply to mentions in the article.
@@ -144,7 +144,7 @@ state, readable Markdown and revision together. No socket server is required.
 
 | Activity                                                                             | Interval, excluding network delays and browser throttling                                                                         |
 | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| [Editor](../../plugins/wiki/src/web/live/session.ts)                                 | Sync within 400 ms of a local change when idle. Send pending edits 350 ms after a successful exchange. Retry delays grow to 15 s. |
+| [Editor](../../plugins/wiki/src/web/lib/live/session.ts)                             | Sync within 400 ms of a local change when idle. Send pending edits 350 ms after a successful exchange. Retry delays grow to 15 s. |
 | Idle editor                                                                          | 550 ms with peers, 1.2 s alone, 5 s in a hidden tab.                                                                              |
 | Active reader                                                                        | 1.5 s.                                                                                                                            |
 | [Closed review panel](../../plugins/wiki/src/web/hooks/queries/review/use-review.ts) | Fetch counts and anchor positions every 25 s.                                                                                     |

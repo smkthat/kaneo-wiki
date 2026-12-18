@@ -1,6 +1,6 @@
-import { WikiReaderPagesButton } from "../../wiki-layout.js";
+import { WikiReaderPagesButton } from "../workspace/wiki-layout.js";
 import { useT } from "@kaneo/plugin-sdk/web";
-import { WikiButton } from "../../components.js";
+import { WikiButton } from "../primitives.js";
 import type { ReactNode } from "react";
 import type { useReaderTabs } from "../../hooks/use-reader-tabs.js";
 
