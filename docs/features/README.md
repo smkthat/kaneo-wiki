@@ -116,7 +116,14 @@ to find a missing test case.
 
 ## Full feature list
 
+<table>
+<tr>
+<td width="25%" valign="top">
+
 ### Pages & organization
+
+</td>
+<td valign="top">
 
 - [Page tree](../user/editor.md#navigation-and-links).
   Create, rename, nest and move project pages. Expand all branches or collapse the tree.
@@ -133,7 +140,15 @@ to find a missing test case.
   Move a branch to the trash with its children. Restore it under its parent or at the project
   root.
 
+</td>
+</tr>
+<tr>
+<td width="25%" valign="top">
+
 ### Writing & formatting
+
+</td>
+<td valign="top">
 
 - [Blocks and keyboard editing](../user/editor.md#write-and-arrange-blocks).
   Insert blocks from the command menu. Drag, reorder, convert, duplicate or delete blocks.
@@ -151,7 +166,15 @@ to find a missing test case.
   Switch between visual and source views of one manual draft. Edit YAML metadata, paste a full
   Markdown document and review conflicting saves.
 
+</td>
+</tr>
+<tr>
+<td width="25%" valign="top">
+
 ### Collaboration & review
+
+</td>
+<td valign="top">
 
 - [Live editing](../user/editor.md#live-editing-and-recovery).
   See other editors’ cursors and selections while the body autosaves. Confirm label changes
@@ -164,7 +187,15 @@ to find a missing test case.
   reject suggestions individually or in batches. Review changes made since the proposal and
   suggest an alternative.
 
+</td>
+</tr>
+<tr>
+<td width="25%" valign="top">
+
 ### History & recovery
+
+</td>
+<td valign="top">
 
 - [Revision comparison](../user/editor.md#history-and-restore).
   Preview earlier revisions. Compare titles, text, formatting, blocks, materials or Markdown
@@ -176,7 +207,15 @@ to find a missing test case.
   Reconnect after an interruption or download pending Markdown when a save fails. Copy the
   title separately before closing the tab.
 
+</td>
+</tr>
+<tr>
+<td width="25%" valign="top">
+
 ### Kaneo tasks & references
+
+</td>
+<td valign="top">
 
 - [Live cards and mentions](../user/editor.md#references-and-media).
   Reference a page, task, project or user. Choose a mention, inline reference, text link or
@@ -191,7 +230,15 @@ to find a missing test case.
   Choose and reorder visible fields, labels, custom fields and excerpts. Preview completed
   tasks, save personal preferences or set project defaults as an administrator.
 
+</td>
+</tr>
+<tr>
+<td width="25%" valign="top">
+
 ### Files, media & export
+
+</td>
+<td valign="top">
 
 - [Attachments](../user/editor.md#references-and-media).
   Paste, drop or upload files to a saved page. Preview supported files, insert a link into the
@@ -204,7 +251,15 @@ to find a missing test case.
   manifest. Download all available attachments separately as a ZIP. Attachments and ZIP
   downloads require S3-compatible storage.
 
+</td>
+</tr>
+<tr>
+<td width="25%" valign="top">
+
 ### Language & access
+
+</td>
+<td valign="top">
 
 - [Interface language](../user/editor.md#interface-language).
   Use English or Russian independently of your collaborators. The article and discussion keep
@@ -213,6 +268,10 @@ to find a missing test case.
   Enable Wiki in a workspace. Project readers can browse pages and history. Task update
   permissions allow editing and review. Restoring revisions and setting card defaults requires
   workspace management permissions.
+
+</td>
+</tr>
+</table>
 
 ## Related documents
 
