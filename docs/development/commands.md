@@ -89,8 +89,9 @@ const russian = defineLocale(english)({
 In a component, use [useWikiT](../../plugins/wiki/src/web/hooks/use-wiki-t.ts).
 For helpers, accept `WikiTranslate`. The English literals supply the keys and variable
 names. The hook specifies which variables are numeric. When adding a numeric variable,
-update its type there. Use the plural base key with numeric `count`. Keep the
-`_one`, `_few`, `_many` and `_other` messages in both catalogs.
+update its type there. Use the plural base key with numeric `count` even if the
+message omits the number. Keep the `_one`, `_few`, `_many` and `_other` forms in both
+catalogs. Leave the base key out of the dictionaries.
 
 ```ts
 const t = useWikiT();
@@ -100,7 +101,8 @@ t("editorWords", { count: 21 });
 
 For a partial language, import [definePartialLocale](../../plugins/wiki/src/shared/i18n/locale.ts)
 in `src/web/translations.ts` and extend the exported catalogs as shown below. Omit
-untranslated keys. Include `locale` to format dates in the selected language.
+untranslated keys. Include a valid language tag such as `fr-FR` in `locale` to
+format dates in the selected language.
 
 ```ts
 const english = messages("en-US");

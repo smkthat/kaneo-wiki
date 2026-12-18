@@ -4,8 +4,11 @@ export type Variables<S extends string> = S extends `${string}{{${infer Name}}}$
   ? Name | Variables<Tail>
   : never;
 
+export const pluralForms = ["one", "few", "many", "other"] as const;
+export type PluralBase<Key> = Key extends `${infer Base}_${(typeof pluralForms)[number]}` ? Base : never;
+
 export type PlainKeys<C extends Catalog> = {
-  [K in keyof C]: Variables<C[K]> extends never ? K : never;
+  [K in keyof C]: [Variables<C[K]> | PluralBase<K>] extends [never] ? K : never;
 }[keyof C];
 
 type Space = " " | "\n" | "\r" | "\t";

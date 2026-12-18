@@ -1,11 +1,11 @@
 import { useT } from "@kaneo/plugin-sdk/web";
-import type { PlainKeys, Variables } from "../../shared/i18n/locale.js";
+import type { PlainKeys, PluralBase, Variables } from "../../shared/i18n/locale.js";
 import type { translations } from "../translations.js";
 
 type English = (typeof translations)["en-US"];
-type Form = "one" | "few" | "many" | "other";
+type PluralKey = PluralBase<keyof English>;
 type Messages = {
-  [K in keyof English as K extends `${infer Key}_${Form}` ? Key : K]: English[K];
+  [K in keyof English as PluralBase<K> extends never ? K : PluralBase<K>]: English[K];
 };
 
 type Numeric =
@@ -27,8 +27,9 @@ type Value<Key, Name> = [Key, Name] extends ["reviewDecision", "revision"]
     ? number
     : string;
 
+// The host needs count to select a form even when its text omits the number.
 type Values<Key extends keyof Messages> = {
-  [Name in Variables<Messages[Key]>]: Value<Key, Name>;
+  [Name in Variables<Messages[Key]> | (Key extends PluralKey ? "count" : never)]: Value<Key, Name>;
 };
 
 export type WikiLabel = PlainKeys<English>;

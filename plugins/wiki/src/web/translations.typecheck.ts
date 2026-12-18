@@ -40,6 +40,8 @@ export function checkCalls(t: WikiTranslate) {
   t("restoreRevisionConfirm", { source: "1", head: 2 });
   // @ts-expect-error Plural selection requires a numeric count.
   t("editorWords", { count: "2" });
+  // @ts-expect-error Use the plural base, never a raw form.
+  t("editorWords_one", { count: 1 });
   // @ts-expect-error No count.
   t("editorWords");
   // @ts-expect-error No variables in this message.

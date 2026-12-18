@@ -1,4 +1,5 @@
-import { definePartialLocale } from "../shared/i18n/locale.js";
+import { isDeepStrictEqual } from "node:util";
+import { definePartialLocale, pluralForms } from "../shared/i18n/locale.js";
 import { describe, expect, it } from "vitest";
 import { modules, translations } from "./translations.js";
 import { translate, translator } from "../../tests/translate.js";
@@ -13,6 +14,35 @@ function duplicateKeys(catalogs: Record<string, string>[]) {
   return [...duplicates];
 }
 
+function assemblyMatches(catalogs: Record<string, string>[], messages: Record<string, string>) {
+  return isDeepStrictEqual(Object.assign({}, ...catalogs), messages);
+}
+
+function invalidPlurals(catalog: Record<string, string>) {
+  const groups = new Set<string>();
+  for (const key of Object.keys(catalog)) {
+    const suffix = pluralForms.find((form) => key.endsWith(`_${form}`));
+    if (suffix) groups.add(key.slice(0, -suffix.length - 1));
+  }
+  const errors: string[] = [];
+  for (const group of groups) {
+    if (Object.hasOwn(catalog, group)) errors.push(group);
+    for (const form of pluralForms) {
+      const key = `${group}_${form}`;
+      if (!Object.hasOwn(catalog, key)) errors.push(key);
+    }
+  }
+  return errors;
+}
+
+function validLocale(tag: string) {
+  try {
+    return Intl.getCanonicalLocales(tag).length === 1;
+  } catch {
+    return false;
+  }
+}
+
 function invalidMessages(catalog: Record<string, string>) {
   const en: Record<string, string> = translations["en-US"];
   const parameters = (message: string) =>
@@ -25,7 +55,8 @@ function invalidMessages(catalog: Record<string, string>) {
     return (
       !Object.hasOwn(en, key) ||
       !value?.trim() ||
-      /{{|}}/.test(value.replace(/{{\w+}}/g, "")) ||
+      (key === "locale" && !validLocale(value)) ||
+      /[{}]/.test(value.replace(/{{\w+}}/g, "")) ||
       parameters(value) !== parameters(en[key])
     );
   });
@@ -65,9 +96,7 @@ it("reports collisions before a module can overwrite another message", () => {
   for (const locale of ["en-US", "ru-RU"] as const) {
     const catalogs = Object.values(modules).map((group) => group[locale]);
     expect(duplicateKeys(catalogs)).toEqual([]);
-    expect(Object.keys(translations[locale]).sort()).toEqual(
-      catalogs.flatMap((catalog) => Object.keys(catalog)).sort(),
-    );
+    expect(assemblyMatches(catalogs, translations[locale])).toBe(true);
   }
 });
 
@@ -105,4 +134,29 @@ it("selects Russian plural forms by count", () => {
     "21 слово",
     "1.5 слова",
   ]);
+});
+
+it("requires complete plural groups without ambiguous base messages", () => {
+  const forms = { items_one: "An item", items_few: "Items", items_many: "Items", items_other: "Items" };
+  expect(invalidPlurals(forms)).toEqual([]);
+  expect(invalidPlurals({ items_one: "Item", items_few: "Items", items_many: "Items" })).toEqual(["items_other"]);
+  expect(invalidPlurals({ ...forms, items: "Item" })).toEqual(["items"]);
+  for (const locale of ["en-US", "ru-RU"] as const) {
+    expect(invalidPlurals(translations[locale])).toEqual([]);
+  }
+});
+
+it("rejects unmatched braces and malformed placeholders", () => {
+  expect(invalidMessages({ unlinkAttachment: "Test {{filename}}}", save: "Enregistrer {oops}" })).toEqual([
+    "unlinkAttachment",
+    "save",
+  ]);
+});
+
+it("catches invalid tags before the browser formats dates", () => {
+  expect(invalidMessages({ locale: "fr_FR" })).toEqual(["locale"]);
+});
+
+it("detects overwrites even when the keys stay the same", () => {
+  expect(assemblyMatches([{ save: "Save" }], { save: "Overwrite" })).toBe(false);
 });
