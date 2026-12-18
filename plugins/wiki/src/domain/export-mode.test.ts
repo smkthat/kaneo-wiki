@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { exportInput } from "../src/domain/assets.js";
+import { exportInput } from "./assets.js";
 
 it("defaults to the full page export", () => {
   expect(exportInput.parse({ pageId: "p" })).toEqual({
