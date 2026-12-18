@@ -1,12 +1,14 @@
-# Каталог возможностей
-
+<!-- markdownlint-disable-next-line MD041 -->
+<h1 align="center">Каталог возможностей</h1>
 <p align="center">
   <a href="README.md"><img src="../assets/readme/badges/languages-ru.svg"
     alt="Выбран русский. Переключить на English"></a>
 </p>
 
+<p align="center">
 Ведите в Вики инструкции, решения и заметки проекта. Связывайте страницы с задачами Kaneo, в
 которых они нужны.
+</p>
 
 <p align="center">
   <a href="#полный-список-функций">Полный список функций</a>

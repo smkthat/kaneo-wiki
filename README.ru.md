@@ -1,10 +1,9 @@
 <!-- markdownlint-disable-next-line MD041 -->
+<h1 align="center">Wiki for Kaneo</h1>
 <p align="center">
   <a href="README.md"><img src="docs/assets/readme/badges/languages-ru.svg"
     alt="Выбран русский. Переключить на English"></a>
 </p>
-
-<h1 align="center">Wiki for Kaneo</h1>
 
 <p align="center">
 Вики — плагин, который можно включить в своей рабочей области Kaneo.

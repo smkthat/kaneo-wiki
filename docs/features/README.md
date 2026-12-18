@@ -1,11 +1,13 @@
-# Feature catalog
-
+<!-- markdownlint-disable-next-line MD041 -->
+<h1 align="center">Feature catalog</h1>
 <p align="center">
   <a href="README.ru.md"><img src="../assets/readme/badges/languages-en.svg"
     alt="English selected. Switch to Русский"></a>
 </p>
 
+<p align="center">
 Keep guides, decisions and project notes in Wiki. Link a page to the Kaneo tasks that use it.
+</p>
 
 <p align="center">
   <a href="#full-feature-list">Full feature list</a>

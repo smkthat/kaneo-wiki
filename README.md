@@ -1,10 +1,9 @@
 <!-- markdownlint-disable-next-line MD041 -->
+<h1 align="center">Wiki for Kaneo</h1>
 <p align="center">
   <a href="README.ru.md"><img src="docs/assets/readme/badges/languages-en.svg"
     alt="English selected. Switch to Русский"></a>
 </p>
-
-<h1 align="center">Wiki for Kaneo</h1>
 
 <p align="center">
 Wiki is an optional plugin for Kaneo. Record team decisions, write guides together
