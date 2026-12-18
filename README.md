@@ -6,8 +6,10 @@
 
 <h1 align="center">Wiki for Kaneo</h1>
 
+<p align="center">
 Wiki is an optional plugin for Kaneo. Record team decisions, write guides together
 and add task cards that show the latest status right on the page.
+</p>
 
 <p align="center"><img src="docs/assets/readme/badges/status-row-en.svg"
   alt="Status Experimental preview · Plugin API v1 · License MIT"></p>

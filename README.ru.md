@@ -6,9 +6,11 @@
 
 <h1 align="center">Wiki for Kaneo</h1>
 
+<p align="center">
 Вики — плагин, который можно включить в своей рабочей области Kaneo.
 Записывайте решения команды, пишите инструкции вместе и добавляйте в текст
 карточки задач с актуальным статусом.
+</p>
 
 <p align="center"><img src="docs/assets/readme/badges/status-row-ru.svg"
   alt="Статус Экспериментальная версия · Plugin API v1 · Лицензия MIT"></p>
