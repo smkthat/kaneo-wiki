@@ -12,16 +12,14 @@
 Записывайте решения команды, пишите инструкции вместе и добавляйте в текст
 карточки задач с актуальным статусом.
 
-<table>
-<tr>
-  <td><a href="docs/operations/compatibility.md"><img
-    src="docs/assets/readme/badges/preview-ru.svg" alt="Экспериментальная версия"></a></td>
-  <td><a href="docs/decisions/host-integration.md"><img
-    src="docs/assets/readme/badges/api.svg" alt="Plugin API v1"></a></td>
-  <td><a href="LICENSE"><img
-    src="docs/assets/readme/badges/license-ru.svg" alt="Лицензия MIT"></a></td>
-</tr>
-</table>
+<p>
+  <a href="docs/operations/compatibility.md"><img width="41%"
+    src="docs/assets/readme/badges/preview-ru.svg" alt="Экспериментальная версия"></a>&nbsp;<a
+    href="docs/decisions/host-integration.md"><img width="20%"
+    src="docs/assets/readme/badges/api.svg" alt="Plugin API v1"></a>&nbsp;<a
+    href="LICENSE"><img width="21%"
+    src="docs/assets/readme/badges/license-ru.svg" alt="Лицензия MIT"></a>
+</p>
 
 <p align="center">
   <a href="#вики-в-действии">Демо</a> ·

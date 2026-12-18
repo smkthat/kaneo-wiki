@@ -11,16 +11,14 @@
 Wiki is an optional plugin for Kaneo. Record team decisions, write guides together
 and add task cards that show the latest status right on the page.
 
-<table>
-<tr>
-  <td><a href="docs/operations/compatibility.md"><img
-    src="docs/assets/readme/badges/preview.svg" alt="Experimental preview"></a></td>
-  <td><a href="docs/decisions/host-integration.md"><img
-    src="docs/assets/readme/badges/api.svg" alt="Plugin API v1"></a></td>
-  <td><a href="LICENSE"><img
-    src="docs/assets/readme/badges/license.svg" alt="MIT license"></a></td>
-</tr>
-</table>
+<p>
+  <a href="docs/operations/compatibility.md"><img width="39%"
+    src="docs/assets/readme/badges/preview.svg" alt="Experimental preview"></a>&nbsp;<a
+    href="docs/decisions/host-integration.md"><img width="22%"
+    src="docs/assets/readme/badges/api.svg" alt="Plugin API v1"></a>&nbsp;<a
+    href="LICENSE"><img width="21%"
+    src="docs/assets/readme/badges/license.svg" alt="MIT license"></a>
+</p>
 
 <p align="center">
   <a href="#wiki-in-action">Demo</a> ·
