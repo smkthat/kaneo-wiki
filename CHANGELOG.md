@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.4"
+version: "1.6.5"
 date: "2026-12-18"
-reason: "Record the full-screen Pages drawer."
+reason: "Record the feature catalog link and expandable demo in both READMEs."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,8 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- Both READMEs link to the localized feature catalog and show the full demo in an expandable section.
 
 ### Changed — Wiki materials and navigation
 
@@ -108,7 +110,7 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Added — documentation
 
-- The [English](README.md#ways-to-use-wiki) and [Russian](README.ru.md#как-использовать-вики)
+- The [English](README.md) and [Russian](README.ru.md)
   overviews show how teams link guides and meeting notes to tasks. Both include
   a short preview and [host compatibility](docs/operations/compatibility.md).
   [PR #23][pr23] · [PR #28][pr28]

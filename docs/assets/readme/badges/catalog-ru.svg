@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="208" height="34" viewBox="0 0 208 34" role="img">
+<title>Все возможности Вики</title>
+<style>:root{color:#fafafa;--fill:#262626;--shadow:#2626263d}@media(prefers-color-scheme:dark){:root{color:#262626;--fill:#f5f5f5;--shadow:#f5f5f53d}}</style>
+<rect x="1" y="2" width="206" height="32" rx="10" fill="var(--shadow)"/>
+<rect x="1" y="1" width="206" height="32" rx="10" fill="var(--fill)"/>
+<path d="M11 1.6h186" stroke="white" opacity=".16"/>
+<g transform="translate(12 9)" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" opacity=".8"><path d="M1 2.2Q4.5 1 8 3.1Q11.5 1 15 2.2v11Q11.4 12 8 14Q4.6 12 1 13.2ZM8 3.1V14"/></g>
+<text x="115" y="22" text-anchor="middle" fill="currentColor" font-family="system-ui,-apple-system,sans-serif" font-weight="500" font-size="14">Все возможности Вики</text></svg>

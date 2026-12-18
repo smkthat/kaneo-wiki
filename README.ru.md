@@ -37,7 +37,7 @@
 Миа и Алекс пишут спецификацию для предложенной функции — тегов страниц.
 В следующей задаче Алекс по истории правок находит пропущенную проверку.
 
-<a href="docs/assets/readme/ru/promo.mp4?raw=true">
+<a href="#полное-демо">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/ru/demo-still.webp">
   <source media="(max-width: 540px)" srcset="docs/assets/readme/ru/demo-small.webp">
@@ -46,11 +46,21 @@
 </picture>
 </a>
 
-[Посмотреть ролик целиком (2:24, MP4)](docs/assets/readme/ru/promo.mp4?raw=true)
+<p align="center">
+  <a href="docs/features/README.ru.md"><img src="docs/assets/readme/badges/catalog-ru.svg"
+    alt="Все возможности Вики"></a>
+</p>
 
-## Как использовать Вики
+<details>
+<summary align="center">Смотреть ролик целиком · 2:24</summary>
 
-**[Все возможности Вики](docs/features/README.ru.md)**
+### Полное демо
+
+![Миа и Алекс пишут и рецензируют спецификацию, затем проверяют историю правок.](docs/assets/readme/ru/promo.webp)
+
+[Скачать MP4](docs/assets/readme/ru/promo.mp4?raw=true)
+
+</details>
 
 ## Быстрый старт
 
