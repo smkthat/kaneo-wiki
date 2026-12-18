@@ -31,6 +31,19 @@ test("shared code cannot depend on UI, server or platform adapters", () => {
   assert.deepEqual(checkFile("src/web/a.ts", 'import "../shared/document/a.js"'), []);
 });
 
+test("the SDK UI entry point belongs to the web layer", () => {
+  for (const source of [
+    'import { Button } from "@kaneo/plugin-sdk/ui"',
+    'export { Button } from "@kaneo/plugin-sdk/ui"',
+    'const ui = import("@kaneo/plugin-sdk/ui")',
+  ]) {
+    for (const layer of ["shared", "server"]) {
+      assert.deepEqual(checkFile(`src/${layer}/a.ts`, source), [`${layer} imports @kaneo/plugin-sdk/ui`]);
+    }
+    assert.deepEqual(checkFile("src/web/a.ts", source), []);
+  }
+});
+
 test("type imports, parenthesized lazy loads and platform SDK imports respect layer boundaries", () => {
   for (const [file, text] of [
     ["src/shared/a.ts", 'export type Scope = import("../server/store/db.js").Scope'],

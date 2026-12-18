@@ -4,6 +4,11 @@ import { parseSync, Visitor } from "vite-plus";
 
 const root = resolve("plugins/wiki");
 const layer = (file) => file.match(/^src\/(web|server)(?:[./]|$)/)?.[1] ?? "shared";
+function sdkLayer(name) {
+  const entry = name.match(/^@kaneo\/plugin-sdk\/(web|ui|server)(?:$|\/)/)?.[1];
+  return entry === "ui" ? "web" : entry;
+}
+
 export function checkFile(file, text) {
   const test = file.startsWith("tests/") || /\.(?:test|spec)\.tsx?$/.test(file);
   const from = layer(file);
@@ -18,9 +23,7 @@ export function checkFile(file, text) {
     const name =
       source?.type === "TemplateLiteral" && !source.expressions.length ? source.quasis[0].value.cooked : source?.value;
     if (typeof name !== "string") return;
-    const to = name.startsWith(".")
-      ? layer(posix.join(dirname(file), name))
-      : name.match(/^@kaneo\/plugin-sdk\/(web|server)(?:$|\/)/)?.[1];
+    const to = name.startsWith(".") ? layer(posix.join(dirname(file), name)) : sdkLayer(name);
     if ((to && to !== "shared" && to !== from) || (from === "shared" && /^(?:react(?:-dom)?|pg)(?:$|\/)/.test(name))) {
       problems.push(`${from} imports ${name}`);
     }
