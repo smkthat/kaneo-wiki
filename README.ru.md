@@ -50,10 +50,7 @@
 
 <p align="center">
   <a href="docs/features/README.ru.md"><img src="docs/assets/readme/badges/catalog-ru.svg"
-    alt="Все возможности Вики"></a>
-</p>
-
-<p align="center">
+    alt="Все возможности Вики"></a><br>
   <a href="docs/assets/readme/ru/promo.mp4">Смотреть полное промо видео</a>
 </p>
 

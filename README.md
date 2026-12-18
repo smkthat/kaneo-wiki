@@ -49,10 +49,7 @@ revision history to find a missing test case in his next task.
 
 <p align="center">
   <a href="docs/features/README.md"><img src="docs/assets/readme/badges/catalog-en.svg"
-    alt="Explore all features"></a>
-</p>
-
-<p align="center">
+    alt="Explore all features"></a><br>
   <a href="docs/assets/readme/en/promo.mp4">Watch the full promo video</a>
 </p>
 
