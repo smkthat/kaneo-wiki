@@ -277,8 +277,8 @@ describe.skipIf(!dsn)("PostgreSQL Wiki project transfer", () => {
     expect((await pool.query("SELECT * FROM wiki_object_cleanup")).rowCount).toBe(0);
     const file = await findAsset(pool, destination, "root", "file", 1);
     expect(file.objectKey).toBe(key);
-    if (objects)
-      expect((await objects.read(file.objectKey, file.size, AbortSignal.timeout(3000))).toString()).toBe("hello");
+    const downloaded = await objects?.read(file.objectKey, file.size, AbortSignal.timeout(3000));
+    expect(downloaded?.toString()).toBe(process.env.WIKI_TEST_S3_ENDPOINT ? "hello" : undefined);
     await expect(findAsset(pool, source, "root", "file", 1)).rejects.toMatchObject({ status: 404 });
     const reverse = { fromWorkspaceId: "b", toWorkspaceId: "a" };
     const back = await post("approve", { ...reverse, backupVerified: true });

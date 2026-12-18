@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { storageKey } from "../src/web/cards/personal.js";
@@ -18,7 +18,10 @@ let model: ReturnType<typeof useCardPreferences>;
 let root: ReturnType<typeof createRoot>;
 let client: QueryClient;
 function Inspect() {
-  model = useCardPreferences();
+  const preferences = useCardPreferences();
+  useEffect(() => {
+    model = preferences;
+  }, [preferences]);
   return null;
 }
 async function render(projectId = scope.projectId, settings = false) {

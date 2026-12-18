@@ -8,11 +8,12 @@ describe("Wiki host translations", () => {
     const ru = translations["ru-RU"];
     const parameters = (message: string) => message.match(/{{\w+}}/g)?.sort() ?? [];
     expect(Object.keys(ru).sort()).toEqual(Object.keys(en).sort());
-    for (const key of Object.keys(en) as (keyof typeof en)[]) {
-      expect(en[key].trim(), key).not.toBe("");
-      expect(ru[key].trim(), key).not.toBe("");
-      expect(parameters(ru[key]), key).toEqual(parameters(en[key]));
+    for (const catalog of [en, ru]) {
+      expect(Object.entries(catalog).filter(([, message]) => !message.trim())).toEqual([]);
     }
+    const placeholders = (catalog: Record<string, string>) =>
+      Object.fromEntries(Object.entries(catalog).map(([key, message]) => [key, parameters(message)]));
+    expect(placeholders(ru)).toEqual(placeholders(en));
   });
 
   it("keeps dynamic page labels unchanged and translates each host contribution", () => {

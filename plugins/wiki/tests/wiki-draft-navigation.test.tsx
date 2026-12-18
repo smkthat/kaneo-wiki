@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { useWikiNavigation, wikiHref } from "../src/web/navigation.js";
 
 let navigation: ReturnType<typeof useWikiNavigation>;
 function Page({ match }: { match: string }) {
-  navigation = useWikiNavigation("w");
+  const current = useWikiNavigation("w");
+  useEffect(() => {
+    navigation = current;
+  }, [current]);
   return (
     <div className="wiki-task-panel">
       <a href={match}>Matches</a>

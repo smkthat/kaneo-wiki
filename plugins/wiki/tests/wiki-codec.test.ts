@@ -169,7 +169,7 @@ it("round-trips extension blocks, inline atoms and marks not supported by the Ma
 it("preserves literal syntax, neighboring lists, empty blocks and rich tables", () => {
   open();
   const list = parseWikiMarkdown(editor, "- a").child(0).toJSON();
-  roundTrip(
+  const source = roundTrip(
     list,
     list,
     { type: "paragraph" },
@@ -200,6 +200,7 @@ it("preserves literal syntax, neighboring lists, empty blocks and rich tables", 
       ],
     },
   );
+  expect(parseWikiMarkdown(editor, source).childCount).toBe(6);
 });
 
 it.each([

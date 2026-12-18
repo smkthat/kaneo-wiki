@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { stubDomMethods } from "./stub-dom-methods.js";
 import type { ButtonProps, InputProps } from "@kaneo/plugin-sdk/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { JSONContent } from "@tiptap/core";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { act, createContext, useContext } from "react";
+import { act, createContext, useContext, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -93,18 +94,21 @@ const extensions = [StarterKit, ...createEntityEditorExtensions()];
 const Locale = createContext<Parameters<typeof translate>[0]>("en-US");
 
 function Fixture({ editable, value }: { editable: boolean; value: JSONContent | string }) {
-  editor = useEditor({
+  const current = useEditor({
     extensions,
     content: value,
     editable,
     immediatelyRender: false,
   });
+  useEffect(() => {
+    editor = current;
+  }, [current]);
   return (
     <QueryClientProvider client={queryClient}>
       <WikiEntityProvider scope={scope} confirmNavigate={confirmNavigate}>
-        {editable && editor && <WikiEntityTrigger editor={editor} />}
-        <EditorContent editor={editor} />
-        {editable && editor && <WikiEntityPicker editor={editor} />}
+        {editable && current && <WikiEntityTrigger editor={current} />}
+        <EditorContent editor={current} />
+        {editable && current && <WikiEntityPicker editor={current} />}
       </WikiEntityProvider>
     </QueryClientProvider>
   );
@@ -117,13 +121,9 @@ beforeEach(() => {
   confirmNavigate.mockClear();
   queryClient = new QueryClient();
   const rect = new DOMRect(8, 8, 10, 18);
-  Object.defineProperty(Range.prototype, "getClientRects", {
-    configurable: true,
-    value: () => [rect],
-  });
-  Object.defineProperty(Range.prototype, "getBoundingClientRect", {
-    configurable: true,
-    value: () => rect,
+  stubDomMethods(Range.prototype, {
+    getClientRects: () => Object.assign([rect], { item: (i: number) => (i === 0 ? rect : null) }),
+    getBoundingClientRect: () => rect,
   });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("scrollBy", vi.fn());
@@ -201,8 +201,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   queryClient.clear();
-  Reflect.deleteProperty(Range.prototype, "getClientRects");
-  Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+  editor = null;
   vi.unstubAllGlobals();
 });
 

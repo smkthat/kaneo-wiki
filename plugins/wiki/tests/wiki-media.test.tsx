@@ -28,8 +28,8 @@ let locale: Parameters<typeof translate>[0];
 
 vi.mock("@kaneo/plugin-sdk/ui", () => ({
   Button: ({
-    size,
-    variant,
+    size: _size,
+    variant: _variant,
     ...props
   }: ButtonHTMLAttributes<HTMLButtonElement> & {
     size?: string;

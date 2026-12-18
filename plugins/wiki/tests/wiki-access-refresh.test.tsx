@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { stubDomMethods } from "./stub-dom-methods.js";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi, onTestFinished } from "vitest";
 import { WikiWorkspacePage } from "../src/web/wiki-page.js";
 import { WikiTaskPanel } from "../src/web/task-panel.js";
 import { useMaterialRevision } from "../src/web/use-material-revision.js";
@@ -51,7 +52,7 @@ function setup(get: (path: string) => Promise<unknown>, put = vi.fn()) {
     useKaneoApi: () => api,
     usePluginApi: () => api,
   });
-  Object.assign(HTMLDialogElement.prototype, {
+  stubDomMethods(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.open = true;
     },
@@ -193,10 +194,11 @@ it("updates open label views after another writer detaches a label and hides the
     });
     await settle(() => expect(host.querySelector(".wiki-document h1")?.textContent).toBe("Handbook"));
     expect(location.href).toBe(originalUrl);
-    for (const [path] of get.mock.calls) {
-      const url = new URL(path, "https://example.test");
-      if (["/projects/p/pages", "/projects/p/pages/a", "/projects/p/access"].includes(url.pathname))
-        expect(url.searchParams.get("expectedWorkspaceId")).toBe("w");
+    const urls = get.mock.calls.map(([path]) => new URL(path, "https://example.test"));
+    for (const endpoint of ["/projects/p/pages", "/projects/p/pages/a", "/projects/p/access"]) {
+      const reads = urls.filter((url) => url.pathname === endpoint);
+      expect(reads.length).toBeGreaterThan(0);
+      for (const url of reads) expect(url.searchParams.getAll("expectedWorkspaceId")).toEqual(["w"]);
     }
   } finally {
     await act(async () => root.unmount());
@@ -425,52 +427,60 @@ it("keeps all filters through a cached directory and a failed refresh, then remo
   }
 });
 
-it.each([0, 1, 2])(
+async function renderEmptyProject(count: number) {
+  const projects = Array.from({ length: count }, (_, index) => ({
+    id: `p${index}`,
+    workspaceId: "w",
+    name: `Team ${index}`,
+    slug: `team-${index}`,
+  }));
+  const get = vi.fn(async (path: string) => {
+    const url = new URL(path, "https://example.test");
+    if (url.pathname === "/project") return projects;
+    if (url.pathname.endsWith("/access")) return { canWrite: false, canRestore: false };
+    return [];
+  });
+  const { client, host, root, settle } = setup(get);
+  history.replaceState(null, "", "/dashboard/workspace/w/plugin/wiki/docs#project=unavailable");
+  onTestFinished(async () => {
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+    vi.unstubAllGlobals();
+  });
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <WikiWorkspacePage workspaceId="w" />
+      </QueryClientProvider>,
+    ),
+  );
+  await settle(() => expect(host.querySelector(".wiki-empty-document")).toBeTruthy());
+  const picker = host.querySelector<HTMLButtonElement>(".wiki-empty-document .wiki-project-picker");
+  return { host, picker, settle };
+}
+
+it("only shows the sidebar picker without accessible projects", async () => {
+  const { host, picker } = await renderEmptyProject(0);
+  expect(picker).toBeNull();
+  expect(host.querySelectorAll(".wiki-project-picker")).toHaveLength(1);
+});
+
+it.each([1, 2])(
   "offers the shared project picker inside the empty content for %i accessible projects",
   async (count) => {
-    const projects = Array.from({ length: count }, (_, index) => ({
-      id: `p${index}`,
-      workspaceId: "w",
-      name: `Team ${index}`,
-      slug: `team-${index}`,
-    }));
-    const get = vi.fn(async (path: string) => {
-      const url = new URL(path, "https://example.test");
-      if (url.pathname === "/project") return projects;
-      if (url.pathname.endsWith("/access")) return { canWrite: false, canRestore: false };
-      return [];
-    });
-    const { client, host, root, settle } = setup(get);
-    history.replaceState(null, "", "/dashboard/workspace/w/plugin/wiki/docs#project=unavailable");
-    try {
-      await act(async () =>
-        root.render(
-          <QueryClientProvider client={client}>
-            <WikiWorkspacePage workspaceId="w" />
-          </QueryClientProvider>,
-        ),
-      );
-      await settle(() => expect(host.querySelector(".wiki-empty-document")).toBeTruthy());
-      const picker = host.querySelector<HTMLButtonElement>(".wiki-empty-document .wiki-project-picker");
-      expect(Boolean(picker)).toBe(count > 0);
-      expect(host.querySelectorAll(".wiki-project-picker")).toHaveLength(count ? 2 : 1);
-      if (picker) {
-        expect(picker.textContent).toContain("Select a project");
-        await act(async () => picker.click());
-        await settle(() => expect(document.querySelectorAll(".wiki-project-item").length).toBe(count + 1));
-        const choice = Array.from(document.querySelectorAll<HTMLElement>(".wiki-project-item")).find((item) =>
-          item.textContent?.includes("Team 0"),
-        );
-        if (!choice) throw new Error("Missing project option");
-        await act(async () => choice.click());
-        await settle(() => expect(location.hash).toContain("project=p0"));
-        expect(host.querySelector(".wiki-sidebar .wiki-project-picker")?.textContent).toContain("Team 0");
-      }
-    } finally {
-      await act(async () => root.unmount());
-      client.clear();
-      host.remove();
-      vi.unstubAllGlobals();
-    }
+    const { host, picker, settle } = await renderEmptyProject(count);
+    expect(host.querySelectorAll(".wiki-project-picker")).toHaveLength(2);
+    if (!picker) throw new Error("Missing picker");
+    expect(picker.textContent).toContain("Select a project");
+    await act(async () => picker.click());
+    await settle(() => expect(document.querySelectorAll(".wiki-project-item").length).toBe(count + 1));
+    const choice = Array.from(document.querySelectorAll<HTMLElement>(".wiki-project-item")).find((item) =>
+      item.textContent?.includes("Team 0"),
+    );
+    if (!choice) throw new Error("Missing project option");
+    await act(async () => choice.click());
+    await settle(() => expect(location.hash).toContain("project=p0"));
+    expect(host.querySelector(".wiki-sidebar .wiki-project-picker")?.textContent).toContain("Team 0");
   },
 );

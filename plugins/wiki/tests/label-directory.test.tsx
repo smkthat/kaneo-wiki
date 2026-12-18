@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { stubDomMethods } from "./stub-dom-methods.js";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode, useState } from "react";
@@ -27,7 +28,7 @@ beforeEach(() => {
   tag = first;
   allowCreate = true;
   count = 2;
-  Object.assign(HTMLDialogElement.prototype, {
+  stubDomMethods(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.open = true;
       this.querySelector("button")?.focus();
@@ -36,8 +37,8 @@ beforeEach(() => {
       this.open = false;
     },
   });
-  get.mockClear();
-  write.mockClear();
+  get.mockReset();
+  write.mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const api = { get, put: write, post: write };
   vi.stubGlobal("__KANEO_PLUGIN_HOST__", {
@@ -108,10 +109,10 @@ it.each(["Edit", "Delete"])(
       expect(dialog.textContent).toContain("New");
       expect(dialog.textContent).toContain("3");
       expect(confirm().disabled).toBe(false);
-      if (action === "Edit") {
-        expect(dialog.querySelector("input")?.value).toBe("New");
-        expect(dialog.querySelector<HTMLInputElement>('[type="color"]')?.value).toBe("#059669");
-      }
+      expect(dialog.querySelector("input")?.value).toBe(action === "Edit" ? "New" : undefined);
+      expect(dialog.querySelector<HTMLInputElement>('[type="color"]')?.value).toBe(
+        action === "Edit" ? "#059669" : undefined,
+      );
     });
     expect(write).toHaveBeenCalledTimes(1);
     if (action === "Edit") await click("Ocean");
@@ -204,7 +205,7 @@ function Draft() {
   );
 }
 
-it.each(["Close", "Escape", "revoke", "Save"])("starts the next label at Stone after %s", async (exit) => {
+async function startLabel() {
   await render(<Draft />);
   await settle(() => expect(button("Edit labels")).toBeTruthy());
   await click("Edit labels");
@@ -222,33 +223,51 @@ it.each(["Close", "Escape", "revoke", "Save"])("starts the next label at Stone a
   await open("A");
   await click("Ocean");
   button("Ocean").focus();
+  return { input, open };
+}
+
+it.each(["Close", "Escape", "Save"])("starts the next label at Stone after %s", async (exit) => {
+  const { input, open } = await startLabel();
   if (exit === "Escape")
     await act(async () => {
       openDialog().dispatchEvent(new Event("cancel", { cancelable: true }));
     });
-  else if (exit === "revoke") {
-    const access = (create: boolean) =>
-      client.setQueryData([...wikiKey(scope), "labelAccess"], {
-        create,
-        update: true,
-        remove: true,
-      });
-    await act(async () => {
-      access(false);
-    });
-    await settle(() => expect(host.querySelector("dialog")).toBeNull());
-    await act(async () => input.click());
-    const body = host.querySelector("textarea");
-    body?.focus();
-    await act(async () => {
-      access(true);
-    });
-    expect(document.activeElement).toBe(body);
-    if (button("Edit labels").getAttribute("aria-expanded") !== "true") await click("Edit labels");
-    await settle(() => expect(button("Create “A”")).toBeTruthy());
-  } else await click(exit);
+  else await click(exit);
   expect(host.querySelector("dialog")).toBeNull();
-  if (exit !== "revoke") expect(document.activeElement).toBe(input);
+  expect(document.activeElement).toBe(input);
+  const chips = await saveNextLabel(open);
+  expect(chips).toHaveLength(exit === "Save" ? 3 : 2);
+  expect(chips.filter(([name]) => name === "A")).toEqual(exit === "Save" ? [["A", "rgb(37, 99, 235)"]] : []);
+});
+
+it("starts the next label at Stone after revoking access", async () => {
+  const { input, open } = await startLabel();
+
+  const access = (create: boolean) =>
+    client.setQueryData([...wikiKey(scope), "labelAccess"], {
+      create,
+      update: true,
+      remove: true,
+    });
+  await act(async () => {
+    access(false);
+  });
+  await settle(() => expect(host.querySelector("dialog")).toBeNull());
+  await act(async () => input.click());
+  const body = host.querySelector("textarea");
+  body?.focus();
+  await act(async () => {
+    access(true);
+  });
+  expect(document.activeElement).toBe(body);
+  if (button("Edit labels").getAttribute("aria-expanded") !== "true") await click("Edit labels");
+  await settle(() => expect(button("Create “A”")).toBeTruthy());
+  expect(host.querySelector("dialog")).toBeNull();
+  const chips = await saveNextLabel(open);
+  expect(chips).toHaveLength(2);
+});
+
+async function saveNextLabel(open: (name: string) => Promise<void>) {
   await open("B");
   expect(button("Stone").getAttribute("aria-pressed")).toBe("true");
   await click("Save", openDialog());
@@ -258,9 +277,8 @@ it.each(["Close", "Escape", "revoke", "Save"])("starts the next label at Stone a
   ]);
   expect(chips).toContainEqual(["B", "rgb(120, 113, 108)"]);
   expect(chips).toContainEqual(["Pending", "rgb(5, 150, 105)"]);
-  if (exit === "Save") expect(chips).toContainEqual(["A", "rgb(37, 99, 235)"]);
-  else expect(chips).toHaveLength(2);
-});
+  return chips;
+}
 
 async function pickerInput() {
   await settle(() => expect(button("Edit labels")).toBeTruthy());

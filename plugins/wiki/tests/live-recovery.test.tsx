@@ -8,7 +8,7 @@ import { createWikiExtensions } from "../src/web/editor/markdown.js";
 import { splitWikiSource } from "../src/domain/source-body.js";
 import { reviewCodec } from "../src/web/review/model.js";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi, onTestFinished } from "vitest";
 import { patchTags } from "../src/domain/tags.js";
 import { seedDocument } from "../src/server/collaboration/document.js";
 import { LivePageForm } from "../src/web/live/live-page-form.js";
@@ -55,8 +55,8 @@ vi.mock("../src/web/editor/wiki-editor.js", () => ({
     session?: LiveSession;
     onEditor?: (editor: Editor | null) => void;
   }) => {
-    openedSession = session;
     useEffect(() => {
+      openedSession = session;
       if (!session || !onEditor) return;
       const editor = new Editor({
         extensions: [
@@ -74,186 +74,214 @@ vi.mock("../src/web/editor/wiki-editor.js", () => ({
     return <textarea value={value} readOnly onClick={() => onChange?.(html)} />;
   },
 }));
-it.each(["labels", "text", "rule"])(
-  "recovers offline %s edits before and after a peer switches to HTML",
-  async (edit) => {
-    const labels = edit === "labels";
-    vi.stubGlobal("ClipboardEvent", Event);
-    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    vi.stubGlobal("matchMedia", () => ({ matches: false }));
-    const workspaceId = "work",
-      projectId = "project",
-      userId = edit;
-    const formKey = JSON.stringify([workspaceId, projectId, "page"]);
-    const key = JSON.stringify([userId, formKey]);
-    const body =
-      edit === "rule"
-        ? "# Intro\r\n\r\n---\r\n\r\nversion: 1\r\n\r\n---\r\n\r\n__Body__\r\n"
-        : "Research &amp; ops __marked__ today\r\n\r\nSecond paragraph\r\n";
-    const source = (edit === "rule" ? "\uFEFF" : "\uFEFF---\r\n# keep spacing\r\ntags: []\r\n---\r\n") + body;
-    const page = {
-      id: "page",
-      title: "My title",
-      content: source,
-      revision: 1,
-      position: 0,
-      parentId: null,
-      authorId: null,
-      updatedAt: "",
-      deletedAt: null,
-    };
-    const seed = seedDocument(body);
-    const open = {
-      page,
-      generation: "live",
-      vector: seed.vector.toString("base64"),
-      update: seed.state.toString("base64"),
-    };
-    const local = patchTags(source, ["Local"]);
-    let current = page;
-    let revoked = false;
-    api.post.mockImplementation(async (path: string) => {
-      if (!path.includes("/sync/open?")) throw new Error("offline");
-      if (revoked || current.content === html) throw Object.assign(new Error("open"), { status: revoked ? 403 : 422 });
-      return open;
-    });
-    api.patch.mockImplementation(async (_path: string, value: { content: string }) => {
-      current = { ...current, revision: 2, content: value.content };
-      return current;
-    });
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = createRoot(host);
-    const client = new QueryClient();
-    const guard: { current: LeaveGuard | null } = { current: null };
-    const render = async (user: string, project: string, manual = false) =>
-      act(async () => {
-        const Form = manual ? PageForm : LivePageForm;
-        root.render(
-          <QueryClientProvider client={client}>
-            <Form
-              scope={{ workspaceId, projectId: project, userId: user }}
-              formKey={JSON.stringify([workspaceId, project, "page"])}
-              page={current}
-              parentId={null}
-              guard={guard}
-              onCancel={() => {}}
-              onLeave={() => {}}
-              onSave={() => {}}
-            />
-          </QueryClientProvider>,
-        );
-      });
-    const url = vi.fn((_blob: Blob) => "blob:draft");
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const NativeURL = URL;
-    vi.stubGlobal(
-      "URL",
-      class extends NativeURL {
-        static createObjectURL = url;
-        static revokeObjectURL = vi.fn();
-      },
-    );
-    let expectedTree: Editor["state"]["doc"];
-    async function checkDownload(blob: Blob) {
-      const reader = new FileReader();
-      const data = new Promise<ArrayBuffer>((resolve) => {
-        reader.onload = () => resolve(reader.result as ArrayBuffer);
-      });
-      reader.readAsArrayBuffer(blob);
-      const saved = labels ? local : source;
-      const bytes = new Uint8Array(await data);
-      const prefix = splitWikiSource(saved).prefix;
-      const downloaded = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
-      const codec = reviewCodec();
-      try {
-        expect(inspectWikiSource(codec, splitWikiSource(downloaded).body).toJSON()).toEqual(expectedTree.toJSON());
-      } finally {
-        codec.destroy();
-      }
-      expect(splitWikiSource(downloaded).prefix).toBe(prefix);
-      if (labels) expect(downloaded).toBe(local);
-    }
 
+async function openOfflineDraft(edit: "labels" | "rule" | "text") {
+  const labels = edit === "labels";
+  vi.stubGlobal("ClipboardEvent", Event);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  const workspaceId = "work",
+    projectId = "project",
+    userId = edit;
+  const formKey = JSON.stringify([workspaceId, projectId, "page"]);
+  const key = JSON.stringify([userId, formKey]);
+  const body =
+    edit === "rule"
+      ? "# Intro\r\n\r\n---\r\n\r\nversion: 1\r\n\r\n---\r\n\r\n__Body__\r\n"
+      : "Research &amp; ops __marked__ today\r\n\r\nSecond paragraph\r\n";
+  const source = (edit === "rule" ? "\uFEFF" : "\uFEFF---\r\n# keep spacing\r\ntags: []\r\n---\r\n") + body;
+  const page = {
+    id: "page",
+    title: "My title",
+    content: source,
+    revision: 1,
+    position: 0,
+    parentId: null,
+    authorId: null,
+    updatedAt: "",
+    deletedAt: null,
+  };
+  const seed = seedDocument(body);
+  const open = {
+    page,
+    generation: "live",
+    vector: seed.vector.toString("base64"),
+    update: seed.state.toString("base64"),
+  };
+  const local = patchTags(source, ["Local"]);
+  let current = page;
+  let revoked = false;
+  api.post.mockImplementation(async (path: string) => {
+    if (!path.includes("/sync/open?")) throw new Error("offline");
+    if (revoked || current.content === html) throw Object.assign(new Error("open"), { status: revoked ? 403 : 422 });
+    return open;
+  });
+  api.patch.mockImplementation(async (_path: string, value: { content: string }) => {
+    current = { ...current, revision: 2, content: value.content };
+    return current;
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const client = new QueryClient();
+  const guard: { current: LeaveGuard | null } = { current: null };
+  const render = async (user: string, project: string, manual = false) =>
+    act(async () => {
+      const Form = manual ? PageForm : LivePageForm;
+      root.render(
+        <QueryClientProvider client={client}>
+          <Form
+            scope={{ workspaceId, projectId: project, userId: user }}
+            formKey={JSON.stringify([workspaceId, project, "page"])}
+            page={current}
+            parentId={null}
+            guard={guard}
+            onCancel={() => {}}
+            onLeave={() => {}}
+            onSave={() => {}}
+          />
+        </QueryClientProvider>,
+      );
+    });
+  const url = vi.fn((_blob: Blob) => "blob:draft");
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const NativeURL = URL;
+  vi.stubGlobal(
+    "URL",
+    class extends NativeURL {
+      static createObjectURL = url;
+      static revokeObjectURL = vi.fn();
+    },
+  );
+  onTestFinished(async () => {
     try {
-      await render(userId, projectId);
-      const session = openedSession;
-      if (!session) throw new Error("Expected an open live editor");
-      if (!liveEditor.isInitialized)
-        await act(() => new Promise<void>((ready) => liveEditor.once("create", () => ready())));
-      await act(async () => {
-        if (labels)
-          session.setLabels({
-            base: source.slice(0, -body.length),
-            source: local,
-            colors: [],
-          });
-        else if (edit === "rule") {
-          expect(liveEditor.commands.setNodeSelection(0)).toBe(true);
-          expect(liveEditor.commands.deleteSelection()).toBe(true);
-          expect(liveEditor.state.doc.firstChild?.type.name).toBe("horizontalRule");
-        } else {
-          liveEditor.commands.insertContentAt(1, "Offline ");
-          liveEditor.commands.insertContentAt(liveEditor.state.doc.content.size - 1, "!");
-          expect(liveEditor.state.doc.textContent).toMatch(/^Offline .*marked.*!$/);
-        }
-        expectedTree = liveEditor.state.doc;
-        await session.sync();
-      });
-      const ordinary = [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "liveDownload");
-      expect(ordinary).toBeDefined();
-      await act(async () => ordinary?.click());
-
-      await render("peer", projectId, true);
-      expect(hasPendingSession(key)).toBe(true);
-      await act(async () => host.querySelector("textarea")?.click());
-      await act(async () => host.querySelector<HTMLButtonElement>('[type="submit"]')?.click());
-      await vi.waitFor(() => expect(current.content).toBe(html));
-      revoked = true;
-      api.post.mockClear();
-      await render(userId, projectId);
-      expect(host.textContent).toContain("liveNoAccess");
-      expect(host.textContent).not.toContain("liveDownload");
-      revoked = false;
-      await render("other", projectId);
-      expect(host.querySelector("textarea")?.value).toBe(html);
-      await render(userId, "other");
-      expect(host.querySelector("textarea")?.value).toBe(html);
-      await render(userId, projectId);
-      const download = [...host.querySelectorAll("button")].find((b) => b.textContent === "liveDownload");
-      expect(download).toBeDefined();
-      await act(async () => download?.click());
-      expect(url).toHaveBeenCalledTimes(2);
-      for (const [blob] of url.mock.calls) await checkDownload(blob);
-      expect(hasPendingSession(key)).toBe(true);
-      expect(host.querySelector("textarea")).toBeNull();
-      expect(guard.current).not.toBeNull();
-      if (!labels) {
-        await act(async () => guard.current?.discard());
-      } else {
-        const discard = [...host.querySelectorAll("button")].find((b) => b.textContent === "liveDiscardLeave");
-        await act(async () => discard?.click());
-        const dialog = document.querySelector('[role="alertdialog"]');
-        expect(dialog).not.toBeNull();
-        const confirm = [...(dialog?.querySelectorAll("button") ?? [])].find(
-          (b) => b.textContent === "liveDiscardLeave",
-        );
-        await act(async () => confirm?.click());
-      }
-      expect(hasPendingSession(key)).toBe(false);
-      expect(api.patch).toHaveBeenCalledTimes(1);
-      expect(current.content).toBe(html);
-      expect(api.post.mock.calls.every(([path]) => path.includes("/sync/open?"))).toBe(true);
-    } finally {
       await act(async () => root.unmount());
+    } finally {
       click.mockRestore();
       host.remove();
       client.clear();
       vi.unstubAllGlobals();
-      vi.clearAllMocks();
+      openedSession = undefined;
+      vi.resetAllMocks();
     }
-  },
-);
+  });
+  let expectedTree: Editor["state"]["doc"];
+  async function checkDownload(blob: Blob) {
+    const reader = new FileReader();
+    const data = new Promise<ArrayBuffer>((resolve) => {
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+    });
+    reader.readAsArrayBuffer(blob);
+    const saved = labels ? local : source;
+    const bytes = new Uint8Array(await data);
+    const prefix = splitWikiSource(saved).prefix;
+    const downloaded = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+    const codec = reviewCodec();
+    try {
+      expect(inspectWikiSource(codec, splitWikiSource(downloaded).body).toJSON()).toEqual(expectedTree.toJSON());
+    } finally {
+      codec.destroy();
+    }
+    expect(splitWikiSource(downloaded).prefix).toBe(prefix);
+    return downloaded;
+  }
+  await render(userId, projectId);
+  const session = openedSession;
+  if (!session) throw new Error("Expected an open live editor");
+  if (!liveEditor.isInitialized)
+    await act(() => new Promise<void>((ready) => liveEditor.once("create", () => ready())));
+
+  const recoverDownloads = async () => {
+    await act(async () => {
+      expectedTree = liveEditor.state.doc;
+      await session.sync();
+    });
+    const ordinary = [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "liveDownload");
+    expect(ordinary).toBeDefined();
+    await act(async () => ordinary?.click());
+
+    await render("peer", projectId, true);
+    expect(hasPendingSession(key)).toBe(true);
+    await act(async () => host.querySelector("textarea")?.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('[type="submit"]')?.click());
+    await vi.waitFor(() => expect(current.content).toBe(html));
+    revoked = true;
+    api.post.mockClear();
+    await render(userId, projectId);
+    expect(host.textContent).toContain("liveNoAccess");
+    expect(host.textContent).not.toContain("liveDownload");
+    revoked = false;
+    await render("other", projectId);
+    expect(host.querySelector("textarea")?.value).toBe(html);
+    await render(userId, "other");
+    expect(host.querySelector("textarea")?.value).toBe(html);
+    await render(userId, projectId);
+    const download = [...host.querySelectorAll("button")].find((b) => b.textContent === "liveDownload");
+    expect(download).toBeDefined();
+    await act(async () => download?.click());
+    expect(url).toHaveBeenCalledTimes(2);
+    const downloads = await Promise.all(url.mock.calls.map(([blob]) => checkDownload(blob)));
+    expect(hasPendingSession(key)).toBe(true);
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(guard.current).not.toBeNull();
+    return downloads;
+  };
+
+  function checkDiscarded() {
+    expect(hasPendingSession(key)).toBe(false);
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(current.content).toBe(html);
+    expect(api.post.mock.calls.every(([path]) => path.includes("/sync/open?"))).toBe(true);
+  }
+
+  return { session, host, guard, local, source, body, recoverDownloads, checkDiscarded };
+}
+
+it("recovers offline label edits before and after a peer switches to HTML", async () => {
+  const { session, host, local, source, body, recoverDownloads, checkDiscarded } = await openOfflineDraft("labels");
+  await act(async () => {
+    session.setLabels({
+      base: source.slice(0, -body.length),
+      source: local,
+      colors: [],
+    });
+  });
+  expect(await recoverDownloads()).toEqual([local, local]);
+  const discard = [...host.querySelectorAll("button")].find((b) => b.textContent === "liveDiscardLeave");
+  await act(async () => discard?.click());
+  const dialog = document.querySelector('[role="alertdialog"]');
+  expect(dialog).not.toBeNull();
+  const confirm = [...(dialog?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "liveDiscardLeave");
+  await act(async () => confirm?.click());
+
+  checkDiscarded();
+});
+
+it("recovers offline rule edits before and after a peer switches to HTML", async () => {
+  const { guard, recoverDownloads, checkDiscarded } = await openOfflineDraft("rule");
+  await act(async () => {
+    expect(liveEditor.commands.setNodeSelection(0)).toBe(true);
+    expect(liveEditor.commands.deleteSelection()).toBe(true);
+    expect(liveEditor.state.doc.firstChild?.type.name).toBe("horizontalRule");
+  });
+  await recoverDownloads();
+  await act(async () => guard.current?.discard());
+
+  checkDiscarded();
+});
+
+it("recovers offline text edits before and after a peer switches to HTML", async () => {
+  const { guard, recoverDownloads, checkDiscarded } = await openOfflineDraft("text");
+  await act(async () => {
+    liveEditor.commands.insertContentAt(1, "Offline ");
+    liveEditor.commands.insertContentAt(liveEditor.state.doc.content.size - 1, "!");
+    expect(liveEditor.state.doc.textContent).toMatch(/^Offline .*marked.*!$/);
+  });
+  await recoverDownloads();
+  await act(async () => guard.current?.discard());
+
+  checkDiscarded();
+});
 
 function AccessPoll({ scope }: { scope: WikiScope }) {
   useProjectAccess(scope);
@@ -343,11 +371,15 @@ it.each(["manual", "live"])("refreshes label rights without losing the %s editor
     expect(assigned).toBeTruthy();
     await act(async () => assigned?.click());
     allowed = false;
+    let failure: unknown;
     if (mode === "manual") await poll();
     else
       await act(async () => {
-        await expect(openedSession?.flush()).rejects.toThrow();
+        await openedSession?.flush().catch((error: unknown) => {
+          failure = error;
+        });
       });
+    expect(failure instanceof Error).toBe(mode === "live");
     await settle(() => {
       expect(host.querySelector(".wiki-label-editor")).toBeNull();
       expect(host.querySelector(".wiki-labels")?.textContent).toBe("B");
@@ -364,6 +396,7 @@ it.each(["manual", "live"])("refreshes label rights without losing the %s editor
     client.clear();
     host.remove();
     vi.unstubAllGlobals();
-    vi.clearAllMocks();
+    openedSession = undefined;
+    vi.resetAllMocks();
   }
 });
