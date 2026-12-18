@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, posix } from "node:path";
-import { parseSync } from "vite-plus";
+import { parseSync, Visitor } from "vite-plus";
 
 const root = resolve("plugins/wiki");
 const layer = (file) => file.match(/^src\/(web|server)(?:[./]|$)/)?.[1] ?? "shared";
@@ -11,22 +11,27 @@ export function checkFile(file, text) {
   const lines = text.split(/\r?\n/).length - Number(text.endsWith("\n"));
   const problems = lines > limit ? [`${lines} lines exceed the limit of ${limit}`] : [];
   if (test) return problems;
-  const { module, errors } = parseSync(file, text);
+  const { program, errors } = parseSync(file, text);
   for (const error of errors) problems.push(error.message);
-  const sources = [
-    ...module.staticImports.map((i) => i.moduleRequest.value),
-    ...module.staticExports.flatMap((i) => i.entries.map((e) => e.moduleRequest?.value)),
-    ...module.dynamicImports.map((i) => text.slice(i.moduleRequest.start, i.moduleRequest.end).slice(1, -1)),
-  ];
-  for (const source of sources) {
-    if (!source) continue;
-    if (source.startsWith(".")) {
-      const to = layer(posix.join(dirname(file), source));
-      if (to !== "shared" && to !== from) problems.push(`${from} imports ${source}`);
-    } else if (from === "shared" && /^(?:react(?:-dom)?|pg|@kaneo\/plugin-sdk\/(?:server|web))(?:$|\/)/.test(source)) {
-      problems.push(`shared imports ${source}`);
+  function checkImport({ source }) {
+    while (source?.type === "ParenthesizedExpression") source = source.expression;
+    const name =
+      source?.type === "TemplateLiteral" && !source.expressions.length ? source.quasis[0].value.cooked : source?.value;
+    if (typeof name !== "string") return;
+    const to = name.startsWith(".")
+      ? layer(posix.join(dirname(file), name))
+      : name.match(/^@kaneo\/plugin-sdk\/(web|server)(?:$|\/)/)?.[1];
+    if ((to && to !== "shared" && to !== from) || (from === "shared" && /^(?:react(?:-dom)?|pg)(?:$|\/)/.test(name))) {
+      problems.push(`${from} imports ${name}`);
     }
   }
+  new Visitor({
+    ImportDeclaration: checkImport,
+    ExportNamedDeclaration: checkImport,
+    ExportAllDeclaration: checkImport,
+    ImportExpression: checkImport,
+    TSImportType: checkImport,
+  }).visit(program);
   return problems;
 }
 if (import.meta.main) {

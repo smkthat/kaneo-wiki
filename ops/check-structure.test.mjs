@@ -30,3 +30,17 @@ test("shared code cannot depend on UI, server or platform adapters", () => {
   }
   assert.deepEqual(checkFile("src/web/a.ts", 'import "../shared/document/a.js"'), []);
 });
+
+test("type imports, parenthesized lazy loads and platform SDK imports respect layer boundaries", () => {
+  for (const [file, text] of [
+    ["src/shared/a.ts", 'export type Scope = import("../server/store/db.js").Scope'],
+    ["src/shared/a.ts", 'export const lazy = () => import(("../server/store/db.js"))'],
+    ["src/web/a.ts", 'export { defineServer } from "@kaneo/plugin-sdk/server"'],
+    ["src/server/a.ts", 'import { useT } from "@kaneo/plugin-sdk/web"'],
+    ["src/shared/a.ts", "export const lazy = () => import(`../web/b.js`)"],
+  ])
+    assert.equal(checkFile(file, text).length, 1, text);
+  assert.deepEqual(checkFile("src/server/a.ts", 'export type Pool = import("pg").Pool'), []);
+  assert.deepEqual(checkFile("src/web/a.ts", 'import { useT } from "@kaneo/plugin-sdk/web"'), []);
+  assert.deepEqual(checkFile("src/web/a.ts", 'import(("../shared/x.js"))'), []);
+});
