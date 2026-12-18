@@ -10,8 +10,13 @@ Keep guides, decisions and project notes in Wiki. Link a page to the Kaneo tasks
 </p>
 
 <p align="center">
+  <a href="#wiki-in-action">Wiki in action</a> ·
   <a href="#full-feature-list">Full feature list</a>
 </p>
+
+<table>
+<tr>
+<td width="50%" valign="top">
 
 <a href="#pages--organization"><img width="390"
   src="../assets/readme/en/use-2.webp"
@@ -20,12 +25,20 @@ Keep guides, decisions and project notes in Wiki. Link a page to the Kaneo tasks
 **[Project knowledge base](#pages--organization)** — Group guides by topic. Search the page
 tree for a guide, then jump to the step you need from its table of contents.
 
+</td>
+<td width="50%" valign="top">
+
 <a href="#kaneo-tasks--references"><img width="390"
   src="../assets/readme/en/use-5.webp"
   alt="DOC-24 is assigned to MK, in progress and due June 19"></a>
 
 **[Docs and tasks](#kaneo-tasks--references)** — Add a task card to a guide to see its status
 and due date. Select the card to open the task in Kaneo.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
 <a href="#collaboration--review"><img width="390"
   src="../assets/readme/en/use-3.webp"
@@ -34,12 +47,20 @@ and due date. Select the card to open the task in Kaneo.
 **[Meeting notes](#collaboration--review)** — Take notes together. Mention the owner with `@`
 and place the Kaneo task next to the decision that prompted it.
 
+</td>
+<td width="50%" valign="top">
+
 <a href="#writing--formatting"><img width="390"
   src="../assets/readme/en/use-4.webp"
   alt="Commands in a versioned guide"></a>
 
 **[Technical documentation](#writing--formatting)** — Write in Markdown or build a page with
 blocks. Add code with syntax highlighting, equations and tables.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
 <a href="#collaboration--review"><img width="390"
   src="../assets/readme/en/use-7.webp"
@@ -48,12 +69,20 @@ blocks. Add code with syntax highlighting, equations and tables.
 **[Peer review](#collaboration--review)** — Suggest a change and discuss it with the author.
 Readers see the edit once it’s accepted. Compare revisions in the page history.
 
+</td>
+<td width="50%" valign="top">
+
 <a href="#kaneo-tasks--references"><img width="390"
   src="../assets/readme/en/use-6.webp"
   alt="A first-week checklist with a mentor"></a>
 
 **[Onboarding](#kaneo-tasks--references)** — Give new teammates a first-week checklist with
 links to guides and a card for their mentor.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
 <a href="#writing--formatting"><img width="390"
   src="../assets/readme/en/use-1.webp"
@@ -62,12 +91,19 @@ links to guides and a card for their mentor.
 **[Personal notes](#writing--formatting)** — Jot down an idea or make your own checklist on a
 project page. Anyone with read access to the project can see the notes too.
 
+</td>
+<td width="50%" valign="top">
+
 <a href="#files-media--export"><img width="390"
   src="../assets/readme/en/highlight-8.webp"
   alt="The release handbook’s attachments and export options"></a>
 
 **[Handing work over](#files-media--export)** — Export a ZIP with the guide’s Markdown,
 available attachments referenced in the text and links to related documents.
+
+</td>
+</tr>
+</table>
 
 ## Wiki in action
 
