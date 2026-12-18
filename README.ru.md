@@ -4,19 +4,33 @@
     alt="Выбран русский. Переключить на English"></a>
 </p>
 
-# <picture><img src="docs/assets/readme/badges/book.svg" width="30" alt=""></picture> Wiki for Kaneo
+<h1 align="center">
+  <img src="docs/assets/readme/badges/book.svg" width="30" alt=""> Wiki for Kaneo
+</h1>
 
 Вики — плагин, который можно включить в своей рабочей области Kaneo.
 Записывайте решения команды, пишите инструкции вместе и добавляйте в текст
 карточки задач с актуальным статусом.
 
-[![Экспериментальная версия](docs/assets/readme/badges/preview-ru.svg)][compatibility]
-[![Plugin API v1](docs/assets/readme/badges/api.svg)](docs/decisions/host-integration.md)
-[![Лицензия MIT](docs/assets/readme/badges/license-ru.svg)](LICENSE)
+<table>
+<tr>
+  <td><a href="docs/operations/compatibility.md"><img
+    src="docs/assets/readme/badges/preview-ru.svg" alt="Экспериментальная версия"></a></td>
+  <td><a href="docs/decisions/host-integration.md"><img
+    src="docs/assets/readme/badges/api.svg" alt="Plugin API v1"></a></td>
+  <td><a href="LICENSE"><img
+    src="docs/assets/readme/badges/license-ru.svg" alt="Лицензия MIT"></a></td>
+</tr>
+</table>
 
-[Демо](#вики-в-действии) · [Каталог возможностей](docs/features/README.ru.md) ·
-[Быстрый старт](#быстрый-старт) · [Как устроено](#как-устроена-вики) ·
-[Идеи](#идеи-для-развития-вики) · [Участие](#помогите-улучшить-вики)
+<p align="center">
+  <a href="#вики-в-действии">Демо</a> ·
+  <a href="docs/features/README.ru.md">Каталог возможностей</a> ·
+  <a href="#быстрый-старт">Быстрый старт</a> ·
+  <a href="#как-устроена-вики">Как устроено</a> ·
+  <a href="#идеи-для-развития-вики">Идеи</a> ·
+  <a href="#помогите-улучшить-вики">Участие</a>
+</p>
 
 ![Знания проекта рядом с задачами. В дереве Вики открыто руководство по релизу.](docs/assets/readme/ru/cover.webp)
 
@@ -142,4 +156,3 @@ HTTP-маршруты Kaneo с проверкой доступа. Плагин �
 [install]: docs/operations/installation.md
 [catalog]: https://kaneo.app/plugins
 [project]: https://github.com/smkthat/kaneo-wiki
-[compatibility]: docs/operations/compatibility.md

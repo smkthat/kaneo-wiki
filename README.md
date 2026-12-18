@@ -4,18 +4,32 @@
     alt="English selected. Switch to Русский"></a>
 </p>
 
-# <picture><img src="docs/assets/readme/badges/book.svg" width="30" alt=""></picture> Wiki for Kaneo
+<h1 align="center">
+  <img src="docs/assets/readme/badges/book.svg" width="30" alt=""> Wiki for Kaneo
+</h1>
 
 Wiki is an optional plugin for Kaneo. Record team decisions, write guides together
 and add task cards that show the latest status right on the page.
 
-[![Experimental preview](docs/assets/readme/badges/preview.svg)](docs/operations/compatibility.md)
-[![Plugin API v1](docs/assets/readme/badges/api.svg)](docs/decisions/host-integration.md)
-[![MIT license](docs/assets/readme/badges/license.svg)](LICENSE)
+<table>
+<tr>
+  <td><a href="docs/operations/compatibility.md"><img
+    src="docs/assets/readme/badges/preview.svg" alt="Experimental preview"></a></td>
+  <td><a href="docs/decisions/host-integration.md"><img
+    src="docs/assets/readme/badges/api.svg" alt="Plugin API v1"></a></td>
+  <td><a href="LICENSE"><img
+    src="docs/assets/readme/badges/license.svg" alt="MIT license"></a></td>
+</tr>
+</table>
 
-[Demo](#wiki-in-action) · [Feature catalog](docs/features/README.md) · [Quick start](#quick-start) ·
-[Under the hood](#under-the-hood) · [Ideas](#ideas-for-the-future-of-wiki) ·
-[Contribute](#help-shape-wiki)
+<p align="center">
+  <a href="#wiki-in-action">Demo</a> ·
+  <a href="docs/features/README.md">Feature catalog</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#under-the-hood">Under the hood</a> ·
+  <a href="#ideas-for-the-future-of-wiki">Ideas</a> ·
+  <a href="#help-shape-wiki">Contribute</a>
+</p>
 
 ![Keep project knowledge close to the work. The release handbook is open in the Wiki tree.](docs/assets/readme/en/cover.webp)
 
