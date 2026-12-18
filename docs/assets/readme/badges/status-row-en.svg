@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="496" height="24" viewBox="0 0 496 24" role="img">
+  <title>Status Experimental preview · Plugin API v1 · License MIT</title>
+  <g transform="translate(0 0)">
+  <defs>
+    <linearGradient id="preview-accent" x2="100%" y2="7%">
+      <stop offset="0%" stop-color="#c59bff"/>
+      <stop offset="68%" stop-color="#f9a4da"/>
+      <stop offset="100%" stop-color="#ffb394"/>
+    </linearGradient>
+  </defs>
+  <path fill="#292c39" d="M6 0H76V24H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6Z"/>
+  <path fill="url(#preview-accent)" d="M76 0H220a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H76Z"/>
+  <path transform="translate(9 5.5) scale(.542)" fill="none" stroke="#fff" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round" d="M5 21V4h14l-2 4 2 4H5"/>
+  <g font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">
+    <text x="47" y="16" fill="#fff" font-weight="600">Status</text>
+    <text x="151" y="16" fill="#131322" font-weight="680" textLength="132" lengthAdjust="spacingAndGlyphs">Experimental preview</text>
+  </g>
+  </g>
+  <g transform="translate(234 0)">
+  <defs>
+    <linearGradient id="api-accent" x2="100%" y2="35%">
+      <stop offset="0%" stop-color="#6ec5ff"/>
+      <stop offset="100%" stop-color="#7ee3f5"/>
+    </linearGradient>
+  </defs>
+  <path fill="#292c39" d="M6 0H98V24H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6Z"/>
+  <path fill="url(#api-accent)" d="M98 0H124a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H98Z"/>
+  <path transform="translate(9 5.5) scale(.542)" fill="none" stroke="#fff" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round" d="M5 3v6m0 4v8M3 9h4v4H3zM12 3v10m0 4v4m-2-8h4v4h-4zM19 3v3m0 4v11m-2-15h4v4h-4z"/>
+  <g font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">
+    <text x="58" y="16" fill="#fff" font-weight="600">Plugin API</text>
+    <text x="114" y="16" fill="#131322" font-weight="680">v1</text>
+  </g>
+  </g>
+  <g transform="translate(372 0)">
+  <defs>
+    <linearGradient id="license-accent" x2="100%" y2="27%">
+      <stop offset="0%" stop-color="#52dab3"/>
+      <stop offset="100%" stop-color="#aff49a"/>
+    </linearGradient>
+  </defs>
+  <path fill="#292c39" d="M6 0H82V24H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6Z"/>
+  <path fill="url(#license-accent)" d="M82 0H118a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H82Z"/>
+  <path transform="translate(9 5.5) scale(.542)" fill="none" stroke="#fff" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round" d="M14 2H5v20h14V7l-5-5v5h5M9 12h6M9 16h4"/>
+  <g font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">
+    <text x="50" y="16" fill="#fff" font-weight="600">License</text>
+    <text x="103" y="16" fill="#131322" font-weight="680">MIT</text>
+  </g>
+  </g>
+</svg>

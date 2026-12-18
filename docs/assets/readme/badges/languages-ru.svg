@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="164" height="36" viewBox="0 0 164 36"
+     role="img" aria-labelledby="title">
+  <title id="title">Выбран русский. Переключить на English</title>
+  <style>
+    .list { fill: #000; fill-opacity: .04 }
+    .indicator { fill: #fff }
+    text { fill: #666; font: 500 14px system-ui, sans-serif; text-anchor: middle }
+    .selected { fill: #262626 }
+    @media (prefers-color-scheme: dark) {
+      .list { fill: #fff }
+      .indicator { fill: #fff; fill-opacity: .08 }
+      text { fill: #aaa }
+      .selected { fill: #f5f5f5 }
+    }
+  </style>
+  <rect class="list" width="164" height="36" rx="8"/>
+  <rect x="83" y="3" width="79" height="32" rx="6" fill="#000" opacity=".05"/>
+  <rect class="indicator" x="83" y="2" width="79" height="32" rx="6"/>
+  <text x="41.5" y="23">English</text>
+  <text class="selected" x="122.5" y="23">Русский</text>
+</svg>

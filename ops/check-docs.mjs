@@ -26,8 +26,10 @@ const links = [];
 const overview = new Map([["README.md", "en"], ["README.ru.md", "ru"]]);
 const media = new Map();
 function collectHtmlLinks(file, html) {
+  let titles = 0;
   const nodes = [...parseFragment(html, { scriptingEnabled: false }).childNodes];
   for (const node of nodes) {
+    if (node.tagName === "h1") titles++;
     // Template descendants live in a separate document fragment.
     for (const child of node.content?.childNodes ?? node.childNodes ?? []) nodes.push(child);
     for (const { name, value } of node.attrs ?? []) {
@@ -37,6 +39,7 @@ function collectHtmlLinks(file, html) {
       links.push({ file, url });
     }
   }
+  return titles;
 }
 
 for (const file of files) {
@@ -46,6 +49,8 @@ for (const file of files) {
   if (locale) {
     assert.doesNotMatch(source, /^(?:<!--\s*)?---\r?\n/, `${file}: omit frontmatter`);
     media.set(locale, new Set());
+  } else if (file === "docs/features/README.md" || file === "docs/features/README.ru.md") {
+    assert(!header, `${file}: omit frontmatter from the feature catalog`);
   } else if (!file.startsWith(".github/")) {
     assert(header, `${file}: missing frontmatter`);
     const meta = load(header[1]);
@@ -66,7 +71,7 @@ for (const file of files) {
     }
     for (const t of [token, ...(token.children ?? [])]) {
       if (t.type === "html_inline" || t.type === "html_block") {
-        collectHtmlLinks(file, t.content);
+        titles += collectHtmlLinks(file, t.content);
       }
       const url = t.attrGet("href") ?? t.attrGet("src");
       if (url !== null) links.push({ file, url });
