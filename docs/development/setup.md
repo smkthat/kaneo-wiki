@@ -2,9 +2,9 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.1.6"
-date: "2026-12-17"
-reason: "Align development and preview with the verified pilot revision."
+version: "1.1.7"
+date: "2026-12-19"
+reason: "Explain local Git hook installation."
 tags: [technical, wiki, plugins]
 ---
 
@@ -57,7 +57,9 @@ make check
 make pack
 ```
 
-Installation uses the frozen lockfile. Check the test results and skips.
+Installation uses the frozen lockfile and enables the Husky
+[pre-commit hook](commands.md#source-layout-and-checks) in Git checkouts.
+Check the test results and skips.
 `make pack` generates `plugins/wiki/dist/openapi.json` and prints the archive
 path and SHA-256. Test that exact archive. The plugin manifest determines its version.
 

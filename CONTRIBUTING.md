@@ -2,9 +2,9 @@
 title: "Contributing to Wiki"
 description: "Plan a change, verify it locally and submit it for review."
 status: ACTIVE
-version: "1.1.2"
-date: "2026-12-16"
-reason: "Distinguish local checks from PR checks and specify evidence for review."
+version: "1.1.3"
+date: "2026-12-19"
+reason: "Direct contributors to the staged checks and source conventions."
 tags: [development, wiki, plugins]
 ---
 
@@ -38,7 +38,8 @@ make install
 make check
 ```
 
-This installs locked dependencies, checks docs and types, runs lint and fast
+This installs locked dependencies and enables [staged checks](docs/development/commands.md#source-layout-and-checks).
+The full checkout is checked for documentation, formatting, types, lint and fast
 tests. [PR checks](docs/operations/releases.md#checks-and-publication) depend
 on the changed files. For trusted runtime changes, run
 [`make ci`](docs/development/setup.md#full-local-checks). Never run unreviewed

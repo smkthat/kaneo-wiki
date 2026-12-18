@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.1"
-date: "2026-12-18"
-reason: "Record the SDK package ID compatibility check."
+version: "1.2.2"
+date: "2026-12-19"
+reason: "Link to the relocated editor, review and synchronization modules."
 tags: [technical, wiki, plugins]
 ---
 

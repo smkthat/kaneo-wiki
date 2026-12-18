@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.3.6"
-date: "2026-12-16"
-reason: "Document how host checks and package installs select their targets."
+version: "1.3.7"
+date: "2026-12-19"
+reason: "Explain the source layout, file limits, Vite+ commands and staged checks."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,19 +19,58 @@ See [setup](setup.md) for prerequisites and [ops](../../ops) for the scripts.
 | ---------------------- | ------------------------------------------------------------------------------------------------------- |
 | `make help`            | List targets and their purpose.                                                                         |
 | `make doctor`          | Check tools, Docker, the host image revision and local ports. Busy ports are informational.             |
-| `make install`         | Install dependencies from the frozen pnpm lockfile.                                                     |
+| `make install`         | Install locked dependencies and enable Husky in a Git checkout.                                         |
 | `make build`           | Build the SDK, plugin, OpenAPI contract and migrator. Verify bundled notices.                           |
 | `make typecheck`       | Build SDK declarations and check the plugin.                                                            |
-| `make lint`            | Run Biome on the plugin and operations scripts.                                                         |
+| `make lint`            | Run Oxlint, then check Wiki file sizes and imports.                                                     |
+| `make format`          | Format project files with Oxfmt.                                                                        |
+| `make format-check`    | Check formatting without writing files.                                                                 |
 | `make test`            | Run Node tests for tools and fast Vitest tests for Wiki. Skip database and S3 scenarios.                |
 | `make docs-check`      | Check Markdown style, metadata, headings, links and issue forms. External URLs are syntax-checked only. |
 | `make prepare-develop` | Stage removal of tracked `.work/` files while keeping local copies.                                     |
 | `make check-develop`   | Verify that HEAD and the index contain no `.work/` entries.                                             |
-| `make check`           | Run documentation, type, lint and fast test checks together.                                            |
+| `make check`           | Run documentation, format, type, lint and fast test checks together.                                    |
 | `make pack`            | Build and verify the archive. Print its SHA-256 and path under `output/wiki-release/`.                  |
 
 Use `make test TEST=tests/rich-content.test.ts` to select one plugin test file.
 The Node tests still run.
+
+## Source layout and checks
+
+Use Kaneo naming and group files by role, then feature. For example, a comment
+change can touch [components](../../plugins/wiki/src/web/components/review),
+[fetchers](../../plugins/wiki/src/web/fetchers/review) and
+[controllers](../../plugins/wiki/src/server/review/controllers).
+Each request and controller handles one operation. The
+[mutation hook](../../plugins/wiki/src/web/hooks/mutations/review/use-comment-mutations.ts)
+shares error handling and cache updates. Keep [document parsing](../../plugins/wiki/src/shared/document)
+and other shared logic independent of React, server adapters and database clients.
+Keep focused unit tests beside their modules and group
+[integration scenarios](../../plugins/wiki/tests/integration) by feature.
+
+The [structure check](../../ops/check-structure.mjs) counts comments and blank lines
+in handwritten Wiki source and tests. Tests take precedence over other categories.
+
+| File                    | Maximum lines |
+| ----------------------- | ------------: |
+| UI (`.tsx`)             |           400 |
+| Server TypeScript       |           450 |
+| Other TypeScript        |           300 |
+| Tests and test fixtures |           600 |
+
+Split by responsibility before exceeding a limit. Review for duplicated business
+rules, cross-layer imports, unnecessary abstractions and unjustified suppressions.
+Narrow uncertain values instead of using `any` or assuming a lookup succeeded.
+Keep assertions unconditional. Check the error type with `toThrow` when sufficient
+and assert the message when callers rely on it.
+
+[Vite+](../../vite.config.ts) runs Oxfmt and Oxlint. The
+[pre-commit hook](../../.husky/pre-commit) uses [lint-staged](../../lint-staged.config.mjs)
+to format staged files, run lint on staged scripts and check affected Wiki modules.
+Review the staged diff after a failed check. Unstaged edits stay out of the commit.
+Keep vendored code, generated output, the lockfile and applied SQL migrations
+out of formatting changes. CI disables Husky and runs checks independently.
+Run `make check` before handing off.
 
 ## Branch materials
 

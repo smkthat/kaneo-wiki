@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.6"
-date: "2026-12-18"
-reason: "Index both editions of the Wiki feature catalog."
+version: "1.4.7"
+date: "2026-12-19"
+reason: "Link the Wiki source layout and contributor checks."
 tags: [wiki, plugins, reference]
 ---
 
@@ -30,7 +30,8 @@ tags: [wiki, plugins, reference]
 
 ## Develop and test
 
-- [Set up a checkout](development/setup.md) and [run checks](development/commands.md).
+- [Set up a checkout](development/setup.md), review the [source layout](development/commands.md#source-layout-and-checks)
+  and [run checks](development/commands.md).
 - [Contribute a change](../CONTRIBUTING.md), [manage branch notes](development/commands.md#branch-materials)
   or [review the agent rules](../AGENTS.md).
 - [Plan README visuals](media/README.md), follow the [film screenplay](media/screenplay.md)

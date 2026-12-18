@@ -2,9 +2,9 @@
 title: "Wiki licenses and attribution"
 description: "Check source provenance and reproduce the notices for a packed Wiki plugin."
 status: ACTIVE
-version: "1.1.2"
-date: "2026-12-16"
-reason: "Clarify the scope of MIT and trace bundled data and validation patterns to their sources."
+version: "1.1.3"
+date: "2026-12-19"
+reason: "Track the new locations of the checkbox and shared document extensions."
 tags: [technical, wiki, plugins]
 ---
 
