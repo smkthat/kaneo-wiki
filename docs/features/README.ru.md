@@ -2,20 +2,26 @@
 title: "Каталог возможностей"
 description: "Ведите в Вики инструкции, решения и заметки проекта. Связывайте страницы с задачами Kaneo, в которых они нужны."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-18"
-reason: "Связать иллюстрации с подписями и добавить ссылку на полное промо."
+reason: "Выровнять навигацию по центру и использовать переключатель языка из README."
 tags: [wiki, plugins, reference]
 ---
 
 # Каталог возможностей
 
-[English](README.md) · [Русский](README.ru.md)
+<p align="center">
+  <a href="README.md"><img src="../assets/readme/badges/en.svg"
+    alt="English"></a><a href="README.ru.md"><img src="../assets/readme/badges/ru-current.svg"
+    alt="Русский"></a>
+</p>
 
 Ведите в Вики инструкции, решения и заметки проекта. Связывайте страницы с задачами Kaneo, в
 которых они нужны.
 
-[Полный список функций](#полный-список-функций)
+<p align="center">
+  <a href="#полный-список-функций">Полный список функций</a>
+</p>
 
 <a href="#страницы-и-навигация"><img width="390"
   src="../assets/readme/ru/use-2.webp"
