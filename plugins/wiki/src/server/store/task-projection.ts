@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { taskRows } from "../../domain/task-occurrences.js";
-import { inspectTaskBody, taskBody } from "../task-source.js";
+import { inspectTaskBody, taskBody } from "../../shared/document/task-source.js";
 import { type Scope, scopeArgs, transaction } from "./db.js";
 
 export const taskParserVersion = 3;

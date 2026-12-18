@@ -10,7 +10,7 @@ import {
   searchDirectory,
   searchEntities,
 } from "./data.js";
-import type { EntityKind, EntityReference } from "./schema.js";
+import type { EntityKind, EntityReference } from "../../../shared/document/entities/schema.js";
 
 export type EntityContext = {
   scope: WikiScope;

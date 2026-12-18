@@ -2,7 +2,7 @@ import type { ApiClient } from "@kaneo/plugin-sdk/web";
 import { type PageSummary, pagePath, projectPath, type WikiPage } from "../../../contracts.js";
 import { workspacePath, type WikiScope } from "../../wiki-data.js";
 import { cardExcerpt, checklistProgress } from "./card-text.js";
-import { type EntityKind, type EntityReference, readEntity } from "./schema.js";
+import { type EntityKind, type EntityReference, readEntity } from "../../../shared/document/entities/schema.js";
 import {
   type EntityRecord,
   type LiveProject,

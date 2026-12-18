@@ -14,7 +14,7 @@ import {
   WikiEntityProvider,
   WikiEntityTrigger,
 } from "../src/web/editor/entities/index.js";
-import { entityNames } from "../src/web/editor/entities/schema.js";
+import { entityNames } from "../src/shared/document/entities/schema.js";
 import { translate } from "./translate.js";
 
 const pageSearch = vi.fn<(path: string) => void>();

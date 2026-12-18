@@ -1,5 +1,5 @@
 import type { Node } from "@tiptap/pm/model";
-import { entityNames, readEntity } from "../web/editor/entities/schema.js";
+import { entityNames, readEntity } from "../shared/document/entities/schema.js";
 
 export type TaskOccurrence = {
   taskId: string;

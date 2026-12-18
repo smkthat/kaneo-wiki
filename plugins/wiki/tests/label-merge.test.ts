@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { mergeManualSource } from "../src/domain/manual-source.js";
-import { mergeSuggestions } from "../src/server/store/review-content.js";
+import { mergeSuggestions } from "../src/server/review/merge-suggestions.js";
 
 const start = "\ufeff---\r\n# shared\r\n";
 const end = "---\r\nBody\r\n";

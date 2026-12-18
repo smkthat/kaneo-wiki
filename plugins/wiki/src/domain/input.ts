@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH } from "../contracts.js";
+import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH } from "./limits.js";
 
 export const identifier = z
   .string()

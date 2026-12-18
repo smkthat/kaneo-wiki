@@ -4,9 +4,9 @@ import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { mergeDocument, seedDocument } from "../src/server/collaboration/document.js";
 import { splitWikiSource } from "../src/domain/source-body.js";
-import { publishedTaskOccurrences } from "../src/server/task-source.js";
+import { publishedTaskOccurrences } from "../src/shared/document/task-source.js";
 import { createPresence } from "../src/server/collaboration/presence.js";
-import { createWikiExtensions, parseWikiMarkdown } from "../src/web/editor/markdown.js";
+import { createWikiExtensions, parseWikiMarkdown } from "../src/shared/document/markdown.js";
 
 it("keeps unchanged Markdown bytes and merges independent text runs in an empty paragraph", () => {
   const source = "##  Title\n\n**bold** and [`code`](https://example.com)\n\n| A | B |\n|---|---|\n| a | b |\n";

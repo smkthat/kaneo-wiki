@@ -1,10 +1,10 @@
-import { publishedTaskOccurrences } from "../src/server/task-source.js";
+import { publishedTaskOccurrences } from "../src/shared/document/task-source.js";
 import { createHash } from "node:crypto";
 import { body, header, card } from "./task-fixture.js";
 import { Editor } from "@tiptap/core";
 import { expect, it } from "vitest";
 import { taskOccurrences, taskRows } from "../src/domain/task-occurrences.js";
-import { createWikiExtensions, parseWikiMarkdown } from "../src/web/editor/markdown.js";
+import { createWikiExtensions, parseWikiMarkdown } from "../src/shared/document/markdown.js";
 
 it("counts the four native displays and joins split marked text in tree coordinates", () => {
   const editor = new Editor({

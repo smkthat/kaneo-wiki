@@ -9,7 +9,7 @@ import { GripVertical, Plus } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { actOnBlock, insertionQuery } from "./block-commands.js";
-import { editorTranslations } from "./translations.js";
+import { editorTranslations } from "../../shared/document/translations.js";
 import { type BlockPickerProps, type Choice, type Menu, choices, showBlocks } from "./block-choices.js";
 
 export { showBlocks } from "./block-choices.js";

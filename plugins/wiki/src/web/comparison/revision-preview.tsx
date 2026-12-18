@@ -1,19 +1,6 @@
 import { LabelChip } from "../tags/labels.js";
 import { readTags } from "../../domain/tags.js";
 
-function HistoricalLabels({ source }: { source: string }) {
-  try {
-    return (
-      <div className="wiki-labels">
-        {readTags(source).map((name) => (
-          <LabelChip key={name} name={name} />
-        ))}
-      </div>
-    );
-  } catch {
-    return null;
-  }
-}
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useOpenTask, useT, useTasks } from "@kaneo/plugin-sdk/web";
@@ -21,13 +8,29 @@ import { CircleCheck, Download, FileText } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { pagePath, type Revision } from "../../contracts.js";
-import { publishedTaskOccurrences } from "../../server/task-source.js";
+import { publishedTaskOccurrences } from "../../shared/document/task-source.js";
 import { taskRows } from "../../domain/task-occurrences.js";
 import { isDocumentUrl } from "../../domain/document-url.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import { assetDownloadPath } from "../page-assets.js";
 import { readableTaskIds, useWorkspaceApi, wikiFreshness, wikiKey, type WikiScope } from "../wiki-data.js";
 import type { ComparisonSide, Part } from "./revision-diff.js";
+
+function HistoricalLabels({ source }: { source: string }) {
+  let names: string[];
+  try {
+    names = readTags(source);
+  } catch {
+    return null;
+  }
+  return (
+    <div className="wiki-labels">
+      {names.map((name) => (
+        <LabelChip key={name} name={name} />
+      ))}
+    </div>
+  );
+}
 
 export type PreviewContext = {
   scope: WikiScope;

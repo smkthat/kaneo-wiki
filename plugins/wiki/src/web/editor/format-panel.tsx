@@ -6,8 +6,8 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
 import { ArrowDown, ArrowUp, CaseSensitive, Regex, WholeWord, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { localEmoji } from "./rich-extensions.js";
-import { isSafeWikiHref } from "./wiki-href.js";
+import { localEmoji } from "../../shared/document/rich-extensions.js";
+import { isSafeWikiHref } from "../../shared/document/wiki-href.js";
 import { Toggle } from "./format-toggle.js";
 import { StyleTools } from "./style-tools.js";
 

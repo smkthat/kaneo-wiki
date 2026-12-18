@@ -5,7 +5,7 @@ import type { Node, Schema } from "@tiptap/pm/model";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Revision, RevisionMaterials } from "../../contracts.js";
 import { changedBlocks, tokens } from "../../domain/comparison.js";
-import { createWikiExtensions, parseWikiMarkdown } from "../editor/markdown.js";
+import { createWikiExtensions, parseWikiMarkdown } from "../../shared/document/markdown.js";
 
 export type Part = { text: string; change?: number };
 export type ComparisonSide = {

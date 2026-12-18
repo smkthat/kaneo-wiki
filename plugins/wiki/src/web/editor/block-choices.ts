@@ -38,7 +38,7 @@ import { activeBlockPosition, actOnBlock } from "./block-commands.js";
 import { openEntityPicker } from "./entities/index.js";
 import type { PanelName } from "./format-panel.js";
 import { openMediaPicker } from "./media/index.js";
-import type { EditorTranslationKey } from "./translations.js";
+import type { EditorTranslationKey } from "../../shared/document/translations.js";
 
 export type Choice = { key: EditorTranslationKey; icon: LucideIcon; run: () => void };
 export type Menu = "insert" | "block";

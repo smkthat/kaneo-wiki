@@ -9,7 +9,7 @@ import { pagePath } from "../contracts.js";
 import type { RelatedTask } from "../domain/task-occurrences.js";
 import { WikiButton as Button, LoadState } from "./components.js";
 import { useEntityContext } from "./editor/entities/context.js";
-import { readEntity } from "./editor/entities/schema.js";
+import { readEntity } from "../shared/document/entities/schema.js";
 import { WikiLocation } from "./navigation.js";
 import { LinkedTaskRow } from "./linked-task-row.js";
 import { TaskFinder } from "./task-finder.js";

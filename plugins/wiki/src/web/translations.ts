@@ -1,10 +1,10 @@
 import { cardTranslations } from "./cards/translations.js";
 import { comparisonTranslations } from "./comparison/translations.js";
-import { entityTranslations } from "./editor/entities/translations.js";
+import { entityTranslations } from "../shared/document/entities/translations.js";
 import { mediaTranslations } from "./editor/media/translations.js";
-import { editorTranslations } from "./editor/translations.js";
+import { editorTranslations } from "../shared/document/translations.js";
 import { liveTranslations } from "./live/translations.js";
-import { reviewTranslations } from "./review/translations.js";
+import { reviewTranslations } from "./components/review/translations.js";
 import { labelTranslations } from "./tags/translations.js";
 const english = {
   materials: "Materials",

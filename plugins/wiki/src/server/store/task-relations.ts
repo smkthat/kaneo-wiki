@@ -2,7 +2,7 @@ import { taskParserVersion } from "./task-projection.js";
 import type { Pool } from "pg";
 import type { PageSummary } from "../../contracts.js";
 import { taskRows, type RelatedTask } from "../../domain/task-occurrences.js";
-import { publishedTaskOccurrences } from "../task-source.js";
+import { publishedTaskOccurrences } from "../../shared/document/task-source.js";
 import { inScope, metadata, scopeArgs, type Scope, missing, transaction } from "./db.js";
 import { type CanReadTask, visibleTaskIds } from "./materials.js";
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { createWikiExtensions, requiresMarkdownSource, wikiAssetPath } from "../src/web/editor/markdown.js";
+import { createWikiExtensions, requiresMarkdownSource, wikiAssetPath } from "../src/shared/document/markdown.js";
 
 let editor: Editor | undefined;
 

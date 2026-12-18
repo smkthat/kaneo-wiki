@@ -12,10 +12,10 @@ import {
   suggestionInput,
   thread,
   threadInput,
-} from "../../review.js";
+} from "../../shared/review/contracts.js";
 import { peerSchema, syncInput, vectorSchema } from "../collaboration/protocol.js";
 
-import { suggestionQuery, threadQuery } from "../routes/review.js";
+import { suggestionQuery, threadQuery } from "../review/routes.js";
 
 import {
   type Operation,

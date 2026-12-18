@@ -7,7 +7,7 @@ import {
   parseWikiMarkdown,
   requiresMarkdownSource,
   serializeWikiMarkdown,
-} from "../src/web/editor/markdown.js";
+} from "../src/shared/document/markdown.js";
 
 const path = "/api/plugins/wiki/projects/project-1/pages/page-1/assets/asset-1/download";
 let editor: Editor;

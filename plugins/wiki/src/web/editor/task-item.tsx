@@ -5,7 +5,7 @@ import { KaneoTaskItem } from "@local/kaneo-editor";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import { Checkbox } from "./kaneo-checkbox.js";
-import { checkboxLabel } from "./markdown.js";
+import { checkboxLabel } from "./node-labels.js";
 
 function TaskItemNodeView({ editor, node, updateAttributes }: NodeViewProps) {
   const t = useT();

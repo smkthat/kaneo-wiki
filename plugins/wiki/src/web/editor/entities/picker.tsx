@@ -20,7 +20,7 @@ import type { EntityRecord } from "./data.js";
 import { entityGlyphs } from "./glyphs.js";
 import { displayKeys, kindKeys } from "./labels.js";
 import { closeEntityPicker, type EntityPickerRequest, entityPickerKey, openEntityPicker } from "./picker-state.js";
-import { type EntityDisplay, type EntityKind, entityKinds } from "./schema.js";
+import { type EntityDisplay, type EntityKind, entityKinds } from "../../../shared/document/entities/schema.js";
 
 type EntityContext = NonNullable<ReturnType<typeof useEntityContext>>;
 

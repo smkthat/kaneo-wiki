@@ -2,7 +2,7 @@ import { getEmbedUrlFromTwitchUrl } from "@tiptap/extension-twitch";
 import { getEmbedUrlFromYoutubeUrl } from "@tiptap/extension-youtube";
 import { pagePath } from "../../../contracts.js";
 import type { WikiScope } from "../../wiki-data.js";
-import { isSafeWikiHref, wikiAssetPath } from "../wiki-href.js";
+import { isSafeWikiHref, wikiAssetPath } from "../../../shared/document/wiki-href.js";
 
 export type MediaScope = {
   scope?: WikiScope;

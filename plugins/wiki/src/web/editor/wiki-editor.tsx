@@ -1,3 +1,4 @@
+import { refreshNodeLabels } from "./node-labels.js";
 import { editSource } from "../../domain/edit-source.js";
 import { joinWikiSource, splitWikiSource } from "../../domain/source-body.js";
 import { readTags } from "../../domain/tags.js";
@@ -19,11 +20,10 @@ import { createEntityEditorExtensions, WikiEntityPicker } from "./entities/index
 import {
   createWikiExtensions,
   parseWikiMarkdown,
-  refreshNodeLabels,
   requiresMarkdownSource,
   serializeWikiMarkdown,
   wikiAssetPath,
-} from "./markdown.js";
+} from "../../shared/document/markdown.js";
 import { MediaProvider, MediaTools, mediaViews } from "./media/index.js";
 import { TaskItemWithCheckbox } from "./task-item.js";
 import { copySelection, pasteSelection } from "./wiki-clipboard.js";
@@ -78,7 +78,13 @@ function VisualEditor({
       mediaViews([
         ...createWikiExtensions(undefined, {
           taskItem: TaskItemWithCheckbox,
-          translate: (key, options) => labels.current.t(key, options),
+          translate: (key) => labels.current.t(key),
+          renderToggleButton: ({ element, isOpen }) => {
+            element.setAttribute(
+              "aria-label",
+              labels.current.t(isOpen ? "editorCollapseDetails" : "editorExpandDetails"),
+            );
+          },
           entities: createEntityEditorExtensions((key) => labels.current.t(key)),
           interactive: editable,
           collaborative: !!session,

@@ -1,6 +1,6 @@
 import { type Editor, Extension, type Range } from "@tiptap/core";
 import { type EditorState, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
-import type { EntityDisplay, EntityKind } from "./schema.js";
+import type { EntityDisplay, EntityKind } from "../../../shared/document/entities/schema.js";
 
 export type EntityPickerRequest =
   | { mode: "insert"; range: Range; kind?: EntityKind; display: EntityDisplay }

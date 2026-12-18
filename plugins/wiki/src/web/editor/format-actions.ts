@@ -31,7 +31,7 @@ import {
   Table2,
   Underline,
 } from "lucide-react";
-import type { EditorTranslationKey } from "./translations.js";
+import type { EditorTranslationKey } from "../../shared/document/translations.js";
 
 type FormatAction = {
   title: EditorTranslationKey;

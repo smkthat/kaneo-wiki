@@ -11,7 +11,7 @@ import { switchEntityDisplay } from "./commands.js";
 import type { EntityContext } from "./context.js";
 import type { EntityRecord } from "./data.js";
 import { displayKeys, roleLabel } from "./labels.js";
-import type { EntityDisplay, EntityReference } from "./schema.js";
+import type { EntityDisplay, EntityReference } from "../../../shared/document/entities/schema.js";
 
 export function DisplayMenu({
   display,

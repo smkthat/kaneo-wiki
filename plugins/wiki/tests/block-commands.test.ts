@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, expect, it } from "vitest";
 import { actOnBlock, insertionQuery } from "../src/web/editor/block-commands.js";
-import { createWikiExtensions } from "../src/web/editor/markdown.js";
+import { createWikiExtensions } from "../src/shared/document/markdown.js";
 
 let editor: Editor;
 function open(content: string) {

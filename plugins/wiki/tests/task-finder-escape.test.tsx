@@ -3,10 +3,10 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { createWikiExtensions } from "../src/web/editor/markdown.js";
+import { createWikiExtensions } from "../src/shared/document/markdown.js";
 import { it, expect, vi } from "vitest";
 import { TaskFinder } from "../src/web/task-finder.js";
-import { createEntitySchema } from "../src/web/editor/entities/schema.js";
+import { createEntitySchema } from "../src/shared/document/entities/schema.js";
 import { translate } from "./translate.js";
 
 it.each([true, false])(

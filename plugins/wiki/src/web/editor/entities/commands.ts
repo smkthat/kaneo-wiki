@@ -7,7 +7,7 @@ import {
   entityNames,
   readEntity,
   referenceLabel,
-} from "./schema.js";
+} from "../../../shared/document/entities/schema.js";
 
 function replaceEntity(
   editor: Editor,

@@ -8,7 +8,7 @@ import { act, type ButtonHTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, assert, beforeEach, expect, it, vi } from "vitest";
 import { MediaProvider, MediaTools, mediaViews, openMediaPicker } from "../src/web/editor/media/index.js";
-import { createMediaExtensions } from "../src/web/editor/media/schema.js";
+import { createMediaExtensions } from "../src/shared/document/media/schema.js";
 import { wikiKey } from "../src/web/wiki-data.js";
 import { translate } from "./translate.js";
 

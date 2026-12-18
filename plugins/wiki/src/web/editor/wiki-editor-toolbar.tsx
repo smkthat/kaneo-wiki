@@ -21,13 +21,13 @@ import {
   Undo2,
 } from "lucide-react";
 import { Fragment, useCallback, useMemo, useState } from "react";
-import { openComment } from "../review/highlights.js";
+import { openComment } from "../components/review/highlights.js";
 import { WikiSelect } from "../wiki-panel-controls.js";
 import { BlockPicker, showBlocks } from "./block-picker.js";
 import { openEntityPicker, WikiEntityTrigger } from "./entities/index.js";
 import { FormatPanel, type PanelName } from "./format-panel.js";
 import { usePageFullscreen } from "./page-fullscreen.js";
-import { languages } from "./rich-extensions.js";
+import { languages } from "../../shared/document/rich-extensions.js";
 import { marks, formatActions, tableActions } from "./format-actions.js";
 import { useToolbarFocus } from "./use-toolbar-focus.js";
 

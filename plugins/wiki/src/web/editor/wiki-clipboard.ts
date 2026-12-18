@@ -1,6 +1,6 @@
 import { Slice } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
-import { checkWikiDocument } from "./wiki-directive.js";
+import { checkWikiDocument } from "../../shared/document/wiki-directive.js";
 
 const format = "application/x-kaneo-wiki+json";
 

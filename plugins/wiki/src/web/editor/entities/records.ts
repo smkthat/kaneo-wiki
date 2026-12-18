@@ -4,7 +4,7 @@ import { splitWikiSource } from "../../../domain/source-body.js";
 import type { WikiScope } from "../../wiki-data.js";
 import type { CardLabel, Progress, Recurrence } from "./card-data.js";
 import { cardExcerpt } from "./card-text.js";
-import type { EntityReference } from "./schema.js";
+import type { EntityReference } from "../../../shared/document/entities/schema.js";
 
 export type EntityRecord = EntityReference & {
   title: string;

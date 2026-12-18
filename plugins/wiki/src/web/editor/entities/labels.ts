@@ -1,6 +1,6 @@
 import type { TranslateFunction } from "@kaneo/plugin-sdk/web";
-import type { EntityDisplay, EntityKind } from "./schema.js";
-import type { entityTranslations } from "./translations.js";
+import type { EntityDisplay, EntityKind } from "../../../shared/document/entities/schema.js";
+import type { entityTranslations } from "../../../shared/document/entities/translations.js";
 
 type EntityKey = keyof (typeof entityTranslations)["en-US"];
 

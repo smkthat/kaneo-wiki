@@ -21,7 +21,7 @@ import { PageHistory } from "./page-history.js";
 import { PageMove } from "./page-move.js";
 import { PageRelations } from "./page-relations.js";
 import { pageAncestors } from "./page-tree.js";
-import { ReviewTools } from "./review/index.js";
+import { ReviewTools } from "./components/review/review-tools.js";
 import { useMaterialRevision } from "./use-material-revision.js";
 import { useWorkspaceApi, type WikiScope, wikiKey } from "./wiki-data.js";
 import { useWikiExport, WikiExportStatus } from "./wiki-export.js";

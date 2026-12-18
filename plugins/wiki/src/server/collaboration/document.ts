@@ -4,8 +4,8 @@ import { prosemirrorToYDoc, yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-
 import { HTTPException } from "hono/http-exception";
 import * as Y from "yjs";
 import { MAX_CONTENT_LENGTH } from "../../contracts.js";
-import { createWikiExtensions, parseWikiMarkdown, serializeWikiMarkdown } from "../../web/editor/markdown.js";
-import { requireValid } from "../../web/editor/wiki-directive.js";
+import { createWikiExtensions, parseWikiMarkdown, serializeWikiMarkdown } from "../../shared/document/markdown.js";
+import { requireValid } from "../../shared/document/wiki-directive.js";
 import { invalid } from "../store/db.js";
 
 export type StoredDocument = { state: Buffer; vector: Buffer };

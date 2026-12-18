@@ -1,6 +1,6 @@
 import { Editor } from "@tiptap/core";
 import { expect, it } from "vitest";
-import { createWikiExtensions, parseWikiMarkdown, serializeWikiMarkdown } from "../src/web/editor/markdown.js";
+import { createWikiExtensions, parseWikiMarkdown, serializeWikiMarkdown } from "../src/shared/document/markdown.js";
 
 it("round-trips rich blocks and inline formatting through editable Markdown", () => {
   const editor = new Editor({

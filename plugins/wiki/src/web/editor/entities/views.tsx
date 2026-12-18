@@ -15,7 +15,13 @@ import { type EntityContext, useEntityContext, useEntityRecord } from "./context
 import { entityGlyphs } from "./glyphs.js";
 import { kindKeys } from "./labels.js";
 import { EntityPickerExtension } from "./picker-state.js";
-import { createEntitySchema, type EntityReference, type EntityTranslator, entityNames, readEntity } from "./schema.js";
+import {
+  createEntitySchema,
+  type EntityReference,
+  type EntityTranslator,
+  entityNames,
+  readEntity,
+} from "../../../shared/document/entities/schema.js";
 import { DisplayMenu, ReferenceAction } from "./reference-actions.js";
 
 type ResolvedEntity = ReturnType<typeof useEntityRecord>;

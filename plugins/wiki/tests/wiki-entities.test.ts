@@ -3,10 +3,10 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskOccurrences } from "../src/domain/task-occurrences.js";
-import { publishedTaskOccurrences } from "../src/server/task-source.js";
-import { createWikiExtensions, serializeWikiMarkdown } from "../src/web/editor/markdown.js";
+import { publishedTaskOccurrences } from "../src/shared/document/task-source.js";
+import { createWikiExtensions, serializeWikiMarkdown } from "../src/shared/document/markdown.js";
 import { applyEntity, entityMarkRange, switchEntityDisplay } from "../src/web/editor/entities/commands.js";
-import { createEntitySchema, entityKinds, entityNames, readEntity } from "../src/web/editor/entities/schema.js";
+import { createEntitySchema, entityKinds, entityNames, readEntity } from "../src/shared/document/entities/schema.js";
 import { translate } from "./translate.js";
 
 let editor: Editor | undefined;

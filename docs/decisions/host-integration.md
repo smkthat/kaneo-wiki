@@ -142,13 +142,13 @@ a session at `/sync/open` and exchange Yjs updates and state vectors at `/sync`.
 Both routes use authenticated HTTP POST. PostgreSQL stores the collaborative
 state, readable Markdown and revision together. No socket server is required.
 
-| Activity                                                         | Interval, excluding network delays and browser throttling                                                                         |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [Editor](../../plugins/wiki/src/web/live/session.ts)             | Sync within 400 ms of a local change when idle. Send pending edits 350 ms after a successful exchange. Retry delays grow to 15 s. |
-| Idle editor                                                      | 550 ms with peers, 1.2 s alone, 5 s in a hidden tab.                                                                              |
-| Active reader                                                    | 1.5 s.                                                                                                                            |
-| [Closed review panel](../../plugins/wiki/src/web/review/data.ts) | Fetch counts and anchor positions every 25 s.                                                                                     |
-| Open review panel                                                | Load discussions and suggestions. Check for changes every 8 s and refresh affected lists.                                         |
+| Activity                                                                             | Interval, excluding network delays and browser throttling                                                                         |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| [Editor](../../plugins/wiki/src/web/live/session.ts)                                 | Sync within 400 ms of a local change when idle. Send pending edits 350 ms after a successful exchange. Retry delays grow to 15 s. |
+| Idle editor                                                                          | 550 ms with peers, 1.2 s alone, 5 s in a hidden tab.                                                                              |
+| Active reader                                                                        | 1.5 s.                                                                                                                            |
+| [Closed review panel](../../plugins/wiki/src/web/hooks/queries/review/use-review.ts) | Fetch counts and anchor positions every 25 s.                                                                                     |
+| Open review panel                                                                    | Load discussions and suggestions. Check for changes every 8 s and refresh affected lists.                                         |
 
 Page revisions also refresh mapped discussions and linked materials.
 [Presence](../../plugins/wiki/src/server/collaboration/presence.ts) tracks up to

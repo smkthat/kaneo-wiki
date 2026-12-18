@@ -30,7 +30,7 @@ import {
   writeProject,
   writeTask,
 } from "./guards.js";
-import { registerReviewRoutes } from "./review.js";
+import { registerReviewRoutes } from "../review/routes.js";
 import {
   database,
   linkedTasksQuery,

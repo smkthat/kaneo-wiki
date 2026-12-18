@@ -64,7 +64,7 @@ license texts share a section with separate versions and build targets.
   added upstream after `is-emoji-supported@0.0.5` declared MIT. The emoji
   extension's `src/generate.ts` uses Emojibase, [emoji-data][emoji] and
   [Unicode data][unicode]. The package includes generated metadata. Wiki
-  [removes image fallbacks](../../plugins/wiki/src/web/editor/rich-extensions.ts)
+  [removes image fallbacks](../../plugins/wiki/src/shared/document/rich-extensions.ts)
   at runtime. The URLs remain in the JavaScript bundles. The archive contains
   no fallback image files.
 - KaTeX code uses MIT. Its fonts use [SIL OFL 1.1][ofl]. The 20 faces

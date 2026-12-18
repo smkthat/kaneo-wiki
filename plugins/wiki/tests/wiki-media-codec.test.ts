@@ -1,6 +1,6 @@
 import { Editor } from "@tiptap/core";
 import { expect, it } from "vitest";
-import { createWikiExtensions, parseWikiMarkdown, serializeWikiMarkdown } from "../src/web/editor/markdown.js";
+import { createWikiExtensions, parseWikiMarkdown, serializeWikiMarkdown } from "../src/shared/document/markdown.js";
 
 it("round-trips local media, captions, embeds and resized players without a browser", () => {
   const editor = new Editor({

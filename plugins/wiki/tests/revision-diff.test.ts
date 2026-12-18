@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { expect, it } from "vitest";
 import type { Revision, RevisionMaterials } from "../src/contracts.js";
 import { compareRevisions } from "../src/web/comparison/revision-diff.js";
-import { createWikiExtensions, parseWikiMarkdown } from "../src/web/editor/markdown.js";
+import { createWikiExtensions, parseWikiMarkdown } from "../src/shared/document/markdown.js";
 
 const empty: RevisionMaterials = {
   assets: [],

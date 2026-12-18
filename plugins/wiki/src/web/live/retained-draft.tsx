@@ -7,10 +7,14 @@ import { yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
 import { useEffect, type RefObject, useState } from "react";
 import * as Y from "yjs";
 import { joinMergedSource, splitWikiSource } from "../../domain/source-body.js";
-import { inspectWikiSource, serializeWikiMarkdown, serializeWikiDirectives } from "../editor/markdown-codec.js";
-import { requireValid } from "../editor/wiki-directive.js";
+import {
+  inspectWikiSource,
+  serializeWikiMarkdown,
+  serializeWikiDirectives,
+} from "../../shared/document/markdown-codec.js";
+import { requireValid } from "../../shared/document/wiki-directive.js";
 import type { LeaveGuard } from "../navigation.js";
-import { reviewCodec } from "../review/model.js";
+import { reviewCodec } from "../components/review/codec.js";
 import { WikiConfirm } from "../wiki-panel-controls.js";
 import { decode, discardPendingSession, type Recovery } from "./session.js";
 
