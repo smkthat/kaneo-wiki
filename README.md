@@ -1,8 +1,7 @@
 <!-- markdownlint-disable-next-line MD041 -->
 <p align="center">
-  <a href="README.md"><img src="docs/assets/readme/badges/en-current.svg"
-    alt="English"></a><a href="README.ru.md"><img src="docs/assets/readme/badges/ru.svg"
-    alt="Русский"></a>
+  <a href="README.ru.md"><img src="docs/assets/readme/badges/languages-en.svg"
+    alt="English selected. Switch to Русский"></a>
 </p>
 
 # <picture><img src="docs/assets/readme/badges/book.svg" width="30" alt=""></picture> Wiki for Kaneo
