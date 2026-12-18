@@ -1,6 +1,6 @@
+import { registerLeaveGuard, clearLeaveGuard } from "./navigation.js";
 import { mergeManualSource } from "../domain/manual-source.js";
 import { splitWikiSource } from "../domain/source-body.js";
-import type { LabelValue } from "../domain/input.js";
 import { PageLabels, selectedLabels } from "./tags/labels.js";
 import type { Editor } from "@tiptap/core";
 import { PageRelations } from "./page-relations.js";
@@ -21,21 +21,8 @@ import {
   workspacePath,
 } from "./wiki-data.js";
 import { WikiConfirm, WikiDisclosure } from "./wiki-panel-controls.js";
-
-type Draft = {
-  title: string;
-  content: string;
-  expectedRevision: number;
-  tagColors?: LabelValue[];
-};
-type SavedDraft = { key: string; base: Draft; value: Draft };
-let retainedDraft: SavedDraft | undefined;
-
-export function hasDraft(userId: string, key: string) {
-  const savedKey = JSON.stringify([userId, key]);
-  return retainedDraft?.key === savedKey;
-}
-
+import { type Draft, readDraft, retainDraft, forgetDraft } from "./page-draft.js";
+export { hasDraft } from "./page-draft.js";
 export function PageForm({
   initialSource,
   scope,
@@ -61,7 +48,7 @@ export function PageForm({
   const api = useWorkspaceApi(scope);
   const queryClient = useQueryClient();
   const key = JSON.stringify([scope.userId, formKey]);
-  const initial = retainedDraft?.key === key ? retainedDraft : undefined;
+  const initial = readDraft(key);
   const [base, setBase] = useState<Draft>(
     () =>
       initial?.base ?? {
@@ -105,8 +92,8 @@ export function PageForm({
   }, [base, page, conflict]);
 
   function clearDraft() {
-    if (retainedDraft?.key === key) retainedDraft = undefined;
-    guard.current = null;
+    forgetDraft(key);
+    clearLeaveGuard(guard);
   }
 
   function discard() {
@@ -125,18 +112,15 @@ export function PageForm({
 
   useEffect(() => {
     if (!dirty) return;
-    retainedDraft = { key, base, value: draft };
+    retainDraft({ key, base, value: draft });
     const handler = {
       messageKey: "leaveDraft" as const,
       discard: () => {
-        if (retainedDraft?.key === key) retainedDraft = undefined;
+        forgetDraft(key);
         onLeave();
       },
     };
-    guard.current = handler;
-    return () => {
-      if (guard.current === handler) guard.current = null;
-    };
+    return registerLeaveGuard(guard, handler);
   }, [base, dirty, draft, guard, key, onLeave]);
 
   const save = useMutation({
@@ -156,7 +140,7 @@ export function PageForm({
         : api.post<WikiPage>(path, { ...doc, parentId });
     },
     onSuccess: (saved) => {
-      if (retainedDraft?.key === key) retainedDraft = undefined;
+      forgetDraft(key);
       if (mounted.current) {
         clearDraft();
         onSave(saved);

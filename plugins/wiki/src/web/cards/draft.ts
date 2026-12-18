@@ -1,3 +1,4 @@
+import { registerLeaveGuard, clearLeaveGuard } from "../navigation.js";
 import { type RefObject, useEffect, useState } from "react";
 import { type CardKind, type CardView, defaultCardView, resolveCardView } from "../../card-preferences.js";
 import type { LeaveGuard } from "../navigation.js";
@@ -45,14 +46,11 @@ export function useCardDraft(kind: CardKind, shared: boolean, guard: RefObject<L
         setFailure(null);
       },
     };
-    guard.current = entry;
-    return () => {
-      if (guard.current === entry) guard.current = null;
-    };
+    return registerLeaveGuard(guard, entry);
   }, [draft, guard]);
 
   function discard() {
-    if (guard.current?.messageKey === "cardDiscardDraft") guard.current = null;
+    if (guard.current?.messageKey === "cardDiscardDraft") clearLeaveGuard(guard);
     setDraft(null);
     setFailure(null);
   }

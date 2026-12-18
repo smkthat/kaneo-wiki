@@ -31,6 +31,18 @@ export function cardSelection(hash: string) {
 
 type LeaveMessage = "cardDiscardDraft" | "leaveDraft" | "liveLeave" | "liveDiscardReview";
 export type LeaveGuard = { messageKey: LeaveMessage; discard: () => void };
+
+export function clearLeaveGuard(guard: { current: LeaveGuard | null }) {
+  guard.current = null;
+}
+
+// Only the owner may release the guard. Another panel may already have replaced it.
+export function registerLeaveGuard(guard: { current: LeaveGuard | null }, next: LeaveGuard) {
+  guard.current = next;
+  return () => {
+    if (guard.current === next) clearLeaveGuard(guard);
+  };
+}
 type PendingNavigation = {
   action: () => void;
   messageKey: LeaveMessage;

@@ -1,55 +1,14 @@
 import { Popover } from "@base-ui/react/popover";
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, Tag } from "lucide-react";
 import { type KeyboardEvent, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import { projectPath } from "../../contracts.js";
 import type { LabelValue } from "../../domain/input.js";
 import { patchTags, readTags, tagKey } from "../../domain/tags.js";
-import { projectRead, useWorkspaceApi, type WikiScope, wikiKey, workspacePath } from "../wiki-data.js";
+import { type WikiScope } from "../wiki-data.js";
 import "./labels.css";
-
-export type LabelRow = LabelValue & {
-  id: string;
-  count: number;
-  version: number;
-};
-export function useLabels(scope: WikiScope, enabled = true) {
-  const api = useWorkspaceApi(scope);
-  const client = useQueryClient();
-  return useQuery({
-    queryKey: [...wikiKey(scope), "labels"],
-    enabled,
-    queryFn: () =>
-      projectRead(
-        api.get<LabelRow[]>(workspacePath(projectPath(scope.projectId) + "/tags", scope.workspaceId)),
-        client,
-        scope,
-      ),
-    refetchOnMount: "always",
-    refetchInterval: 30_000,
-  });
-}
-export function useLabelAccess(scope: WikiScope, enabled = true) {
-  const api = useWorkspaceApi(scope);
-  const client = useQueryClient();
-  return useQuery({
-    queryKey: [...wikiKey(scope), "labelAccess"],
-    enabled,
-    queryFn: () =>
-      projectRead(
-        api.get<{ create: boolean; update: boolean; remove: boolean }>(
-          workspacePath(projectPath(scope.projectId) + "/tags/access", scope.workspaceId),
-        ),
-        client,
-        scope,
-      ),
-    refetchOnMount: "always",
-  });
-}
+import { useLabels, useLabelAccess } from "../hooks/queries/use-labels.js";
 export { LabelChip } from "./label-chip.js";
-
 import { LabelChip, labelColor } from "./label-chip.js";
 
 const palette = [

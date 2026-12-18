@@ -1,9 +1,10 @@
+import { useLabels } from "../hooks/queries/use-labels.js";
 import { useT } from "@kaneo/plugin-sdk/web";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { WikiScope } from "../wiki-data.js";
 import { tagKey } from "../../domain/tags.js";
-import { dismissLabelPicker, LabelChip, useLabels } from "./labels.js";
+import { dismissLabelPicker, LabelChip } from "./labels.js";
 
 export function LabelSearch({
   scope,

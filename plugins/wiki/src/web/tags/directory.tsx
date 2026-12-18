@@ -1,3 +1,4 @@
+import { useLabels, useLabelAccess, type LabelRow } from "../hooks/queries/use-labels.js";
 import { Button, Input } from "@kaneo/plugin-sdk/ui";
 import { useT, isPluginApiError } from "@kaneo/plugin-sdk/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import {
   type WikiScope,
 } from "../wiki-data.js";
 import { wikiHref } from "../navigation.js";
-import { LabelChip, LabelColor, LabelDialog, useLabels, useLabelAccess, type LabelRow } from "./labels.js";
+import { LabelChip, LabelColor, LabelDialog } from "./labels.js";
 
 type Impact = {
   tag: Omit<LabelRow, "count">;
