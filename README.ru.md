@@ -37,7 +37,7 @@
 Миа и Алекс пишут спецификацию для предложенной функции — тегов страниц.
 В следующей задаче Алекс по истории правок находит пропущенную проверку.
 
-<a href="#полное-демо">
+<a href="docs/assets/readme/ru/promo.webp">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/ru/demo-still.webp">
   <source media="(max-width: 540px)" srcset="docs/assets/readme/ru/demo-small.webp">
@@ -53,8 +53,6 @@
 
 <details>
 <summary align="center">Смотреть ролик целиком · 2:24</summary>
-
-### Полное демо
 
 ![Миа и Алекс пишут и рецензируют спецификацию, затем проверяют историю правок.](docs/assets/readme/ru/promo.webp)
 

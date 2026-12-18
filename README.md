@@ -36,7 +36,7 @@ The short preview shows a task card on a release checklist. In the full video,
 Mia and Alex write a spec for a proposed feature, page tags. Alex uses the
 revision history to find a missing test case in his next task.
 
-<a href="#full-demo">
+<a href="docs/assets/readme/en/promo.webp">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/en/demo-still.webp">
   <source media="(max-width: 540px)" srcset="docs/assets/readme/en/demo-small.webp">
@@ -52,8 +52,6 @@ revision history to find a missing test case in his next task.
 
 <details>
 <summary align="center">Watch the full film · 2:12</summary>
-
-### Full demo
 
 ![Mia and Alex write and review a spec, then check its revision history.](docs/assets/readme/en/promo.webp)
 
