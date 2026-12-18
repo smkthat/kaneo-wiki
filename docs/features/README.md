@@ -16,10 +16,10 @@ Keep guides, decisions and project notes in Wiki. Link a page to the Kaneo tasks
 
 [Full feature list](#full-feature-list)
 
-<a href="#pages--organization"><img width="48%"
+<a href="#pages--organization"><img width="390"
   src="../assets/readme/en/use-2.webp"
   alt="A support page and its attachments"></a>
-<a href="#kaneo-tasks--references"><img width="48%"
+<a href="#kaneo-tasks--references"><img width="390"
   src="../assets/readme/en/use-5.webp"
   alt="DOC-24 is assigned to MK, in progress and due June 19"></a>
 
@@ -29,10 +29,10 @@ tree for a guide, then jump to the step you need from its table of contents.
 **[Docs and tasks](#kaneo-tasks--references)** — Add a task card to a guide to see its status
 and due date. Select the card to open the task in Kaneo.
 
-<a href="#collaboration--review"><img width="48%"
+<a href="#collaboration--review"><img width="390"
   src="../assets/readme/en/use-3.webp"
   alt="Two authors editing meeting notes"></a>
-<a href="#writing--formatting"><img width="48%"
+<a href="#writing--formatting"><img width="390"
   src="../assets/readme/en/use-4.webp"
   alt="Commands in a versioned guide"></a>
 
@@ -42,10 +42,10 @@ and place the Kaneo task next to the decision that prompted it.
 **[Technical documentation](#writing--formatting)** — Write in Markdown or build a page with
 blocks. Add code with syntax highlighting, equations and tables.
 
-<a href="#collaboration--review"><img width="48%"
+<a href="#collaboration--review"><img width="390"
   src="../assets/readme/en/use-7.webp"
   alt="Accepting a suggested date change"></a>
-<a href="#kaneo-tasks--references"><img width="48%"
+<a href="#kaneo-tasks--references"><img width="390"
   src="../assets/readme/en/use-6.webp"
   alt="A first-week checklist with a mentor"></a>
 
@@ -55,10 +55,10 @@ Readers see the edit once it’s accepted. Compare revisions in the page history
 **[Onboarding](#kaneo-tasks--references)** — Give new teammates a first-week checklist with
 links to guides and a card for their mentor.
 
-<a href="#writing--formatting"><img width="48%"
+<a href="#writing--formatting"><img width="390"
   src="../assets/readme/en/use-1.webp"
   alt="A note with the formatting toolbar open"></a>
-<a href="#files-media--export"><img width="48%"
+<a href="#files-media--export"><img width="390"
   src="../assets/readme/en/highlight-8.webp"
   alt="The release handbook’s attachments and export options"></a>
 

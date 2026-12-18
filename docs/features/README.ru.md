@@ -17,10 +17,10 @@ tags: [wiki, plugins, reference]
 
 [Полный список функций](#полный-список-функций)
 
-<a href="#страницы-и-навигация"><img width="48%"
+<a href="#страницы-и-навигация"><img width="390"
   src="../assets/readme/ru/use-2.webp"
   alt="Страница поддержки и её вложения"></a>
-<a href="#задачи-и-ссылки-kaneo"><img width="48%"
+<a href="#задачи-и-ссылки-kaneo"><img width="390"
   src="../assets/readme/ru/use-5.webp"
   alt="Задача DOC-24 в работе, исполнитель MK, срок 19 июня"></a>
 
@@ -30,10 +30,10 @@ tags: [wiki, plugins, reference]
 **[Документация и задачи](#задачи-и-ссылки-kaneo)** — Вставьте карточку задачи в инструкцию,
 чтобы видеть статус и срок. Нажмите на карточку, чтобы открыть задачу в Kaneo.
 
-<a href="#совместная-работа-и-ревью"><img width="48%"
+<a href="#совместная-работа-и-ревью"><img width="390"
   src="../assets/readme/ru/use-3.webp"
   alt="Два автора редактируют протокол"></a>
-<a href="#редактор-и-markdown"><img width="48%"
+<a href="#редактор-и-markdown"><img width="390"
   src="../assets/readme/ru/use-4.webp"
   alt="Команды в руководстве с историей правок"></a>
 
@@ -43,10 +43,10 @@ tags: [wiki, plugins, reference]
 **[Техническая документация](#редактор-и-markdown)** — Пишите в Markdown или собирайте
 страницу из блоков. Добавляйте код с подсветкой, формулы и таблицы.
 
-<a href="#совместная-работа-и-ревью"><img width="48%"
+<a href="#совместная-работа-и-ревью"><img width="390"
   src="../assets/readme/ru/use-7.webp"
   alt="Принятие предложения изменить дату"></a>
-<a href="#задачи-и-ссылки-kaneo"><img width="48%"
+<a href="#задачи-и-ссылки-kaneo"><img width="390"
   src="../assets/readme/ru/use-6.webp"
   alt="Чек-лист первой недели и карточка наставника"></a>
 
@@ -56,10 +56,10 @@ tags: [wiki, plugins, reference]
 **[Адаптация новичков](#задачи-и-ссылки-kaneo)** — Соберите на одной странице план первой
 недели, ссылки на инструкции и карточку наставника.
 
-<a href="#редактор-и-markdown"><img width="48%"
+<a href="#редактор-и-markdown"><img width="390"
   src="../assets/readme/ru/use-1.webp"
   alt="Заметка с панелью форматирования"></a>
-<a href="#файлы-медиа-и-экспорт"><img width="48%"
+<a href="#файлы-медиа-и-экспорт"><img width="390"
   src="../assets/readme/ru/highlight-8.webp"
   alt="Вложения руководства по релизу и экспорт в ZIP"></a>
 
