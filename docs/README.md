@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.5"
-date: "2026-12-17"
-reason: "Index the project labels workflow."
+version: "1.4.6"
+date: "2026-12-18"
+reason: "Index both editions of the Wiki feature catalog."
 tags: [wiki, plugins, reference]
 ---
 
@@ -15,6 +15,7 @@ tags: [wiki, plugins, reference]
 
 ## Use Wiki
 
+- Browse the feature catalog in [English](features/README.md) or [Russian](features/README.ru.md).
 - [Assign project labels and filter pages](user/editor.md#page-labels).
 - [Navigate pages](user/editor.md#navigation-and-links) or
   [choose a language](user/editor.md#interface-language).

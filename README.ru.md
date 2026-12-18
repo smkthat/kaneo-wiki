@@ -15,7 +15,7 @@
 [![Plugin API v1](docs/assets/readme/badges/api.svg)](docs/decisions/host-integration.md)
 [![Лицензия MIT](docs/assets/readme/badges/license-ru.svg)](LICENSE)
 
-[Демо](#вики-в-действии) · [Как использовать](#как-использовать-вики) ·
+[Демо](#вики-в-действии) · [Каталог возможностей](docs/features/README.ru.md) ·
 [Быстрый старт](#быстрый-старт) · [Как устроено](#как-устроена-вики) ·
 [Идеи](#идеи-для-развития-вики) · [Участие](#помогите-улучшить-вики)
 
@@ -50,111 +50,7 @@
 
 ## Как использовать Вики
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
-![Задача DOC-24 в работе, исполнитель MK, срок 19 июня](docs/assets/readme/ru/use-5.webp)
-
-**[Докумен&shy;тация и задачи&#8239;↗](docs/user/editor.md#references-and-media)**
-
-Вставьте карточку задачи в инструкцию, чтобы видеть статус и срок.
-Нажмите на карточку, чтобы открыть задачу в Kaneo.
-
-</td>
-<td width="50%" valign="top">
-
-![Два автора редактируют протокол](docs/assets/readme/ru/use-3.webp)
-
-**[Протоколы встреч&#8239;↗](docs/user/editor.md#live-editing-and-recovery)**
-
-Ведите протокол вместе. Отметьте ответ&shy;ственного через `@` и добавьте рядом
-с решением задачу из Kaneo.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-![Команды в руководстве с историей правок](docs/assets/readme/ru/use-4.webp)
-
-**[Техни&shy;ческая докумен&shy;тация&#8239;↗](docs/user/editor.md#markdown-source)**
-
-Пишите в Markdown или собирайте страницу из блоков. Добавляйте код с подсветкой,
-формулы и таблицы.
-
-</td>
-<td width="50%" valign="top">
-
-![Страница поддержки и её вложения](docs/assets/readme/ru/use-2.webp)
-
-**[База знаний проекта&#8239;↗](docs/user/editor.md#navigation-and-links)**
-
-Разложите инструкции по разделам. Найдите страницу в дереве и перейдите
-к нужному шагу по оглавлению.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-![Принятие предложения изменить дату](docs/assets/readme/ru/use-7.webp)
-
-**[Рецензи&shy;рование&#8239;↗](docs/user/editor.md#comments-and-suggestions)**
-
-Предложите замену и обсудите её с автором. Читатели увидят правку после принятия.
-Сравнить версии можно в истории.
-
-</td>
-<td width="50%" valign="top">
-
-![Чек-лист первой недели и карточка наставника](docs/assets/readme/ru/use-6.webp)
-
-**[Адаптация новичков&#8239;↗](docs/user/editor.md#references-and-media)**
-
-Соберите на одной странице план первой недели, ссылки на инструкции и
-карточку наставника.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-![Заметка с панелью форматирования](docs/assets/readme/ru/use-1.webp)
-
-**[Личные заметки&#8239;↗](docs/user/editor.md#write-and-arrange-blocks)**
-
-Запишите идею или составьте свой чек-лист на странице проекта.
-Заметку смогут прочитать и другие участники с доступом к проекту.
-
-</td>
-<td width="50%" valign="top">
-
-![Вложения руководства по релизу и экспорт в ZIP](docs/assets/readme/ru/highlight-8.webp)
-
-**[Передача мате&shy;риалов&#8239;↗](docs/user/editor.md#export-materials)**
-
-Скачайте инструкцию в ZIP. В архив войдут Markdown, доступные вложения,
-на которые ссылается текст, и ссылки на связанные документы.
-
-</td>
-</tr>
-</table>
-
-<details>
-<summary>Описание всех инструментов</summary>
-
-[Дерево страниц](docs/user/editor.md#navigation-and-links) ·
-[Связь с задачей](docs/user/editor.md#link-a-task) ·
-[Редактор](docs/user/editor.md#write-and-arrange-blocks) ·
-[Вложения и упоминания](docs/user/editor.md#references-and-media) ·
-[Вид карточек](docs/user/editor.md#card-display) ·
-[Совместная работа](docs/user/editor.md#live-editing-and-recovery) ·
-[Метки страниц](docs/user/editor.md#page-labels) · [Markdown](docs/user/editor.md#markdown-source) ·
-[Комментарии и предложения](docs/user/editor.md#comments-and-suggestions) ·
-[История и восстановление](docs/user/editor.md#history-and-restore)
-
-</details>
+**[Все возможности Вики](docs/features/README.ru.md)**
 
 ## Быстрый старт
 
