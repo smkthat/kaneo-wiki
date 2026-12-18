@@ -14,18 +14,34 @@ test("documentation checks keep running and source moves still require code chec
 
 test("notice checks cover dependencies, licenses and build inputs without rebuilding for docs or ordinary edits", () => {
   for (const path of [
-    "pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "LICENSE",
-    "vendor/kaneo-sdk/packages/plugin-sdk/package.json", "vendor/kaneo-editor/LICENSE",
-    "vendor/kaneo-editor/NOTICE.md", "vendor/kaneo-sdk/packages/plugin-sdk/LICENSE.md",
-    "plugins/wiki/package.json", "plugins/wiki/LICENSE", "plugins/wiki/THIRD_PARTY_NOTICES.txt",
-    "plugins/wiki/scripts/licenses.mjs", "plugins/wiki/scripts/license-inputs.mjs",
-    "plugins/wiki/scripts/licenses/prism.txt", "plugins/wiki/scripts/build-migrator.mjs",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "package.json",
+    "LICENSE",
+    "vendor/kaneo-sdk/packages/plugin-sdk/package.json",
+    "vendor/kaneo-editor/LICENSE",
+    "vendor/kaneo-editor/NOTICE.md",
+    "vendor/kaneo-sdk/packages/plugin-sdk/LICENSE.md",
+    "plugins/wiki/package.json",
+    "plugins/wiki/LICENSE",
+    "plugins/wiki/THIRD_PARTY_NOTICES.txt",
+    "plugins/wiki/scripts/licenses.mjs",
+    "plugins/wiki/scripts/license-inputs.mjs",
+    "plugins/wiki/scripts/licenses/prism.txt",
+    "plugins/wiki/scripts/build-migrator.mjs",
     "plugins/wiki/vite.config.ts",
   ]) {
     assert(codeChanged([path]), path);
     assert(noticesChanged(["README.md", path]), path);
   }
-  assert(!noticesChanged(["README.md", "docs/development/licensing.md", "vendor/kaneo-sdk/UPSTREAM.md", "plugins/wiki/src/file.ts"]));
+  assert(
+    !noticesChanged([
+      "README.md",
+      "docs/development/licensing.md",
+      "vendor/kaneo-sdk/UPSTREAM.md",
+      "plugins/wiki/src/file.ts",
+    ]),
+  );
 });
 
 const release = "release/wiki-31-v0.4.0";
@@ -43,7 +59,12 @@ test("PRs preserve applied migrations and only append numbered SQL files", () =>
 test("only a matching, case-sensitive release branch into develop can bump the version", () => {
   const bumped = { ...base, version: "0.4.0" };
   assert.throws(() => checkChange(base, bumped), /release PR/);
-  for (const ref of ["Release/wiki-31-v0.4.0", "release/Wiki-31-v0.4.0", "release/wiki-0-v0.4.0", "release/wiki-31-v0.4.0-rc.1"]) {
+  for (const ref of [
+    "Release/wiki-31-v0.4.0",
+    "release/Wiki-31-v0.4.0",
+    "release/wiki-0-v0.4.0",
+    "release/wiki-31-v0.4.0-rc.1",
+  ]) {
     assert.throws(() => checkChange(base, bumped, ref, "develop"), /Expected release/);
   }
   assert.throws(() => checkChange(base, bumped, release, "Develop"), /develop/);
@@ -61,7 +82,7 @@ test("nested PRs inherit work notes but develop requires a clean result, even on
   }
 });
 
-test("the develop handoff checks real commits and the index and keeps inherited notes on disk", t => {
+test("the develop handoff checks real commits and the index and keeps inherited notes on disk", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "wiki-handoff-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   // Keep the caller's Git index, hooks and configuration out of the fixture.
@@ -78,17 +99,36 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   }
   const git = (...args) => run("git", args);
   const make = (target, failure) => run("make", [target], {}, failure);
-  const pr = (base, failure) => run(process.execPath, ["ops/check-pr.mjs"], {
-    BASE_SHA: git("rev-parse", base), GITHUB_BASE_REF: base, GITHUB_OUTPUT: join(cwd, "result"),
-  }, failure);
+  const pr = (base, failure) =>
+    run(
+      process.execPath,
+      ["ops/check-pr.mjs"],
+      {
+        BASE_SHA: git("rev-parse", base),
+        GITHUB_BASE_REF: base,
+        GITHUB_OUTPUT: join(cwd, "result"),
+      },
+      failure,
+    );
   const write = (file, value) => writeFileSync(join(cwd, file), value);
   git("init", "-b", "develop");
   git("config", "user.name", "Wiki test");
   git("config", "user.email", "wiki@example.invalid");
-  for (const dir of ["ops", "plugins/wiki/migrations", "plugins/wiki/scripts", ".work/feat/parent", ".work/feat/child"]) {
+  for (const dir of [
+    "ops",
+    "plugins/wiki/migrations",
+    "plugins/wiki/scripts",
+    ".work/feat/parent",
+    ".work/feat/child",
+  ]) {
     mkdirSync(join(cwd, dir), { recursive: true });
   }
-  for (const file of ["Makefile", "ops/check-pr.mjs", "ops/wiki-release.mjs", "plugins/wiki/scripts/migration-name.mjs"]) {
+  for (const file of [
+    "Makefile",
+    "ops/check-pr.mjs",
+    "ops/wiki-release.mjs",
+    "plugins/wiki/scripts/migration-name.mjs",
+  ]) {
     copyFileSync(new URL(`../${file}`, import.meta.url), join(cwd, file));
   }
   write("plugins/wiki/package.json", '{"version":"0.3.0"}');

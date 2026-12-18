@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.6"
-date: "2026-12-18"
-reason: "Record the feature catalog link and full video link in both READMEs."
+version: "1.6.7"
+date: "2026-12-19"
+reason: "Record the new contributor checks and CI trigger."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,9 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- Contributors get [staged formatting and lint checks](docs/development/commands.md#source-layout-and-checks).
+  GitHub checks run only for pull requests targeting `develop`.
 
 - Both READMEs link to the localized feature catalog and the full promo video.
 

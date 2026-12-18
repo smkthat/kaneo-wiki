@@ -10,7 +10,8 @@ test("host fixtures require WIKI_CHECK_HOST=1 before any request or write", asyn
   await using dir = await mkdtempDisposable(join(tmpdir(), "wiki-host-test-"));
   const fixture = join(dir.path, "users.json");
   const stub = "data:text/javascript,globalThis.fetch = url => { console.log(url); process.exit(42); }";
-  const run = env => spawnSync(process.execPath, ["--import", stub, "ops/pilot.mjs", fixture], { env, encoding: "utf8" });
+  const run = (env) =>
+    spawnSync(process.execPath, ["--import", stub, "ops/pilot.mjs", fixture], { env, encoding: "utf8" });
   for (const env of [{}, { WIKI_CHECK_HOST: "0" }, { WIKI_CHECK_HOST: "true" }]) {
     const result = run(env);
     assert.equal(result.status, 1);

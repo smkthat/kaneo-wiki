@@ -1,17 +1,20 @@
 name: Wiki checks
 on:
   pull_request:
+    branches: [develop]
     types: [opened, synchronize, reopened, edited, closed]
-  workflow_dispatch:
+env:
+  HUSKY: "0"
 concurrency:
-  group: wiki-${{ github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
+  group: wiki-${{ github.event.action != 'closed' && (github.event.action != 'edited' || github.event.changes.base.ref.from != null) && github.event.number || github.run_id }}
+  cancel-in-progress: ${{ github.event.action != 'closed' && (github.event.action != 'edited' || github.event.changes.base.ref.from != null) }}
 permissions:
   contents: read
 jobs:
   check:
     if: >-
-      github.event.action != 'closed' ||
+      (github.event.action != 'closed' &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null)) ||
       (github.event.pull_request.merged && github.base_ref == 'develop' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       startsWith(github.head_ref, 'release/wiki-'))
@@ -22,9 +25,8 @@ jobs:
     timeout-minutes: 20
     env:
       CANDIDATE: >-
-        ${{ github.event_name == 'workflow_dispatch' ||
-        (github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository &&
-        startsWith(github.head_ref, 'release/wiki-')) }}
+        ${{ github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.head_ref, 'release/wiki-') }}
     outputs:
       version: ${{ steps.prepare.outputs.release }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -45,7 +47,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node ops/check-pr.mjs
       - run: make install
-      - run: make docs-check
+      - run: make docs-check format-check
       - name: Check metadata, types, lint and unit tests
         if: env.CANDIDATE != 'true' && steps.scope.outputs.code == 'true'
         run: make typecheck lint test

@@ -19,8 +19,10 @@ export function candidate(pr, repo, sha) {
   const version = branchVersion(pr?.head.ref);
   if (!version) return null;
   assert(pr.merged && pr.merge_commit_sha === sha, "PR does not match the pushed commit");
-  assert(pr.base.ref === "develop" && pr.base.repo.full_name === repo && pr.head.repo?.full_name === repo,
-    "Only same-repository releases into develop are allowed");
+  assert(
+    pr.base.ref === "develop" && pr.base.repo.full_name === repo && pr.head.repo?.full_name === repo,
+    "Only same-repository releases into develop are allowed",
+  );
   assert.equal(pr.merged_by?.login, repo.split("/")[0], "The repository owner must merge the release");
   return version;
 }
@@ -41,8 +43,12 @@ function confirmMerge(repo, sha, event) {
 const compare = (a, b) => a.localeCompare(b, "en", { numeric: true });
 
 export function previousRelease(tags, version) {
-  return tags.filter(tag => tag.startsWith("wiki-v") && stable.test(tag.slice(6)) &&
-    tag !== `wiki-v${version}`).sort(compare).at(-1) ?? pilot;
+  return (
+    tags
+      .filter((tag) => tag.startsWith("wiki-v") && stable.test(tag.slice(6)) && tag !== `wiki-v${version}`)
+      .sort(compare)
+      .at(-1) ?? pilot
+  );
 }
 
 export function prepare({ version, packed, api, previous }, changelog, target) {
@@ -60,20 +66,24 @@ export function prepare({ version, packed, api, previous }, changelog, target) {
     const header = sections[1].split("\n")[0];
     const date = header.split(" - ")[1];
     assert.equal(header, `${version} - ${new Date(date).toISOString().slice(0, 10)}`, "Invalid release heading");
-    assert.equal(sections.filter(s => s.startsWith(`${version} - `)).length, 1, "Duplicate release heading");
+    assert.equal(sections.filter((s) => s.startsWith(`${version} - `)).length, 1, "Duplicate release heading");
     notes = sections[1].slice(header.length).trim();
     const headings = notes.split(/^### +/m).slice(1);
     for (const name of ["Compatibility", "Upgrade", "Rollback"]) {
-      const matches = headings.filter(text => text.split("\n", 1)[0].trim() === name);
+      const matches = headings.filter((text) => text.split("\n", 1)[0].trim() === name);
       assert.equal(matches.length, 1, `Expected one ${name} heading`);
       const body = matches[0].split("\n").slice(1).join("\n").trim();
       assert(body, `Empty ${name} section`);
       if (name === "Compatibility") assert.match(body, /usekaneo\/kaneo@[\da-f]{40}\b/);
     }
-    assert(headings.some(text => /^(Added|Changed|Deprecated|Removed|Fixed|Security|Breaking changes)\b[^\n]*\n\s*\S/.test(text)),
-      "Describe at least one change");
+    assert(
+      headings.some((text) =>
+        /^(Added|Changed|Deprecated|Removed|Fixed|Security|Breaking changes)\b[^\n]*\n\s*\S/.test(text),
+      ),
+      "Describe at least one change",
+    );
   }
-  const links = changelog.split("\n").filter(line => {
+  const links = changelog.split("\n").filter((line) => {
     const key = /^\[([^\]]+)\]: https:\/\//.exec(line)?.[1];
     return key && notes.includes(`][${key}]`) && !notes.includes(line);
   });
@@ -86,7 +96,8 @@ function main() {
   const event = env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8")) : {};
   const publish = !process.argv.includes("--dry-run") && releaseEvent(env.GITHUB_EVENT_NAME, event);
   if (publish) assert.equal(sha, env.GITHUB_SHA);
-  const target = publish ? confirmMerge(env.GITHUB_REPOSITORY, sha, event)
+  const target = publish
+    ? confirmMerge(env.GITHUB_REPOSITORY, sha, event)
     : branchVersion(env.GITHUB_HEAD_REF || git("branch", "--show-current"));
 
   const manifest = "plugins/wiki/package.json";
@@ -96,22 +107,31 @@ function main() {
   const previous = JSON.parse(git("show", `${baseline}:${manifest}`)).version;
   if (baseline !== pilot) assert.equal(baseline, `wiki-v${previous}`, "Previous tag does not match the manifest");
   if (target && env.GITHUB_EVENT_NAME === "pull_request") {
-    assert.equal(JSON.parse(git("show", `HEAD^1:${manifest}`)).version, previous,
-      "Bump the previous release version only in the release PR");
+    assert.equal(
+      JSON.parse(git("show", `HEAD^1:${manifest}`)).version,
+      previous,
+      "Bump the previous release version only in the release PR",
+    );
   }
   const archive = `local-kaneo-wiki-${version}.tgz`;
   const file = `output/wiki-release/${archive}`;
-  const member = name => execFileSync("tar", ["-xOzf", file, `package/${name}`], {
-    encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
-  });
-  const json = name => JSON.parse(member(name));
+  const member = (name) =>
+    execFileSync("tar", ["-xOzf", file, `package/${name}`], {
+      encoding: "utf8",
+      maxBuffer: 8 * 1024 * 1024,
+    });
+  const json = (name) => JSON.parse(member(name));
   const css = member("dist/web/index.css");
   assert.match(css, /data:font\/woff2;/, "Missing embedded math fonts");
   assert.doesNotMatch(css, /data:font\/(woff|ttf);/, "Unexpected legacy font formats in the bundle");
   const packed = json("package.json");
   assert.equal(packed.name, "@local/kaneo-wiki");
   const api = json("dist/openapi.json").info.version;
-  const notes = prepare({ version, packed: packed.version, api, previous }, readFileSync("CHANGELOG.md", "utf8"), target);
+  const notes = prepare(
+    { version, packed: packed.version, api, previous },
+    readFileSync("CHANGELOG.md", "utf8"),
+    target,
+  );
   const checksum = createHash("sha256").update(readFileSync(file)).digest("hex");
   const summary = `Wiki ${version} · ${sha}\n\n${checksum}  ${archive}\n\n${notes}\n`;
   console.log(summary);

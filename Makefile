@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
 ARCHIVE = output/wiki-release/$$(awk '{print $$2}' output/wiki-release/SHA256SUMS)
-.PHONY: help doctor install build typecheck lint test docs-check check prepare-develop check-develop pack dev dev-stop dev-logs \
+.PHONY: help doctor install build typecheck lint test format format-check docs-check check prepare-develop check-develop pack dev dev-stop dev-logs \
         smoke smoke-files upgrade-check ci release-check release-prepare pilot-status pilot-backup pilot-update
 
 help: ## Show available commands. Nothing runs by default.
@@ -32,7 +32,13 @@ docs-check: ## Check Markdown, metadata, relative links and anchors.
 	pnpm exec markdownlint-cli2 "*.md" "docs/**/*.md" ".github/PULL_REQUEST_TEMPLATE.md"
 	node ops/check-docs.mjs
 
-check: docs-check typecheck lint test ## Run everyday checks without a database or Docker.
+format: ## Format project files with Oxfmt.
+	pnpm format
+
+format-check: ## Check project formatting without writing.
+	pnpm format:check
+
+check: docs-check format-check typecheck lint test ## Run everyday checks without a database or Docker.
 
 prepare-develop: ## Stage removal of all tracked .work/ notes for develop. Keep the local files.
 	@git diff --cached --quiet || { echo "Review staged changes first."; exit 1; }
@@ -66,7 +72,7 @@ smoke-files: pack ## Exercise the packed plugin with temporary S3 storage.
 upgrade-check: pack ## Rehearse installation, upgrade and restore on temporary data.
 	bash ops/check-local.sh upgrade
 
-ci: docs-check pack lint ## Run full local checks with PostgreSQL, S3 and Chromium.
+ci: docs-check format-check pack lint ## Run full local checks with PostgreSQL, S3 and Chromium.
 	pnpm typecheck
 	node ops/check-browser-math-styles.mjs
 	node --test ops/*.test.mjs

@@ -1,0 +1,457 @@
+.wiki-review-tools,
+.wiki-review-row,
+.wiki-review-by,
+.wiki-review-header,
+.wiki-review-notice,
+.wiki-review-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.wiki-review-tools {
+  display: inline-flex;
+  gap: 0.125rem;
+  flex: none;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+.wiki-reader-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+.wiki-review-tools button {
+  position: relative;
+  flex: none;
+}
+.wiki-review-dot {
+  position: absolute;
+  inset-block-start: 0.125rem;
+  inset-inline-end: 0.125rem;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  background: var(--primary);
+  border-radius: 50%;
+}
+.wiki-review-backdrop.wiki-panel-dialog-backdrop {
+  z-index: 48;
+}
+.wiki-review {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 8px);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 16%);
+  margin: auto;
+  width: min(78rem, calc(100vw - 3rem));
+  height: min(53rem, calc(100dvh - 4rem));
+  overflow: hidden;
+  outline: none;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.wiki-review :where(h2, h3, h4, p) {
+  margin: 0;
+}
+.wiki-review :where(small, time) {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.wiki-review :where(input[type="checkbox"]) {
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.wiki-review-sidebar .wiki-review-row > .wiki-panel-field {
+  max-inline-size: 100%;
+}
+.wiki-review-proposals .wiki-review-row > .wiki-panel-field {
+  flex: 1 1 7.5rem;
+}
+.wiki-review-header,
+.wiki-review-notice {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1rem;
+}
+.wiki-review-header h2 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.wiki-review-header p {
+  flex: 1 1 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted-foreground);
+}
+.wiki-review-row,
+.wiki-review-notice {
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.wiki-review-notice {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  gap: 0.5rem;
+}
+.wiki-review-notice > span:first-child {
+  margin-inline-end: auto;
+}
+.wiki-review-notice strong {
+  color: var(--foreground);
+}
+.wiki-review :where(.wiki-panel-error) {
+  padding: 0.375rem 1rem;
+}
+.wiki-review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 32vw, 24rem);
+  flex: 1;
+  min-height: 0;
+}
+.wiki-review-proposals {
+  grid-template-columns: clamp(15rem, 25vw, 19rem) minmax(0, 1fr);
+}
+.wiki-review-sidebar,
+.wiki-review-draft,
+.wiki-review-context,
+.wiki-review-version {
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.wiki-review-context {
+  padding: 1.75rem clamp(1rem, 4vw, 3rem);
+}
+.wiki-review-context > h3 {
+  font-size: 1.5rem;
+  font-weight: 650;
+  margin-bottom: 1.35rem;
+}
+.wiki-review-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  align-items: stretch;
+  min-height: 0;
+  min-width: 0;
+  padding: 0.875rem;
+  border-left: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+}
+.wiki-review-sidebar > * {
+  flex: none;
+}
+.wiki-review-proposals .wiki-review-sidebar {
+  border-left: none;
+  border-right: 1px solid var(--border);
+}
+.wiki-review-thread,
+.wiki-review-item {
+  padding: 0.675rem 0.75rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--background);
+  min-width: 0;
+}
+.wiki-review-thread[data-active],
+.wiki-review-item[data-active] {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 15%, transparent);
+}
+.wiki-review-quote {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: start;
+  padding-left: 0.5rem;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-left: 2px solid #d5a532;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.wiki-review-quote:disabled {
+  cursor: default;
+}
+.wiki-review-comment {
+  padding-block: 0.575rem;
+  border-bottom: 1px solid var(--border);
+}
+.wiki-review-comment + button {
+  margin-top: 0.375rem;
+}
+.wiki-review-by {
+  font-size: 0.8125rem;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.wiki-review-by b {
+  color: var(--foreground);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.wiki-review-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  color: var(--foreground);
+  line-height: 1.55;
+}
+.wiki-review-comment .wiki-review-message {
+  margin-top: 0.375rem;
+}
+.wiki-review-message strong {
+  font-weight: 550;
+  background: var(--muted);
+  border-radius: var(--radius-sm);
+  padding-inline: 0.125rem;
+}
+.wiki-review-notice .wiki-review-message {
+  flex-basis: 100%;
+  max-height: 6rem;
+  overflow: auto;
+}
+.wiki-comment-mark {
+  background: color-mix(in srgb, #fbbf24 17%, transparent);
+  border-bottom: 2px solid #d5a532;
+  cursor: pointer;
+}
+.wiki-comment-mark:hover,
+.wiki-comment-active {
+  background: color-mix(in srgb, #fbbf24 36%, transparent);
+}
+.wiki-review-compose {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.375rem;
+  min-width: 0;
+}
+.wiki-review-compose small {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.wiki-review-field {
+  position: relative;
+  min-width: 0;
+}
+.wiki-review-field textarea {
+  width: 100%;
+  min-height: 4rem;
+  padding-inline-end: 2rem;
+  max-height: 9rem;
+}
+.wiki-review-field > button {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+}
+.wiki-review-field [role="listbox"] {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--popover);
+  padding: 0.25rem;
+  max-height: 9rem;
+  overflow: auto;
+}
+.wiki-review-field [role="option"] {
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+  text-align: start;
+  border-radius: var(--radius-sm);
+}
+.wiki-review-field [aria-selected="true"],
+.wiki-review-field [role="option"]:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.wiki-review-item {
+  gap: 0.65rem;
+}
+.wiki-review-item button {
+  text-align: start;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.wiki-review-item button .wiki-review-message {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.wiki-review-item button > :last-child {
+  color: var(--muted-foreground);
+  margin-top: 0.25rem;
+}
+.wiki-review-draft {
+  padding: 1rem clamp(1rem, 4vw, 3rem);
+  flex: 1;
+  min-height: 0;
+}
+.wiki-review-draft .wiki-editor-content {
+  min-height: 12rem;
+}
+.wiki-review-active,
+.wiki-review-diff {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.wiki-review-diff > .wiki-review-row {
+  justify-content: flex-end;
+  min-height: 2.5rem;
+  padding: 0.25rem 1rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.wiki-review-versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 0;
+  flex: 1;
+}
+.wiki-review-version {
+  padding-inline: 1rem;
+  padding-bottom: 1rem;
+  scroll-padding-top: 3rem;
+}
+.wiki-review-version h4 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  padding: 0.875rem 0;
+}
+.wiki-review-version pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wiki-review-version[data-side="before"] {
+  --change: #e5484d;
+  border-right: 1px solid var(--border);
+}
+.wiki-review-version[data-side="after"] {
+  --change: #16a34a;
+}
+.wiki-review-version [data-wiki-change] {
+  background-color: color-mix(in srgb, var(--change) 20%, transparent);
+  border-radius: 0.125rem;
+  box-shadow: 0 1px var(--change);
+}
+.wiki-review-version[data-side="before"] [data-wiki-change] {
+  text-decoration: line-through;
+  text-decoration-color: var(--change);
+}
+.wiki-review-version [data-history-active] {
+  outline: 1px solid var(--change);
+  outline-offset: 1px;
+}
+.wiki-review-note {
+  border-top: 1px solid var(--border);
+  padding: 0.875rem 1rem;
+  display: grid;
+  gap: 0.5rem;
+  max-height: 35%;
+  overflow: auto;
+}
+.wiki-review-note label {
+  font-size: 0.8125rem;
+  margin-right: auto;
+}
+@media (max-width: 850px) {
+  .wiki-review {
+    width: calc(100vw - 1rem);
+    height: calc(100dvh - 1rem);
+  }
+  .wiki-review-versions {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .wiki-review-version[data-side="before"] {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+@media (max-width: 639px) {
+  .wiki-review {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .wiki-review-header {
+    padding: 0.5rem;
+    gap: 0.25rem;
+  }
+  .wiki-review-header p {
+    display: none;
+  }
+  .wiki-review-header h2 {
+    margin-right: auto;
+    flex-basis: 100%;
+  }
+  .wiki-review-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 32%) minmax(0, 1fr);
+  }
+  .wiki-review-context {
+    padding: 1rem;
+  }
+  .wiki-review-sidebar {
+    border: 0;
+    border-top: 1px solid var(--border);
+    padding: 0.625rem;
+  }
+  .wiki-review-proposals .wiki-review-sidebar {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .wiki-review-note,
+  .wiki-review-notice {
+    padding: 0.5rem 0.75rem;
+  }
+  .wiki-review-notice .wiki-review-message {
+    max-height: 2.5rem;
+  }
+  .wiki-review :where(button) {
+    min-height: 2rem;
+  }
+}
+.wiki-review-sidebar > .wiki-review-row:first-child > button:last-child {
+  margin-left: auto;
+}
+.wiki-review-removed {
+  background: color-mix(in srgb, #e5484d 17%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: #e5484d;
+  white-space: pre-wrap;
+  user-select: none;
+  pointer-events: none;
+}
+.wiki-review-inserted {
+  background: color-mix(in srgb, #16a34a 18%, transparent);
+  box-shadow: 0 1px #16a34a;
+}
+.wiki-review-format {
+  background: color-mix(in srgb, #3b82f6 16%, transparent);
+  box-shadow: 0 1px #3b82f6;
+}

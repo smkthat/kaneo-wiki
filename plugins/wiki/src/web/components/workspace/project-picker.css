@@ -1,0 +1,5 @@
+/* The welcome stacks children vertically; sidebar picker growth is horizontal. */
+.wiki-empty-document > .wiki-project-picker {
+  flex: none;
+  inline-size: min(100%, 20rem);
+}

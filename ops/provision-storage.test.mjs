@@ -5,11 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-test("storage recovery completes only missing policy steps for the verified user", t => {
+test("storage recovery completes only missing policy steps for the verified user", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "wiki-storage-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const log = join(dir, "writes");
-  writeFileSync(join(dir, "docker"), `#!/bin/sh
+  writeFileSync(
+    join(dir, "docker"),
+    `#!/bin/sh
 case "$*" in
   "context inspect"*) echo unix:///local ;;
   "compose "*' ps -q minio') echo store ;;
@@ -28,10 +30,12 @@ case "$*" in
   "admin policy create "*|"admin policy attach "*|"admin user add "*) echo "$3" >> "$LOG" ;;
   *) exit 99 ;;
 esac
-`, { mode: 0o700 });
+`,
+    { mode: 0o700 },
+  );
   symlinkSync("docker", join(dir, "mc"));
   const user = { status: "success", accessKey: "wiki-plugin-pilot", userStatus: "enabled" };
-  const policy = Policy => JSON.stringify({ status: "success", policy: user.accessKey, policyInfo: { Policy } });
+  const policy = (Policy) => JSON.stringify({ status: "success", policy: user.accessKey, policyInfo: { Policy } });
   const expected = JSON.parse(readFileSync("ops/minio-policy.json", "utf8"));
   expected.Statement[0].Action.reverse();
   function run(env, writes, args = ["--resume"]) {
@@ -39,9 +43,16 @@ esac
     const result = spawnSync("bash", ["ops/provision-storage.sh", ...args], {
       encoding: "utf8",
       env: {
-        PATH: `${dir}:${process.env.PATH}`, PILOT_PROJECT: "test", VOLUME: "test_pilot-objects",
-        MINIO_ROOT_USER: "root", MINIO_ROOT_PASSWORD: "fixture", PILOT_WIKI_S3_SECRET: "fixture",
-        USER_INFO: JSON.stringify(user), LINKS: '{"status":"success","result":{}}', LOG: log, ...env,
+        PATH: `${dir}:${process.env.PATH}`,
+        PILOT_PROJECT: "test",
+        VOLUME: "test_pilot-objects",
+        MINIO_ROOT_USER: "root",
+        MINIO_ROOT_PASSWORD: "fixture",
+        PILOT_WIKI_S3_SECRET: "fixture",
+        USER_INFO: JSON.stringify(user),
+        LINKS: '{"status":"success","result":{}}',
+        LOG: log,
+        ...env,
       },
     });
     assert.equal(result.status === 0, Boolean(writes), result.stderr);
@@ -53,10 +64,14 @@ esac
   run({}, "bucket\nadd\ncreate\nattach", []);
   run({ USERS: JSON.stringify(user) }, "", []);
   const similar = "wiki-plugin-pilot-backup";
-  run({
-    USERS: JSON.stringify({ ...user, accessKey: similar }),
-    POLICY: JSON.stringify({ status: "success", policy: similar }),
-  }, "bucket\nadd\ncreate\nattach", []);
+  run(
+    {
+      USERS: JSON.stringify({ ...user, accessKey: similar }),
+      POLICY: JSON.stringify({ status: "success", policy: similar }),
+    },
+    "bucket\nadd\ncreate\nattach",
+    [],
+  );
   run({ POLICY: policy(expected) }, "", []);
   run({}, "", ["--resume", "extra"]);
   run({ VOLUME: "other_pilot-objects" }, "");

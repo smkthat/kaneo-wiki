@@ -11,14 +11,20 @@
     "build": "pnpm sdk:build && pnpm --filter @local/kaneo-wiki build",
     "typecheck": "pnpm --filter @local/kaneo-wiki typecheck",
     "test": "pnpm --filter @local/kaneo-wiki test",
-    "lint": "pnpm --filter @local/kaneo-wiki lint"
+    "lint": "vp lint --deny-warnings && node ops/check-structure.mjs",
+    "prepare": "husky",
+    "format": "vp fmt --write",
+    "format:check": "vp fmt --check"
   },
   "devDependencies": {
     "github-slugger": "2.0.0",
+    "husky": "^9.1.7",
     "js-yaml": "5.6.0",
+    "lint-staged": "^16.4.0",
     "markdown-it": "15.0.3",
     "markdownlint-cli2": "0.24.2",
     "parse5": "8.1.1",
-    "playwright": "1.66.0"
+    "playwright": "1.66.0",
+    "vite-plus": "catalog:"
   }
 }

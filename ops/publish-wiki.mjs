@@ -44,7 +44,10 @@ export async function publish(request, tag, sha, notes, files) {
     assert.equal(release.body.trim(), notes.trim(), "Release notes changed");
     assert.equal(release.name, title);
     assert(!release.prerelease && release.tag_name === tag && release.draft === draft);
-    assert(release.assets.every(asset => Object.hasOwn(files, asset.name)), "Unexpected release asset");
+    assert(
+      release.assets.every((asset) => Object.hasOwn(files, asset.name)),
+      "Unexpected release asset",
+    );
     if (complete) {
       assert.equal(release.assets.length, checked.size);
       for (const asset of release.assets) assert.equal(asset.id, checked.get(asset.name), "Asset changed");
@@ -65,13 +68,17 @@ export async function publish(request, tag, sha, notes, files) {
   if (!release) {
     assert(!ref, "Tag already exists without a matching release");
     release = await request("/releases", "POST", {
-      tag_name: tag, target_commitish: sha, name: title, body: notes, draft: true,
+      tag_name: tag,
+      target_commitish: sha,
+      name: title,
+      body: notes,
+      draft: true,
     });
   }
   validate(release, release.draft, false);
 
   for (const [name, bytes] of Object.entries(files)) {
-    let asset = release.assets.find(item => item.name === name);
+    let asset = release.assets.find((item) => item.name === name);
     // GitHub may reserve the name with an empty starter after an interrupted upload.
     if (release.draft && asset?.state === "starter" && asset.size === 0) {
       await request(`/releases/assets/${asset.id}`, "DELETE");
@@ -91,7 +98,10 @@ export async function publish(request, tag, sha, notes, files) {
     release = await request(`/releases/${release.id}`);
     validate(release, false, true);
     for (const [name, bytes] of Object.entries(files)) {
-      await verify(release.assets.find(item => item.name === name), bytes);
+      await verify(
+        release.assets.find((item) => item.name === name),
+        bytes,
+      );
     }
   }
   assert(await checkTag(), "Published tag missing");

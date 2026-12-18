@@ -126,11 +126,11 @@ Stop on any error. All three containers must exit cleanly. Choose a **new
 directory** by absolute physical path under an existing private directory
 outside the checkout or directly under `output/`.
 
-| File | Contents |
-| --- | --- |
-| `postgres.tar` | PostgreSQL data directory, roles and both databases |
-| `minio.tar` | Entire MinIO volume, including metadata and history-only files |
-| `kaneo.tar` | Runtime with installed packages and host configuration |
+| File            | Contents                                                                    |
+| --------------- | --------------------------------------------------------------------------- |
+| `postgres.tar`  | PostgreSQL data directory, roles and both databases                         |
+| `minio.tar`     | Entire MinIO volume, including metadata and history-only files              |
+| `kaneo.tar`     | Runtime with installed packages and host configuration                      |
 | `manifest.json` | Project, container and image IDs, stop times, timestamp and SHA-256 digests |
 
 The [script](../../ops/pilot-control.mjs) rereads each stopped mount and compares

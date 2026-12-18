@@ -34,14 +34,14 @@ versions explains why Alex adds an untagged page to the filter test.
 
 The landscape layout uses 1140 × 600 design pixels. Double the values for the video master.
 
-| Layer | Direction |
-| --- | --- |
+| Layer      | Direction                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Background | Indigo gradient from `#292876` through `#5640c2` to `#23236a`. Add a soft peach light at the top right and cyan at the lower left. Keep the large book silhouette faint. |
-| Identity | A white open book, 21 px, followed by Wiki for Kaneo in Geist at about 20 px. Start at x 36. Align with the chapter cue in the same 51 px band at y 11. |
-| Cue | Center a single short line in 27 px semibold Geist. Check the longer locale against the wordmark. Keep both outside the moving interface. |
-| Stage | Place the 952 px wide dark panel at x 94, y 86. Let its lower edge extend below the frame. Use a 16 px corner, a thin light rim and a soft shadow. |
-| Product | Preserve the host theme, typography, icons and spacing. Keep the active page and its parents visible whenever the tree is in frame. |
-| Titles | Use the book and name once above the line. Hide the corner mark and chapter cue during full-frame titles. Leave room for balanced wrapping. |
+| Identity   | A white open book, 21 px, followed by Wiki for Kaneo in Geist at about 20 px. Start at x 36. Align with the chapter cue in the same 51 px band at y 11.                  |
+| Cue        | Center a single short line in 27 px semibold Geist. Check the longer locale against the wordmark. Keep both outside the moving interface.                                |
+| Stage      | Place the 952 px wide dark panel at x 94, y 86. Let its lower edge extend below the frame. Use a 16 px corner, a thin light rim and a soft shadow.                       |
+| Product    | Preserve the host theme, typography, icons and spacing. Keep the active page and its parents visible whenever the tree is in frame.                                      |
+| Titles     | Use the book and name once above the line. Hide the corner mark and chapter cue during full-frame titles. Leave room for balanced wrapping.                              |
 
 Keep depth subtle. Rotate the panel only a few degrees and let it rise from the bottom
 on entry. Keep the text plane readable. Move the crop inside the panel to follow work.

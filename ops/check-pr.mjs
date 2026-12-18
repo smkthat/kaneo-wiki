@@ -6,9 +6,8 @@ import { branchVersion } from "./wiki-release.mjs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 const manifest = "plugins/wiki/package.json";
-const version = rev => JSON.parse(git("show", `${rev}:${manifest}`)).version;
-const migrations = rev => git("ls-tree", "-rz", `${rev}:plugins/wiki/migrations`)
-  .split("\0").filter(Boolean);
+const version = (rev) => JSON.parse(git("show", `${rev}:${manifest}`)).version;
+const migrations = (rev) => git("ls-tree", "-rz", `${rev}:plugins/wiki/migrations`).split("\0").filter(Boolean);
 
 const hasWork = () => git("ls-tree", "-z", "HEAD", "--", ".work").length > 0;
 const cleanMessage = "Run make prepare-develop and commit the removal of .work/ before merging into develop";
@@ -29,19 +28,33 @@ export function checkChange(base, head, releaseBranch, target) {
 }
 
 export function codeChanged(paths) {
-  return paths.some(path => !/^(?:docs\/|[^/]+\.md$|\.github\/(?:ISSUE_TEMPLATE\/|PULL_REQUEST_TEMPLATE\.md$|CODEOWNERS$))/.test(path));
+  return paths.some(
+    (path) =>
+      !/^(?:docs\/|[^/]+\.md$|\.github\/(?:ISSUE_TEMPLATE\/|PULL_REQUEST_TEMPLATE\.md$|CODEOWNERS$))/.test(path),
+  );
 }
 
 const noticeInputs = new Set([
-  "pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "LICENSE",
-  "plugins/wiki/package.json", "plugins/wiki/LICENSE", "plugins/wiki/THIRD_PARTY_NOTICES.txt",
-  "plugins/wiki/vite.config.ts", "plugins/wiki/scripts/build-migrator.mjs",
-  "plugins/wiki/scripts/license-inputs.mjs", "plugins/wiki/scripts/licenses.mjs",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "package.json",
+  "LICENSE",
+  "plugins/wiki/package.json",
+  "plugins/wiki/LICENSE",
+  "plugins/wiki/THIRD_PARTY_NOTICES.txt",
+  "plugins/wiki/vite.config.ts",
+  "plugins/wiki/scripts/build-migrator.mjs",
+  "plugins/wiki/scripts/license-inputs.mjs",
+  "plugins/wiki/scripts/licenses.mjs",
 ]);
 
 export function noticesChanged(paths) {
-  return paths.some(path => noticeInputs.has(path) || (path.startsWith("vendor/") && !/\/(README|UPSTREAM)\.md$/.test(path)) ||
-    path.startsWith("plugins/wiki/scripts/licenses/"));
+  return paths.some(
+    (path) =>
+      noticeInputs.has(path) ||
+      (path.startsWith("vendor/") && !/\/(README|UPSTREAM)\.md$/.test(path)) ||
+      path.startsWith("plugins/wiki/scripts/licenses/"),
+  );
 }
 
 if (import.meta.main && process.argv[2] === "--develop") {
@@ -49,7 +62,7 @@ if (import.meta.main && process.argv[2] === "--develop") {
 } else if (import.meta.main) {
   const base = process.env.BASE_SHA;
   assert(/^[a-f0-9]{40}$/.test(base));
-  const read = rev => ({ sql: migrations(rev), version: version(rev) });
+  const read = (rev) => ({ sql: migrations(rev), version: version(rev) });
   const releaseBranch = process.env.CANDIDATE === "true" ? process.env.GITHUB_HEAD_REF : null;
   checkChange(read(base), { ...read("HEAD"), hasWork: hasWork() }, releaseBranch, process.env.GITHUB_BASE_REF);
   const paths = git("diff", "--no-renames", "--name-only", "-z", base, "HEAD").split("\0").filter(Boolean);

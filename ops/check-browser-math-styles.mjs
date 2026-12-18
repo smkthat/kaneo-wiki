@@ -13,19 +13,18 @@ const math = katex.renderToString("\\begin{equation}x^2+1=2\\end{equation}", { d
 const browser = await chromium.launch({ headless: true, channel: process.env.WIKI_BROWSER_CHANNEL });
 try {
   const page = await browser.newPage();
-  await page.setContent(`<style>${css}</style><span class="katex" id="native">Native</span>${["editor", "reader", "history", "portal"].map(name => `<section class="wiki-editor-prose" data-surface="${name}">${math}</section>`).join("")}`);
+  await page.setContent(
+    `<style>${css}</style><span class="katex" id="native">Native</span>${["editor", "reader", "history", "portal"].map((name) => `<section class="wiki-editor-prose" data-surface="${name}">${math}</section>`).join("")}`,
+  );
   const result = await page.evaluate(async () => {
-    await Promise.all([
-      document.fonts.load("16px WikiKaTeX_Main"),
-      document.fonts.load("italic 16px WikiKaTeX_Math"),
-    ]);
+    await Promise.all([document.fonts.load("16px WikiKaTeX_Main"), document.fonts.load("italic 16px WikiKaTeX_Math")]);
     await document.fonts.ready;
     return {
       bodyReset: getComputedStyle(document.body).counterReset,
       nativeFamily: getComputedStyle(document.querySelector("#native")).fontFamily,
       mainLoaded: document.fonts.check("16px WikiKaTeX_Main"),
       mathLoaded: document.fonts.check("italic 16px WikiKaTeX_Math"),
-      surfaces: [...document.querySelectorAll("[data-surface]")].map(surface => ({
+      surfaces: [...document.querySelectorAll("[data-surface]")].map((surface) => ({
         name: surface.getAttribute("data-surface"),
         reset: getComputedStyle(surface).counterReset,
         family: getComputedStyle(surface.querySelector(".katex")).fontFamily,

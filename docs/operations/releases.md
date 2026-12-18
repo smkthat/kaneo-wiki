@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.4"
-date: "2026-12-17"
-reason: "Include the upstream branch and verified pilot revision in the release example."
+version: "1.2.5"
+date: "2026-12-19"
+reason: "Describe checks for PRs targeting develop and local rehearsal."
 tags: [technical, wiki, plugins]
 ---
 
@@ -12,8 +12,8 @@ tags: [technical, wiki, plugins]
 
 The owner’s merge of a **release PR** into `develop` triggers GitHub publication
 of `@local/kaneo-wiki` after checks pass. Obtain explicit release approval before
-merging. Ordinary merges and manual checks never publish. Direct pushes do not
-trigger this workflow. Deployment requires separate authorization.
+merging. Ordinary merges never publish. Direct pushes do not trigger
+this workflow. Deployment requires separate authorization.
 
 ## Migration baseline
 
@@ -37,12 +37,12 @@ Plugin API versions have separate numbering.
 Use [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the following
 pre-1.0 convention. Choose the largest bump required by pending changes.
 
-| Change | Before 1.0 | From 1.0 |
-| --- | --- | --- |
-| Compatible defect or packaging fix | 0.3.0 → 0.3.1 | 1.2.0 → 1.2.1 |
-| Compatible feature or optional setting | 0.3.0 → 0.4.0 | 1.2.0 → 1.3.0 |
-| Incompatible change | 0.3.0 → 0.4.0 | 1.2.0 → 2.0.0 |
-| Documentation, tests or internal cleanup only | Keep version | Keep version |
+| Change                                        | Before 1.0    | From 1.0      |
+| --------------------------------------------- | ------------- | ------------- |
+| Compatible defect or packaging fix            | 0.3.0 → 0.3.1 | 1.2.0 → 1.2.1 |
+| Compatible feature or optional setting        | 0.3.0 → 0.4.0 | 1.2.0 → 1.3.0 |
+| Incompatible change                           | 0.3.0 → 0.4.0 | 1.2.0 → 2.0.0 |
+| Documentation, tests or internal cleanup only | Keep version  | Keep version  |
 
 An additive SQL migration can accompany a compatible feature. For incompatible
 changes, such as removing a Markdown directive, changing a required HTTP field
@@ -123,20 +123,24 @@ The full local suite and PR draft use the same package. Review `pull-request.md`
 the archive, `SHA256SUMS` and `notes.md` under `output/wiki-release/`.
 Neither target needs GitHub credentials, opens a PR or publishes.
 
-For a remote rehearsal, select **Actions → Wiki checks → Run workflow** on the
-branch. The summary shows the commit, version, SHA-256 and notes. Ordinary branches
-preview Unreleased changes. Manual and release runs retain artifacts for seven days.
+Use the local targets for branch rehearsals. GitHub retains the verified
+release artifacts for seven days.
 
 ## Checks and publication
 
-The [workflow](../../.github/workflows/wiki.yml) checks migration order, plugin
-version and documentation on open PRs. Ordinary code PRs also run type checks,
+The [workflow](../../.github/workflows/wiki.yml) accepts only PRs targeting
+`develop`. Opening, reopening, retargeting to `develop` or updating the head
+runs the checks. Editing the PR description alone skips the jobs. A new run
+supersedes the previous checks on the same open PR.
+
+All open PR checks cover migration order, plugin version, documentation and
+formatting. Ordinary code PRs also run type checks,
 lint and fast tests. Changes to package manifests, the pnpm lockfile or workspace,
 vendored code, licenses, notices or their build inputs also trigger a Wiki build
 to [verify third-party notices](../development/licensing.md#verify-the-package).
 Ordinary PRs produce no artifact.
 
-Release PRs, qualifying merges and manual runs build and pack Wiki, check types
+Release PRs and qualifying merges build and pack Wiki, check types
 and lint, and test with disposable PostgreSQL 16 and Moto S3. The
 [upgrade check](../../ops/check-wiki-upgrade.mjs) covers a fresh install,
 an upgrade from the baseline, repeat migrations and database restoration.
@@ -174,8 +178,8 @@ Expect `local-kaneo-wiki-X.Y.Z.tgz: OK` before using the archive for a
 
 ## Recover a failed run
 
-- **Failed checks.** Inspect logs and correct the cause. Manual reruns through
-  **Run workflow** only preview the result.
+- **Failed checks.** Inspect logs and correct the cause. Push the fix to the
+  open PR or rerun the failed jobs for a transient failure.
 - **Interrupted upload.** Rerun **failed jobs** on the original merge run while
   the artifact is available. The publisher checks the draft commit, notes and
   existing files, then uploads missing files. It can replace an empty GitHub

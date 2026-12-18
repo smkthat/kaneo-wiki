@@ -2,9 +2,9 @@
 title: "Wiki licenses and attribution"
 description: "Check source provenance and reproduce the notices for a packed Wiki plugin."
 status: ACTIVE
-version: "1.1.2"
-date: "2026-12-16"
-reason: "Clarify the scope of MIT and trace bundled data and validation patterns to their sources."
+version: "1.1.3"
+date: "2026-12-19"
+reason: "Track the new locations of the checkbox and shared document extensions."
 tags: [technical, wiki, plugins]
 ---
 
@@ -20,7 +20,7 @@ includes Andrej Acevski's 2024 notice. Distribute it together with
 
 The [editor](../../vendor/kaneo-editor/UPSTREAM.md) and
 [SDK](../../vendor/kaneo-sdk/UPSTREAM.md) come from the same
-[Kaneo revision][kaneo]. The [checkbox](../../plugins/wiki/src/web/editor/kaneo-checkbox.tsx)
+[Kaneo revision][kaneo]. The [checkbox](../../plugins/wiki/src/web/components/editor/kaneo-checkbox.tsx)
 also comes from this revision. Preserve both provenance records, the
 [editor license](../../vendor/kaneo-editor/LICENSE), the
 [SDK license](../../vendor/kaneo-sdk/LICENSE) and the separate notices for
@@ -64,7 +64,7 @@ license texts share a section with separate versions and build targets.
   added upstream after `is-emoji-supported@0.0.5` declared MIT. The emoji
   extension's `src/generate.ts` uses Emojibase, [emoji-data][emoji] and
   [Unicode data][unicode]. The package includes generated metadata. Wiki
-  [removes image fallbacks](../../plugins/wiki/src/web/editor/rich-extensions.ts)
+  [removes image fallbacks](../../plugins/wiki/src/shared/document/rich-extensions.ts)
   at runtime. The URLs remain in the JavaScript bundles. The archive contains
   no fallback image files.
 - KaTeX code uses MIT. Its fonts use [SIL OFL 1.1][ofl]. The 20 faces
