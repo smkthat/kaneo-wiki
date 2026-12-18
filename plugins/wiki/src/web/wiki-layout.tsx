@@ -197,8 +197,10 @@ export function WikiLayout({
               {sidebar(() => {})}
             </div>
             <div className="wiki-sidebar-edge" style={collapsed ? undefined : { insetInlineStart: width }}>
+              {/* A keyboard-adjustable ARIA separator must be reachable by Tab. */}
               <hr
                 hidden={collapsed}
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                 tabIndex={0}
                 aria-label={t("resizePages")}
                 aria-controls={id}

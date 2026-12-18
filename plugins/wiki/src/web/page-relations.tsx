@@ -115,6 +115,9 @@ export function PageRelations({
   const [adding, setAdding] = useState(false),
     [selected, select] = useState<string | null>(null);
   const generation = useRef(0);
+  const invalidateLookup = useCallback(() => {
+    generation.current++;
+  }, []);
   const path = pagePath(scope.projectId, pageId);
   const links = useQuery({
     ...wikiFreshness,
@@ -190,10 +193,9 @@ export function PageRelations({
     const target = readEntity({ kind: "task", id: q.get("task") });
     if (q.get("project") === scope.projectId && q.get("page") === pageId && target) void find(target.id, null);
     else select(null);
-    return () => {
-      generation.current++;
-    };
-  }, [location, scope.projectId, pageId, find]);
+    // Invalidate every outstanding lookup, including requests started after mount.
+    return invalidateLookup;
+  }, [location, scope.projectId, pageId, find, invalidateLookup]);
   const ready = links.isSuccess && links.isFetchedAfterMount && !!context;
   const rows = ready ? links.data : [];
   const present = selected && rows.some((r) => r.taskId === selected && r.count > 0);
