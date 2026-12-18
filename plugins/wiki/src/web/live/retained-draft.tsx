@@ -1,3 +1,4 @@
+import { registerLeaveGuard, clearLeaveGuard } from "../navigation.js";
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useT } from "@kaneo/plugin-sdk/web";
 import type { Editor } from "@tiptap/core";
@@ -60,10 +61,7 @@ export function RetainedDraft({
         onLeave();
       },
     };
-    guard.current = handler;
-    return () => {
-      if (guard.current === handler) guard.current = null;
-    };
+    return registerLeaveGuard(guard, handler);
   }, [draftKey, draft, guard, onLeave]);
   function download() {
     const editor = reviewCodec();
@@ -98,7 +96,7 @@ export function RetainedDraft({
         }}
         onConfirm={() => {
           discardPendingSession(draftKey, draft);
-          guard.current = null;
+          clearLeaveGuard(guard);
           onCancel();
         }}
       />

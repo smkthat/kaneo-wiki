@@ -1,58 +1,32 @@
-import { splitWikiSource } from "../../domain/source-body.js";
-import type { LabelValue } from "../../domain/input.js";
-import { labelSelectionChanged } from "../wiki-data.js";
-import { patchTags, readTags } from "../../domain/tags.js";
-import { isPluginApiError } from "@kaneo/plugin-sdk/web";
+import { readTags } from "../../domain/tags.js";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
-import { MAX_TITLE_LENGTH, type WikiPage } from "../../contracts.js";
-import type { SyncInput, SyncOpen, SyncPeer, SyncResult } from "../../sync.js";
-
-export function encode(bytes: Uint8Array) {
-  let text = "";
-  for (let offset = 0; offset < bytes.length; offset += 8192)
-    text += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
-  return btoa(text);
-}
-export function decode(value: string) {
-  return Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
-}
-
-type Status = "saved" | "pending" | "saving" | "offline" | "stale" | "denied" | "invalid";
-type LabelDraft = {
-  base: string;
-  source: string;
-  colors: LabelValue[];
-};
-type Snapshot = {
-  labelConflict?: "refreshing" | "ready" | "denied" | "selection";
-  labels?: LabelDraft;
-  page: WikiPage;
-  status: Status;
-  title: string;
-  titleConflict: boolean;
-  dirty: boolean;
-  peers: SyncPeer[];
-};
-type Exchange = (input: SyncInput) => Promise<SyncResult>;
-const remote = Symbol("remote");
-export const validTitle = (title: string) => !!title.trim() && Array.from(title.trim()).length <= MAX_TITLE_LENGTH;
-
-export type Recovery = {
-  labelConflict?: Snapshot["labelConflict"];
-  labels?: LabelDraft;
-  open: SyncOpen;
-  title: string;
-  conflict: boolean;
-  titleInFlight: boolean;
-};
-const pending = new Map<string, Recovery>();
-export const getPendingSession = (key: string) => pending.get(key);
-export function discardPendingSession(key: string, draft: Recovery) {
-  if (pending.get(key) === draft) pending.delete(key);
-}
-export const hasPendingSession = (key: string) => pending.has(key);
-
+import { type WikiPage } from "../../contracts.js";
+import type { SyncInput, SyncOpen, SyncPeer } from "../../sync.js";
+import { LivePresence, remote } from "./presence.js";
+import { syncFailure } from "./sync-failure.js";
+import {
+  type LabelDraft,
+  type Snapshot,
+  type Exchange,
+  encode,
+  decode,
+  pending,
+  validTitle,
+  initialSnapshot,
+  resumeSnapshot,
+  mergeRemotePage,
+  resolvedLabels,
+} from "./session-state.js";
+export {
+  encode,
+  decode,
+  validTitle,
+  type Recovery,
+  getPendingSession,
+  hasPendingSession,
+  discardPendingSession,
+} from "./session-state.js";
 export class LiveSession {
   readonly doc = new Y.Doc();
   readonly awareness: Awareness;
@@ -69,9 +43,7 @@ export class LiveSession {
   private active = false;
   private closed = false;
   private failures = 0;
-  private names = new Map<string, string>();
-  private memberLabel = "";
-  private lastPresence = "";
+  private presence: LivePresence;
   private lastSeen = 0;
   constructor(
     private opened: SyncOpen,
@@ -80,15 +52,9 @@ export class LiveSession {
   ) {
     Y.applyUpdate(this.doc, decode(opened.update), remote);
     this.seenVector = decode(opened.vector);
-    this.state = {
-      page: opened.page,
-      status: "saved",
-      title: opened.page.title,
-      titleConflict: false,
-      dirty: false,
-      peers: [],
-    };
+    this.state = initialSnapshot(opened);
     this.awareness = new Awareness(this.doc);
+    this.presence = new LivePresence(this.awareness);
     this.doc.on("update", (_delta: Uint8Array, origin: unknown) => {
       if (origin === remote || this.closed) return;
       this.changes++;
@@ -127,17 +93,7 @@ export class LiveSession {
     session.changes++;
     const stale = open.generation !== draft.open.generation;
     if (!stale) Y.applyUpdate(session.doc, decode(open.update), remote);
-    const edited = draft.titleInFlight || draft.title.trim() !== draft.open.page.title;
-    session.notify({
-      labels: draft.labels,
-      labelConflict: draft.labelConflict === "refreshing" ? "ready" : draft.labelConflict,
-      page: stale ? draft.open.page : open.page,
-      status: stale ? "stale" : "pending",
-      title: edited || stale ? draft.title : open.page.title,
-      titleConflict:
-        edited &&
-        (draft.conflict || (open.page.title !== draft.open.page.title && draft.title.trim() !== open.page.title)),
-    });
+    session.notify(resumeSnapshot(draft, open, stale));
     return session;
   }
   setLabels = (labels: LabelDraft) =>
@@ -149,21 +105,9 @@ export class LiveSession {
       status: this.state.status === "saving" ? "pending" : this.state.status,
     });
   resolveLabels(keep: boolean) {
-    const { labels, page, labelConflict } = this.state;
-    if (!labels || !labelConflict || labelConflict === "refreshing" || this.blocked()) return;
-    this.notify({
-      labels: !keep
-        ? undefined
-        : labelConflict === "denied"
-          ? labels
-          : {
-              ...labels,
-              base: splitWikiSource(page.content).prefix,
-              source: patchTags(page.content, readTags(labels.source)),
-            },
-      labelConflict: undefined,
-      status: this.state.status === "pending" && !this.state.dirty ? "saved" : this.state.status,
-    });
+    if (this.blocked()) return;
+    const resolved = resolvedLabels(this.state, keep);
+    if (resolved) this.notify(resolved);
   }
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => {
@@ -208,38 +152,11 @@ export class LiveSession {
     this.changed();
   }
   setNames(names: Map<string, string>, memberLabel: string) {
-    this.memberLabel = memberLabel;
-    this.names = names;
+    this.presence.setNames(names, memberLabel);
     this.updatePresence(this.state.peers, true);
   }
   private updatePresence(peers: SyncPeer[], force = false) {
-    // The route returns a complete room roster, not opaque user-provided awareness packets.
-    const snap = JSON.stringify(peers);
-    if (!force && snap === this.lastPresence) return;
-    this.lastPresence = snap;
-    const states = this.awareness.getStates();
-    const previous = new Set(states.keys());
-    previous.delete(this.doc.clientID);
-    const added: number[] = [],
-      updated: number[] = [];
-    for (const peer of peers) {
-      if (peer.clientId === this.doc.clientID) continue;
-      if (previous.delete(peer.clientId)) updated.push(peer.clientId);
-      else added.push(peer.clientId);
-      states.set(peer.clientId, {
-        cursor: peer.cursor,
-        user: {
-          clientId: peer.clientId,
-          name: this.names.get(peer.userId) || this.memberLabel,
-          color: peer.color,
-        },
-      });
-    }
-    const removed = [...previous];
-    for (const id of removed) states.delete(id);
-    this.awareness.emit("change", [{ added, updated, removed }, remote]);
-    this.awareness.emit("update", [{ added, updated, removed }, remote]);
-    this.notify({ peers });
+    if (this.presence.update(peers, force)) this.notify({ peers });
   }
   private blocked() {
     return this.closed || this.discarded || ["stale", "denied", "invalid"].includes(this.state.status);
@@ -326,65 +243,19 @@ export class LiveSession {
       this.lastSeen = Date.now();
       this.failures = 0;
       const next = result.page ?? page;
-      const local = this.state.title;
-      const untouched = local === title && (!!input.title || title.trim() === page.title);
-      const nextTitle = untouched && next.title !== local.trim() ? next.title : local;
-      const conflict =
-        this.state.titleConflict ||
-        (!input.title && !untouched && next.title !== page.title && nextTitle !== next.title);
-      this.notify({
-        page: next,
-        ...(draft && {
-          labels:
-            this.state.labels && draft !== this.state.labels
-              ? {
-                  ...this.state.labels,
-                  base: splitWikiSource(next.content).prefix,
-                }
-              : undefined,
-        }),
-        ...(this.state.labelConflict === "refreshing" && {
-          labelConflict: "ready",
-        }),
-        title: nextTitle,
-        titleConflict: conflict,
-        status: version === this.changes && nextTitle.trim() === next.title ? "saved" : "pending",
-      });
+
+      this.notify(mergeRemotePage(this.state, page, title, next, input, draft, version === this.changes));
       this.updatePresence(result.peers);
       if (result.page) this.publish(next);
     } catch (error) {
       if (this.closed || this.discarded) return;
       this.titleInFlight = false;
-      const code = isPluginApiError(error) ? error.status : 0;
-      if (code === 409 && error instanceof Error && error.message.includes("wiki_title_conflict")) {
-        this.notify({ status: "pending", titleConflict: true });
-        return;
-      }
-      if (draft && labelSelectionChanged(error)) {
-        this.notify({
-          status: "pending",
-          labelConflict: draft === this.state.labels ? "selection" : undefined,
-        });
-        await this.exchange(false);
-        return;
-      }
-      if (
-        draft &&
-        (code === 403 || (code === 409 && error instanceof Error && error.message.includes("wiki_label_conflict")))
-      ) {
-        this.notify({
-          status: "pending",
-          labelConflict: code === 403 ? "denied" : "refreshing",
-        });
-        await this.exchange(false);
-        return;
-      }
-      if (code === 409) this.notify({ status: "stale" });
-      else if ([401, 403, 404].includes(code)) this.notify({ status: "denied" });
-      else if ([400, 413, 422].includes(code)) this.notify({ status: "invalid" });
-      else {
-        this.failures++;
-        this.notify({ status: "offline" });
+
+      const failure = syncFailure(error, draft, this.state.labels);
+      if (failure.status === "offline") this.failures++;
+      this.notify(failure);
+      if ("labelConflict" in failure) await this.exchange(false);
+      if (failure.status === "offline") {
         if (Date.now() - this.lastSeen > 20_000) this.updatePresence([]);
       }
     }
