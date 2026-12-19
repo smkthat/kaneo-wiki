@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.4"
+version: "1.2.5"
 date: "2026-12-19"
-reason: "Explain the startup wrapper and the conditions for removing it."
+reason: "Check each plugin configuration with the environment used at startup."
 tags: [technical, wiki, plugins]
 ---
 
@@ -37,6 +37,10 @@ The [startup wrapper](../../ops/install/start.sh) selects the original or extend
 configuration before the pinned host loads plugins. This avoids rewriting the
 operator's project and works without a matching registry version of
 `@kaneo/config`. The loader checks plugin identities and versions on both paths.
+It tests the original file without installer settings and sets
+`KANEO_CONFIG` to the wrapper when checking the candidate. A configuration
+that resolves sibling files from this variable must fail the candidate
+check if those files cannot be loaded from the wrapper directory.
 Use `make test-ops` and [rehearse startup](../operations/installer.md#verify-activation)
 with a second plugin and an unavailable Wiki database. Remove the wrapper when
 the supported host can stage the same checks, isolate a failed initialization

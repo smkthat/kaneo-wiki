@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.10"
+version: "1.6.11"
 date: "2026-12-19"
-reason: "Describe verified package installation and startup fallback."
+reason: "Document installer checks for partial restores and existing storage."
 tags: [technical, wiki, plugins]
 ---
 
@@ -22,6 +22,9 @@ Releases. The document version in the header tracks edits to this log.
 - The [Compose installer](docs/operations/installer.md) prepares a verified archive
   or pinned npm package for new and existing compatible hosts. When Wiki
   preparation fails, Kaneo starts with its original plugin configuration.
+  The installer checks the active configuration path, SQL inventory and
+  schema, reports database errors by category and verifies existing MinIO
+  credentials and permissions before granting access.
 - [Operations scripts](docs/development/setup.md#repository-map) are grouped by
   purpose. Use the updated guide paths for direct script calls. The `./wiki`
   and Make commands and the original pilot mounts are unchanged.

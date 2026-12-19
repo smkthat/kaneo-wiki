@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.2"
+version: "1.4.3"
 date: "2026-12-19"
-reason: "Update links and commands for operations grouped by purpose."
+reason: "Describe the packaged installer checks and migration contract."
 tags: [technical, wiki, plugins]
 ---
 
@@ -192,7 +192,11 @@ files and verifies their language folders. For visual changes, start with the
   an isolated Moto S3 service. Both require the [pinned image](host-check.md#build-the-host).
 - `make upgrade-check` uses temporary PostgreSQL 16, the packaged migrator
   and the [migration baseline](../operations/releases.md#migration-baseline).
-  It verifies repeat migrations and recovery on disposable databases only.
+  It exercises guarded startup, missing SQL, incomplete restores, repeat
+  migrations and recovery on disposable databases only. When adding a SQL
+  migration, update the [manifest](../../plugins/wiki/scripts/install-manifest.mjs)
+  and [schema checks](../../plugins/wiki/scripts/install-target.mjs) together.
+  Preserve every applied SQL file and digest.
 - `make ci` runs the [full local suite](setup.md#full-local-checks), including
   packaging, integration, [legacy import](../operations/migration.md#inventory-and-target-verification),
   migration, both host checks and Chromium. Run it only

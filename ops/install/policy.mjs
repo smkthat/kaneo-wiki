@@ -24,6 +24,14 @@ export function target(project, image, container, prepared) {
   return { project, service, config, existing: true };
 }
 
+export const candidate = "/opt/wiki/kaneo.config.mjs";
+
+// The CLI's --config selects a file, but imported plugins can also read the environment.
+export function loaderEnv(env, config) {
+  if (config === candidate) return { ...env, WIKI_ORIGINAL_CONFIG: env.KANEO_CONFIG, KANEO_CONFIG: candidate };
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("WIKI_")));
+}
+
 export function inventory(report) {
   assert.equal(report.kaneoVersion, engine);
   assert.equal(report.failed, 0);

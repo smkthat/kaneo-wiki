@@ -15,7 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { parseArgs } from "node:util";
 import { registryPackage, verifyPackage, hash } from "./source.mjs";
-import { host, revision, target, engine, inventory, compare } from "./policy.mjs";
+import { loaderEnv, candidate, host, revision, target, engine, inventory, compare } from "./policy.mjs";
 import { definitions } from "./compose.mjs";
 
 const here = import.meta.dirname;
@@ -92,19 +92,15 @@ function build(bytes, base) {
   }
 }
 
-function verifyLoader(id, spec, mount, version) {
+export function verifyLoader(id, spec, mount, version, run = docker) {
   const args = ["run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp"];
   if (mount) args.push("--mount", "type=bind,src=" + mount + ",dst=/kaneo,readonly");
   const check = (config) => {
+    const env = loaderEnv({ KANEO_CONFIG: spec.config, WIKI_DATABASE_URL: "postgresql://wiki@db/wiki" }, config);
     const report = JSON.parse(
-      docker(
+      run(
         ...args,
-        "-e",
-        "KANEO_CONFIG=" + spec.config,
-        "-e",
-        "WIKI_ORIGINAL_CONFIG=" + spec.config,
-        "-e",
-        "WIKI_DATABASE_URL=postgresql://wiki@db/wiki",
+        ...Object.entries(env).flatMap(([name, value]) => ["-e", name + "=" + value]),
         id,
         "kaneo",
         "plugin",
@@ -118,8 +114,10 @@ function verifyLoader(id, spec, mount, version) {
     assert.equal(report.configPath, config);
     return inventory(report);
   };
+  step = "plugin check (original)";
   const before = check(spec.config);
-  compare(before, check("/opt/wiki/kaneo.config.mjs"), version);
+  step = "plugin check (candidate or changed inventory)";
+  compare(before, check(candidate), version);
   console.log("Plugin check passed. Preserved IDs:", before.map(([key]) => key).join(", ") || "none");
 }
 
@@ -207,7 +205,6 @@ async function main() {
   if (opts.action === "plan") return;
   step = "offline build and guarded installer support";
   const id = build(bytes, base);
-  step = "plugin check or inventory";
   verifyLoader(id, spec, mount, pkg.version);
   step = "save isolated Compose project";
   const image = "local/wiki-" + project + ":" + id.slice(7, 31);

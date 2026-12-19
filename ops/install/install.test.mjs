@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, readdirSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -143,6 +143,18 @@ test("archive must match digest, identity, exact engine and required payload", (
     writeFileSync(join(root, file), "test");
   assert.throws(() => check());
   writeFileSync(join(root, "dist/migrate.mjs"), "supports --install");
+  const migrations = join(import.meta.dirname, "../../plugins/wiki/migrations");
+  const files = readdirSync(migrations)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  const last = files.pop();
+  for (const file of files) copyFileSync(join(migrations, file), join(root, "migrations", file));
+  assert.throws(() => check(), /migration/i);
+  writeFileSync(join(root, "migrations", last), "SELECT 1;");
+  assert.throws(() => check(), /migration/i);
+  copyFileSync(join(migrations, last), join(root, "migrations", last));
+  assert.throws(() => check(), /install-v2/);
+  writeFileSync(join(root, "dist/migrate.mjs"), "supports --install-v2");
   assert.equal(check().version, "0.3.0");
   for (const mismatch of [
     { name: "other" },

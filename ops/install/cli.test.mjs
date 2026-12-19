@@ -25,3 +25,27 @@ test("refuse ambiguous inputs before Docker, writing files or logging an argumen
     assert.deepEqual(readdirSync(cwd), []);
   }
 });
+
+test("the prepare containers use the same config paths as the real entrypoint", async () => {
+  const { verifyLoader } = await import("./wiki.mjs");
+  const config = "/kaneo/custom.mjs";
+  const environments = [];
+  const run = (...args) => {
+    const selected = args.at(-1);
+    const settings = Object.fromEntries(args.flatMap((arg, i) => (arg === "-e" ? [args[i + 1].split("=")] : [])));
+    environments.push(settings);
+    const plugins = [{ id: "goals", packageName: "goals", version: "1", status: "ok" }];
+    if (selected !== config)
+      plugins.push({ id: "wiki", packageName: "@local/kaneo-wiki", version: "0.3.0", status: "ok" });
+    return JSON.stringify({ configPath: selected, kaneoVersion: "2.50.0", failed: 0, plugins });
+  };
+  verifyLoader("fixture", { config }, "/fixture", "0.3.0", run);
+  assert.deepEqual(environments, [
+    { KANEO_CONFIG: config },
+    {
+      KANEO_CONFIG: "/opt/wiki/kaneo.config.mjs",
+      WIKI_ORIGINAL_CONFIG: config,
+      WIKI_DATABASE_URL: "postgresql://wiki@db/wiki",
+    },
+  ]);
+});

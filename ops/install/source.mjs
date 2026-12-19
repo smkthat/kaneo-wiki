@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { checkMigrationList, installMigrations } from "../../plugins/wiki/scripts/install-manifest.mjs";
 import { packageName, engine } from "./policy.mjs";
 
 const max = 32 * 1024 * 1024;
@@ -18,12 +19,26 @@ export function verifyPackage(bytes, digest) {
     "dist/server.js",
     "dist/web/index.js",
     "dist/migrate.mjs",
-    "migrations/001_pages.sql",
     "LICENSE",
     "THIRD_PARTY_NOTICES.txt",
   ])
     assert.ok(paths.includes("package/" + file));
-  assert.ok(tar("-xOzf", "-", "package/dist/migrate.mjs").includes("--install"));
+  const names = paths
+    .filter((path) => path.startsWith("package/migrations/") && path.endsWith(".sql"))
+    .map((path) => path.slice("package/migrations/".length))
+    .sort();
+  checkMigrationList(names);
+  for (const name of names) {
+    assert.equal(
+      hash(tar("-xOzf", "-", "package/migrations/" + name)),
+      installMigrations[name],
+      "Installation migration checksum mismatch",
+    );
+  }
+  assert.ok(
+    tar("-xOzf", "-", "package/dist/migrate.mjs").includes("--install-v2"),
+    "Expected the guarded --install-v2 migrator",
+  );
   const pkg = JSON.parse(tar("-xOzf", "-", "package/package.json"));
   assert.equal(pkg.name, packageName);
   assert.equal(pkg.kaneo.id, "wiki");

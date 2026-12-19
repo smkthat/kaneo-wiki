@@ -33,6 +33,48 @@ done
 address=$(docker port "$pg" 5432/tcp)
 export WIKI_TEST_DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@$address/postgres"
 unset POSTGRES_PASSWORD
+# Exercise the exact packaged installer against the isolated server above.
+(
+  export WIKI_PASSWORD
+  WIKI_PASSWORD=$(openssl rand -hex 24)
+  docker exec -i -e WIKI_PASSWORD "$pg" psql -X -U postgres < ops/install/provision.sql
+  export WIKI_DATABASE_URL="postgresql://wiki:$WIKI_PASSWORD@$address/wiki"
+  unset WIKI_PASSWORD
+  tar -xzf "output/wiki-release/$archive" -C "$scratch"
+  install_sql() { docker exec "$pg" psql -X -v ON_ERROR_STOP=1 -At -U wiki -d wiki -c "$1"; }
+  install_wiki() { node "$scratch/package/dist/migrate.mjs" --install-v2; }
+  expect_refusal() {
+    if install_wiki >"$scratch/rejection" 2>&1; then
+      echo "Unexpected startup with an incomplete installation" >&2
+      exit 1
+    fi
+    grep -Fq "$1" "$scratch/rejection"
+  }
+  last=011_document_targets.sql
+  mv "$scratch/package/migrations/$last" "$scratch/$last"
+  expect_refusal 'Incomplete installation migrations'
+  [[ $(install_sql "SELECT to_regclass('wiki_migration') IS NULL") = t ]]
+  mv "$scratch/$last" "$scratch/package/migrations/$last"
+  install_wiki
+  install_wiki
+  install_sql 'ALTER VIEW wiki_material_head RENAME TO missing_view'
+  expect_refusal 'Database requires a maintenance review'
+  install_sql 'ALTER VIEW missing_view RENAME TO wiki_material_head;
+    ALTER TABLE wiki_document_link RENAME COLUMN target_project_id TO missing_column'
+  expect_refusal 'Database requires a maintenance review'
+  install_sql 'ALTER TABLE wiki_document_link RENAME COLUMN missing_column TO target_project_id;
+    ALTER TABLE wiki_page DISABLE TRIGGER wiki_task_projection_changed'
+  expect_refusal 'Database requires a maintenance review'
+  install_sql 'ALTER TABLE wiki_page ENABLE TRIGGER wiki_task_projection_changed;
+    ALTER TABLE wiki_collaboration DROP CONSTRAINT wiki_collaboration_pkey'
+  expect_refusal 'Database requires a maintenance review'
+  install_sql 'ALTER TABLE wiki_collaboration ADD PRIMARY KEY (workspace_id,project_id,page_id);
+    ALTER TABLE wiki_tag DROP CONSTRAINT wiki_tag_workspace_id_project_id_name_key_key'
+  expect_refusal 'Database requires a maintenance review'
+  install_sql 'ALTER TABLE wiki_tag ADD UNIQUE (workspace_id,project_id,name_key)'
+  install_wiki
+  echo "PASS: Packed startup rejects missing SQL and partial restores, then recovers."
+)
 if [[ $1 = ci ]]; then
   s3=$(docker run -d --label "wiki.check=$run" -p 127.0.0.1::5000 ghcr.io/getmoto/motoserver:5.2.7@sha256:9d6a02f85c40484818cece7a5f54cb27ca4a5eabcfe395c8da1462dcd4997219)
   address=$(docker port "$s3" 5000/tcp)

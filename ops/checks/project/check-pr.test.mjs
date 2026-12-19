@@ -30,6 +30,7 @@ test("notice checks cover dependencies, licenses and build inputs without rebuil
     "plugins/wiki/scripts/licenses/prism.txt",
     "plugins/wiki/scripts/build-migrator.mjs",
     "plugins/wiki/scripts/install-target.mjs",
+    "plugins/wiki/scripts/install-manifest.mjs",
     "plugins/wiki/scripts/migrate.mjs",
     "plugins/wiki/vite.config.ts",
   ]) {

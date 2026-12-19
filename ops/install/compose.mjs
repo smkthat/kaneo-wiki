@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 
 const secret = () => randomBytes(32).toString("hex");
@@ -55,15 +56,8 @@ export function definitions(spec, image, files, settings = {}, externalDB = fals
       profiles: ["files"],
       depends_on: ["storage"],
       environment: { PASSWORD: password, KEY: key },
-      entrypoint: ["/bin/sh", "-ec"],
-      command: [
-        `for i in {1..30}; do mc alias set store http://storage:9000 local-wiki "$$PASSWORD" >/dev/null 2>&1 && break; sleep 1; done
-mc mb --ignore-existing store/wiki
-mc admin user info store wiki-client >/dev/null 2>&1 || mc admin user add store wiki-client "$$KEY"
-echo '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject"],"Resource":["arn:aws:s3:::wiki/wiki/*"]}]}' >/tmp/policy.json
-mc admin policy create store wiki-objects /tmp/policy.json
-mc admin policy attach store wiki-objects --user wiki-client || mc admin user info store wiki-client | grep -q wiki-objects`,
-      ],
+      entrypoint: ["/usr/bin/bash", "-ec"],
+      command: [readFileSync(new URL("./bucket.sh", import.meta.url), "utf8").replaceAll("$", () => "$$")],
     };
     Object.assign(env, {
       WIKI_S3_BUCKET: "wiki",

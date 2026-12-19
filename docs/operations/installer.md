@@ -2,9 +2,9 @@
 title: "Install a verified Wiki package with Docker Compose"
 description: "Prepare a new local Kaneo or add Wiki to a compatible Compose service."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-19"
-reason: "Document package checks, activation, startup fallback and recovery."
+reason: "Explain startup environment checks, migration integrity and storage recovery."
 tags: [technical, wiki, plugins]
 ---
 
@@ -23,8 +23,10 @@ existing installation. For the one-command demo, see [local preview](installatio
   `kaneo-wiki-host:ed9a40fb`. The installer checks the full revision label,
   internal version `2.50.0` and Plugin API v1. It never upgrades Kaneo.
   See [compatibility](compatibility.md#check-compatibility-first).
-- Use a trusted self-contained package with the guarded `--install` migrator.
+- Use a trusted self-contained package with the guarded `--install-v2` migrator.
   Check its SHA-256 against a trusted record. Plugins run with host privileges.
+  The CLI checks the complete SQL inventory and checksums against the
+  [installation manifest](../../plugins/wiki/scripts/install-manifest.mjs).
   Earlier pilot archives with the same version can differ.
 - Choose a private output path that does not exist under an existing directory.
   Protect the entire result, including generated passwords in `compose.yaml`.
@@ -83,6 +85,11 @@ stack=(docker compose -p "$project" -f "$dest/compose.yaml")
 
 With `--files`, use this startup command instead. It also starts MinIO and
 a one-shot bucket initializer. Check that the initializer exits with code 0.
+On repeat starts it authenticates the existing client and checks policy
+contents and assignments before granting access. If setup stops, verify
+that the volume and generated credentials belong together. Recover the
+matching configuration and check the account and policy before retrying.
+Avoid resetting the user or replacing a policy attached to other users.
 
 ```bash
 "${stack[@]}" --profile files up -d --wait
@@ -91,7 +98,7 @@ a one-shot bucket initializer. Check that the initializer exits with code 0.
 
 Open [local Kaneo](http://127.0.0.1:45891), sign up and create a workspace and
 project. To change loopback ports, export `WIKI_PORT` (45891) or
-`WIKI_FILE_PORT` (45893) before startup and keep them stable. The initializer
+`WIKI_FILE_PORT` (45893) before startup and keep them stable. The PostgreSQL initializer
 runs only on an empty data volume. Keep the same project, credentials and
 volumes across restarts. [Verify activation](#verify-activation) using service `kaneo`.
 
@@ -101,7 +108,10 @@ Start with the exact running host image and its default command and entrypoint.
 Use a read-only bind mount at `/kaneo`, including all original dependencies,
 and `KANEO_CONFIG=/kaneo/custom.mjs` or another top-level `.mjs` file.
 It must export a plain object with an optional plugin array and work offline
-without private environment values during the loader check. Avoid overrides
+without private environment values during the loader check. Resolve sibling
+files relative to `import.meta.url`. The combined configuration uses its own
+`KANEO_CONFIG` path. Depending on that variable to find sibling files can
+cause the candidate check to fail. Avoid overrides
 under `/opt`, nested mounts, a previous Wiki entry or existing `WIKI_*` settings.
 Use [maintenance](maintenance.md) for an upgrade.
 
@@ -189,7 +199,9 @@ collaboration work. File operations require a working bucket.
 
 Startup checks the original and extended plugin inventories, then runs the
 guarded migrator. It initializes an empty database or checks the current
-migration names and checksums, then refreshes task links. Earlier schemas,
+migration names and checksums. Before commit it verifies required tables,
+view, column names and order, primary and unique keys, and enabled Wiki triggers. It then refreshes
+task links. These checks complement a full restore rehearsal. Earlier schemas,
 partial label transitions or changed checksums require
 [maintenance](maintenance.md#migrations) and a verified backup.
 The wrapper allows 55 seconds for preparation, including 30 for migration.
@@ -197,7 +209,11 @@ The wrapper allows 55 seconds for preparation, including 30 for migration.
 On failure, look for `Wiki preparation failed at` and the stage in the
 service logs. Check URLs and storage for `settings`, original plugins for
 `baseline`, registration for `candidate`, or database availability, ownership
-and schema for `migration`. If the outer timeout expires, you may see only
+and schema for `migration`. For `permission denied`, verify the Wiki
+login's database and object grants. For query cancellations or timeouts,
+check latency, locks and the PostgreSQL logs. For `maintenance required`,
+compare the backup, migration ledger and schema before retrying.
+If the outer timeout expires, you may see only
 `Starting Kaneo without Wiki`. Kaneo starts with its original configuration.
 This cannot repair an unhealthy host, broken original config or missing
 core database. S3 reachability is checked by actual file operations.

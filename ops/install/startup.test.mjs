@@ -79,3 +79,100 @@ test("the installer checks the same PostgreSQL search path as the server", async
   assert.equal(migrated.PGCONNECT_TIMEOUT, "5");
   assert.equal(migrationEnv({}).PGOPTIONS, "-c lock_timeout=3000 -c statement_timeout=25000");
 });
+
+test("preflight runs both configs with their real startup environment", () => {
+  const calls = [];
+  const original = {
+    ...env,
+    OTHER: "keep",
+    WIKI_ORIGINAL_CONFIG: env.KANEO_CONFIG,
+    WIKI_S3_PREFIX: "",
+    WIKI_S3_BUCKET: "",
+  };
+  prepareStartup(original, "0.3.0", {
+    check(config, settings) {
+      calls.push(settings);
+      return report(config === env.KANEO_CONFIG ? undefined : "wiki");
+    },
+    migrate() {},
+  });
+  assert.deepEqual(calls, [
+    { KANEO_CONFIG: env.KANEO_CONFIG, OTHER: "keep", DATABASE_URL: env.DATABASE_URL },
+    { ...original, KANEO_CONFIG: "/opt/wiki/kaneo.config.mjs" },
+  ]);
+  assert.equal(original.KANEO_CONFIG, env.KANEO_CONFIG);
+});
+
+test("config resolving files relative to KANEO_CONFIG fails before migration", () => {
+  let migrated = false;
+  assert.throws(
+    () =>
+      prepareStartup(env, "0.3.0", {
+        check(config, settings) {
+          if (settings?.KANEO_CONFIG.startsWith("/opt/")) throw new Error("Missing sibling");
+          return report(config === env.KANEO_CONFIG ? undefined : "wiki");
+        },
+        migrate() {
+          migrated = true;
+        },
+      }),
+    /candidate/,
+  );
+  assert.equal(migrated, false);
+});
+
+test("classify connection and statement failures without exposing stderr", async () => {
+  const { migrationIssue } = await import("./startup.mjs");
+  assert.equal(
+    migrationIssue({ stderr: "connect ECONNREFUSED db:42501\n code: 'ECONNREFUSED'," }),
+    "migration (database unreachable)",
+  );
+  for (const [code, reason] of [
+    ["42501", "permission denied"],
+    ["57014", "query cancelled or timed out"],
+    ["ETIMEDOUT", "timeout"],
+    ["42P01", "maintenance required"],
+    ["42703", "maintenance required"],
+  ]) {
+    assert.equal(migrationIssue({ stderr: "private detail\n  code: '" + code + "'," }), "migration (" + reason + ")");
+  }
+});
+
+test("guarded schema checks reject an incomplete restore even when the ledger is intact", async () => {
+  const { checkInstallSchema, requiredColumns, requiredKeys } =
+    await import("../../plugins/wiki/scripts/install-target.mjs");
+  const rows = Object.entries(requiredColumns).map(([name, cols]) => ({
+    name,
+    kind: name === "wiki_material_head" ? "v" : "r",
+    columns: cols.split(","),
+    keys: requiredKeys?.[name] ?? [],
+    triggers:
+      name === "wiki_page"
+        ? ["wiki_task_projection_changed"]
+        : name === "wiki_asset"
+          ? ["wiki_queue_deleted_asset"]
+          : [],
+  }));
+  checkInstallSchema(rows);
+  for (const name of ["wiki_collaboration", "wiki_tag", "wiki_project_transfer"]) {
+    assert.throws(
+      () => checkInstallSchema(rows.map((row) => (row.name === name ? { ...row, keys: row.keys.slice(1) } : row))),
+      /maintenance/,
+    );
+    assert.throws(
+      () => checkInstallSchema(rows.map((row) => (row.name === name ? { ...row, keys: row.keys.slice(0, -1) } : row))),
+      /maintenance/,
+    );
+  }
+  for (const name of ["wiki_material_head", "wiki_document_link", "wiki_page", "wiki_asset"]) {
+    assert.throws(() => checkInstallSchema(rows.filter((row) => row.name !== name)), /maintenance/);
+    assert.throws(
+      () =>
+        checkInstallSchema(
+          rows.map((row) => (row.name === name ? { ...row, columns: row.columns.slice(0, -1) } : row)),
+        ),
+      /maintenance/,
+    );
+  }
+  assert.throws(() => checkInstallSchema(rows.map((row) => ({ ...row, triggers: [] }))), /maintenance/);
+});
