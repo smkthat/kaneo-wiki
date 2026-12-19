@@ -44,7 +44,7 @@ function inventory() {
     "Rebuild stale installer metadata",
   );
   const files = ["dist/index.d.ts", "dist/openapi.json", "dist/install.json"];
-  for (const target of ["server", "web", "migrator", "document-backfill"]) {
+  for (const target of ["server", "web", "migrator", "document-backfill", "label-reconcile"]) {
     const data = JSON.parse(text(`.cache/licenses-${target}.json`));
     assert(data.modules.length && Object.keys(data.files).length, `Missing ${target} inputs`);
     for (const [file, hash] of Object.entries(data.files)) {

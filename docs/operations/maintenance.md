@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.1.2"
+version: "1.1.4"
 date: "2026-12-19"
-reason: "Run legacy source migrations independently of the workspace package name."
+reason: "Provide offline label cutover before guarded startup without rewriting source or history."
 tags: [technical, wiki, plugins]
 ---
 
@@ -113,7 +113,14 @@ uses a separate temporary host.
 
 ## Migrations
 
-The `./wiki` preview runs migrations on startup. For a manual installation or
+The `./wiki` preview runs migrations on startup. This development convenience
+does not define the installed package's upgrade policy. For 0.4.0, the guarded
+installer initializes an empty database or reopens the exact current schema;
+an older or incomplete schema needs this explicit maintenance procedure.
+Automatic upgrades after verified prerequisites are deferred. See the
+[installation decision](../decisions/installation.md#startup-upgrade-and-recovery).
+
+For a manual installation or
 upgrade, verify that `WIKI_DATABASE_URL` points to the dedicated Wiki database.
 Run this from the plugin runtime directory before starting Kaneo.
 
@@ -124,6 +131,11 @@ node node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 The packed migrator includes `pg`. It checks SQL checksums and applies missing
 files in order in one transaction. Expect `Applying` for each new file and a
 successful exit. A second run should apply nothing. Never edit applied migrations.
+Concurrent migrators serialize on the same database advisory lock. If the process
+is interrupted during SQL execution, PostgreSQL can retain its transaction until
+the statement ends or its server-side timeout cancels it. Confirm that the old
+backend has exited before retrying or restoring. Guarded startup supplies finite
+connection, lock and statement limits; plan equivalent limits for manual maintenance.
 
 For older archives without `dist/migrate.mjs`, use the matching source checkout,
 frozen dependencies and the same dedicated database URL. From that repository root, run:
@@ -141,6 +153,35 @@ files (001–007); a second run adds no records and prints no `Applying` lines.
 Without `WIKI_DATABASE_URL`, the migrator must fail with
 `Set WIKI_DATABASE_URL to a dedicated Wiki database URL`. Use separate disposable
 databases when rehearsing old source and the current installed package.
+
+### Reconcile labels before startup
+
+Rehearse the full upgrade on a restored copy before changing a live installation.
+Migration 009 can leave YAML/BOM pages, including trash, without a verified label
+index. The guarded launcher rejects that state before Wiki settings are available.
+Keep writers stopped and use the matching packed maintenance command after SQL:
+
+```bash
+node node_modules/kaneo-plugin-wiki/dist/reconcile-labels.mjs
+node node_modules/kaneo-plugin-wiki/dist/reconcile-labels.mjs --apply
+node node_modules/kaneo-plugin-wiki/dist/migrate.mjs --install
+```
+
+The first command validates all project sources and rolls its index changes back;
+expect `applied: false`. The second persists the index and body offsets using the
+same decoder and project locks as Wiki settings. Expect `applied: true`. It keeps
+source text, revision history and trash unchanged. Each project commits atomically;
+if a later project fails, already completed projects remain repaired. Repeating
+the command is safe. The final command verifies the exact startup contract before
+activating the container.
+
+Malformed headers, incompatible schema or an unexpected migration ledger cause
+a nonzero exit. The failing project's transaction rolls back. The diagnostic
+identifies its workspace/project without printing document content or credentials.
+Use the rehearsal copy to find and repair the source through the old supported
+editing workflow, then repeat backup and migration. Restore a coordinated backup
+for [rollback](#rollback); a page ZIP is not a substitute for database and object
+history. Keep unknown headers and history intact while diagnosing a refusal.
 
 | [Migration](../../plugins/wiki/migrations) | Data                                                                                                                                                         |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
