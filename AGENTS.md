@@ -2,9 +2,9 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.2.3"
-date: "2026-12-19"
-reason: "Link the canonical task label vocabulary and require scoped, additive assignments."
+version: "1.2.4"
+date: "2026-12-20"
+reason: "Require explicit squash commit messages and post-merge verification."
 tags: [development, plugins]
 ---
 
@@ -23,7 +23,10 @@ Keep private files in `output/<full-branch-name>/`. If the first component is `d
 local development or release files. Never commit secrets or raw exports.
 
 Before a PR into `develop` or `master`, run `make check-develop` on the full result.
-Squash merge only after explicit approval.
+Squash merge only after explicit approval. Follow the
+[squash commit message procedure](docs/development/commands.md#squash-commit-messages).
+Always supply an explicit subject and body, review them before merging, and verify
+the published message afterward. Never accept an automatically generated commit list.
 
 ## Documentation
 
