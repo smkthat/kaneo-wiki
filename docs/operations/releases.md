@@ -169,7 +169,8 @@ publishes to npm or deploys. The separate manual
 
 This procedure prepares `kaneo-plugin-wiki` on npm after the existing GitHub
 release procedure. The [manual workflow](../../.github/workflows/npm.yml) accepts
-only an owner-triggered run from `develop`. Ordinary PRs, pushes and GitHub release
+only an owner-triggered run from `develop` or the selected release tag. Actual
+publication requires that release tag. Ordinary PRs, pushes and GitHub release
 merges do not trigger it. Obtain separate owner approval before publishing.
 
 ### Prerequisites
@@ -183,7 +184,7 @@ merges do not trigger it. Obtain separate owner approval before publishing.
 - Confirm the npm account that owns `kaneo-plugin-wiki`. Configure a trusted
   publisher for GitHub owner `smkthat`, repository `kaneo-wiki`, workflow filename
   `npm.yml` and environment `npm`, allowing direct npm publication. Configure the
-  GitHub `npm` environment for owner approval and `develop` runs before enabling
+  GitHub `npm` environment for owner approval and `wiki-v*` tags before enabling
   publication. Never place registry credentials in this repository.
 - A new package may require a separately approved first-publication/bootstrap
   step before its npm settings are available. Decide that with the owner using
@@ -200,8 +201,9 @@ SQL checksums and catalog metadata, then runs `npm publish --dry-run` on that
 archive with lifecycle scripts disabled. It installs no project dependencies.
 
 Review the successful run and obtain release approval. Run the same workflow
-with the same tag and digest, enable **publish**, and enter the exact confirmation
-`kaneo-plugin-wiki@X.Y.Z`. The publication job checks out the release SHA,
+from the exact release tag using the same inputs and digest, enable **publish**,
+and enter the exact confirmation `kaneo-plugin-wiki@X.Y.Z`. The publication job
+checks that its event SHA and checkout HEAD match the release SHA,
 revalidates the inputs and archive, then publishes those bytes with provenance
 through OIDC. Only this job can request an ID token. Published source must remain
 public for npm provenance.

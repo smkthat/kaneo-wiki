@@ -28,9 +28,13 @@ export function dispatch(env, version) {
   assert.equal(env.GITHUB_EVENT_NAME, "workflow_dispatch");
   assert.equal(env.GITHUB_REPOSITORY, repository);
   assert.equal(env.GITHUB_ACTOR, repository.split("/")[0]);
-  assert.equal(env.GITHUB_REF, "refs/heads/develop");
   assert.ok(["false", "true"].includes(env.WIKI_NPM_PUBLISH));
   const publish = env.WIKI_NPM_PUBLISH === "true";
+  const releaseRef = `refs/tags/wiki-v${version}`;
+  assert.ok(
+    env.GITHUB_REF === releaseRef || (!publish && env.GITHUB_REF === "refs/heads/develop"),
+    "Select the release tag for publication",
+  );
   if (publish)
     assert.equal(env.WIKI_NPM_CONFIRM, `${name}@${version}`, "Explicit package/version confirmation required");
   return publish;
@@ -137,6 +141,7 @@ export async function main(env = process.env, io = {}) {
   const archive = resolve(directory, identity.archive);
   writeFileSync(archive, bytes);
   if (publish) {
+    assert.equal(env.GITHUB_SHA, identity.sha, "Workflow event must match the release source");
     const source = run("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     assert.equal(source, identity.sha, "Publishing checkout must match the release source");
   }

@@ -13,11 +13,13 @@ test("npm publication is manual, owner-only and defaults to an unprivileged rehe
   assert.ok(!npm.jobs.prepare.permissions?.["id-token"]);
   assert.equal(npm.jobs.prepare.steps.find((step) => step.id === "prepare").env.WIKI_NPM_PUBLISH, "false");
   for (const job of [npm.jobs.prepare, npm.jobs.publish]) {
-    assert.ok(job.if.includes("github.ref == 'refs/heads/develop'"));
+    assert.ok(job.if.includes("github.ref == format('refs/tags/{0}', inputs.release)"));
     assert.ok(job.if.includes("github.actor == github.repository_owner"));
     assert.ok(job.if.includes("github.repository == 'smkthat/kaneo-wiki'"));
   }
   assert.ok(npm.jobs.publish.if.includes("inputs.publish"));
+  assert.ok(!npm.jobs.publish.if.includes("refs/heads/develop"));
+  assert.ok(npm.jobs.prepare.if.includes("refs/heads/develop"));
   assert.equal(npm.jobs.publish.environment, "npm");
   assert.deepEqual(npm.jobs.publish.permissions, { contents: "read", "id-token": "write" });
   assert.equal(npm.jobs.publish.steps[0].with.ref, "${{ needs.prepare.outputs.sha }}");

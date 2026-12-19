@@ -38,7 +38,7 @@ test("only a published Wiki release with matching immutable source can be select
     assert.throws(() => releaseIdentity(release, ref, name));
 });
 
-test("publication requires develop, the repository owner and an exact confirmation", () => {
+test("publication requires the release tag, the repository owner and an exact confirmation", () => {
   const env = {
     GITHUB_EVENT_NAME: "workflow_dispatch",
     GITHUB_REPOSITORY: "smkthat/kaneo-wiki",
@@ -49,7 +49,15 @@ test("publication requires develop, the repository owner and an exact confirmati
   assert.equal(dispatch(env, "0.4.0"), false);
   assert.throws(() => dispatch({ ...env, WIKI_NPM_PUBLISH: "true" }, "0.4.0"));
   assert.equal(
-    dispatch({ ...env, WIKI_NPM_PUBLISH: "true", WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0" }, "0.4.0"),
+    dispatch(
+      {
+        ...env,
+        GITHUB_REF: "refs/tags/wiki-v0.4.0",
+        WIKI_NPM_PUBLISH: "true",
+        WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0",
+      },
+      "0.4.0",
+    ),
     true,
   );
   for (const change of [
@@ -176,7 +184,13 @@ test("dry-run validates a complete archive and never invokes real publication", 
 
 test("confirmed publication checks out the release source and repeats without publishing twice", async (t) => {
   const { env, io, commands } = fixture(t);
-  const publish = { ...env, WIKI_NPM_PUBLISH: "true", WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0" };
+  const publish = {
+    ...env,
+    GITHUB_REF: "refs/tags/wiki-v0.4.0",
+    GITHUB_SHA: sha,
+    WIKI_NPM_PUBLISH: "true",
+    WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0",
+  };
   await main(publish, io);
   await main(publish, io);
   assert.equal(commands.filter(([command]) => command === "npm").length, 1);
@@ -187,10 +201,26 @@ test("digest drift, changed release assets, bad source and missing confirmation 
   const { env, io, commands } = fixture(t);
   await assert.rejects(main({ ...env, WIKI_NPM_SHA256: "b".repeat(64) }, io), /digest/);
   await assert.rejects(main(env, { ...io, asset: async () => Buffer.from("changed") }));
-  await assert.rejects(main({ ...env, WIKI_NPM_PUBLISH: "true" }, io), /confirmation/);
+  await assert.rejects(
+    main({ ...env, GITHUB_REF: "refs/tags/wiki-v0.4.0", WIKI_NPM_PUBLISH: "true" }, io),
+    /confirmation/,
+  );
+  const publish = { ...env, WIKI_NPM_PUBLISH: "true", WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0" };
+  await assert.rejects(main(publish, io), /release tag/);
+  await assert.rejects(main({ ...publish, GITHUB_REF: "refs/tags/wiki-v0.5.0" }, io), /release tag/);
+  await assert.rejects(
+    main({ ...publish, GITHUB_REF: "refs/tags/wiki-v0.4.0", GITHUB_SHA: "b".repeat(40) }, io),
+    /event/,
+  );
   await assert.rejects(
     main(
-      { ...env, WIKI_NPM_PUBLISH: "true", WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0" },
+      {
+        ...env,
+        GITHUB_REF: "refs/tags/wiki-v0.4.0",
+        GITHUB_SHA: sha,
+        WIKI_NPM_PUBLISH: "true",
+        WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0",
+      },
       { ...io, run: () => "b".repeat(40) },
     ),
     /checkout/,
