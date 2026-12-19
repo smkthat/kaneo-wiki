@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.9"
+version: "1.2.10"
 date: "2026-12-19"
-reason: "Separate master releases from develop work and preserve explicit npm publication."
+reason: "Validate workflow expression contexts before package checks and fix npm runner paths."
 tags: [technical, wiki, plugins]
 ---
 
@@ -164,6 +164,11 @@ The [workflow](../../.github/workflows/wiki.yml) checks PRs targeting `develop`
 and `master`. Opening, reopening, retargeting between these branches or updating
 the head runs the checks. Editing the PR description alone skips the jobs. A new run
 supersedes the previous checks on the same open PR.
+
+Before package checks, CI downloads actionlint 1.7.12 from its official GitHub
+release, verifies its pinned SHA-256 and validates all workflow files. This
+checks expression contexts as well as YAML. The local `make check` still uses
+the project toolchain; it does not install actionlint.
 
 All open PR checks cover migration order, plugin version, documentation and
 formatting. Ordinary code PRs also run type checks,
