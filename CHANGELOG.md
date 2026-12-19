@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.18"
+version: "1.6.19"
 date: "2026-12-19"
-reason: "Record the canonical task label guide for contributors and agents."
+reason: "Record qualified installation boundaries and migration failure/concurrency rehearsals."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,13 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- The [installation decision](docs/decisions/installation.md) records the first
+  experimental configuration: a pinned Plugin Host, a dedicated Wiki database,
+  optional S3 storage and single-process collaboration. Existing database upgrades
+  remain an explicit maintenance step after stopping writes and verifying a backup.
+  Disposable checks now cover concurrent migrations, checksum rejection, lock
+  timeout, failed SQL and client interruption in addition to backup restore.
 
 - Contributors and agents share a [Kaneo task label guide](docs/development/task-labels.md)
   with combinable work types, areas, colors and scoped assignment checks.

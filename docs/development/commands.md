@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.6"
+version: "1.4.7"
 date: "2026-12-19"
-reason: "Check named translation fragments before merging partial language catalogs."
+reason: "Document migration concurrency, checksum and interruption checks on disposable databases."
 tags: [technical, wiki, plugins]
 ---
 
@@ -205,7 +205,11 @@ files and verifies their language folders. For visual changes, start with the
 - `make upgrade-check` uses temporary PostgreSQL 16, the packaged migrator
   and the [migration baseline](../operations/releases.md#migration-baseline).
   It exercises guarded startup, missing SQL, incomplete restores, repeat
-  migrations and recovery on disposable databases only. When adding a SQL
+  migrations and recovery on disposable databases only. The packed migration
+  safety check also forces two simultaneous fresh/upgrade runs, rejects changed
+  checksums, and rehearses lock timeout, failed SQL and a killed client with a
+  bounded server-side timeout. It compares retained data after each rejection.
+  When adding a SQL
   migration, update the [manifest](../../plugins/wiki/scripts/install-manifest.mjs)
   and [schema checks](../../plugins/wiki/scripts/install-target.mjs) together.
   Preserve every applied SQL file and digest.

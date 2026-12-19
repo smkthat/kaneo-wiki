@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.1.2"
+version: "1.1.3"
 date: "2026-12-19"
-reason: "Run legacy source migrations independently of the workspace package name."
+reason: "Record the accepted explicit upgrade policy and bounded transactional migration behavior."
 tags: [technical, wiki, plugins]
 ---
 
@@ -113,7 +113,14 @@ uses a separate temporary host.
 
 ## Migrations
 
-The `./wiki` preview runs migrations on startup. For a manual installation or
+The `./wiki` preview runs migrations on startup. This development convenience
+does not define the installed package's upgrade policy. For 0.4.0, the guarded
+installer initializes an empty database or reopens the exact current schema;
+an older or incomplete schema needs this explicit maintenance procedure.
+Automatic upgrades after verified prerequisites are deferred. See the
+[installation decision](../decisions/installation.md#startup-upgrade-and-recovery).
+
+For a manual installation or
 upgrade, verify that `WIKI_DATABASE_URL` points to the dedicated Wiki database.
 Run this from the plugin runtime directory before starting Kaneo.
 
@@ -124,6 +131,11 @@ node node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 The packed migrator includes `pg`. It checks SQL checksums and applies missing
 files in order in one transaction. Expect `Applying` for each new file and a
 successful exit. A second run should apply nothing. Never edit applied migrations.
+Concurrent migrators serialize on the same database advisory lock. If the process
+is interrupted during SQL execution, PostgreSQL can retain its transaction until
+the statement ends or its server-side timeout cancels it. Confirm that the old
+backend has exited before retrying or restoring. Guarded startup supplies finite
+connection, lock and statement limits; plan equivalent limits for manual maintenance.
 
 For older archives without `dist/migrate.mjs`, use the matching source checkout,
 frozen dependencies and the same dedicated database URL. From that repository root, run:

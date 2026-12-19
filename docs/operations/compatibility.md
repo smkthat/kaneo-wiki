@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.11"
+version: "1.0.12"
 date: "2026-12-19"
-reason: "Point first installations to the verified package workflow."
+reason: "Record exact readiness artifacts, source-only stable exclusions and the supported test platform."
 tags: [reference, wiki, plugins]
 ---
 
@@ -32,6 +32,39 @@ version alone cannot establish compatibility.
 | [v2.52.0][release]                              | Incompatible      | No Plugin Host                                                             |
 | [v2.53.0][release53]                            | Incompatible      | [Release source check][guard53] excludes Plugin Host and the plugin loader |
 | Other builds                                    | Unverified        | [Test the exact build and package together](../development/host-check.md)  |
+
+## Readiness qualification
+
+Treat every archive as a separate artifact even when the version is unchanged.
+The following record is a rehearsal of the development package, not a published
+release or qualification of all future packages with the same version.
+
+| Field                   | Verified value                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date                    | 2026-12-19                                                                                                                                                                                  |
+| Wiki package            | `kaneo-plugin-wiki@0.3.0`, development package before the 0.4.0 candidate                                                                                                                   |
+| Archive SHA-256         | `910bac79653e4209d8a29d59617dd415e5951c4c0c456c339d9dfb53898ac9ba`                                                                                                                          |
+| Package source baseline | `b30384a1de8e078a6edbbed49846971bb77f7d2a`; readiness changes add checks and operator documentation                                                                                         |
+| Host source             | `ed9a40fb66dfc2a756e1023b294033dfd0b57017`, main snapshot, Plugin API v1                                                                                                                    |
+| Local host image ID     | `sha256:042f59b340058eee600035744baa5ac970e542b0f4cb8fce1a7860b8d02ba668`                                                                                                                   |
+| Test platform           | Linux ARM64 containers, Node-based host; other platform/build pairs remain unqualified                                                                                                      |
+| Migration result        | Passed fresh and nonempty databases, concurrent fresh/upgrade runners, checksum rejection, lock timeout, failed SQL, interrupted client, repeat migration and restore from 007, 008 and 011 |
+| Integration result      | Passed full local checks: 550 Wiki tests, PostgreSQL/S3, upgrade/restore and real-host Chrome checks with two clients, restricted keys and responsive layouts                               |
+| Reproduce               | [Full local checks](../development/setup.md#full-local-checks) and [migration checks](../development/commands.md#environments)                                                              |
+
+The stable tag `v2.53.0` resolves to
+`784f16fa3cf7535efecbfe4ed31d44e2f1a327f3`. Its complete source tree has no
+`apps/api/src/plugin-host/` files. The locally available official `2.53.0` image
+reports revision `eefc0f2cf17d09c5bb6e9edd743ffdae6cf59c73`, whose source also
+has no Plugin Host. These are separate source identities; the image label is
+not treated as proof that its bytes correspond to the tag. Both source checks
+exclude plugin installation before any database or configuration changes.
+The supported `ed9a40fb` source contains Plugin Host. This is a source-capability
+check; runtime compatibility still requires the package/host rehearsal above.
+
+The first release retains the [explicit maintenance upgrade policy](maintenance.md#upgrade-an-existing-pilot).
+See the [installation decision](../decisions/installation.md) for accepted storage,
+startup fallback and first-release limits.
 
 ## Wiki pilot
 

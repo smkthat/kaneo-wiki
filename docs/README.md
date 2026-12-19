@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.11"
+version: "1.4.12"
 date: "2026-12-19"
-reason: "Expose the canonical Kaneo task label guide from the documentation index."
+reason: "Link the accepted installation model and first-release storage and upgrade boundaries."
 tags: [wiki, plugins, reference]
 ---
 
@@ -45,6 +45,8 @@ tags: [wiki, plugins, reference]
 
 ## Operate and release
 
+- [Understand installation and storage boundaries](decisions/installation.md)
+  before choosing a first-release configuration.
 - [Find environment variables and templates](reference/environment.md).
 
 - [Install a verified Wiki package](operations/installer.md) on a new or existing Compose host.
