@@ -96,8 +96,10 @@ test("registry errors and metadata drift stop before installation", async () => 
   await assert.rejects(
     registryPackage(spec, "https://registry.npmjs.org", async () => Response.json({ name: "other", version: "0.3.0" })),
   );
-  const fetcher = async (url) =>
-    url.endsWith("/archive.tgz")
+  const requests = [];
+  const fetcher = async (url) => {
+    requests.push(url);
+    return url.endsWith("/archive.tgz")
       ? new Response("fixture")
       : url.includes("config")
         ? new Response(null, { status: 404 })
@@ -106,9 +108,15 @@ test("registry errors and metadata drift stop before installation", async () => 
             version: "0.3.0",
             dist: { tarball: "https://registry.npmjs.org/archive.tgz" },
           });
+  };
   const result = await registryPackage(spec, "https://registry.npmjs.org", fetcher);
   assert.equal(result.config, false);
   assert.equal(result.bytes.toString(), "fixture");
+  assert.deepEqual(requests, [
+    "https://registry.npmjs.org/@local%2fkaneo-wiki/0.3.0",
+    "https://registry.npmjs.org/@kaneo%2fconfig/2.50.0",
+    "https://registry.npmjs.org/archive.tgz",
+  ]);
 });
 
 test("archive must match digest, identity, exact engine and required payload", (t) => {

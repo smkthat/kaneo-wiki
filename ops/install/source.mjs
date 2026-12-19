@@ -78,7 +78,7 @@ export async function registryPackage(spec, registry, request = fetch) {
   assert.equal(spec, packageName + "@" + version);
   assert.match(version, /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/);
   const metadata = async (name, v) =>
-    JSON.parse((await download(base.origin + "/" + name.replace("/", "%2f") + "/" + v, request)).toString());
+    JSON.parse((await download(base.origin + "/" + name.replaceAll("/", "%2f") + "/" + v, request)).toString());
   const pkg = await metadata(packageName, version);
   assert.equal(pkg.name, packageName);
   assert.equal(pkg.version, version);
