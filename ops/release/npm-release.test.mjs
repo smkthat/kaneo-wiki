@@ -43,7 +43,7 @@ test("publication requires the release tag, the repository owner and an exact co
     GITHUB_EVENT_NAME: "workflow_dispatch",
     GITHUB_REPOSITORY: "smkthat/kaneo-wiki",
     GITHUB_ACTOR: "smkthat",
-    GITHUB_REF: "refs/heads/develop",
+    GITHUB_REF: "refs/heads/master",
     WIKI_NPM_PUBLISH: "false",
   };
   assert.equal(dispatch(env, "0.4.0"), false);
@@ -149,7 +149,7 @@ function fixture(t) {
     GITHUB_EVENT_NAME: "workflow_dispatch",
     GITHUB_REPOSITORY: "smkthat/kaneo-wiki",
     GITHUB_ACTOR: "smkthat",
-    GITHUB_REF: "refs/heads/develop",
+    GITHUB_REF: "refs/heads/master",
     WIKI_NPM_PUBLISH: "false",
     WIKI_NPM_RELEASE: tag,
     WIKI_NPM_SHA256: digest,
@@ -159,7 +159,12 @@ function fixture(t) {
   const commands = [];
   let published = false;
   const io = {
-    github: async (path) => (path.startsWith("/releases/") ? release : ref),
+    github: async (path) =>
+      path.startsWith("/compare/")
+        ? { status: "ahead", merge_base_commit: { sha } }
+        : path.startsWith("/releases/")
+          ? release
+          : ref,
     asset: async (_release, _tag, file) =>
       file === "SHA256SUMS" ? Buffer.from(`${digest}  kaneo-plugin-wiki-0.4.0.tgz\n`) : bytes,
     registryVersion: async () => published,
@@ -180,6 +185,25 @@ test("dry-run validates a complete archive and never invokes real publication", 
   assert.ok(commands[0][1].includes("--dry-run"));
   assert.ok(!commands[0][1].includes("--provenance"));
   assert.match(readFileSync(env.GITHUB_OUTPUT, "utf8"), /sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
+});
+
+test("an npm release outside master is refused before downloading or publishing", async (t) => {
+  const { env, io, commands } = fixture(t);
+  for (const comparison of [
+    { status: "behind", merge_base_commit: { sha } },
+    { status: "diverged", merge_base_commit: { sha: "b".repeat(40) } },
+    { status: "ahead", merge_base_commit: { sha: "b".repeat(40) } },
+  ]) {
+    await assert.rejects(
+      main(env, {
+        ...io,
+        github: async (path) => (path.startsWith("/compare/") ? comparison : io.github(path)),
+        asset: () => assert.fail("Must reject before downloading"),
+      }),
+      /belong to master/,
+    );
+  }
+  assert.equal(commands.length, 0);
 });
 
 test("confirmed publication checks out the release source and repeats without publishing twice", async (t) => {

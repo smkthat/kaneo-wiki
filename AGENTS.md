@@ -2,9 +2,9 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.2.1"
-date: "2026-12-16"
-reason: "Require one source for each procedure and verify instructions against the implementation."
+version: "1.2.2"
+date: "2026-12-19"
+reason: "Separate master releases from develop work and preserve explicit npm publication."
 tags: [development, plugins]
 ---
 
@@ -22,7 +22,7 @@ Keep private files in `output/<full-branch-name>/`. If the first component is `d
 `wiki-release` (any case), use `output/.branches/<full-branch-name>/` to avoid overwriting
 local development or release files. Never commit secrets or raw exports.
 
-Before a PR into `develop`, run `make check-develop` on the full result.
+Before a PR into `develop` or `master`, run `make check-develop` on the full result.
 Squash merge only after explicit approval.
 
 ## Documentation
@@ -48,7 +48,9 @@ assets. Keep recording sessions, raw frames and render intermediates out of publ
    history without explicit authorization.
 2. Agree on the outcome and acceptance checks first. Discuss architecture,
    storage and significant interface changes before implementing them.
-   Branch from `develop` or the agreed parent of a stacked PR. Write English documentation,
+   Working PRs target `develop`; release PRs target `master` under the
+   [release procedure](docs/operations/releases.md). Branch from `develop` or
+   the agreed parent of a stacked PR. Write English documentation,
    Conventional Commits and PRs. Keep translation catalogs localized.
 3. Keep changes inside the plugin boundary. Use the supported Plugin API
    and SDK. Do not patch Kaneo core. Record each compatibility workaround,

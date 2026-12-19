@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.13"
+version: "1.6.14"
 date: "2026-12-19"
-reason: "Use the public npm package name and document explicit publication preparation."
+reason: "Separate master releases from develop work and preserve explicit npm publication."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,11 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- Release PRs target protected `master`; working PRs remain on `develop`.
+  GitHub Release checks run on release PRs, and npm publication still requires
+  a separate manual run from the verified release tag. See the
+  [release branch procedure](docs/operations/releases.md#branches-and-protection).
 
 - Prepare the public package as `kaneo-plugin-wiki`, retaining plugin ID `wiki`.
   Rebuild unpublished pilot archives and update imports and package paths.

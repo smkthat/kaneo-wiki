@@ -20,8 +20,8 @@ export function candidate(pr, repo, sha) {
   if (!version) return null;
   assert(pr.merged && pr.merge_commit_sha === sha, "PR does not match the pushed commit");
   assert(
-    pr.base.ref === "develop" && pr.base.repo.full_name === repo && pr.head.repo?.full_name === repo,
-    "Only same-repository releases into develop are allowed",
+    pr.base.ref === "master" && pr.base.repo.full_name === repo && pr.head.repo?.full_name === repo,
+    "Only same-repository releases into master are allowed",
   );
   assert.equal(pr.merged_by?.login, repo.split("/")[0], "The repository owner must merge the release");
   return version;

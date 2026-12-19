@@ -59,7 +59,7 @@ test("PRs preserve applied migrations and only append numbered SQL files", () =>
   assert.throws(() => checkChange(base, { ...base, sql }), /numbered/);
 });
 
-test("only a matching, case-sensitive release branch into develop can bump the version", () => {
+test("only a matching release branch into master can bump the version", () => {
   const bumped = { ...base, version: "0.4.0" };
   assert.throws(() => checkChange(base, bumped), /release PR/);
   for (const ref of [
@@ -67,12 +67,21 @@ test("only a matching, case-sensitive release branch into develop can bump the v
     "release/Wiki-31-v0.4.0",
     "release/wiki-0-v0.4.0",
     "release/wiki-31-v0.4.0-rc.1",
-  ]) {
-    assert.throws(() => checkChange(base, bumped, ref, "develop"), /Expected release/);
-  }
-  assert.throws(() => checkChange(base, bumped, release, "Develop"), /develop/);
-  assert.throws(() => checkChange(base, base, release, "develop"), /versions differ/);
-  checkChange(base, bumped, release, "develop");
+  ])
+    assert.throws(() => checkChange(base, bumped, ref, "master"), /Expected release/);
+  assert.throws(() => checkChange(base, bumped, release, "develop"), /master/);
+  assert.throws(() => checkChange(base, base, release, "master"), /versions differ/);
+  assert.throws(() => checkChange(base, bumped, null, "master"), /release/);
+  checkChange(base, bumped, release, "master");
+  assert.throws(() => checkChange(base, base, "release/wiki-31-v0.3.0", "master"), /increase/);
+});
+
+test("same-repository master synchronization returns the release version to develop", () => {
+  const bumped = { ...base, version: "0.4.0" };
+  checkChange(base, bumped, "master", "develop", "0.4.0");
+  assert.throws(() => checkChange(base, bumped, "master", "develop"), /release PR/);
+  assert.throws(() => checkChange(base, bumped, "master", "develop", "0.5.0"), /master version/);
+  assert.throws(() => checkChange(bumped, base, "master", "develop", "0.3.0"), /downgrade/);
 });
 
 test("nested PRs inherit work notes but develop requires a clean result, even on release PRs", () => {
@@ -80,8 +89,8 @@ test("nested PRs inherit work notes but develop requires a clean result, even on
   const inherited = { ...clean, hasWork: true };
   checkChange(clean, inherited, null, "feat/parent");
   checkChange(inherited, clean, null, "develop");
-  for (const ref of [null, release]) {
-    assert.throws(() => checkChange(inherited, inherited, ref, "develop"), /\.work/);
+  for (const target of ["develop", "master"]) {
+    assert.throws(() => checkChange(inherited, inherited, release, target), /\.work/);
   }
 });
 
@@ -167,4 +176,36 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   git("commit", "-m", "Prepare for develop");
   make("check-develop");
   pr("develop");
+  git("switch", "-c", "master");
+  write("plugins/wiki/package.json", '{"version":"0.4.0"}');
+  git("add", "plugins/wiki/package.json");
+  git("commit", "-m", "Released version");
+  const event = {
+    pull_request: {
+      head: { ref: "master", sha: git("rev-parse", "HEAD"), repo: { full_name: "owner/wiki" } },
+      base: { ref: "develop", repo: { full_name: "owner/wiki" } },
+    },
+  };
+  const eventPath = join(cwd, "sync-event.json");
+  writeFileSync(eventPath, JSON.stringify(event));
+  const syncEnv = {
+    BASE_SHA: git("rev-parse", "develop"),
+    GITHUB_BASE_REF: "develop",
+    GITHUB_HEAD_REF: "master",
+    GITHUB_REPOSITORY: "owner/wiki",
+    GITHUB_EVENT_PATH: eventPath,
+    GITHUB_OUTPUT: join(cwd, "sync-output"),
+  };
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], syncEnv);
+  event.pull_request.head.repo.full_name = "fork/wiki";
+  writeFileSync(eventPath, JSON.stringify(event));
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], syncEnv, /release PR/);
+  event.pull_request.base.ref = "master";
+  event.pull_request.head.ref = release;
+  writeFileSync(eventPath, JSON.stringify(event));
+  const releaseEnv = { ...syncEnv, GITHUB_BASE_REF: "master", GITHUB_HEAD_REF: release };
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], releaseEnv, /same repository/);
+  event.pull_request.head.repo.full_name = "owner/wiki";
+  writeFileSync(eventPath, JSON.stringify(event));
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], releaseEnv);
 });
