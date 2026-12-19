@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.1.0"
+version: "1.1.1"
 date: "2026-12-19"
-reason: "Identify the 0.4.0 candidate separately from historical pilot artifacts."
+reason: "Record the exact 0.4.0 archive and successful full candidate qualification."
 tags: [reference, wiki, plugins]
 ---
 
@@ -27,11 +27,39 @@ version alone cannot establish compatibility.
 
 | Kaneo build                                     | Wiki 0.4.0            | Evidence                                                                   |
 | ----------------------------------------------- | --------------------- | -------------------------------------------------------------------------- |
-| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Qualification target  | [Pilot](#wiki-pilot), [preview and development](#local-compose-checks)     |
+| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested                | [0.4.0 candidate](#wiki-040-candidate)                                     |
 | [`91e5d74f`][preview]                           | Historical 0.3.0 only | [Earlier preview](#local-compose-checks)                                   |
 | [v2.52.0][release]                              | Incompatible          | No Plugin Host                                                             |
 | [v2.53.0][release53]                            | Incompatible          | [Release source check][guard53] excludes Plugin Host and the plugin loader |
 | Other builds                                    | Unverified            | [Test the exact build and package together](../development/host-check.md)  |
+
+## Wiki 0.4.0 candidate
+
+This is a locally qualified candidate, not a published GitHub or npm release.
+The planned npm dist-tag is `experimental`. Rebuilt archives need their own digest
+and qualification; a matching manifest version does not identify their bytes.
+
+| Field                 | Verified value                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date                  | 2026-12-19                                                                                                                                                                                              |
+| Package               | `kaneo-plugin-wiki@0.4.0`                                                                                                                                                                               |
+| Package source commit | `8281a3cb899eee1a5bc4979c361ce475ec961659` on `release/wiki-165-v0.4.0`; later qualification-only documentation does not alter package inputs                                                           |
+| Archive SHA-256       | `8feeb33290542939895359c8c1526b02cb11526c6ae1672b2b3066b276e8ad91`                                                                                                                                      |
+| Host                  | `usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017`, main snapshot, Plugin API v1                                                                                                                 |
+| Local host image ID   | `sha256:042f59b340058eee600035744baa5ac970e542b0f4cb8fce1a7860b8d02ba668`                                                                                                                               |
+| Platform and topology | Linux ARM64 containers, Node-based host, one Kaneo process; other pairs remain unqualified                                                                                                              |
+| Command               | `WIKI_BROWSER_CHANNEL=chrome make release-check release-prepare`                                                                                                                                        |
+| Automated suites      | 76 operations tests and all 550 Wiki tests passed, with PostgreSQL and S3 enabled                                                                                                                       |
+| Upgrade and recovery  | Fresh/nonempty/repeat/concurrent migrations, checksum rejection, lock timeout, failed SQL and client interruption passed; backup restores from 007, 008 and 011 passed                                  |
+| Old-page cutover      | Packed 007 → migration → guarded refusal → offline label preview/apply → guarded startup passed; YAML/BOM, trash, multiple projects, rollback on malformed source, ledger rejection and retries covered |
+| Host and browser      | Restricted keys, permissions, workspace handoff, retained history, S3/ZIP/CORS, five viewports, keyboard/focus, two editors, offline recovery and label conflicts passed                                |
+| Packaging             | Manifest/OpenAPI versions, immutable SQL and third-party notices passed; npm dry-run on the same archive with `--tag experimental --ignore-scripts` passed                                              |
+| Reproduce             | [Release rehearsal](releases.md#rehearse-without-publishing), [host checks](../development/host-check.md) and [full local suite](../development/setup.md#full-local-checks)                             |
+
+A local npm dry-run does not verify account ownership, Trusted Publisher/OIDC or
+provenance generation. No tag, release, npm version or deployment was created by
+this rehearsal. The [manual npm workflow](releases.md#prepare-npm-publication)
+remains a separate owner-authorized operation after a published GitHub release.
 
 ## Readiness qualification
 
