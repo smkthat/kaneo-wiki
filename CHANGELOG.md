@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.2"
-date: "2026-12-19"
-reason: "Include the approved protected first npm publication bootstrap in 0.4.0."
+version: "1.7.3"
+date: "2026-12-20"
+reason: "Record the npm registry visibility wait fix."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,7 +19,7 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
-_No pending changes._
+- Wait up to ten minutes for npm registry visibility after publishing without repeating publication.
 
 ## 0.4.0 - 2026-12-19
 

@@ -179,7 +179,25 @@ export async function main(env = process.env, io = {}) {
       assert.equal(account, repository.split("/")[0], "Bootstrap token must belong to smkthat");
     }
     run("npm", publicationArgs(archive, publish), { stdio: "inherit" });
-    if (publish) assert.ok(await lookup(identity.version, bytes), "Published npm version missing");
+    if (publish) {
+      const now = io.now ?? (() => performance.now());
+      const deadline = now() + 600_000;
+      const sleep = io.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+      let visible = false;
+      for (let attempt = 0; attempt <= 40; attempt++) {
+        if (await lookup(identity.version, bytes)) {
+          visible = true;
+          break;
+        }
+        const remaining = deadline - now();
+        if (remaining <= 0) break;
+        if (attempt < 40) await sleep(Math.min(15_000, remaining));
+      }
+      assert.ok(
+        visible,
+        "Published npm version not visible after 10 minutes. Do not republish; inspect npm staging and registry status.",
+      );
+    }
   }
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `sha=${identity.sha}\nversion=${identity.version}\n`);
   console.log(
