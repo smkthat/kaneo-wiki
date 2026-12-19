@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.4"
+version: "1.4.9"
 date: "2026-12-19"
-reason: "Use the public npm package name and document explicit publication preparation."
+reason: "Use the approved 0.4.0 test candidate in executable package examples."
 tags: [technical, wiki, plugins]
 ---
 
@@ -102,7 +102,7 @@ t("restoreRevisionConfirm", { source: 2, head: 5 });
 t("editorWords", { count: 21 });
 ```
 
-For a partial language, import [definePartialLocale](../../plugins/wiki/src/shared/i18n/locale.ts)
+For a partial language, import `assembleLocale` and [definePartialLocale](../../plugins/wiki/src/shared/i18n/locale.ts)
 in `src/web/translations.ts` and extend the exported catalogs as shown below. Omit
 untranslated keys. Use a valid language tag for each catalog. The checks reject
 equivalent identifiers such as `ru-RU` and `ru-ru` to prevent accidental replacement.
@@ -111,10 +111,10 @@ format dates in the selected language.
 
 ```ts
 const english = messages("en-US");
-const french = definePartialLocale(english)({
-  locale: "fr-FR",
-  save: "Enregistrer",
-  unlinkDocument: "Détacher {{title}}",
+const partialFrench = definePartialLocale(english);
+const french = assembleLocale("fr-FR", {
+  coreFrench: partialFrench({ locale: "fr-FR", save: "Enregistrer" }),
+  documentFrench: partialFrench({ unlinkDocument: "Détacher {{title}}" }),
 });
 
 export const translations = {
@@ -123,6 +123,13 @@ export const translations = {
   "fr-FR": french,
 };
 ```
+
+Pass the original named fragments to `assembleLocale` for every language. Do not
+merge fragments with object spread first: that would erase duplicate keys before
+validation. Assembly rejects a repeated own key even when both values are identical,
+and reports the locale, key and both module names. The same key in separate languages
+is valid. Keep fragment validation with `defineLocale` or `definePartialLocale` before
+assembly; the assembler checks collisions, not message content.
 
 Kaneo uses English for each missing key and interpolates the supplied values.
 An empty string stays empty. A template without `{{title}}` silently drops the title.
@@ -158,7 +165,7 @@ For example, on `feat/page-links` create these files as needed.
 ### Prepare a PR into develop
 
 Review the full diff, including inherited changes, before opening or retargeting
-a PR to `develop`. Keep private material out of every commit. Pushed notes can
+a PR to `develop` or `master`. Keep private material out of every commit. Pushed notes can
 remain visible through a PR.
 
 1. On the source branch, run `make prepare-develop`. It stages removal of all
@@ -169,11 +176,16 @@ remain visible through a PR.
    can stage them again.
 3. Run `make check-develop` and `make check`. The first checks HEAD and the index.
    The [PR workflow](../../.github/workflows/wiki.yml) checks the proposed merge
-   tree for `.work/` whenever the base is `develop`, including after a base change.
+   tree for `.work/` whenever the base is `develop` or `master`.
    Fix failures before merging.
 4. After explicit approval, use **Squash and merge** to keep intermediate commits
-   out of `develop`. Squashing retains every file in the final tree. The check
-   cannot prevent direct pushes or enforce the merge method.
+   out of protected branches. Squashing retains every file in the final tree.
+   GitHub rulesets enforce PRs and the successful `check` status.
+
+For release PRs into `master`, use the same commands above and follow the
+[release branch procedure](../operations/releases.md#branches-and-protection).
+Ordinary work targets `develop`. Only a release PR may target `master`; its
+version must match the manifest and dated changelog.
 
 ## Check the project overview
 
@@ -193,7 +205,13 @@ files and verifies their language folders. For visual changes, start with the
 - `make upgrade-check` uses temporary PostgreSQL 16, the packaged migrator
   and the [migration baseline](../operations/releases.md#migration-baseline).
   It exercises guarded startup, missing SQL, incomplete restores, repeat
-  migrations and recovery on disposable databases only. When adding a SQL
+  migrations and recovery on disposable databases only. The packed migration
+  safety check also forces two simultaneous fresh/upgrade runs, rejects changed
+  checksums, and rehearses lock timeout, failed SQL and a killed client with a
+  bounded server-side timeout. It compares retained data after each rejection.
+  The label cutover check upgrades old YAML/BOM and trash pages, verifies dry-run
+  rollback and retries, and reaches guarded startup after offline reconciliation.
+  When adding a SQL
   migration, update the [manifest](../../plugins/wiki/scripts/install-manifest.mjs)
   and [schema checks](../../plugins/wiki/scripts/install-target.mjs) together.
   Preserve every applied SQL file and digest.
@@ -215,7 +233,7 @@ archive to the script below. It creates temporary Compose projects and uses
 local PostgreSQL 16, MinIO and pinned Kaneo images.
 
 ```bash
-bash ops/checks/host/pilot-control-check.sh output/wiki-release/kaneo-plugin-wiki-0.3.0.tgz
+bash ops/checks/host/pilot-control-check.sh output/wiki-release/kaneo-plugin-wiki-0.4.0.tgz
 ```
 
 ## Release rehearsal

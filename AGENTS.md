@@ -2,9 +2,9 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.2.1"
-date: "2026-12-16"
-reason: "Require one source for each procedure and verify instructions against the implementation."
+version: "1.2.3"
+date: "2026-12-19"
+reason: "Link the canonical task label vocabulary and require scoped, additive assignments."
 tags: [development, plugins]
 ---
 
@@ -22,7 +22,7 @@ Keep private files in `output/<full-branch-name>/`. If the first component is `d
 `wiki-release` (any case), use `output/.branches/<full-branch-name>/` to avoid overwriting
 local development or release files. Never commit secrets or raw exports.
 
-Before a PR into `develop`, run `make check-develop` on the full result.
+Before a PR into `develop` or `master`, run `make check-develop` on the full result.
 Squash merge only after explicit approval.
 
 ## Documentation
@@ -43,12 +43,21 @@ assets. Keep recording sessions, raw frames and render intermediates out of publ
 
 ## Rules for each change
 
+Track each assignment in Kaneo and follow the
+[task label guide](docs/development/task-labels.md). Read the current task,
+comments and relations before work; keep its status and progress notes current.
+Combine work types, areas and flags by the agreed scope. Preserve unrelated
+labels and workflow fields, and recheck labels before handoff. Do not extend a
+project-only assignment to other projects or rename shared definitions implicitly.
+
 1. Inspect the worktree and branch. Preserve unrelated work. Keep parallel
    edits isolated. Never discard changes, delete user data or rewrite Git
    history without explicit authorization.
 2. Agree on the outcome and acceptance checks first. Discuss architecture,
    storage and significant interface changes before implementing them.
-   Branch from `develop` or the agreed parent of a stacked PR. Write English documentation,
+   Working PRs target `develop`; release PRs target `master` under the
+   [release procedure](docs/operations/releases.md). Branch from `develop` or
+   the agreed parent of a stacked PR. Write English documentation,
    Conventional Commits and PRs. Keep translation catalogs localized.
 3. Keep changes inside the plugin boundary. Use the supported Plugin API
    and SDK. Do not patch Kaneo core. Record each compatibility workaround,

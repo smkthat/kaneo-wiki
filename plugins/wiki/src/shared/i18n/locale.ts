@@ -43,3 +43,35 @@ export function definePartialLocale<const Base extends Catalog>(_base: Base) {
   return <const Local extends Partial<Record<keyof Base, string>>>(messages: Local & Checked<Base, Local>): Local =>
     messages;
 }
+
+type Intersection<Union> = (Union extends unknown ? (value: Union) => void : never) extends (
+  value: infer Result,
+) => void
+  ? Result
+  : never;
+
+type Assembled<Fragments extends Record<string, Catalog>> = {
+  [Key in keyof Intersection<Fragments[keyof Fragments]>]: Intersection<Fragments[keyof Fragments]>[Key];
+};
+
+// Check original fragments before merging so even identical values cannot hide a collision.
+export function assembleLocale<const Fragments extends Record<string, Catalog>>(
+  locale: string,
+  fragments: Fragments,
+): Assembled<Fragments> {
+  const owners = new Map<string, string>();
+  const entries: [string, string][] = [];
+  for (const [module, catalog] of Object.entries(fragments)) {
+    for (const [key, value] of Object.entries(catalog)) {
+      const previous = owners.get(key);
+      if (previous !== undefined) {
+        throw new Error(
+          `Duplicate translation key "${key}" for locale "${locale}" in modules "${previous}" and "${module}"`,
+        );
+      }
+      owners.set(key, module);
+      entries.push([key, value]);
+    }
+  }
+  return Object.fromEntries(entries) as Assembled<Fragments>;
+}

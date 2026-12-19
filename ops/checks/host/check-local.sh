@@ -103,5 +103,7 @@ for tool in psql pg_dump pg_restore; do
   printf '#!/bin/bash\nexec docker --host %q exec -i -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGUSER -e PGPASSWORD %s %s "$@"\n' "$endpoint" "$pg" "$tool" >"$scratch/$tool"
   chmod 700 "$scratch/$tool"
 done
+PATH="$scratch:$PATH" node ops/checks/host/check-migration-safety.mjs "output/wiki-release/$archive" "$pg"
+PATH="$scratch:$PATH" node ops/checks/host/check-label-cutover.mjs "output/wiki-release/$archive" "$pg"
 PATH="$scratch:$PATH" node ops/checks/host/check-wiki-upgrade.mjs "output/wiki-release/$archive" "$scratch/plugins/wiki/migrations"
 (cd output/wiki-release && shasum -a 256 -c SHA256SUMS)

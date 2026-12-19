@@ -32,7 +32,7 @@ export function dispatch(env, version) {
   const publish = env.WIKI_NPM_PUBLISH === "true";
   const releaseRef = `refs/tags/wiki-v${version}`;
   assert.ok(
-    env.GITHUB_REF === releaseRef || (!publish && env.GITHUB_REF === "refs/heads/develop"),
+    env.GITHUB_REF === releaseRef || (!publish && env.GITHUB_REF === "refs/heads/master"),
     "Select the release tag for publication",
   );
   if (publish)
@@ -66,6 +66,26 @@ export async function registryVersion(version, bytes, request = fetch) {
   assert.equal(pkg.name, name);
   assert.equal(pkg.version, version);
   assert.equal(pkg.dist?.integrity, integrity(bytes), "Existing npm version contains different bytes");
+  return true;
+}
+
+function bootstrapAuthentication(env, publish) {
+  const mode = env.WIKI_NPM_BOOTSTRAP ?? "false";
+  assert.ok(["false", "true"].includes(mode), "Invalid bootstrap mode");
+  const bootstrap = mode === "true";
+  assert.ok(!bootstrap || publish, "Bootstrap requires explicit publication");
+  if (bootstrap) assert.ok(env.NODE_AUTH_TOKEN?.trim(), "Missing npm bootstrap token");
+  else assert.ok(!env.NODE_AUTH_TOKEN, "OIDC mode must not receive token credentials");
+  return bootstrap;
+}
+
+async function registryPackageExists() {
+  const response = await fetch(`https://registry.npmjs.org/${name}`, {
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (response.status === 404) return false;
+  assert.ok(response.ok, `npm registry returned ${response.status}`);
   return true;
 }
 
@@ -122,10 +142,16 @@ export async function main(env = process.env, io = {}) {
   const tag = env.WIKI_NPM_RELEASE;
   assert.ok(stableTag.test(tag), "Expected wiki-vX.Y.Z");
   const publish = dispatch(env, stableTag.exec(tag)[1]);
+  const bootstrap = bootstrapAuthentication(env, publish);
   assert.match(env.WIKI_NPM_SHA256, /^[a-f0-9]{64}$/, "Supply the reviewed archive SHA-256");
   const release = await request(`/releases/tags/${tag}`);
   const ref = await request(`/git/ref/tags/${tag}`);
   const identity = releaseIdentity(release, ref, tag);
+  const comparison = await request(`/compare/${identity.sha}...master`);
+  assert.ok(
+    ["ahead", "identical"].includes(comparison.status) && comparison.merge_base_commit?.sha === identity.sha,
+    "Release source must belong to master",
+  );
   const bytes = await download(release, tag, identity.archive);
   const sums = await download(release, tag, "SHA256SUMS");
   assert.equal(hash(bytes), env.WIKI_NPM_SHA256, "Archive differs from the approved digest");
@@ -147,6 +173,11 @@ export async function main(env = process.env, io = {}) {
   }
   const exists = await lookup(identity.version, bytes);
   if (!exists) {
+    if (bootstrap) {
+      assert.ok(!(await (io.registryPackageExists ?? registryPackageExists)()), "npm package already exists; use OIDC");
+      const account = run("npm", ["whoami", "--registry", "https://registry.npmjs.org"], { encoding: "utf8" }).trim();
+      assert.equal(account, repository.split("/")[0], "Bootstrap token must belong to smkthat");
+    }
     run("npm", publicationArgs(archive, publish), { stdio: "inherit" });
     if (publish) assert.ok(await lookup(identity.version, bytes), "Published npm version missing");
   }

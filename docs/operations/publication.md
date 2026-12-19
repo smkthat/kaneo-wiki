@@ -2,9 +2,9 @@
 title: "Preparing public access"
 description: "Review rights, history, community support and CI before opening the repository."
 status: ACTIVE
-version: "1.0.4"
-date: "2026-12-16"
-reason: "Verify the reporting mailbox before opening access and the GitHub form afterwards."
+version: "1.0.5"
+date: "2026-12-19"
+reason: "Separate master releases from develop work and preserve explicit npm publication."
 tags: [technical, wiki, plugins]
 ---
 
@@ -54,7 +54,8 @@ become public. Never rewrite historical commits as part of preparation.
 
 ## At the approved opening
 
-- Check available [repository rules][rules]. Protect `develop` from force pushes
+- Check available [repository rules][rules]. Protect `develop` and release branch
+  `master` from force pushes
   and deletion. Require a PR and the **check** job from **Wiki checks**. Verify
   that failure blocks merging and that the
   [develop handoff](../development/commands.md#prepare-a-pr-into-develop)

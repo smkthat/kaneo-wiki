@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.13"
+version: "1.7.2"
 date: "2026-12-19"
-reason: "Use the public npm package name and document explicit publication preparation."
+reason: "Include the approved protected first npm publication bootstrap in 0.4.0."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,28 +19,68 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
+_No pending changes._
+
+## 0.4.0 - 2026-12-19
+
+### Added
+
+- The manual npm workflow supports an explicitly selected first-package token
+  bootstrap with provenance; ordinary subsequent publications use OIDC.
+- First experimental release for project Wiki pages, Markdown and visual editing,
+  revision history, retained attachments, comments and suggestions, project labels,
+  linked tasks and collaborative editing on a pinned Kaneo Plugin Host.
+- Prepare new and existing compatible installations with a verified archive or
+  exact npm package, dedicated PostgreSQL storage and optional private S3 storage.
+  Package and image publication remain separate operations.
+
+- The packed offline label reconciliation tool repairs YAML/BOM and trash indexes
+  before guarded startup after old-schema upgrades. It previews changes by default
+  and preserves source and history. See the [maintenance procedure][v040-1].
+
+- The [installation decision][v040-2] records the first
+  experimental configuration: a pinned Plugin Host, a dedicated Wiki database,
+  optional S3 storage and single-process collaboration. Existing database upgrades
+  remain an explicit maintenance step after stopping writes and verifying a backup.
+  Disposable checks now cover concurrent migrations, checksum rejection, lock
+  timeout, failed SQL and client interruption in addition to backup restore.
+
+- Contributors and agents share a [Kaneo task label guide][v040-3]
+  with combinable work types, areas, colors and scoped assignment checks.
+
+- The Compose installer refuses `plan` and `prepare` when the selected host has
+  `DISABLE_PLUGINS=true`, including repeat preparation. It stops before package
+  access, image builds or output changes and leaves plugin settings to the operator.
+
+- Fix npm workflow validation by evaluating the temporary path inside its steps.
+  CI now validates workflow expressions with checksum-pinned actionlint.
+
+- CI checks working PRs into `develop` and release PRs into protected `master`. Only an
+  owner-merged release PR triggers GitHub Release publication; npm still requires
+  a separate manual run from the verified release tag. See the
+  [release branch procedure][v040-4].
+
 - Prepare the public package as `kaneo-plugin-wiki`, retaining plugin ID `wiki`.
   Rebuild unpublished pilot archives and update imports and package paths.
-  Follow the [npm release procedure](docs/operations/releases.md#prepare-npm-publication)
+  Follow the [npm release procedure][v040-5]
   for explicit dry-run and publication. Existing data and migration locks stay unchanged.
 
-- The [Compose installer](docs/operations/installer.md) prepares a verified archive
+- The [Compose installer][v040-6] prepares a verified archive
   or pinned npm package for new and existing compatible hosts. When Wiki
   preparation fails, Kaneo starts with its original plugin configuration.
   Both sources use `--install` and require a package built with `dist/install.json`.
   The installer checks the active configuration path, SQL inventory and
   schema, reports database errors by category and verifies existing MinIO
   credentials and permissions before granting access.
-- [Operations scripts](docs/development/setup.md#repository-map) are grouped by
+- [Operations scripts][v040-7] are grouped by
   purpose. Use the updated guide paths for direct script calls. The `./wiki`
   and Make commands and the original pilot mounts are unchanged.
 
-- [Typed translations](docs/development/commands.md#translate-wiki) catch missing keys and
+- [Typed translations][v040-8] catch missing keys and
   incorrect arguments in the editor. English and Russian stay complete. Additional languages
   can use Kaneo’s English fallback for individual messages.
 
-- Contributors get [staged formatting and lint checks](docs/development/commands.md#source-layout-and-checks).
-  GitHub checks run only for pull requests targeting `develop`.
+- Contributors get [staged formatting and lint checks][v040-9].
 
 - Both READMEs link to the localized feature catalog and the full promo video.
 
@@ -53,15 +93,15 @@ Releases. The document version in the header tracks edits to this log.
   and the fallback link stay visible in the compact reader.
 - Loading and retry feedback remains available while a section toggle is disabled.
 - Expand or collapse materials sections individually or together. The contents
-  menu links directly to populated sections. See [navigation](docs/user/editor.md#navigation-and-links).
+  menu links directly to populated sections. See [navigation][v040-10].
 - Switch between **Page** and **Materials** on screens up to 390 px wide.
   Open the full-screen page tree from the same toolbar.
 - Choose a project directly from the Wiki welcome screen. Use the
-  [page label picker](docs/user/editor.md#page-labels) to assign and remove labels.
+  [page label picker][v040-11] to assign and remove labels.
 
 ### Added — project labels
 
-- [Assign and filter page labels](docs/user/editor.md#page-labels) using the
+- [Assign and filter page labels][v040-11] using the
   project directory or Markdown. Rename and remove labels across the project.
   [PR #33][pr33]
 - Restoring a revision from before migration 009 can reuse existing labels by name.
@@ -87,11 +127,11 @@ Releases. The document version in the header tracks edits to this log.
 - Accepting a suggestion that changes both labels and text keeps independent edits
   when its text is already present, including paragraphs appended after the edit.
   If both changes are present, acceptance uses the current revision.
-- Before upgrading, follow the [migration 009 cutover](docs/operations/compatibility.md#upgrade-to-the-build-with-project-labels).
+- Before upgrading, follow the [migration 009 cutover][v040-12].
 
 ### Added — task references
 
-- [Linked tasks](docs/user/editor.md#link-a-task) combine saved mentions and
+- [Linked tasks][v040-13] combine saved mentions and
   manual pins in both directions. Use the count to navigate matching text and
   cards, including matches inside collapsed blocks. A formatted task link counts
   once, including a link with an inline code span. A code-only example is skipped.
@@ -100,32 +140,32 @@ Releases. The document version in the header tracks edits to this log.
 - Typing with the task finder open keeps your place in the article. If task details
   fail to load, retry the affected row without leaving the page.
 - Apply migration 010 with the packaged migrator to build the
-  [task index](docs/operations/maintenance.md#task-links-after-a-database-outage).
+  [task index][v040-14].
 
 ### Changed — local Kaneo builds
 
 - New previews, the development environment, host checks and the pilot now use
-  [Kaneo core `ed9a40fb`](docs/operations/compatibility.md#check-compatibility-first)
+  [Kaneo core `ed9a40fb`][v040-15]
   from `main`. Existing previews keep their cached image.
 
 ### Added — configuration
 
-- [Find environment variables](docs/reference/environment.md) and templates for
+- [Find environment variables][v040-16] and templates for
   preview storage and the original Compose pilot.
 
 ### Added — local preview
 
-- [Start a local preview](docs/operations/installation.md) with `./wiki`.
+- [Start a local preview][v040-17] with `./wiki`.
   Docker builds Kaneo and Wiki locally. Both databases persist across restarts. [PR #31][pr31]
 
 ### Changed — repository
 
 - People without an invitation can email the maintainer about
-  [security issues](SECURITY.md#report-privately) or
-  [conduct concerns](CODE_OF_CONDUCT.md#raise-a-concern). [PR #32][pr32]
-- [Host checks and package installs](docs/development/commands.md#environments)
+  [security issues][v040-18] or
+  [conduct concerns][v040-19]. [PR #32][pr32]
+- [Host checks and package installs][v040-20]
   no longer default to the pilot when run directly. [PR #22][pr22]
-- The original Compose pilot now requires [private credentials](docs/operations/pilot-controls.md#pilot-credentials)
+- The original Compose pilot now requires [private credentials][v040-21]
   before recreating containers. Existing stores keep their credentials.
   The `./wiki` preview is unchanged. [PR #22][pr22]
 - The repository is now [smkthat/kaneo-wiki](https://github.com/smkthat/kaneo-wiki).
@@ -133,40 +173,40 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Added — documentation
 
-- The [English](README.md) and [Russian](README.ru.md)
+- The [English][v040-22] and [Russian][v040-23]
   overviews show how teams link guides and meeting notes to tasks. Both include
-  a short preview and [host compatibility](docs/operations/compatibility.md).
+  a short preview and [host compatibility][v040-24].
   [PR #23][pr23] · [PR #28][pr28]
-- The full tour in [English](README.md#wiki-in-action) and [Russian](README.ru.md#вики-в-действии)
+- The full tour in [English][v040-25] and [Russian][v040-26]
   follows a decision from review to its use in a later task. [PR #30][pr30]
-- The [documentation index](docs/README.md) groups guides by task. [PR #27][pr27]
+- The [documentation index][v040-27] groups guides by task. [PR #27][pr27]
 
 ### Added — development and operations
 
-- [Resume interrupted MinIO setup](docs/operations/pilot-controls.md#finish-an-interrupted-storage-setup)
+- [Resume interrupted MinIO setup][v040-28]
   without replacing the Wiki account or its key. [PR #22][pr22]
-- `make ci` checks [legacy imports](docs/operations/migration.md#inventory-and-target-verification)
+- `make ci` checks [legacy imports][v040-29]
   on temporary PostgreSQL and S3 instances. [PR #22][pr22]
 - Start an isolated development host, run the full suite locally and
-  rehearse releases with the [Make commands](docs/development/commands.md).
-  The [pilot controls](docs/operations/pilot-controls.md) require an explicit
+  rehearse releases with the [Make commands][v040-30].
+  The [pilot controls][v040-31] require an explicit
   installation and a verified cold backup before an update. [PR #22][pr22]
-- The Wiki archive includes [third-party notices](docs/development/licensing.md)
+- The Wiki archive includes [third-party notices][v040-32]
   for bundled libraries, fonts, data and adapted code. [PR #22][pr22]
 
 ### Added — workspace transfers and host checks
 
 - Moving a project retains its Wiki and current task links in the source
-  workspace. Administrators can [transfer the Wiki](docs/operations/transfer.md)
+  workspace. Administrators can [transfer the Wiki][v040-33]
   using a short-lived approval and explicit destination acceptance.
   Apply migration 008 before starting this build. Back up the database
   and objects before transferring any data. [PR #21][pr21]
-- Run a [disposable host check](docs/development/host-check.md) with scoped keys,
+- Run a [disposable host check][v040-34] with scoped keys,
   a project handoff and optional S3 emulation.
 
 ### Fixed — checklists
 
-- [Checklist items](docs/user/editor.md#write-and-arrange-blocks) use Kaneo's
+- [Checklist items][v040-35] use Kaneo's
   checkbox in reading and editing modes. Wrapped labels align with their
   first line. Open subitems stay readable when a parent is checked. [PR #29][pr29]
 
@@ -185,7 +225,7 @@ Releases. The document version in the header tracks edits to this log.
 - Run database migrations directly from the installed package with Node.js.
   The archive includes `dist/migrate.mjs`, its PostgreSQL client and SQL
   files. Keep using a dedicated Wiki database.
-- Review release notes and checksums before merging a [release PR](docs/operations/releases.md).
+- Review release notes and checksums before merging a [release PR][v040-36].
   After the repository owner merges it, the workflow verifies the package and
   publishes the archive and `SHA256SUMS`. Deployment is separate.
 
@@ -193,6 +233,41 @@ Releases. The document version in the header tracks edits to this log.
 
 - The API contract now reports the installed plugin version instead of
   `0.1.0`. The OpenAPI specification stays at 3.1.0. [PR #20][pr20]
+
+### Compatibility
+
+Tested host target: usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017 (main),
+Plugin API v1, Linux ARM64 containers and one Kaneo process. The host internally
+reports 2.50.0; this version string alone is not a compatibility guarantee.
+Stable Kaneo 2.52.0 and 2.53.0 lack Plugin Host. Other revisions, architectures
+and multiple replicas require separate qualification. The npm distribution channel
+is `experimental`.
+See the [compatibility matrix][v040-24].
+
+### Upgrade
+
+Rehearse on an isolated restore first. Stop all writers and Kaneo, preserve the
+previous package and configuration, and verify a coordinated backup of both
+databases and all objects, including files retained by history. Install the
+matching package and explicitly run its SQL migrator, then the offline label
+reconciliation preview and `--apply` before verifying `migrate.mjs --install`.
+Do not use ordinary startup to upgrade an old schema. Save or download drafts
+from older editor tabs before the migration 009 cutover. Optional document-link
+backfill remains a separate maintenance operation.
+Use the [maintenance procedure][v040-37]
+and [offline label cutover][v040-1].
+For the guarded Compose installer, `prepare` leaves an existing container unchanged;
+first activation requires the generated recreation command. Subsequent restarts
+use guarded Wiki startup. Workspace enablement remains separate.
+
+### Rollback
+
+Stop writers and preserve later edits separately. Restore the matching previous
+package, configuration, both databases and retained objects from the same verified
+backup. A snapshot rollback loses writes made after that backup. There is no
+in-place SQL downgrade; never start an old writer against the upgraded schema.
+Verify health, permissions, a page, history and attachments before resuming writes.
+See the [rollback procedure][v040-38].
 
 ## 0.3.0 - 2026-12-13 (pilot)
 
@@ -379,3 +454,41 @@ history starts at 0.1.1, so the exact source commit and date are unknown.
 [pr31]: https://github.com/smkthat/kaneo-wiki/pull/31
 [pr32]: https://github.com/smkthat/kaneo-wiki/pull/32
 [pr33]: https://github.com/smkthat/kaneo-wiki/pull/33
+[v040-1]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/maintenance.md#reconcile-labels-before-startup
+[v040-2]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/decisions/installation.md
+[v040-3]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/development/task-labels.md
+[v040-4]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/releases.md#branches-and-protection
+[v040-5]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/releases.md#prepare-npm-publication
+[v040-6]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/installer.md
+[v040-7]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/development/setup.md#repository-map
+[v040-8]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/development/commands.md#translate-wiki
+[v040-9]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/development/commands.md#source-layout-and-checks
+[v040-10]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/user/editor.md#navigation-and-links
+[v040-11]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/user/editor.md#page-labels
+[v040-12]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/compatibility.md#upgrade-to-the-build-with-project-labels
+[v040-13]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/user/editor.md#link-a-task
+[v040-14]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/maintenance.md#task-links-after-a-database-outage
+[v040-15]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/compatibility.md#check-compatibility-first
+[v040-16]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/reference/environment.md
+[v040-17]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/installation.md
+[v040-18]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/SECURITY.md#report-privately
+[v040-19]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/CODE_OF_CONDUCT.md#raise-a-concern
+[v040-20]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/development/commands.md#environments
+[v040-21]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/pilot-controls.md#pilot-credentials
+[v040-22]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/README.md
+[v040-23]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/README.ru.md
+[v040-24]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/compatibility.md
+[v040-25]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/README.md#wiki-in-action
+[v040-26]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/README.ru.md#вики-в-действии
+[v040-27]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/README.md
+[v040-28]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/pilot-controls.md#finish-an-interrupted-storage-setup
+[v040-29]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/migration.md#inventory-and-target-verification
+[v040-30]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/development/commands.md
+[v040-31]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/pilot-controls.md
+[v040-32]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/development/licensing.md
+[v040-33]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/transfer.md
+[v040-34]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/development/host-check.md
+[v040-35]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/user/editor.md#write-and-arrange-blocks
+[v040-36]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/releases.md
+[v040-37]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/maintenance.md#upgrade-an-existing-pilot
+[v040-38]: https://github.com/smkthat/kaneo-wiki/blob/wiki-v0.4.0/docs/operations/maintenance.md#rollback

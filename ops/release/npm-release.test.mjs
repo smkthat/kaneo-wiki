@@ -43,7 +43,7 @@ test("publication requires the release tag, the repository owner and an exact co
     GITHUB_EVENT_NAME: "workflow_dispatch",
     GITHUB_REPOSITORY: "smkthat/kaneo-wiki",
     GITHUB_ACTOR: "smkthat",
-    GITHUB_REF: "refs/heads/develop",
+    GITHUB_REF: "refs/heads/master",
     WIKI_NPM_PUBLISH: "false",
   };
   assert.equal(dispatch(env, "0.4.0"), false);
@@ -149,7 +149,7 @@ function fixture(t) {
     GITHUB_EVENT_NAME: "workflow_dispatch",
     GITHUB_REPOSITORY: "smkthat/kaneo-wiki",
     GITHUB_ACTOR: "smkthat",
-    GITHUB_REF: "refs/heads/develop",
+    GITHUB_REF: "refs/heads/master",
     WIKI_NPM_PUBLISH: "false",
     WIKI_NPM_RELEASE: tag,
     WIKI_NPM_SHA256: digest,
@@ -159,7 +159,12 @@ function fixture(t) {
   const commands = [];
   let published = false;
   const io = {
-    github: async (path) => (path.startsWith("/releases/") ? release : ref),
+    github: async (path) =>
+      path.startsWith("/compare/")
+        ? { status: "ahead", merge_base_commit: { sha } }
+        : path.startsWith("/releases/")
+          ? release
+          : ref,
     asset: async (_release, _tag, file) =>
       file === "SHA256SUMS" ? Buffer.from(`${digest}  kaneo-plugin-wiki-0.4.0.tgz\n`) : bytes,
     registryVersion: async () => published,
@@ -167,6 +172,7 @@ function fixture(t) {
       commands.push([command, args]);
       if (command === "git") return sha;
       assert.equal(command, "npm");
+      if (args[0] === "whoami") return "smkthat\n";
       if (!args.includes("--dry-run")) published = true;
     },
   };
@@ -180,6 +186,25 @@ test("dry-run validates a complete archive and never invokes real publication", 
   assert.ok(commands[0][1].includes("--dry-run"));
   assert.ok(!commands[0][1].includes("--provenance"));
   assert.match(readFileSync(env.GITHUB_OUTPUT, "utf8"), /sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
+});
+
+test("an npm release outside master is refused before downloading or publishing", async (t) => {
+  const { env, io, commands } = fixture(t);
+  for (const comparison of [
+    { status: "behind", merge_base_commit: { sha } },
+    { status: "diverged", merge_base_commit: { sha: "b".repeat(40) } },
+    { status: "ahead", merge_base_commit: { sha: "b".repeat(40) } },
+  ]) {
+    await assert.rejects(
+      main(env, {
+        ...io,
+        github: async (path) => (path.startsWith("/compare/") ? comparison : io.github(path)),
+        asset: () => assert.fail("Must reject before downloading"),
+      }),
+      /belong to master/,
+    );
+  }
+  assert.equal(commands.length, 0);
 });
 
 test("confirmed publication checks out the release source and repeats without publishing twice", async (t) => {
@@ -226,4 +251,81 @@ test("digest drift, changed release assets, bad source and missing confirmation 
     /checkout/,
   );
   assert.equal(commands.length, 0);
+});
+
+function publishingEnv(env, extra = {}) {
+  return {
+    ...env,
+    GITHUB_REF: "refs/tags/wiki-v0.4.0",
+    GITHUB_SHA: sha,
+    WIKI_NPM_PUBLISH: "true",
+    WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0",
+    ...extra,
+  };
+}
+
+test("bootstrap refuses a missing token, a rehearsal and invalid mode before publication", async (t) => {
+  const { env, io, commands } = fixture(t);
+  await assert.rejects(main(publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "true" }), io), /bootstrap token/);
+  await assert.rejects(main({ ...env, WIKI_NPM_BOOTSTRAP: "true", NODE_AUTH_TOKEN: "synthetic" }, io), /publication/);
+  await assert.rejects(main(publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "yes" }), io), /bootstrap mode/);
+  assert.equal(commands.length, 0);
+});
+
+test("OIDC refuses inherited token credentials instead of silently falling back", async (t) => {
+  const { env, io, commands } = fixture(t);
+  await assert.rejects(main(publishingEnv(env, { NODE_AUTH_TOKEN: "synthetic" }), io), /OIDC/);
+  assert.equal(commands.length, 0);
+});
+
+test("bootstrap publishes a new package with provenance and retries identical bytes without publishing twice", async (t) => {
+  const { env, io, commands } = fixture(t);
+  const selected = publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "true", NODE_AUTH_TOKEN: "synthetic" });
+  let lookups = 0;
+  const first = {
+    ...io,
+    registryPackageExists: async () => {
+      lookups++;
+      return false;
+    },
+  };
+  await main(selected, first);
+  assert.equal(lookups, 1);
+  assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 1);
+  assert.ok(commands.find(([command, args]) => command === "npm" && args[0] === "publish")[1].includes("--provenance"));
+  await main(selected, {
+    ...io,
+    registryPackageExists: async () => assert.fail("An identical retry needs no bootstrap"),
+  });
+  assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 1);
+});
+
+test("bootstrap refuses an existing package and registry failures before invoking npm", async (t) => {
+  const { env, io, commands } = fixture(t);
+  const selected = publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "true", NODE_AUTH_TOKEN: "synthetic" });
+  await assert.rejects(main(selected, { ...io, registryPackageExists: async () => true }), /already exists/);
+  await assert.rejects(
+    main(selected, {
+      ...io,
+      registryPackageExists: async () => {
+        throw new Error("Registry unavailable");
+      },
+    }),
+    /Registry unavailable/,
+  );
+  assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 0);
+});
+
+test("bootstrap rejects a token belonging to another npm account", async (t) => {
+  const { env, io, commands } = fixture(t);
+  await assert.rejects(
+    main(publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "true", NODE_AUTH_TOKEN: "synthetic" }), {
+      ...io,
+      registryPackageExists: async () => false,
+      run: (command, args, options) =>
+        command === "npm" && args[0] === "whoami" ? "other-account\n" : io.run(command, args, options),
+    }),
+    /belong to smkthat/,
+  );
+  assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 0);
 });

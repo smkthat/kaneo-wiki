@@ -2,9 +2,9 @@
 title: "Wiki licenses and attribution"
 description: "Check source provenance and reproduce the notices for a packed Wiki plugin."
 status: ACTIVE
-version: "1.1.3"
+version: "1.1.4"
 date: "2026-12-19"
-reason: "Track the new locations of the checkbox and shared document extensions."
+reason: "Include the offline label reconciliation entry point in the bundled license inventory."
 tags: [technical, wiki, plugins]
 ---
 
@@ -37,7 +37,8 @@ make pack
 ```
 
 The [build hook](../../plugins/wiki/scripts/license-inputs.mjs) records module IDs
-and output digests for the server, web and migrator in `plugins/wiki/.cache/`.
+and output digests for the server, web, migrator, document backfill and offline
+label reconciliation tool in `plugins/wiki/.cache/`.
 The [checker](../../plugins/wiki/scripts/licenses.mjs) verifies those digests,
 regenerates notices in memory and compares them with the committed file.
 It checks the archive file list, the manifest license and every other file

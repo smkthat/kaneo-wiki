@@ -70,14 +70,39 @@ function snapshot(db, ...options) {
   );
 }
 
+// PostgreSQL reparses a restored view and can simplify redundant join parentheses.
+// Compare the entire remaining dump and separately preserve the view's definition,
+// columns, ownership, options, grants and rows after the same server-side parse.
+function restoreSnapshot(db) {
+  const view = sql(
+    db,
+    `
+    BEGIN;
+    SELECT format('CREATE TEMP VIEW wiki_check_material_head AS %s', pg_get_viewdef('wiki_material_head'::regclass)) \\gexec
+    SELECT pg_get_viewdef('wiki_check_material_head'::regclass);
+    SELECT attname, format_type(atttypid, atttypmod) FROM pg_attribute
+      WHERE attrelid='wiki_material_head'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum;
+    SELECT pg_get_userbyid(relowner), reloptions, relacl FROM pg_class WHERE oid='wiki_material_head'::regclass;
+    SELECT to_jsonb(t) FROM wiki_material_head t ORDER BY 1;
+    ROLLBACK;
+  `,
+  );
+  return snapshot(db, "--exclude-table=public.wiki_material_head") + view;
+}
+
 // Freeze the old column list before migration so added columns cannot hide changes to old data.
-function baselineQuery(db) {
+function baselineQuery(db, { rebuilding = false, backfill = false } = {}) {
   return sql(
     db,
     `
-    SELECT format('SELECT %L, to_jsonb(t) FROM (SELECT %s FROM public.%I) t ORDER BY 2;',
-      table_name, string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position), table_name)
+    SELECT format('SELECT %L, %s FROM (SELECT %s FROM public.%I) t ORDER BY 2;',
+      table_name,
+      CASE WHEN ${backfill} AND table_name='wiki_document_link' THEN
+        'CASE WHEN (t.workspace_id,t.project_id,t.page_id,t.id)=(''w'',''p'',''page'',''internal'') THEN to_jsonb(t)-''target_project_id''-''target_page_id'' ELSE to_jsonb(t) END'
+        ELSE 'to_jsonb(t)' END,
+      string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position), table_name)
     FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('wiki_migration','wiki_material_head')
+    AND (NOT ${rebuilding} OR table_name NOT IN ('wiki_task_projection','wiki_task_occurrence'))
     GROUP BY table_name ORDER BY table_name
   `,
   );
@@ -105,10 +130,13 @@ function seed(db, baseline) {
       VALUES ('w','p','old-labels',1,'Before labels',chr(65279)||E'---\\r\\ntags: [Stone]\\r\\n---\\r\\nExact  body',1),
              ('w','p','broken-labels',2,'Old trash',E'---\\ntags: [unfinished',1);
     INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
+      VALUES ('w','p','task-body',4,'Task reference',
+        ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"body-task"}}',1);
+    INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
       SELECT 'w','p','long-title',3,string_agg(md5(n::text),'' ORDER BY n),'Legacy',1 FROM generate_series(1,256) n;
     UPDATE wiki_page SET deleted_at=now(),deletion_root_id=id WHERE id='broken-labels';
     INSERT INTO wiki_revision (workspace_id,project_id,page_id,revision,title,content)
-      SELECT workspace_id,project_id,id,revision,title,content FROM wiki_page WHERE id IN ('old-labels','broken-labels','long-title');
+      SELECT workspace_id,project_id,id,revision,title,content FROM wiki_page WHERE id IN ('old-labels','broken-labels','long-title','task-body');
     INSERT INTO wiki_asset (workspace_id, project_id, page_id, id, filename, mime_type, size, object_key, status)
       VALUES ('w', 'p', 'page', 'file', 'notes.txt', 'text/plain', 13, 'wiki/notes.txt', 'ready');
     INSERT INTO wiki_page_task VALUES ('w', 'p', 'page', 'task');
@@ -153,12 +181,14 @@ try {
   function rehearse(prior) {
     const { before, backup, original, query } = withDatabase((db) => {
       seed(db, prior);
-      const before = snapshot(db, "--exclude-table=public.wiki_material_head");
+      const before = restoreSnapshot(db);
       const query = baselineQuery(db);
       const original = contents(db, query);
+      const upgradeQuery = baselineQuery(db, { rebuilding: true });
+      const userData = contents(db, upgradeQuery);
       const backup = execFileSync("pg_dump", ["--dbname", db, "--format=custom"], { env });
       assert.equal(migrate(db), fresh, "Upgraded schema differs from fresh installation");
-      assert.equal(contents(db, query), original, "Upgrade changed existing Wiki data");
+      assert.equal(contents(db, upgradeQuery), userData, "Upgrade changed existing Wiki data");
       assert.equal(
         sql(db, "SELECT count(*) FROM wiki_collaboration WHERE body_only"),
         "0",
@@ -170,7 +200,28 @@ try {
         "Legacy history has no label identity evidence",
       );
       assert.equal(sql(db, "SELECT current AND supported FROM wiki_task_projection WHERE page_id='page'"), "t");
-      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_occurrence"), "0");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection"), "5");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection WHERE current AND supported"), "4");
+      assert.equal(
+        sql(db, "SELECT page_id, task_id, occurrences, ordinal FROM wiki_task_occurrence ORDER BY page_id, task_id"),
+        "task-body|body-task|1|0",
+        "Rebuild must index the saved task reference exactly once",
+      );
+      for (const mutation of [
+        "UPDATE wiki_revision SET content='Corrupted revision' WHERE page_id='page' AND revision=1",
+        "UPDATE wiki_document_link SET url='https://example.org/corrupted' WHERE id='external'",
+      ]) {
+        const changed = sql(db, `BEGIN; ${mutation}; ${upgradeQuery} ROLLBACK;`);
+        assert.notEqual(
+          createHash("sha256").update(changed).digest("hex"),
+          userData,
+          "Data corruption escaped the upgrade comparison",
+        );
+        assert.equal(contents(db, upgradeQuery), userData, "Corruption rehearsal must roll back");
+      }
+      const beforeBackfill = snapshot(db);
+      const backfillQuery = baselineQuery(db, { backfill: true });
+      const backfillData = contents(db, backfillQuery);
       const backfill = (...flags) =>
         JSON.parse(
           execFileSync(process.execPath, ["dist/backfill-document-targets.mjs", "w", "p", ...flags], {
@@ -180,10 +231,13 @@ try {
           }),
         );
       assert.equal(backfill().matched, 1, "Only the resolvable local page is eligible");
+      assert.equal(snapshot(db), beforeBackfill, "Backfill dry run changed the database");
       assert.equal(sql(db, "SELECT count(*) FROM wiki_document_link WHERE target_page_id IS NOT NULL"), "0");
       assert.equal(backfill("--apply").matched, 1);
+      const appliedBackfill = snapshot(db);
       assert.equal(backfill("--apply").matched, 0, "Backfill must be repeatable");
-      assert.equal(contents(db, query), original, "Backfill must preserve old links and revisions");
+      assert.equal(snapshot(db), appliedBackfill, "Repeated backfill changed the database");
+      assert.equal(contents(db, backfillQuery), backfillData, "Backfill changed data outside the expected target pair");
       assert.equal(
         sql(db, "SELECT target_project_id, target_page_id FROM wiki_document_link WHERE id='internal'"),
         "p|old-labels",
@@ -199,18 +253,24 @@ try {
     });
     withDatabase((db) => {
       execFileSync("pg_restore", ["--dbname", db, "--exit-on-error"], { env, input: backup });
-      assert.equal(
-        snapshot(db, "--exclude-table=public.wiki_material_head"),
-        before,
-        "Restore changed the schema or data",
-      );
+      assert.equal(restoreSnapshot(db), before, "Restore changed the schema or data");
       assert.equal(contents(db, query), original, "Restore changed the previous Wiki data");
     });
     console.log(`Verified upgrade and backup restore from ${prior.at(-1).name}.`);
   }
-  rehearse(baseline);
-  const preLabels = candidate.filter(({ name }) => name < "009");
-  if (preLabels.length > baseline.length) rehearse(preLabels);
+  const rehearsed = new Set();
+  for (const prior of [
+    baseline,
+    candidate.filter(({ name }) => name < "008"),
+    candidate.filter(({ name }) => name < "009"),
+    candidate.filter(({ name }) => name < "012"),
+  ]) {
+    const key = prior.map(({ name, checksum }) => `${name}|${checksum}`).join("\n");
+    if (!rehearsed.has(key)) {
+      rehearse(prior);
+      rehearsed.add(key);
+    }
+  }
   console.log("Wiki archive passed fresh install, upgrade, repeat migration and database restore.");
 } finally {
   rmSync(temporary, { recursive: true, force: true });
