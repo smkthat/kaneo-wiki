@@ -15,7 +15,17 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { parseArgs } from "node:util";
 import { registryPackage, verifyPackage, hash } from "./source.mjs";
-import { loaderEnv, candidate, host, revision, target, engine, inventory, compare } from "./policy.mjs";
+import {
+  loaderEnv,
+  candidate,
+  host,
+  revision,
+  target,
+  engine,
+  inventory,
+  compare,
+  PluginsDisabledError,
+} from "./policy.mjs";
 import { definitions } from "./compose.mjs";
 
 const here = import.meta.dirname;
@@ -242,7 +252,9 @@ async function main() {
   );
 }
 if (import.meta.main)
-  main().catch(() => {
+  main().catch((error) => {
+    if (error instanceof PluginsDisabledError)
+      console.error("The selected host has DISABLE_PLUGINS=true. Review its plugin settings before retrying.");
     console.error("Installation stopped at " + step + ". Check the operator guide. No running service was restarted.");
     process.exitCode = 1;
   });

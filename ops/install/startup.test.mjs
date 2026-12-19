@@ -60,7 +60,7 @@ test("emergency mode never invokes migration and diagnostics only expose known r
   assert.throws(
     () =>
       prepareStartup({ ...env, DISABLE_PLUGINS: "true" }, "0.3.0", {
-        check: () => report(),
+        check: () => assert.fail("disabled startup must not check plugins"),
         migrate: () => assert.fail(),
       }),
     /disabled/,
@@ -175,4 +175,27 @@ test("guarded schema checks reject an incomplete restore even when the ledger is
     );
   }
   assert.throws(() => checkInstallSchema(rows.map((row) => ({ ...row, triggers: [] }))), /maintenance/);
+});
+
+test("enabled startup preserves original plugins and settings on repeated checks", () => {
+  for (const flag of [undefined, "false"]) {
+    const settings = { ...env, OTHER: "keep", ...(flag === undefined ? {} : { DISABLE_PLUGINS: flag }) };
+    const snapshot = structuredClone(settings);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const calls = [];
+      prepareStartup(settings, "0.3.0", {
+        check(config, actual) {
+          calls.push(config);
+          assert.equal(actual.OTHER, "keep");
+          assert.equal(actual.DISABLE_PLUGINS, flag);
+          return report(config === env.KANEO_CONFIG ? undefined : "wiki");
+        },
+        migrate() {
+          calls.push("migrate");
+        },
+      });
+      assert.deepEqual(calls, [env.KANEO_CONFIG, "/opt/wiki/kaneo.config.mjs", "migrate"]);
+      assert.deepEqual(settings, snapshot);
+    }
+  }
 });

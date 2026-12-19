@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.15"
+version: "1.6.16"
 date: "2026-12-19"
-reason: "Validate workflow expression contexts before package checks and fix npm runner paths."
+reason: "Document early installer refusal when the target Plugin Host is disabled."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,10 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- The Compose installer refuses `plan` and `prepare` when the selected host has
+  `DISABLE_PLUGINS=true`, including repeat preparation. It stops before package
+  access, image builds or output changes and leaves plugin settings to the operator.
 
 - Fix npm workflow validation by evaluating the temporary path inside its steps.
   CI now validates workflow expressions with checksum-pinned actionlint.
