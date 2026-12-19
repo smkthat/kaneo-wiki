@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.8"
+version: "1.4.9"
 date: "2026-12-19"
-reason: "Link the translation guide for contributors."
+reason: "Link the package installer for new and existing Compose hosts."
 tags: [wiki, plugins, reference]
 ---
 
@@ -45,6 +45,7 @@ tags: [wiki, plugins, reference]
 
 - [Find environment variables and templates](reference/environment.md).
 
+- [Install a verified Wiki package](operations/installer.md) on a new or existing Compose host.
 - [Check compatibility](operations/compatibility.md) and
   [verify the installed plugin](operations/maintenance.md#check-the-installed-plugin).
 - [Back up the local preview](operations/maintenance.md#back-up-the-local-preview).

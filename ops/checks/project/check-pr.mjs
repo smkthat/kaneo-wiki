@@ -44,6 +44,8 @@ const noticeInputs = new Set([
   "plugins/wiki/THIRD_PARTY_NOTICES.txt",
   "plugins/wiki/vite.config.ts",
   "plugins/wiki/scripts/build-migrator.mjs",
+  "plugins/wiki/scripts/migrate.mjs",
+  "plugins/wiki/scripts/install-target.mjs",
   "plugins/wiki/scripts/license-inputs.mjs",
   "plugins/wiki/scripts/licenses.mjs",
 ]);

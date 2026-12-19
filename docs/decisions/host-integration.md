@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.3"
+version: "1.2.4"
 date: "2026-12-19"
-reason: "Update links and commands for operations grouped by purpose."
+reason: "Explain the startup wrapper and the conditions for removing it."
 tags: [technical, wiki, plugins]
 ---
 
@@ -30,6 +30,17 @@ in a single pass and produces the same IDs.
 Buttons, inputs and loading indicators come from `@kaneo/plugin-sdk/ui`.
 Menus, selection lists, editor tabs and dialogs use Kaneo's Base UI version
 and theme tokens. Field sorting uses the board's dnd-kit packages.
+
+### Compose installer
+
+The [startup wrapper](../../ops/install/start.sh) selects the original or extended
+configuration before the pinned host loads plugins. This avoids rewriting the
+operator's project and works without a matching registry version of
+`@kaneo/config`. The loader checks plugin identities and versions on both paths.
+Use `make test-ops` and [rehearse startup](../operations/installer.md#verify-activation)
+with a second plugin and an unavailable Wiki database. Remove the wrapper when
+the supported host can stage the same checks, isolate a failed initialization
+and report its cause while serving the other plugins.
 
 ### Task cards
 

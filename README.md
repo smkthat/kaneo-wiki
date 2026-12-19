@@ -74,6 +74,9 @@ from the repository root. Use test data only.
 
 Stop with `./wiki stop`. [Backups and maintenance](docs/operations/maintenance.md)
 
+For a new or existing Compose service, use the
+[experimental package installer](docs/operations/installer.md).
+
 ## Under the hood
 
 Tiptap 3 powers the block editor. Yjs syncs changes over authenticated HTTP

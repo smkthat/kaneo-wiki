@@ -1,10 +1,10 @@
 ---
 title: "Wiki environment variables"
-description: "Find the settings for the local preview, development host and original Compose pilot."
+description: "Find settings for the package installer, local preview, development host and original pilot."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-19"
-reason: "Update links and commands for operations grouped by purpose."
+reason: "Distinguish installer settings from preview and pilot configuration."
 tags: [wiki, reference]
 ---
 
@@ -14,11 +14,12 @@ Choose the row for the command you use. None of these launchers requires a
 root `.env`. Keep populated files private and preserve them with the matching
 data. Changing a generated password does not update an existing database.
 
-| Launch mode                                                         | Generated file            | Operator input                                                                                    |
-| ------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| [Local preview](../operations/installation.md)                      | `.wiki-local/preview.env` | Optional `.wiki-local/storage.env` from the [storage template](../operations/storage.env.example) |
-| [Development](../development/setup.md)                              | `output/dev/.env`         | Shell overrides only                                                                              |
-| [Original pilot](../operations/pilot-controls.md#pilot-credentials) | None at startup           | `ops/.env` following the [pilot template](../../ops/.env.example)                                 |
+| Launch mode                                                         | Generated file            | Operator input                                                                                     |
+| ------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Local preview](../operations/installation.md)                      | `.wiki-local/preview.env` | Optional `.wiki-local/storage.env` from the [storage template](../operations/storage.env.example)  |
+| [Development](../development/setup.md)                              | `output/dev/.env`         | Shell overrides only                                                                               |
+| [Package installer](../operations/installer.md)                     | Private Compose files     | `WIKI_PORT` (45891), `WIKI_FILE_PORT` (45893), dedicated URL and S3 settings for external services |
+| [Original pilot](../operations/pilot-controls.md#pilot-credentials) | None at startup           | `ops/.env` following the [pilot template](../../ops/.env.example)                                  |
 
 ## Local preview
 

@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import pg from "pg";
+import { inspectInstallTarget } from "./install-target.mjs";
 
 const flags = process.argv.slice(2);
-if (flags.length && (flags.length !== 1 || flags[0] !== "--rebuild-task-links")) {
-  throw new Error("Usage: node dist/migrate.mjs [--rebuild-task-links]");
+if (flags.length && (flags.length !== 1 || !["--rebuild-task-links", "--install"].includes(flags[0]))) {
+  throw new Error("Usage: node dist/migrate.mjs [--rebuild-task-links | --install]");
 }
 const databaseUrl = process.env.WIKI_DATABASE_URL;
 if (!databaseUrl || databaseUrl === process.env.DATABASE_URL) {
@@ -19,6 +20,7 @@ try {
   await client.query("SELECT pg_advisory_xact_lock(hashtext('local-kaneo-wiki-migrations'))");
   const shared = await client.query("SELECT to_regclass('public.workspace') AS kaneo");
   if (shared.rows[0].kaneo) throw new Error("Use a dedicated Wiki database without Kaneo tables");
+  if (flags.includes("--install")) await inspectInstallTarget(client, files);
   await client.query("CREATE TABLE IF NOT EXISTS wiki_migration (name text PRIMARY KEY, checksum text NOT NULL)");
   for (const file of files) {
     const source = await readFile(new URL(file, migrations), "utf8");
