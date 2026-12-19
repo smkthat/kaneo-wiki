@@ -64,3 +64,16 @@ test("Wiki components must use the typed translator instead of reaching for the 
   assert.deepEqual(checkFile("src/web/hooks/use-wiki-t.ts", text), []);
   assert.deepEqual(checkFile("src/web/component.tsx", 'import { usePluginApi } from "@kaneo/plugin-sdk/web"'), []);
 });
+
+test("SDK namespaces and star exports cannot bypass the typed translator", () => {
+  const file = "src/web/component.tsx";
+  for (const source of [
+    'import * as SDK from "@kaneo/plugin-sdk/web"; SDK.useT()("typo");',
+    'export * from "@kaneo/plugin-sdk/web"',
+    'export * as SDK from "@kaneo/plugin-sdk/web"',
+    'export {useT as raw} from "@kaneo/plugin-sdk/web"',
+    'const SDK = await import("@kaneo/plugin-sdk/web"); SDK.useT()("typo");',
+  ])
+    assert.match(checkFile(file, source)[0], /useWikiT/);
+  assert.deepEqual(checkFile(file, 'import type * as SDK from "@kaneo/plugin-sdk/web"'), []);
+});

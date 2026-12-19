@@ -35,12 +35,23 @@ function invalidPlurals(catalog: Record<string, string>) {
   return errors;
 }
 
-function validLocale(tag: string) {
+function canonicalLocale(tag: string) {
   try {
-    return Intl.getCanonicalLocales(tag).length === 1;
+    return Intl.getCanonicalLocales(tag)[0];
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+// Kaneo normalizes supported locale IDs before registering the bundles.
+function invalidLocaleIds(ids: string[]) {
+  const seen = new Set<string>();
+  return ids.filter((id) => {
+    const normalized = canonicalLocale(id);
+    if (!normalized || seen.has(normalized)) return true;
+    seen.add(normalized);
+    return false;
+  });
 }
 
 function invalidMessages(catalog: Record<string, string>) {
@@ -55,7 +66,7 @@ function invalidMessages(catalog: Record<string, string>) {
     return (
       !Object.hasOwn(en, key) ||
       !value?.trim() ||
-      (key === "locale" && !validLocale(value)) ||
+      (key === "locale" && !canonicalLocale(value)) ||
       /[{}]/.test(value.replace(/{{\w+}}/g, "")) ||
       parameters(value) !== parameters(en[key])
     );
@@ -159,4 +170,11 @@ it("catches invalid tags before the browser formats dates", () => {
 
 it("detects overwrites even when the keys stay the same", () => {
   expect(assemblyMatches([{ save: "Save" }], { save: "Overwrite" })).toBe(false);
+});
+
+it("rejects duplicate and invalid locale identifiers before host registration", () => {
+  expect(invalidLocaleIds(["en-US", "ru-RU", "ru-ru"])).toEqual(["ru-ru"]);
+  expect(invalidLocaleIds(["en-US", "fr_FR"])).toEqual(["fr_FR"]);
+  expect(invalidLocaleIds(["en-US", "en-GB", "ru-RU", "fr-FR"])).toEqual([]);
+  expect(invalidLocaleIds(Object.keys(translations))).toEqual([]);
 });

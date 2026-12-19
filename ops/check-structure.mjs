@@ -18,7 +18,7 @@ export function checkFile(file, text) {
   if (test) return problems;
   const { program, errors } = parseSync(file, text);
   for (const error of errors) problems.push(error.message);
-  function checkImport({ source, specifiers }) {
+  function checkImport({ source, specifiers, type, importKind, exportKind }) {
     while (source?.type === "ParenthesizedExpression") source = source.expression;
     const name =
       source?.type === "TemplateLiteral" && !source.expressions.length ? source.quasis[0].value.cooked : source?.value;
@@ -27,9 +27,17 @@ export function checkFile(file, text) {
       from === "web" &&
       file !== "src/web/hooks/use-wiki-t.ts" &&
       name === "@kaneo/plugin-sdk/web" &&
-      specifiers?.some(({ imported, local }) => (imported ?? local)?.name === "useT")
+      importKind !== "type" &&
+      exportKind !== "type" &&
+      (type === "ExportAllDeclaration" ||
+        type === "ImportExpression" ||
+        specifiers?.some(
+          ({ type: kind, imported, local }) =>
+            kind === "ImportNamespaceSpecifier" ||
+            (imported?.name ?? imported?.value ?? local?.name ?? local?.value) === "useT",
+        ))
     ) {
-      problems.push("Use useWikiT for typed Wiki translations");
+      problems.push("Use named SDK imports and useWikiT for typed Wiki translations");
     }
     const to = name.startsWith(".") ? layer(posix.join(dirname(file), name)) : sdkLayer(name);
     if ((to && to !== "shared" && to !== from) || (from === "shared" && /^(?:react(?:-dom)?|pg)(?:$|\/)/.test(name))) {

@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.0"
+version: "1.4.1"
 date: "2026-12-19"
-reason: "Explain how to add and check full and partial Wiki translations."
+reason: "Clarify dynamic arguments, locale collisions and named SDK imports."
 tags: [technical, wiki, plugins]
 ---
 
@@ -87,7 +87,10 @@ const russian = defineLocale(english)({
 ```
 
 In a component, use [useWikiT](../../plugins/wiki/src/web/hooks/use-wiki-t.ts).
-For helpers, accept `WikiTranslate`. The English literals supply the keys and variable
+Use named SDK imports to keep the raw hook inside the wrapper. For helpers, accept
+`WikiTranslate`. A dynamic key must accept the same arguments in every branch.
+Otherwise, call the translator separately in each branch.
+The English literals supply the keys and variable
 names. The hook specifies which variables are numeric. When adding a numeric variable,
 update its type there. Use the plural base key with numeric `count` even if the
 message omits the number. Keep the `_one`, `_few`, `_many` and `_other` forms in both
@@ -101,7 +104,9 @@ t("editorWords", { count: 21 });
 
 For a partial language, import [definePartialLocale](../../plugins/wiki/src/shared/i18n/locale.ts)
 in `src/web/translations.ts` and extend the exported catalogs as shown below. Omit
-untranslated keys. Include a valid language tag such as `fr-FR` in `locale` to
+untranslated keys. Use a valid language tag for each catalog. The checks reject
+equivalent identifiers such as `ru-RU` and `ru-ru` to prevent accidental replacement.
+Include a valid language tag such as `fr-FR` in `locale` to
 format dates in the selected language.
 
 ```ts

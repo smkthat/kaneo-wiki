@@ -32,12 +32,16 @@ type Values<Key extends keyof Messages> = {
   [Name in Variables<Messages[Key]> | (Key extends PluralKey ? "count" : never)]: Value<Key, Name>;
 };
 
+// A dynamic key must accept every supplied argument in every branch.
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+type SharedParams<K extends keyof Messages> = keyof (K extends unknown ? Values<K> : never);
+
 export type WikiLabel = PlainKeys<English>;
 export type WikiTranslate = <Key extends keyof Messages, Actual extends Values<Key> = Values<Key>>(
   key: Key,
   ...args: keyof Values<Key> extends never
     ? []
-    : [values: Actual & Record<Exclude<keyof Actual, keyof Values<Key>>, never>]
+    : [values: Actual & Record<Exclude<KeysOfUnion<Actual>, SharedParams<Key>>, never>]
 ) => string;
 
 export function useWikiT(): WikiTranslate {

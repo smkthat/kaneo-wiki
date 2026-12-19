@@ -53,3 +53,18 @@ const unknownKeys = { unknown: "Extra" } as const;
 partial({ save: "Speichern", ...unknownKeys });
 // @ts-expect-error A partial entry should be omitted instead.
 partial({ save: undefined });
+
+export function checkDynamicCalls(
+  t: WikiTranslate,
+  flag: boolean,
+  args: { count: number } | { count: number; coutn: number },
+) {
+  t(flag ? "expandPage" : "collapsePage", { title: "Page" });
+  t(flag ? "editorWords" : "editorCharacters", { count: 2 });
+  // @ts-expect-error The save label cannot accept count.
+  t(flag ? "save" : "editorWords", { count: 2 });
+  // @ts-expect-error A typo in just one branch is still an extra argument.
+  t("editorWords", args);
+  // @ts-expect-error The two alternatives need different variables.
+  t(flag ? "expandPage" : "editorWords", { title: "Page", count: 2 });
+}
