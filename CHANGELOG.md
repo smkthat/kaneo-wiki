@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.14"
+version: "1.6.15"
 date: "2026-12-19"
-reason: "Separate master releases from develop work and preserve explicit npm publication."
+reason: "Validate workflow expression contexts before package checks and fix npm runner paths."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,9 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- Fix npm workflow validation by evaluating the temporary path inside its steps.
+  CI now validates workflow expressions with checksum-pinned actionlint.
 
 - Release PRs target protected `master`; working PRs remain on `develop`.
   GitHub Release checks run on release PRs, and npm publication still requires

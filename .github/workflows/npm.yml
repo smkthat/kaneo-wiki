@@ -32,8 +32,6 @@ jobs:
     if: (github.ref == 'refs/heads/master' || github.ref == format('refs/tags/{0}', inputs.release)) && github.actor == github.repository_owner && github.repository == 'smkthat/kaneo-wiki'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      WIKI_NPM_DIRECTORY: ${{ runner.temp }}/wiki-npm
     outputs:
       sha: ${{ steps.prepare.outputs.sha }}
     steps:
@@ -49,6 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WIKI_NPM_PUBLISH: "false"
+          WIKI_NPM_DIRECTORY: ${{ runner.temp }}/wiki-npm
         run: node ops/release/npm-release.mjs
   publish:
     needs: prepare
@@ -56,8 +55,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: npm
-    env:
-      WIKI_NPM_DIRECTORY: ${{ runner.temp }}/wiki-npm
     permissions:
       contents: read
       id-token: write
@@ -74,4 +71,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WIKI_NPM_PUBLISH: "true"
+          WIKI_NPM_DIRECTORY: ${{ runner.temp }}/wiki-npm
         run: node ops/release/npm-release.mjs

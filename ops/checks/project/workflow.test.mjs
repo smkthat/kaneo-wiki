@@ -6,6 +6,15 @@ import { load } from "js-yaml";
 const workflow = load(readFileSync(new URL("../../../.github/workflows/wiki.yml", import.meta.url), "utf8"));
 const npm = load(readFileSync(new URL("../../../.github/workflows/npm.yml", import.meta.url), "utf8"));
 
+test("runner paths are evaluated inside steps and workflow syntax is checked in CI", () => {
+  for (const job of Object.values(npm.jobs)) {
+    assert.ok(!JSON.stringify(job.env ?? {}).includes("runner."));
+    const step = job.steps.find((entry) => entry.run === "node ops/release/npm-release.mjs");
+    assert.equal(step.env.WIKI_NPM_DIRECTORY, "${{ runner.temp }}/wiki-npm");
+  }
+  assert.ok(workflow.jobs.check.steps.some((step) => step.run?.includes("actionlint")));
+});
+
 test("npm publication is manual, owner-only and defaults to an unprivileged rehearsal", () => {
   assert.deepEqual(Object.keys(npm.on), ["workflow_dispatch"]);
   assert.equal(npm.on.workflow_dispatch.inputs.publish.default, false);
