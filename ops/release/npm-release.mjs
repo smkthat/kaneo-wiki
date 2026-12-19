@@ -69,6 +69,26 @@ export async function registryVersion(version, bytes, request = fetch) {
   return true;
 }
 
+function bootstrapAuthentication(env, publish) {
+  const mode = env.WIKI_NPM_BOOTSTRAP ?? "false";
+  assert.ok(["false", "true"].includes(mode), "Invalid bootstrap mode");
+  const bootstrap = mode === "true";
+  assert.ok(!bootstrap || publish, "Bootstrap requires explicit publication");
+  if (bootstrap) assert.ok(env.NODE_AUTH_TOKEN?.trim(), "Missing npm bootstrap token");
+  else assert.ok(!env.NODE_AUTH_TOKEN, "OIDC mode must not receive token credentials");
+  return bootstrap;
+}
+
+async function registryPackageExists() {
+  const response = await fetch(`https://registry.npmjs.org/${name}`, {
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (response.status === 404) return false;
+  assert.ok(response.ok, `npm registry returned ${response.status}`);
+  return true;
+}
+
 export function npmMetadata(pkg) {
   assert.equal(pkg.name, name);
   assert.equal(pkg.kaneo.id, "wiki");
@@ -122,6 +142,7 @@ export async function main(env = process.env, io = {}) {
   const tag = env.WIKI_NPM_RELEASE;
   assert.ok(stableTag.test(tag), "Expected wiki-vX.Y.Z");
   const publish = dispatch(env, stableTag.exec(tag)[1]);
+  const bootstrap = bootstrapAuthentication(env, publish);
   assert.match(env.WIKI_NPM_SHA256, /^[a-f0-9]{64}$/, "Supply the reviewed archive SHA-256");
   const release = await request(`/releases/tags/${tag}`);
   const ref = await request(`/git/ref/tags/${tag}`);
@@ -152,6 +173,11 @@ export async function main(env = process.env, io = {}) {
   }
   const exists = await lookup(identity.version, bytes);
   if (!exists) {
+    if (bootstrap) {
+      assert.ok(!(await (io.registryPackageExists ?? registryPackageExists)()), "npm package already exists; use OIDC");
+      const account = run("npm", ["whoami", "--registry", "https://registry.npmjs.org"], { encoding: "utf8" }).trim();
+      assert.equal(account, repository.split("/")[0], "Bootstrap token must belong to smkthat");
+    }
     run("npm", publicationArgs(archive, publish), { stdio: "inherit" });
     if (publish) assert.ok(await lookup(identity.version, bytes), "Published npm version missing");
   }

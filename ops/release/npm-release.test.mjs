@@ -172,6 +172,7 @@ function fixture(t) {
       commands.push([command, args]);
       if (command === "git") return sha;
       assert.equal(command, "npm");
+      if (args[0] === "whoami") return "smkthat\n";
       if (!args.includes("--dry-run")) published = true;
     },
   };
@@ -250,4 +251,81 @@ test("digest drift, changed release assets, bad source and missing confirmation 
     /checkout/,
   );
   assert.equal(commands.length, 0);
+});
+
+function publishingEnv(env, extra = {}) {
+  return {
+    ...env,
+    GITHUB_REF: "refs/tags/wiki-v0.4.0",
+    GITHUB_SHA: sha,
+    WIKI_NPM_PUBLISH: "true",
+    WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0",
+    ...extra,
+  };
+}
+
+test("bootstrap refuses a missing token, a rehearsal and invalid mode before publication", async (t) => {
+  const { env, io, commands } = fixture(t);
+  await assert.rejects(main(publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "true" }), io), /bootstrap token/);
+  await assert.rejects(main({ ...env, WIKI_NPM_BOOTSTRAP: "true", NODE_AUTH_TOKEN: "synthetic" }, io), /publication/);
+  await assert.rejects(main(publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "yes" }), io), /bootstrap mode/);
+  assert.equal(commands.length, 0);
+});
+
+test("OIDC refuses inherited token credentials instead of silently falling back", async (t) => {
+  const { env, io, commands } = fixture(t);
+  await assert.rejects(main(publishingEnv(env, { NODE_AUTH_TOKEN: "synthetic" }), io), /OIDC/);
+  assert.equal(commands.length, 0);
+});
+
+test("bootstrap publishes a new package with provenance and retries identical bytes without publishing twice", async (t) => {
+  const { env, io, commands } = fixture(t);
+  const selected = publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "true", NODE_AUTH_TOKEN: "synthetic" });
+  let lookups = 0;
+  const first = {
+    ...io,
+    registryPackageExists: async () => {
+      lookups++;
+      return false;
+    },
+  };
+  await main(selected, first);
+  assert.equal(lookups, 1);
+  assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 1);
+  assert.ok(commands.find(([command, args]) => command === "npm" && args[0] === "publish")[1].includes("--provenance"));
+  await main(selected, {
+    ...io,
+    registryPackageExists: async () => assert.fail("An identical retry needs no bootstrap"),
+  });
+  assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 1);
+});
+
+test("bootstrap refuses an existing package and registry failures before invoking npm", async (t) => {
+  const { env, io, commands } = fixture(t);
+  const selected = publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "true", NODE_AUTH_TOKEN: "synthetic" });
+  await assert.rejects(main(selected, { ...io, registryPackageExists: async () => true }), /already exists/);
+  await assert.rejects(
+    main(selected, {
+      ...io,
+      registryPackageExists: async () => {
+        throw new Error("Registry unavailable");
+      },
+    }),
+    /Registry unavailable/,
+  );
+  assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 0);
+});
+
+test("bootstrap rejects a token belonging to another npm account", async (t) => {
+  const { env, io, commands } = fixture(t);
+  await assert.rejects(
+    main(publishingEnv(env, { WIKI_NPM_BOOTSTRAP: "true", NODE_AUTH_TOKEN: "synthetic" }), {
+      ...io,
+      registryPackageExists: async () => false,
+      run: (command, args, options) =>
+        command === "npm" && args[0] === "whoami" ? "other-account\n" : io.run(command, args, options),
+    }),
+    /belong to smkthat/,
+  );
+  assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 0);
 });
