@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.13"
+version: "1.1.0"
 date: "2026-12-19"
-reason: "Document the offline label cutover needed before guarded startup on old YAML/BOM pages."
+reason: "Identify the 0.4.0 candidate separately from historical pilot artifacts."
 tags: [reference, wiki, plugins]
 ---
 
@@ -21,17 +21,17 @@ For an existing server, check the exact Kaneo source revision before installing 
 
 ## Check compatibility first
 
-Wiki 0.3.0 needs [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested host
+Wiki 0.4.0 targets [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested host
 reports `2.50.0` internally. Matching the [manifest](../../plugins/wiki/package.json)
 version alone cannot establish compatibility.
 
-| Kaneo build                                     | Wiki 0.3.0        | Evidence                                                                   |
-| ----------------------------------------------- | ----------------- | -------------------------------------------------------------------------- |
-| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested            | [Pilot](#wiki-pilot), [preview and development](#local-compose-checks)     |
-| [`91e5d74f`][preview]                           | Previously tested | [Earlier preview](#local-compose-checks)                                   |
-| [v2.52.0][release]                              | Incompatible      | No Plugin Host                                                             |
-| [v2.53.0][release53]                            | Incompatible      | [Release source check][guard53] excludes Plugin Host and the plugin loader |
-| Other builds                                    | Unverified        | [Test the exact build and package together](../development/host-check.md)  |
+| Kaneo build                                     | Wiki 0.4.0            | Evidence                                                                   |
+| ----------------------------------------------- | --------------------- | -------------------------------------------------------------------------- |
+| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Qualification target  | [Pilot](#wiki-pilot), [preview and development](#local-compose-checks)     |
+| [`91e5d74f`][preview]                           | Historical 0.3.0 only | [Earlier preview](#local-compose-checks)                                   |
+| [v2.52.0][release]                              | Incompatible          | No Plugin Host                                                             |
+| [v2.53.0][release53]                            | Incompatible          | [Release source check][guard53] excludes Plugin Host and the plugin loader |
+| Other builds                                    | Unverified            | [Test the exact build and package together](../development/host-check.md)  |
 
 ## Readiness qualification
 
