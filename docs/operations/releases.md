@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.12"
+version: "1.3.0"
 date: "2026-12-19"
-reason: "Respect paragraph boundaries and local separators when moving changelog reference definitions."
+reason: "Document the protected first-publication token bootstrap and subsequent OIDC operation."
 tags: [technical, wiki, plugins]
 ---
 
@@ -241,15 +241,52 @@ merges do not trigger it. Obtain separate owner approval before publishing.
 - Review the release source, archive SHA-256, license inventory, notices, README,
   package metadata and the pinned host compatibility checks. Keep plugin ID `wiki`.
 - The owner-selected npm account is `smkthat`. Before the first publication,
-  verify access to that account and its ownership of `kaneo-plugin-wiki`.
-  Configure a trusted publisher for GitHub owner `smkthat`, repository `kaneo-wiki`, workflow filename
+  verify access to that account. The package must exist before its Trusted Publisher
+  can be configured; use the [one-time bootstrap](#first-package-bootstrap) for a new name.
+  For an existing package, verify ownership and configure a trusted publisher
+  for GitHub owner `smkthat`, repository `kaneo-wiki`, workflow filename
   `npm.yml` and environment `npm`, allowing direct npm publication. Configure the
   GitHub `npm` environment for owner approval and `wiki-v*` tags before enabling
   publication. Never place registry credentials in this repository.
-- A new package may require a separately approved first-publication/bootstrap
-  step before its npm settings are available. Decide that with the owner using
-  the [current npm setup instructions](https://docs.npmjs.com/trusted-publishers/).
-  A local dry-run cannot prove OIDC permissions or provenance generation.
+- Obtain the owner's approval for first-publication bootstrap separately from
+  choosing a version. The bootstrap path below was selected for the first 0.4.0
+  package. A local dry-run cannot prove registry authentication or provenance generation.
+
+### First package bootstrap
+
+For a brand-new package, use the same release archive and protected manual workflow
+with **bootstrap** explicitly enabled. The option defaults to disabled. The script
+refuses bootstrap if the package already exists, the token is missing or its npm
+account is not `smkthat`. An identical already-published version is a safe retry.
+The ordinary mode refuses inherited token credentials and uses OIDC.
+
+1. The owner creates a short-lived granular npm token with **Read and write
+   (publish and stage)** and **Bypass 2FA** for non-interactive publication.
+   Use a one-day expiration and no organization administration rights. A new
+   unscoped package cannot be selected in an existing-package list; creating it
+   can require **All Packages** access. Revoke this temporary token immediately
+   after the first publication. Follow the [npm token instructions](https://docs.npmjs.com/creating-and-viewing-access-tokens/).
+2. Add it as the **environment secret** `NPM_BOOTSTRAP_TOKEN` in the repository's
+   `npm` environment. Do not put it in a repository file, command argument,
+   issue or PR. Keep required owner review and the `wiki-v*` tag policy enabled.
+3. Run the normal dry-run with **publish** and **bootstrap** disabled. After it
+   succeeds, select the exact release tag, enable **publish** and **bootstrap**,
+   and enter the exact package/version confirmation. Review the protected job.
+4. Only that publish step receives `NODE_AUTH_TOKEN`. The setup action writes a
+   token reference to a temporary runner `.npmrc` only in bootstrap mode. The
+   preparation job receives neither the token nor OIDC write permission. Publishing
+   still uses `--provenance --ignore-scripts --access public --tag experimental`.
+5. Verify the registry archive integrity, `experimental` tag and provenance.
+   Configure Trusted Publisher for `smkthat/kaneo-wiki`, `npm.yml`, environment
+   `npm`, allowing direct publication. Then remove `NPM_BOOTSTRAP_TOKEN` from
+   GitHub and revoke the npm token. Future runs leave **bootstrap** disabled.
+   A retry that finds identical published bytes does not invoke npm publication;
+   it cannot prove the OIDC exchange. Verify actual OIDC publication on the next
+   approved version without recreating this token.
+
+The bootstrap option does not change owner, tag, source SHA, archive digest,
+confirmation or environment approval checks. It does not publish a placeholder
+version or change `latest`.
 
 ### Rehearse and publish
 
@@ -265,7 +302,8 @@ from the exact release tag using the same inputs and digest, enable **publish**,
 and enter the exact confirmation `kaneo-plugin-wiki@X.Y.Z`. The publication job
 checks that its event SHA and checkout HEAD match the release SHA,
 revalidates the inputs and archive, then publishes those bytes with provenance
-through OIDC. The selected tag commit must belong to `master`; a release from
+through OIDC, or the explicitly selected one-time token bootstrap. The selected
+tag commit must belong to `master`; a release from
 another branch is refused. Only this job can request an ID token. Published source must remain
 public for npm provenance.
 

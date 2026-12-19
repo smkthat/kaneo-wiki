@@ -2,9 +2,9 @@
 title: "Installation and storage boundaries"
 description: "Explain the supported installation model and accepted limits of the first experimental package."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-19"
-reason: "Distinguish prepared Compose files from the first container recreation and later restarts."
+reason: "Make operating effort and plugin changes explicit for each storage option."
 tags: [technical, wiki, plugins]
 ---
 
@@ -41,6 +41,16 @@ archive and installer remain the fallback path.
 | Wiki database on another PostgreSQL instance | Supported                         | Use the same URL contract, migrations, guards and backup/restore procedure. Network and database operations remain the administrator's responsibility. |
 | A schema in Kaneo's database                 | Future research                   | Not a first-release requirement. Current guards reject the core database. Schema isolation would need a separate design and rehearsal.                 |
 | SDK key/value storage                        | Not selected for document storage | No equivalent relational transactions, joins and row-lock contract is exposed. Converting the store would require a separate redesign.                 |
+
+Two databases on one instance add database/role administration and coordinated
+backups without another PostgreSQL service or a plugin storage rewrite. They
+share capacity and instance failures. An external Wiki instance adds networking,
+service monitoring and separate backup scheduling, using the same plugin code.
+A shared core-database schema would require a new migration/namespace design,
+permission checks and compatibility tests before relaxing existing guards.
+Adopting SDK key/value storage would require replacing the relational store and
+re-establishing history and concurrency guarantees; neither redesign is part of
+this first release.
 
 The application role owns its dedicated Wiki database without superuser,
 database-creation, role-creation, replication or bypass-RLS rights. Provisioning

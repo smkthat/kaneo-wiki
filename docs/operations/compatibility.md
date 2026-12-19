@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.13"
+version: "1.1.3"
 date: "2026-12-19"
-reason: "Document the offline label cutover needed before guarded startup on old YAML/BOM pages."
+reason: "Identify the canonical published GitHub 0.4.0 archive and successful release checks."
 tags: [reference, wiki, plugins]
 ---
 
@@ -21,17 +21,74 @@ For an existing server, check the exact Kaneo source revision before installing 
 
 ## Check compatibility first
 
-Wiki 0.3.0 needs [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested host
+Wiki 0.4.0 targets [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested host
 reports `2.50.0` internally. Matching the [manifest](../../plugins/wiki/package.json)
 version alone cannot establish compatibility.
 
-| Kaneo build                                     | Wiki 0.3.0        | Evidence                                                                   |
-| ----------------------------------------------- | ----------------- | -------------------------------------------------------------------------- |
-| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested            | [Pilot](#wiki-pilot), [preview and development](#local-compose-checks)     |
-| [`91e5d74f`][preview]                           | Previously tested | [Earlier preview](#local-compose-checks)                                   |
-| [v2.52.0][release]                              | Incompatible      | No Plugin Host                                                             |
-| [v2.53.0][release53]                            | Incompatible      | [Release source check][guard53] excludes Plugin Host and the plugin loader |
-| Other builds                                    | Unverified        | [Test the exact build and package together](../development/host-check.md)  |
+| Kaneo build                                     | Wiki 0.4.0            | Evidence                                                                   |
+| ----------------------------------------------- | --------------------- | -------------------------------------------------------------------------- |
+| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested                | [Published 0.4.0](#published-github-040)                                   |
+| [`91e5d74f`][preview]                           | Historical 0.3.0 only | [Earlier preview](#local-compose-checks)                                   |
+| [v2.52.0][release]                              | Incompatible          | No Plugin Host                                                             |
+| [v2.53.0][release53]                            | Incompatible          | [Release source check][guard53] excludes Plugin Host and the plugin loader |
+| Other builds                                    | Unverified            | [Test the exact build and package together](../development/host-check.md)  |
+
+## Published GitHub 0.4.0
+
+The [Wiki 0.4.0 release](https://github.com/smkthat/kaneo-wiki/releases/tag/wiki-v0.4.0)
+was published on 2026-12-19 from `f6e7decc6a77f6d61b6b9e2fe6aaf6b54e44ce3d`.
+Its canonical `kaneo-plugin-wiki-0.4.0.tgz` has SHA-256
+`87541b1d5672c98d3004eed152a5afab2fb03376b699a79fd3faa8f38d1cf140`.
+Use its attached `SHA256SUMS` for installation; earlier candidates below retain
+separate identities.
+
+The [release pipeline](https://github.com/smkthat/kaneo-wiki/actions/runs/50483188358)
+passed 82 operations tests and all 550 Wiki tests with PostgreSQL/S3, then published
+and rechecked both assets. The downloaded release archive matches its checksum,
+tag and source. All 59 members have the same metadata and executable/SQL/license
+bytes as the separately host-tested candidate; manifest values are identical,
+with only dependency key ordering differing between some builds.
+
+This qualification remains limited to Plugin API v1 on the pinned `ed9a40fb`
+Linux ARM64 host, one process, as detailed below. GitHub release availability
+and [npm publication](releases.md#prepare-npm-publication) remain separate stages.
+
+## Wiki 0.4.0 candidate
+
+This record identifies local and CI qualification before publication. Check
+[GitHub Releases](https://github.com/smkthat/kaneo-wiki/releases) for published
+artifacts. The npm channel is `experimental`. Rebuilt archives need their own
+digest and qualification; a matching manifest version does not identify their bytes.
+
+| Field                 | Verified value                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date                  | 2026-12-19                                                                                                                                                                                              |
+| Package               | `kaneo-plugin-wiki@0.4.0`                                                                                                                                                                               |
+| Package source commit | `8281a3cb899eee1a5bc4979c361ce475ec961659` on `release/wiki-165-v0.4.0`; later qualification-only documentation does not alter package inputs                                                           |
+| Archive SHA-256       | `8feeb33290542939895359c8c1526b02cb11526c6ae1672b2b3066b276e8ad91`                                                                                                                                      |
+| Host                  | `usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017`, main snapshot, Plugin API v1                                                                                                                 |
+| Local host image ID   | `sha256:042f59b340058eee600035744baa5ac970e542b0f4cb8fce1a7860b8d02ba668`                                                                                                                               |
+| Platform and topology | Linux ARM64 containers, Node-based host, one Kaneo process; other pairs remain unqualified                                                                                                              |
+| Command               | `WIKI_BROWSER_CHANNEL=chrome make release-check release-prepare`                                                                                                                                        |
+| Automated suites      | 76 operations tests and all 550 Wiki tests passed, with PostgreSQL and S3 enabled                                                                                                                       |
+| Upgrade and recovery  | Fresh/nonempty/repeat/concurrent migrations, checksum rejection, lock timeout, failed SQL and client interruption passed; backup restores from 007, 008 and 011 passed                                  |
+| Old-page cutover      | Packed 007 → migration → guarded refusal → offline label preview/apply → guarded startup passed; YAML/BOM, trash, multiple projects, rollback on malformed source, ledger rejection and retries covered |
+| Host and browser      | Restricted keys, permissions, workspace handoff, retained history, S3/ZIP/CORS, five viewports, keyboard/focus, two editors, offline recovery and label conflicts passed                                |
+| Packaging             | Manifest/OpenAPI versions, immutable SQL and third-party notices passed; npm dry-run on the same archive with `--tag experimental --ignore-scripts` passed                                              |
+| Reproduce             | [Release rehearsal](releases.md#rehearse-without-publishing), [host checks](../development/host-check.md) and [full local suite](../development/setup.md#full-local-checks)                             |
+
+The separately downloaded [CI run 199](https://github.com/smkthat/kaneo-wiki/actions/runs/50481448416)
+archive has SHA-256 `cf8a677769c849b512ca554bddf964f5593e50df5753b6d609833bd763dfdcea`.
+It passed the real-host/S3/Chrome check with two editors after download. Its
+59 members match the local archive except for the order of two `devDependencies`
+keys in `package.json`; the manifest values are identical. Treat these as two
+qualified byte sequences, and use the checksum attached to the selected release.
+This comparison and the independent review did not publish a package.
+
+A local npm dry-run does not verify account ownership, Trusted Publisher/OIDC or
+provenance generation. No tag, release, npm version or deployment was created by
+this rehearsal. The [manual npm workflow](releases.md#prepare-npm-publication)
+remains a separate owner-authorized operation after a published GitHub release.
 
 ## Readiness qualification
 
