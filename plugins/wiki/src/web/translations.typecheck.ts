@@ -1,4 +1,4 @@
-import { defineLocale, definePartialLocale } from "../shared/i18n/locale.js";
+import { assembleLocale, defineLocale, definePartialLocale } from "../shared/i18n/locale.js";
 import { translations } from "./translations.js";
 import type { WikiTranslate } from "./hooks/use-wiki-t.js";
 
@@ -68,3 +68,17 @@ export function checkDynamicCalls(
   // @ts-expect-error The two alternatives need different variables.
   t(flag ? "expandPage" : "editorWords", { title: "Page", count: 2 });
 }
+
+const assembled = assembleLocale("en-US", {
+  core: { save: "Save" },
+  history: { restoreRevisionConfirm: "Restore {{source}} after {{head}}?" },
+});
+const literalSave: "Save" = assembled.save;
+const literalRestore: "Restore {{source}} after {{head}}?" = assembled.restoreRevisionConfirm;
+void [literalSave, literalRestore];
+const assembledPartial = definePartialLocale(assembled);
+assembledPartial({ restoreRevisionConfirm: "Après {{head}}, restaurer {{source}} ?" });
+// @ts-expect-error Assembly preserves the required head variable.
+assembledPartial({ restoreRevisionConfirm: "Restaurer {{source}} ?" });
+// @ts-expect-error Assembly does not substitute version for head.
+assembledPartial({ restoreRevisionConfirm: "Restaurer {{source}} après {{version}} ?" });

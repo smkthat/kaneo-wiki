@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.5"
+version: "1.4.6"
 date: "2026-12-19"
-reason: "Separate master releases from develop work and preserve explicit npm publication."
+reason: "Check named translation fragments before merging partial language catalogs."
 tags: [technical, wiki, plugins]
 ---
 
@@ -102,7 +102,7 @@ t("restoreRevisionConfirm", { source: 2, head: 5 });
 t("editorWords", { count: 21 });
 ```
 
-For a partial language, import [definePartialLocale](../../plugins/wiki/src/shared/i18n/locale.ts)
+For a partial language, import `assembleLocale` and [definePartialLocale](../../plugins/wiki/src/shared/i18n/locale.ts)
 in `src/web/translations.ts` and extend the exported catalogs as shown below. Omit
 untranslated keys. Use a valid language tag for each catalog. The checks reject
 equivalent identifiers such as `ru-RU` and `ru-ru` to prevent accidental replacement.
@@ -111,10 +111,10 @@ format dates in the selected language.
 
 ```ts
 const english = messages("en-US");
-const french = definePartialLocale(english)({
-  locale: "fr-FR",
-  save: "Enregistrer",
-  unlinkDocument: "Détacher {{title}}",
+const partialFrench = definePartialLocale(english);
+const french = assembleLocale("fr-FR", {
+  coreFrench: partialFrench({ locale: "fr-FR", save: "Enregistrer" }),
+  documentFrench: partialFrench({ unlinkDocument: "Détacher {{title}}" }),
 });
 
 export const translations = {
@@ -123,6 +123,13 @@ export const translations = {
   "fr-FR": french,
 };
 ```
+
+Pass the original named fragments to `assembleLocale` for every language. Do not
+merge fragments with object spread first: that would erase duplicate keys before
+validation. Assembly rejects a repeated own key even when both values are identical,
+and reports the locale, key and both module names. The same key in separate languages
+is valid. Keep fragment validation with `defineLocale` or `definePartialLocale` before
+assembly; the assembler checks collisions, not message content.
 
 Kaneo uses English for each missing key and interpolates the supplied values.
 An empty string stays empty. A template without `{{title}}` silently drops the title.

@@ -1,3 +1,4 @@
+import { assembleLocale } from "../shared/i18n/locale.js";
 import { core } from "./core-translations.js";
 import { cardTranslations } from "./components/cards/translations.js";
 import { comparisonTranslations } from "./components/comparison/translations.js";
@@ -22,18 +23,10 @@ export const modules = {
 };
 
 function messages<L extends keyof typeof core>(locale: L) {
-  return {
-    ...core[locale],
-    ...labelTranslations[locale],
-    ...cardTranslations[locale],
-    ...editorMessages[locale],
-    ...blockMessages[locale],
-    ...entityTranslations[locale],
-    ...mediaTranslations[locale],
-    ...liveTranslations[locale],
-    ...comparisonTranslations[locale],
-    ...reviewTranslations[locale],
+  const fragments = Object.fromEntries(Object.entries(modules).map(([name, catalogs]) => [name, catalogs[locale]])) as {
+    [Name in keyof typeof modules]: (typeof modules)[Name][L];
   };
+  return assembleLocale(locale, fragments);
 }
 
 export const translations = {
