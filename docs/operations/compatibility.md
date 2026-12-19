@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.1.3"
-date: "2026-12-19"
-reason: "Identify the canonical published GitHub 0.4.0 archive and successful release checks."
+version: "1.1.4"
+date: "2026-12-20"
+reason: "Qualify published 0.4.1 and record verified OIDC npm distribution."
 tags: [reference, wiki, plugins]
 ---
 
@@ -21,17 +21,61 @@ For an existing server, check the exact Kaneo source revision before installing 
 
 ## Check compatibility first
 
-Wiki 0.4.0 targets [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested host
+Wiki 0.4.0 and 0.4.1 target [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested host
 reports `2.50.0` internally. Matching the [manifest](../../plugins/wiki/package.json)
 version alone cannot establish compatibility.
 
-| Kaneo build                                     | Wiki 0.4.0            | Evidence                                                                   |
-| ----------------------------------------------- | --------------------- | -------------------------------------------------------------------------- |
-| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested                | [Published 0.4.0](#published-github-040)                                   |
-| [`91e5d74f`][preview]                           | Historical 0.3.0 only | [Earlier preview](#local-compose-checks)                                   |
-| [v2.52.0][release]                              | Incompatible          | No Plugin Host                                                             |
-| [v2.53.0][release53]                            | Incompatible          | [Release source check][guard53] excludes Plugin Host and the plugin loader |
-| Other builds                                    | Unverified            | [Test the exact build and package together](../development/host-check.md)  |
+| Kaneo build                         | Wiki 0.4.0   | Wiki 0.4.1   | Evidence                                                                   |
+| ----------------------------------- | ------------ | ------------ | -------------------------------------------------------------------------- |
+| Kaneo core main at [ed9a40fb][host] | Tested       | Tested       | [0.4.0](#published-github-040), [0.4.1](#published-041)                    |
+| [91e5d74f][preview]                 | Unverified   | Unverified   | [Historical 0.3.0 checks](#local-compose-checks)                           |
+| [v2.52.0][release]                  | Incompatible | Incompatible | No Plugin Host                                                             |
+| [v2.53.0][release53]                | Incompatible | Incompatible | [Release source check][guard53] excludes Plugin Host and the plugin loader |
+| Other builds                        | Unverified   | Unverified   | [Test the exact build and package together](../development/host-check.md)  |
+
+## Published 0.4.1
+
+This record qualifies the exact archive published on GitHub and npm. It does not
+extend qualification to other host revisions, platforms or rebuilt archives.
+
+| Field                        | Verified value                                                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Verification date            | 2026-12-20, Asia/Magadan (2026-12-19 UTC)                                                                                                                  |
+| Package                      | `kaneo-plugin-wiki@0.4.1`, npm channel `experimental`                                                                                                      |
+| Release source               | `df24e686b137245fc95bb606f6a77cdcf3cca65e`, tag `wiki-v0.4.1`                                                                                              |
+| Canonical archive            | `kaneo-plugin-wiki-0.4.1.tgz`                                                                                                                              |
+| Archive SHA-256              | `0e8e63cd76e6d5e0d6cdc6bcc9c8bb34fd619384ce8504a990b4b7c729c22c2a`                                                                                         |
+| Host                         | `usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017`, main snapshot, Plugin API v1                                                                    |
+| Host test topology           | Linux ARM64 containers, Node-based host, one Kaneo process                                                                                                 |
+| Local release suites         | 85 operations tests and all 550 Wiki tests passed, including PostgreSQL/S3                                                                                 |
+| Migration and recovery       | Fresh, repeat and concurrent migrations, checksum rejection, lock timeout, failed SQL, interruption and backup/restore passed                              |
+| Exact CI archive host checks | Permissions, restricted keys, workspace isolation and handoff, retained history, S3/ZIP/CORS and responsive layouts passed                                 |
+| Browser checks               | Two editors, offline recovery, task cards, label conflicts, Markdown, keyboard and focus passed                                                            |
+| npm verification             | Downloaded bytes match the GitHub archive; isolated installation and `npm audit signatures` verified one registry signature and one provenance attestation |
+| npm tags after publication   | `experimental=0.4.1`; `latest=0.4.0`                                                                                                                       |
+
+The [candidate CI](https://github.com/smkthat/kaneo-wiki/actions/runs/50507958415)
+passed before the exact CI archive was downloaded and tested on the pinned host
+with S3 and browser clients. Its 59 files match the locally tested build, allowing
+only JSON dependency key ordering differences.
+The [release pipeline](https://github.com/smkthat/kaneo-wiki/actions/runs/50508639487)
+then published the [GitHub release](https://github.com/smkthat/kaneo-wiki/releases/tag/wiki-v0.4.1).
+The downloaded release archive is byte-identical to the tested CI archive.
+
+The [OIDC publication](https://github.com/smkthat/kaneo-wiki/actions/runs/50509088202/attempts/3)
+succeeded without the bootstrap token and published
+[the npm package](https://www.npmjs.com/package/kaneo-plugin-wiki/v/0.4.1).
+Registry visibility took approximately four minutes; the bounded post-publication
+check completed successfully. npm availability and provenance establish artifact
+identity, while host compatibility rests on the separate host checks above.
+
+Runtime and SQL files are unchanged from 0.4.0. No new migration is required.
+Keep the [upgrade and rollback procedure](maintenance.md#upgrade-an-existing-pilot),
+dedicated Wiki database and optional private S3 storage. Collaboration remains
+single-process; this record does not qualify multiple replicas, Redis/WebSocket
+collaboration, stable Kaneo builds without Plugin Host or managed Kaneo Cloud.
+Reproduce checks using the [release rehearsal](releases.md#rehearse-without-publishing)
+and [host checks](../development/host-check.md).
 
 ## Published GitHub 0.4.0
 
@@ -186,8 +230,8 @@ and a mobile reader.
 - Wiki 0.3.0 archive SHA-256: `008f0b8eb85b4dc74ef3b559d22c8371850d5022b78e24559329104b68f4be32`.
 
 Rebuilds can produce different IDs. The image records its host revision, base ID
-and `/kaneo/SHA256SUMS`. The project publishes neither a combined image nor an
-npm package. For a compatible host, [build the archive](../development/licensing.md#verify-the-package)
+and `/kaneo/SHA256SUMS`. The project does not publish a combined image. Experimental npm packages and
+GitHub release archives are recorded above. For a compatible host, [build the archive](../development/licensing.md#verify-the-package)
 or [verify a release archive](releases.md#verify-a-download) when available.
 Review [bundled licenses](../development/licensing.md) before redistribution.
 
