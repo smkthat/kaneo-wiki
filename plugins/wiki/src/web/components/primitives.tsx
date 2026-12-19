@@ -1,5 +1,5 @@
 import { Button, type ButtonProps, Skeleton, Spinner } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../hooks/use-wiki-t.js";
 import {
   ArrowUpRight,
   BookOpen,
@@ -72,7 +72,7 @@ export function LoadState({
   retry?: () => void;
   skeleton?: "document" | "list";
 }) {
-  const t = useT();
+  const t = useWikiT();
   if (error) {
     return (
       <div className="wiki-load-error">

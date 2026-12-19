@@ -1,6 +1,6 @@
 import { useMaterials } from "../materials/materials-section.js";
 
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 
 import { WikiButton } from "../primitives.js";
 
@@ -12,7 +12,7 @@ export function ReaderContents({
   outline: ReturnType<typeof import("../../hooks/use-reader-headings.js").useReaderHeadings>;
 }) {
   const { headings, activeId, goToHeading, materialsHeading, visibleSections, materialHeading } = outline;
-  const t = useT();
+  const t = useWikiT();
   const sectionLabels = {
     documents: t("linkedDocuments"),
     tasks: t("linkedTasks"),

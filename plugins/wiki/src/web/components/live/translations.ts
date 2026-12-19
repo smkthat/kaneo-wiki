@@ -1,3 +1,4 @@
+import { defineLocale } from "../../../shared/i18n/locale.js";
 const english = {
   liveLabelsDenied: "You do not have permission to save these labels. Your draft still contains them.",
   liveDiscardLabels: "Discard label changes",
@@ -47,9 +48,9 @@ const english = {
   liveDiscardLeave: "Discard and leave",
   liveDiscardReview: "Discard your unsaved review?",
   liveLastSaved: "Showing the last saved copy. Reconnecting…",
-};
+} as const;
 
-const russian = {
+const russian = defineLocale(english)({
   liveOpening: "Открываем страницу…",
   liveManualRecovery:
     "Страницу перевели в редактор Markdown. Перед сбросом можно скачать черновик совместного редактирования.",
@@ -100,6 +101,6 @@ const russian = {
   liveDiscardLeave: "Выйти без сохранения",
   liveDiscardReview: "Отменить несохранённые изменения в рецензии?",
   liveLastSaved: "Показана последняя сохранённая версия. Восстанавливаем соединение…",
-} satisfies Record<keyof typeof english, string>;
+});
 
 export const liveTranslations = { "en-US": english, "ru-RU": russian };

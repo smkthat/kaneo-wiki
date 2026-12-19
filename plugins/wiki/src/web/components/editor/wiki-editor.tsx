@@ -4,7 +4,7 @@ import { joinWikiSource, splitWikiSource } from "../../../domain/source-body.js"
 import { readTags } from "../../../domain/tags.js";
 import { Tabs } from "@base-ui/react/tabs";
 import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import { TableOfContents } from "@tiptap/extension-table-of-contents";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -69,7 +69,7 @@ function VisualEditor({
 }: WikiEditorProps) {
   const toolsHintId = useId();
   const emitted = useRef(value);
-  const t = useT();
+  const t = useWikiT();
   const locale = t("locale");
   const localName = t("liveYou");
   const labels = useRef({ t, locale });
@@ -197,7 +197,7 @@ function VisualEditor({
 
 export function WikiEditor(props: WikiEditorProps) {
   const { value, onChange, editable } = props;
-  const t = useT();
+  const t = useWikiT();
   const split = useMemo(() => splitWikiSource(value), [value]);
   const visual = {
     ...props,

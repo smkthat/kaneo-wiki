@@ -1,14 +1,14 @@
-import type { TranslateFunction } from "@kaneo/plugin-sdk/web";
+import { type WikiTranslate } from "../../hooks/use-wiki-t.js";
 import type { Node } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/core";
-export function checkboxLabel(t: TranslateFunction, node: Node) {
+export function checkboxLabel(t: WikiTranslate, node: Node) {
   const title = node.firstChild?.textContent;
   return title ? t("editorTaskCheckboxTitle", { title }) : t("editorTaskCheckbox");
 }
 
 // Tiptap retains these controls across locale changes. Keep the DOM so expanded
 // sections, loaded media and marked changes survive an interface language change.
-export function refreshNodeLabels(editor: Editor, t: TranslateFunction) {
+export function refreshNodeLabels(editor: Editor, t: WikiTranslate) {
   editor.state.doc.descendants((node, pos) => {
     const kind = node.type.name;
     if (kind !== "taskItem" && kind !== "details" && kind !== "wikiCallout") return;

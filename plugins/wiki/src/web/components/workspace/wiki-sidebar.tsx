@@ -1,6 +1,6 @@
 import { Select } from "@base-ui/react/select";
 import { Input, Separator } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ChevronsDownUp, ChevronsUpDown, Settings } from "lucide-react";
 import { type MouseEvent, type Ref, useId, useState } from "react";
 import type { PageSummary, ProjectRef } from "../../../contracts.js";
@@ -21,7 +21,7 @@ type TreeProps = {
 };
 
 function TreeList({ nodes, currentId, workspaceId, projectId, onPage, depth = 0, collapsed, onToggle }: TreeProps) {
-  const t = useT();
+  const t = useWikiT();
   const id = useId();
 
   return (
@@ -88,7 +88,7 @@ type ProjectPickerProps = {
 };
 
 export function ProjectPicker({ projects, projectId, onProject }: ProjectPickerProps) {
-  const t = useT();
+  const t = useWikiT();
   const choices = [
     { value: "", label: t("chooseProject") },
     ...projects.map(({ id, name }) => ({ value: id, label: name })),
@@ -164,7 +164,7 @@ export function WikiSidebar({
   onSettings,
   tree,
 }: SidebarProps) {
-  const t = useT();
+  const t = useWikiT();
   const id = useId();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const branches = expandableIds(tree?.nodes ?? []);

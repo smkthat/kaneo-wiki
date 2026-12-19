@@ -1,4 +1,5 @@
-import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useMutation } from "@tanstack/react-query";
 import { FileArchive } from "lucide-react";
 import { projectPath } from "../../../contracts.js";
@@ -52,7 +53,7 @@ export function WikiExportStatus({
   mutation: ReturnType<typeof useWikiExport>;
   mode?: "page" | "attachments";
 }) {
-  const t = useT();
+  const t = useWikiT();
   if (!mutation.isError && !mutation.isSuccess) return null;
   return (
     <div className="wiki-work-panel">

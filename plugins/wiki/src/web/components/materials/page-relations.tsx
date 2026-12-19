@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { MaterialsSection } from "./materials-section.js";
-import { useT, useTasks } from "@kaneo/plugin-sdk/web";
+import { useTasks } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import { Check, Plus, X } from "lucide-react";
@@ -35,7 +36,7 @@ function TaskPicker({
   onCancel: () => void;
   pending: boolean;
 }) {
-  const t = useT(),
+  const t = useWikiT(),
     api = useWorkspaceApi(scope),
     tasks = useTasks(scope.projectId);
   const [choice, choose] = useState<string | null>(null);
@@ -100,7 +101,7 @@ export function PageRelations({
   onLocateClose?: (target: HTMLElement | null) => void;
   finderTarget?: HTMLElement | null;
 }) {
-  const t = useT(),
+  const t = useWikiT(),
     api = useWorkspaceApi(scope),
     context = useEntityContext(),
     client = useQueryClient();

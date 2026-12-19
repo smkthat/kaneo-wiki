@@ -3,7 +3,8 @@ import { readTags } from "../../../domain/tags.js";
 
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useOpenTask, useT, useTasks } from "@kaneo/plugin-sdk/web";
+import { useOpenTask, useTasks } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { CircleCheck, Download, FileText } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -51,7 +52,7 @@ function HistoryTasks({
   rows: { taskId: string; count: number }[];
   diff?: ComparisonSide;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const tasks = useTasks(scope.projectId);
   const openTask = useOpenTask();
   const visible = new Map(
@@ -85,7 +86,7 @@ function Materials({
   pageId,
   onAssetClick,
 }: PreviewContext & { value: Revision; diff?: ComparisonSide }) {
-  const t = useT();
+  const t = useWikiT();
   const materials = value.materials;
   const api = useWorkspaceApi(scope);
   const occurrences = useMemo(() => publishedTaskOccurrences(value.content), [value.content]);
@@ -171,7 +172,7 @@ export function RevisionPreview({
   diff?: ComparisonSide;
 }) {
   const { date, scope, pageId, author, onAssetClick } = context;
-  const t = useT();
+  const t = useWikiT();
   const label = t("revision", { number: value.revision });
   const revision = value.materials ? value.revision : undefined;
   return (

@@ -30,6 +30,10 @@ const builtIn = {
   user: { role: true, email: false },
 } satisfies Record<CardKind, Record<string, boolean>>;
 
+type BuiltInField = { [K in CardKind]: keyof (typeof builtIn)[K] }[CardKind];
+export const isBuiltInField = (key: string): key is BuiltInField =>
+  cardKinds.some((kind) => Object.hasOwn(builtIn[kind], key));
+
 export const isCardKind = (value: unknown): value is CardKind => cardKinds.some((kind) => kind === value);
 export const maxCardFields = 512;
 export const customId = /^[a-zA-Z0-9_-]{1,256}$/;

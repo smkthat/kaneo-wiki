@@ -1,21 +1,26 @@
 import type { TranslateFunction } from "@kaneo/plugin-sdk/web";
 import { translations } from "../src/web/translations.js";
 
-// Stand in for the host's namespace lookup in component tests.
-function translator(locale: keyof typeof translations): TranslateFunction {
-  const messages: Record<string, string> = translations[locale];
+// Mirror per-key host fallback.
+export function translator(locale: string, messages: Record<string, string>): TranslateFunction {
   const rules = new Intl.PluralRules(locale);
+  const fallback: Record<string, string> = translations["en-US"];
+  const english = new Intl.PluralRules("en-US");
   return (key, options = {}) => {
-    const plural = typeof options.count === "number" ? messages[`${key}_${rules.select(options.count)}`] : undefined;
-    const value = plural ?? messages[key];
-    if (typeof value !== "string") throw new Error(`Unknown Wiki translation: ${key}`);
-    return value.replace(/{{(\w+)}}/g, (_, name) => String(options[name] ?? ""));
+    const lookup = (catalog: Record<string, string>, plurals: Intl.PluralRules) =>
+      (typeof options.count === "number" ? catalog[`${key}_${plurals.select(options.count)}`] : undefined) ??
+      catalog[key];
+    const value = lookup(messages, rules) ?? lookup(fallback, english);
+    if (typeof value !== "string") return key;
+    return value.replace(/{{(\w+)}}/g, (token, name) =>
+      Object.hasOwn(options, name) ? String(options[name] ?? "") : token,
+    );
   };
 }
 
 const translators = {
-  "en-US": translator("en-US"),
-  "ru-RU": translator("ru-RU"),
+  "en-US": translator("en-US", translations["en-US"]),
+  "ru-RU": translator("ru-RU", translations["ru-RU"]),
 };
 export function translate(locale: keyof typeof translators) {
   return translators[locale];

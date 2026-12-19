@@ -1,5 +1,5 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import {
@@ -19,7 +19,7 @@ import { Toggle } from "./format-toggle.js";
 const tones = ["#dc2626", "#d97706", "#16a34a", "#0d9488", "#2563eb", "#7c3aed", "#db2777"];
 
 export function StyleTools({ editor: e, onRuby }: { editor: Editor; onRuby: () => void }) {
-  const t = useT();
+  const t = useWikiT();
   useEditorState({
     editor: e,
     selector: ({ transactionNumber }) => transactionNumber,

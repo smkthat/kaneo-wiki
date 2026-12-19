@@ -1,3 +1,4 @@
+import { defineLocale } from "../../i18n/locale.js";
 const english = {
   entityInsert: "Insert reference",
   entityMentionPrompt: "Mention a reference",
@@ -88,9 +89,9 @@ const english = {
   entityUnavailableProject: "Unavailable project",
   entityUnavailableUser: "Unavailable user",
   entityOpen: "Open {{title}}",
-};
+} as const;
 
-const russian = {
+const russian = defineLocale(english)({
   entityInsert: "Вставить ссылку на объект",
   entityMentionPrompt: "Добавить упоминание",
   entitySearch: "Поиск объектов",
@@ -180,6 +181,6 @@ const russian = {
   entityUnavailableProject: "Проект недоступен",
   entityUnavailableUser: "Пользователь недоступен",
   entityOpen: "Открыть «{{title}}»",
-} satisfies Record<keyof typeof english, string>;
+});
 
 export const entityTranslations = { "en-US": english, "ru-RU": russian };

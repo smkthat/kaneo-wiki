@@ -1,4 +1,5 @@
-import { type TaskPanelProps, useCurrentUser, usePluginApi, useT } from "@kaneo/plugin-sdk/web";
+import { type TaskPanelProps, useCurrentUser, usePluginApi } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { PageSummary } from "../../../contracts.js";
 import { LoadState, WikiButton, WikiIcon } from "../primitives.js";
@@ -14,7 +15,7 @@ type Batch = {
 };
 
 export function WikiTaskPanel({ workspaceId, projectId, taskId }: TaskPanelProps) {
-  const t = useT();
+  const t = useWikiT();
   const user = useCurrentUser();
   const api = usePluginApi();
   const scope = { userId: user?.id ?? "", workspaceId, projectId };

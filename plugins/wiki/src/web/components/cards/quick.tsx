@@ -1,5 +1,5 @@
 import { Popover } from "@base-ui/react/popover";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ArrowUpRight, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CardKind } from "../../../card-preferences.js";
@@ -19,7 +19,7 @@ import { useCardPreferences } from "./preferences.js";
 type QuickProps = { onSettings: (kind: CardKind) => void };
 
 export function CardQuickMenu({ onSettings }: QuickProps) {
-  const t = useT();
+  const t = useWikiT();
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
   useEffect(() => {
@@ -104,7 +104,7 @@ export function CardQuickMenu({ onSettings }: QuickProps) {
 }
 
 function QuickFields({ kind, onSettings }: QuickProps & { kind: CardKind }) {
-  const t = useT();
+  const t = useWikiT();
   const model = useCardPreferences(true);
   if (model.loading || model.error)
     return <LoadState error={model.error} retry={() => void model.reload().catch(() => undefined)} />;

@@ -1,3 +1,4 @@
+import { defineLocale } from "../../../../shared/i18n/locale.js";
 const english = {
   mediaPicker: "Insert media",
   mediaType: "Media type",
@@ -44,9 +45,9 @@ const english = {
   mediaRemoveCaptions: "Remove captions",
   mediaAddCaptions: "Add captions",
   mediaInvalidCaptions: "Use a WebVTT file up to 16 KB.",
-};
+} as const;
 
-const russian = {
+const russian = defineLocale(english)({
   mediaPicker: "Вставить медиа",
   mediaType: "Тип медиа",
   mediaImage: "Изображение",
@@ -92,6 +93,6 @@ const russian = {
   mediaRemoveCaptions: "Удалить субтитры",
   mediaAddCaptions: "Добавить субтитры",
   mediaInvalidCaptions: "Выберите файл WebVTT размером до 16 КБ.",
-} satisfies Record<keyof typeof english, string>;
+});
 
 export const mediaTranslations = { "en-US": english, "ru-RU": russian };

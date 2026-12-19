@@ -1,3 +1,4 @@
+import { defineLocale } from "../../../shared/i18n/locale.js";
 const english = {
   cardSettings: "Wiki settings",
   cardDisplay: "Card display",
@@ -82,9 +83,9 @@ const english = {
   cardReload: "Reload",
   cardReloadFailed: "Could not reload the defaults. Your draft is still here.",
   cardSaveFailed: "Could not save the defaults. Your draft is still here.",
-};
+} as const;
 
-const russian = {
+const russian = defineLocale(english)({
   cardSettings: "Настройки Вики",
   cardDisplay: "Вид карточек",
   cardDefaults: "Вид по умолчанию",
@@ -168,6 +169,6 @@ const russian = {
   cardReload: "Загрузить заново",
   cardReloadFailed: "Не удалось загрузить настройки проекта. Ваши изменения сохранены в черновике.",
   cardSaveFailed: "Не удалось сохранить настройки проекта. Ваши изменения остались в черновике.",
-} satisfies Record<keyof typeof english, string>;
+});
 
 export const cardTranslations = { "en-US": english, "ru-RU": russian };

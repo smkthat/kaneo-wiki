@@ -1,4 +1,4 @@
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { Node } from "@tiptap/pm/model";
@@ -42,7 +42,7 @@ export function TaskFinder({
   check: () => Promise<boolean>;
   onClose: (reason?: "empty") => void;
 }) {
-  const t = useT(),
+  const t = useWikiT(),
     revealPending = useRef(false),
     closeButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {

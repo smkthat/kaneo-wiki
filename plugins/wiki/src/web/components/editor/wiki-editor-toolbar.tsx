@@ -1,7 +1,7 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { Button, Separator } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import { CellSelection } from "@tiptap/pm/tables";
 import { useEditorState } from "@tiptap/react";
@@ -84,7 +84,7 @@ function ToolButton({
 }
 
 export function WikiEditorToolbar({ editor, canReview }: { editor: Editor; canReview?: boolean }) {
-  const t = useT();
+  const t = useWikiT();
   const [panel, setPanel] = useState<PanelName>();
   const context = useEditorState({
     editor,

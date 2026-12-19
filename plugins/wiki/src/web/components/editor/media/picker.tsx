@@ -1,6 +1,7 @@
+import type { PlainKeys } from "../../../../shared/i18n/locale.js";
 import { Dialog } from "@base-ui/react/dialog";
 import { Button, Input, Label } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { Paperclip } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { remoteSource, webURL } from "./sources.js";
 import type { mediaTranslations } from "./translations.js";
 import { insertFiles } from "./events.js";
 
-export type MediaKey = keyof (typeof mediaTranslations)["en-US"];
+export type MediaKey = PlainKeys<(typeof mediaTranslations)["en-US"]>;
 
 const types = [
   { value: "image", label: "mediaImage" },
@@ -38,7 +39,7 @@ export function MediaPicker({
   canUpload: boolean;
   close: () => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const [type, setType] = useState(types.some((item) => item.value === initial) ? initial : "image");
   const [address, setAddress] = useState("");
   const [label, setLabel] = useState("");

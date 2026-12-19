@@ -2,7 +2,7 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Select } from "@base-ui/react/select";
 import { Button, Label, Spinner } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../hooks/use-wiki-t.js";
 import { Check, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import "../wiki-panel.css";
@@ -112,7 +112,7 @@ export function WikiConfirm({
   destructive?: boolean;
   returnFocus?: HTMLElement | null;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   useEffect(() => {

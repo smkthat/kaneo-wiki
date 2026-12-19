@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { Button, Input } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import { AtSign, Search } from "lucide-react";
 import {
@@ -39,7 +39,7 @@ function usePickerRequest(editor: Editor) {
 }
 
 export function WikiEntityTrigger({ editor }: { editor: Editor }) {
-  const t = useT();
+  const t = useWikiT();
   const context = useEntityContext();
   const request = usePickerRequest(editor);
   if (!context || !editor.isEditable) return null;
@@ -75,7 +75,7 @@ function EntityPicker({
   context: EntityContext;
   request: EntityPickerRequest;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const mention = request.mode === "mention";
   const [input, setInput] = useState("");
   const [kind, setKind] = useState<EntityKind | undefined>(mention ? undefined : request.kind);

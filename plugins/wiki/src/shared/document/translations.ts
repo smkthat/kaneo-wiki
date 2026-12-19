@@ -1,3 +1,4 @@
+import { defineLocale, type PlainKeys } from "../i18n/locale.js";
 import { englishBlocks, russianBlocks } from "./block-translations.js";
 
 const english = {
@@ -65,7 +66,6 @@ const english = {
   editorCharacters_many: "{{count}} characters",
   editorCharacters_other: "{{count}} characters",
 
-  ...englishBlocks,
   editorStyle: "Style",
   editorAlignLeft: "Align left",
   editorAlignCenter: "Align center",
@@ -111,9 +111,9 @@ const english = {
   editorApply: "Apply",
   editorRemove: "Remove",
   editorCloseTools: "Close tools",
-};
+} as const;
 
-const russian = {
+const russian = defineLocale(english)({
   editorBold: "Полужирный",
   editorItalic: "Курсив",
   editorUnderline: "Подчёркнутый",
@@ -179,7 +179,6 @@ const russian = {
   editorCharacters_many: "{{count}} символов",
   editorCharacters_other: "{{count}} символа",
 
-  ...russianBlocks,
   editorStyle: "Стиль",
   editorAlignLeft: "По левому краю",
   editorAlignCenter: "По центру",
@@ -225,7 +224,12 @@ const russian = {
   editorApply: "Применить",
   editorRemove: "Удалить",
   editorCloseTools: "Закрыть панель инструментов",
-} satisfies Record<keyof typeof english, string>;
+});
 
-export type EditorTranslationKey = keyof typeof english;
-export const editorTranslations = { "en-US": english, "ru-RU": russian };
+export const editorMessages = { "en-US": english, "ru-RU": russian };
+export const blockMessages = { "en-US": englishBlocks, "ru-RU": russianBlocks };
+export const editorTranslations = {
+  "en-US": { ...english, ...englishBlocks },
+  "ru-RU": { ...russian, ...russianBlocks },
+};
+export type EditorTranslationKey = PlainKeys<(typeof editorTranslations)["en-US"]>;

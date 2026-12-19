@@ -103,7 +103,7 @@ export function useCardDraft(kind: CardKind, shared: boolean, guard: RefObject<L
     reload,
     customError,
     conflict,
-    failure: conflict && failure !== "cardReloadFailed" ? "cardConflict" : failure,
+    failure: conflict && failure !== "cardReloadFailed" ? ("cardConflict" as const) : failure,
     dirty: !!draft,
     reset: () => (shared ? stage(builtIn) : model.reset(kind)),
     isDefault: equal(view, builtIn),

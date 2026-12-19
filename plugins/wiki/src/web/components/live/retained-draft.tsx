@@ -1,6 +1,6 @@
 import { registerLeaveGuard, clearLeaveGuard } from "../../lib/navigation.js";
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
@@ -55,7 +55,7 @@ export function RetainedDraft({
   onLeave: () => void;
   onCancel: () => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   useEffect(() => {
     const handler = {

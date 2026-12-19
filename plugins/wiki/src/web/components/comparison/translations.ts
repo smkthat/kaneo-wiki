@@ -1,6 +1,7 @@
-import type { TranslateFunction } from "@kaneo/plugin-sdk/web";
+import { defineLocale, type PlainKeys } from "../../../shared/i18n/locale.js";
+import { type WikiTranslate } from "../../hooks/use-wiki-t.js";
 
-const changes: Record<string, keyof typeof english> = {
+const changes: Record<string, PlainKeys<typeof english>> = {
   Title: "comparisonTitle",
   Text: "comparisonText",
   Structure: "comparisonStructure",
@@ -12,7 +13,7 @@ const changes: Record<string, keyof typeof english> = {
   "Unavailable tasks": "comparisonUnavailableTasks",
 };
 
-export function translateChange(t: TranslateFunction, kind: string) {
+export function translateChange(t: WikiTranslate, kind: string) {
   return t(changes[kind] ?? "comparisonText");
 }
 
@@ -47,9 +48,9 @@ const english = {
   comparisonTask: "Task link",
   comparisonDocument: "Related document",
   comparisonUnavailableTasks: "Unavailable tasks",
-};
+} as const;
 
-const russian = {
+const russian = defineLocale(english)({
   comparisonCompare: "Сравнить",
   comparisonUnknownAuthor: "Неизвестный автор",
   comparisonImported: "Импорт",
@@ -80,6 +81,6 @@ const russian = {
   comparisonTask: "Связь с задачей",
   comparisonDocument: "Связанный документ",
   comparisonUnavailableTasks: "Недоступные задачи",
-} satisfies Record<keyof typeof english, string>;
+});
 
 export const comparisonTranslations = { "en-US": english, "ru-RU": russian };

@@ -1,5 +1,6 @@
 import { Input, Spinner } from "@kaneo/plugin-sdk/ui";
-import { isPluginApiError, useT } from "@kaneo/plugin-sdk/web";
+import { isPluginApiError } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { useWorkspaceApi } from "../../hooks/use-workspace-api.js";
 import { type WikiScope, wikiFreshness, wikiKey, workspacePath } from "../../lib/wiki-data.js";
 
 export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; pageId: string; canWrite: boolean }) {
-  const t = useT(),
+  const t = useWikiT(),
     api = useWorkspaceApi(scope),
     client = useQueryClient();
   const headingId = useId();
@@ -119,12 +120,12 @@ export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; p
                     <time
                       dateTime={updated}
                       title={t("documentPageUpdated", {
-                        date: cardDate(updated ?? "", t("locale"), true),
+                        date: cardDate(updated ?? "", t("locale"), true) ?? date,
                       })}
                     >
                       <span className="wiki-visually-hidden">
                         {t("documentPageUpdated", {
-                          date: cardDate(updated ?? "", t("locale"), true),
+                          date: cardDate(updated ?? "", t("locale"), true) ?? date,
                         })}
                       </span>
                       <span aria-hidden="true">{date}</span>

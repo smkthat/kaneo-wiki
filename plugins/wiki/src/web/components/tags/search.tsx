@@ -1,5 +1,5 @@
 import { useLabels } from "../../hooks/queries/use-labels.js";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { WikiScope } from "../../lib/wiki-data.js";
@@ -23,7 +23,7 @@ export function LabelSearch({
   mode: "any" | "all";
   onMode: (m: "any" | "all") => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const [open, show] = useState(false);
   const labels = useLabels(scope, open || ids.length > 0);
   const { data, isFetchedAfterMount, isSuccess, fetchStatus } = labels;
@@ -58,7 +58,7 @@ export function LabelSearch({
             <button
               type="button"
               key={tag.id}
-              aria-label={t("labelDetach", tag)}
+              aria-label={t("labelDetach", { name: tag.name })}
               onClick={() => onIds(ids.filter((id) => id !== tag.id))}
             >
               <LabelChip {...tag} /> ×

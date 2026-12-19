@@ -1,5 +1,5 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ReviewAnchor } from "../../../shared/review/contracts.js";
@@ -27,7 +27,7 @@ export function Discussions({
   setDirty: (dirty: boolean) => void;
   onExplore: (id: string) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const { threads, names, pending } = review;
   const [active, setActive] = useState(initial.threadId);
   const [draft, setDraft] = useState<Draft | undefined>(initial.compose ? { body: "" } : undefined);

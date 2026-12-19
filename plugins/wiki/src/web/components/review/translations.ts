@@ -1,3 +1,4 @@
+import { defineLocale } from "../../../shared/i18n/locale.js";
 const english = {
   reviewTitle: "Review",
   reviewPendingCount: "Pending: {{count}}",
@@ -112,9 +113,9 @@ const english = {
   reviewBasedOn: "Based on revision {{base}}. Current revision {{current}}.",
   reviewProposedChanges: "Review proposed changes",
   reviewPublishedChanges: "Check published changes",
-};
+} as const;
 
-const russian = {
+const russian = defineLocale(english)({
   reviewTitle: "Рецензирование",
   reviewPendingCount: "На рассмотрении: {{count}}",
   reviewComment: "Оставить комментарий",
@@ -228,6 +229,6 @@ const russian = {
   reviewBasedOn: "За основу взята версия {{base}}. Текущая версия — {{current}}.",
   reviewProposedChanges: "Посмотреть предложенные правки",
   reviewPublishedChanges: "Посмотреть опубликованные правки",
-} satisfies Record<keyof typeof english, string>;
+});
 
 export const reviewTranslations = { "en-US": english, "ru-RU": russian };

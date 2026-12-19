@@ -1,6 +1,12 @@
-import { type TranslateFunction, useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT, type WikiTranslate } from "../../hooks/use-wiki-t.js";
 import { CircleDashed, EyeOff, FileText, PanelsTopLeft, RotateCcw, UserRound } from "lucide-react";
-import { type CardKind, type CardView, type CustomField, cardKinds } from "../../../card-preferences.js";
+import {
+  isBuiltInField,
+  type CardKind,
+  type CardView,
+  type CustomField,
+  cardKinds,
+} from "../../../card-preferences.js";
 import { WikiButton } from "../primitives.js";
 import type { useCardPreferences } from "./preferences.js";
 
@@ -12,7 +18,7 @@ const kinds = {
 } as const;
 
 export function KindPicker({ kind, select }: { kind: CardKind; select: (value: CardKind) => void }) {
-  const t = useT();
+  const t = useWikiT();
   return (
     <fieldset className="wiki-card-kinds" aria-label={t("cardKind")}>
       {cardKinds.map((value) => {
@@ -39,8 +45,8 @@ export const lineHint = {
   0: "cardHidden",
   2: "cardTwoHint",
   3: "cardThreeHint",
-};
-const lineLabels = { 0: "cardHide", 2: "cardTwo", 3: "cardThree" };
+} as const;
+const lineLabels = { 0: "cardHide", 2: "cardTwo", 3: "cardThree" } as const;
 
 export function LinePicker({
   value,
@@ -49,7 +55,7 @@ export function LinePicker({
   value: CardView["lines"];
   change: (lines: CardView["lines"]) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   return (
     <fieldset className="wiki-card-lines" aria-label={t("cardLines")}>
       {([0, 2, 3] as const).map((lines) => {
@@ -88,7 +94,7 @@ export function LinePicker({
 }
 
 export function ResetButton({ disabled, reset }: { disabled: boolean; reset: () => void }) {
-  const t = useT();
+  const t = useWikiT();
   return (
     <WikiButton type="button" size="xs" variant="ghost" className="wiki-card-reset" disabled={disabled} onClick={reset}>
       <RotateCcw aria-hidden="true" size={13} />
@@ -97,9 +103,9 @@ export function ResetButton({ disabled, reset }: { disabled: boolean; reset: () 
   );
 }
 
-export function fieldNames(t: TranslateFunction, custom: CustomField[]) {
+export function fieldNames(t: WikiTranslate, custom: CustomField[]) {
   const names = new Map(custom.map(({ id, name }) => [`custom:${id}`, name]));
-  return (key: string) => (key.startsWith("custom:") ? names.get(key) || t("cardCustom") : t(`cardField_${key}`));
+  return (key: string) => (isBuiltInField(key) ? t(`cardField_${key}`) : names.get(key) || t("cardCustom"));
 }
 
 type Preferences = ReturnType<typeof useCardPreferences>;
@@ -108,7 +114,7 @@ export function hasOverrides(model: Preferences, kind: CardKind) {
 }
 
 export function FieldWarning({ model }: { model: Preferences }) {
-  const t = useT();
+  const t = useWikiT();
   return (
     <p className="wiki-feedback" role="alert">
       {t("cardCustomError")}

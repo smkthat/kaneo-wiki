@@ -3,7 +3,7 @@ import { closestCenter, DndContext, type Modifier, PointerSensor, useSensor, use
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ChevronDown, ChevronsDown, ChevronsUp, ChevronUp, GripVertical, RotateCcw } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { WikiButton } from "../primitives.js";
@@ -36,7 +36,7 @@ function SortableRow({
   showMenu: () => void;
   children: ReactNode;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const { setNodeRef, setActivatorNodeRef, transform, transition, isDragging, listeners, attributes } = useSortable({
     id,
   });
@@ -151,7 +151,7 @@ export function SortableFields({
   reset?: () => void;
   children: (id: string) => ReactNode;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const list = useRef<HTMLOListElement>(null);
   const stop = useRef<(() => void) | undefined>(undefined);

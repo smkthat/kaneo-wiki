@@ -1,3 +1,4 @@
+import { defineLocale } from "../i18n/locale.js";
 export const englishBlocks = {
   editorInsertBelow: "Insert below",
   editorMoveUp: "Move up",
@@ -38,8 +39,8 @@ export const englishBlocks = {
   editorCollapseDetails: "Collapse details content",
   editorTaskCheckbox: "Task item checkbox",
   editorTaskCheckboxTitle: "Task item checkbox for {{title}}",
-};
-export const russianBlocks = {
+} as const;
+export const russianBlocks = defineLocale(englishBlocks)({
   editorInsertBelow: "Вставить ниже",
   editorMoveUp: "Переместить вверх",
   editorMoveDown: "Переместить вниз",
@@ -79,4 +80,4 @@ export const russianBlocks = {
   editorCollapseDetails: "Свернуть раздел",
   editorTaskCheckbox: "Флажок задачи",
   editorTaskCheckboxTitle: "Флажок задачи «{{title}}»",
-} satisfies Record<keyof typeof englishBlocks, string>;
+});

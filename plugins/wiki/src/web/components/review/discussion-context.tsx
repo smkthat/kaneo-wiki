@@ -1,5 +1,5 @@
 import { splitWikiSource } from "../../../domain/source-body.js";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { parseWikiMarkdown } from "../../../shared/document/markdown.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
@@ -16,7 +16,7 @@ export function DiscussionContext({
   active?: string;
   select: (id: string) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const { page, scope, threads } = review;
   const root = useRef<HTMLDivElement>(null);
   const decorations = useMemo(() => {

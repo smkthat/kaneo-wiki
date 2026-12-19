@@ -1,5 +1,5 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { Check, MessageSquare, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ReviewSuggestion } from "../../../shared/review/contracts.js";
@@ -22,7 +22,7 @@ export function Proposals({
   onDiscuss: (id: string) => void;
   onRevise: (row: ReviewSuggestion) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const statuses = {
     pending: t("reviewPending"),
     accepted: t("reviewAccepted"),
@@ -294,7 +294,7 @@ export function Proposals({
                 {t("reviewDecision", {
                   status: statuses[current.status],
                   author: names.get(current.decidedBy ?? "") || t("reviewUnknownAuthor"),
-                  revision: current.decisionRevision,
+                  revision: current.decisionRevision ?? "—",
                 })}
               </span>
             )}

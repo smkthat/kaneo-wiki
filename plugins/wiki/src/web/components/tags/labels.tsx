@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { Check, Plus, Tag } from "lucide-react";
 import { type KeyboardEvent, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import type { LabelValue } from "../../../domain/input.js";
@@ -12,32 +12,33 @@ export { LabelChip } from "./label-chip.js";
 import { LabelChip, labelColor } from "./label-chip.js";
 
 const palette = [
-  "#78716c",
-  "#64748b",
-  "#8b5cf6",
-  "#059669",
-  "#16a34a",
-  "#d97706",
-  "#ea580c",
-  "#e11d48",
-  "#dc2626",
-  "#2563eb",
-  "#0ea5e9",
-  "#0891b2",
-  "#c026d3",
-];
+  ["#78716c", "labelTone0"],
+  ["#64748b", "labelTone1"],
+  ["#8b5cf6", "labelTone2"],
+  ["#059669", "labelTone3"],
+  ["#16a34a", "labelTone4"],
+  ["#d97706", "labelTone5"],
+  ["#ea580c", "labelTone6"],
+  ["#e11d48", "labelTone7"],
+  ["#dc2626", "labelTone8"],
+  ["#2563eb", "labelTone9"],
+  ["#0ea5e9", "labelTone10"],
+  ["#0891b2", "labelTone11"],
+  ["#c026d3", "labelTone12"],
+] as const;
+const defaultColor = palette[0][0];
 export function LabelColor({ value, onChange }: { value: string; onChange: (color: string) => void }) {
-  const t = useT();
+  const t = useWikiT();
   return (
     <fieldset className="wiki-label-colors">
       <legend>{t("labelColor")}</legend>
-      {palette.map((color, i) => (
+      {palette.map(([color, label]) => (
         <button
           type="button"
           key={color}
           aria-pressed={color.toLowerCase() === value.toLowerCase()}
-          aria-label={t("labelTone" + i)}
-          title={t("labelTone" + i)}
+          aria-label={t(label)}
+          title={t(label)}
           style={{ backgroundColor: color }}
           onClick={() => onChange(color)}
         />
@@ -63,7 +64,7 @@ export function LabelDialog({
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const t = useT();
+  const t = useWikiT();
   useLayoutEffect(() => {
     const dialog = ref.current;
     const opener = dialog?.ownerDocument.activeElement;
@@ -129,7 +130,7 @@ export function PageLabels({
   pending?: LabelValue[];
   onChange?: (source: string, selection: LabelValue[]) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const names = pageTagNames(source);
   const directory = useLabels(scope, !!onChange || !!names?.length);
   const rights = useLabelAccess(scope, !!onChange);
@@ -155,7 +156,7 @@ export function PageLabels({
     ...pending.filter((p) => !p.id && !directory.data?.some((tag) => tagKey(tag.name) === tagKey(p.name))),
   ];
   for (const name of names) {
-    if (!choices.some((tag) => tagKey(tag.name) === tagKey(name))) choices.push({ name, color: palette[0] });
+    if (!choices.some((tag) => tagKey(tag.name) === tagKey(name))) choices.push({ name, color: defaultColor });
   }
   const existing = choices.find((tag) => tagKey(tag.name) === tagKey(query));
   function apply(next: string[], change: LabelValue | string) {
@@ -193,7 +194,7 @@ export function PageLabels({
   const optionCount = filtered.length + (canCreate ? 1 : 0);
   function choose(index: number) {
     if (filtered[index]) select(filtered[index]);
-    else if (canCreate && index === filtered.length) setColor(palette[0]);
+    else if (canCreate && index === filtered.length) setColor(defaultColor);
   }
   return (
     <fieldset className="wiki-label-editor" aria-label={t("labels")}>
@@ -301,7 +302,7 @@ export function PageLabels({
                     id={`${listId}-${filtered.length}`}
                     onFocus={() => setActive(filtered.length)}
                     data-highlighted={active === filtered.length || undefined}
-                    onClick={() => setColor(palette[0])}
+                    onClick={() => setColor(defaultColor)}
                   >
                     <Plus size={14} aria-hidden="true" />
                     <span>{t("labelCreate", { name: query.trim() })}</span>

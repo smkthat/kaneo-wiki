@@ -1,3 +1,4 @@
+import { defineLocale } from "../../../shared/i18n/locale.js";
 const en = {
   labels: "Labels",
   labelMissing:
@@ -43,8 +44,8 @@ const en = {
   labelTone10: "Sky",
   labelTone11: "Lagoon",
   labelTone12: "Orchid",
-};
-const ru = {
+} as const;
+const ru = defineLocale(en)({
   labels: "Метки",
   labelMissing:
     "В этой версии есть удалённые метки или старые метки без ID. При восстановлении по имени старые метки сопоставляются с текущими, а отсутствующие создаются заново. Удалённую метку с известным ID нельзя заменить другой одноимённой.",
@@ -90,5 +91,5 @@ const ru = {
   labelTone10: "Небо",
   labelTone11: "Лагуна",
   labelTone12: "Орхидея",
-} satisfies Record<keyof typeof en, string>;
+});
 export const labelTranslations = { "en-US": en, "ru-RU": ru };

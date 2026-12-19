@@ -1,8 +1,9 @@
-import type { TranslateFunction } from "@kaneo/plugin-sdk/web";
+import type { PlainKeys } from "../../../../shared/i18n/locale.js";
+import { type WikiTranslate } from "../../../hooks/use-wiki-t.js";
 import type { EntityDisplay, EntityKind } from "../../../../shared/document/entities/schema.js";
 import type { entityTranslations } from "../../../../shared/document/entities/translations.js";
 
-type EntityKey = keyof (typeof entityTranslations)["en-US"];
+type EntityKey = PlainKeys<(typeof entityTranslations)["en-US"]>;
 
 export const displayKeys = {
   inline: "entityInline",
@@ -58,12 +59,12 @@ const priorityKeys = new Map<string, EntityKey>([
 ]);
 
 // Only known host values are translation keys. Custom names are workspace data.
-function label(value: string, keys: Map<string, EntityKey>, t: TranslateFunction) {
+function label(value: string, keys: Map<string, EntityKey>, t: WikiTranslate) {
   const key = keys.get(value);
   return key ? t(key) : value;
 }
 
-export function roleLabel(roles: string, t: TranslateFunction) {
+export function roleLabel(roles: string, t: WikiTranslate) {
   return roles
     .split(",")
     .filter(Boolean)
@@ -71,10 +72,10 @@ export function roleLabel(roles: string, t: TranslateFunction) {
     .join(", ");
 }
 
-export function statusLabel(status: string, t: TranslateFunction) {
+export function statusLabel(status: string, t: WikiTranslate) {
   return label(status, statusKeys, t);
 }
 
-export function priorityLabel(priority: string, t: TranslateFunction) {
+export function priorityLabel(priority: string, t: WikiTranslate) {
   return label(priority, priorityKeys, t);
 }

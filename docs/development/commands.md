@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.3.7"
+version: "1.4.1"
 date: "2026-12-19"
-reason: "Explain the source layout, file limits, Vite+ commands and staged checks."
+reason: "Clarify dynamic arguments, locale collisions and named SDK imports."
 tags: [technical, wiki, plugins]
 ---
 
@@ -71,6 +71,69 @@ Review the staged diff after a failed check. Unstaged edits stay out of the comm
 Keep vendored code, generated output, the lockfile and applied SQL migrations
 out of formatting changes. CI disables Husky and runs checks independently.
 Run `make check` before handing off.
+
+## Translate Wiki
+
+Add the English message to the owning [module](../../plugins/wiki/src/web/translations.ts).
+Keep the English object literal with `as const`. Use `defineLocale(english)` for the
+complete Russian catalog. Both languages must cover every key before fallback.
+Preserve names inside `{{...}}`. Their order can change.
+
+```ts
+const english = { restoreRevisionConfirm: "Restore {{source}} after {{head}}?" } as const;
+const russian = defineLocale(english)({
+  restoreRevisionConfirm: "После версии {{head}} вернуть версию {{source}}?",
+});
+```
+
+In a component, use [useWikiT](../../plugins/wiki/src/web/hooks/use-wiki-t.ts).
+Use named SDK imports to keep the raw hook inside the wrapper. For helpers, accept
+`WikiTranslate`. A dynamic key must accept the same arguments in every branch.
+Otherwise, call the translator separately in each branch.
+The English literals supply the keys and variable
+names. The hook specifies which variables are numeric. When adding a numeric variable,
+update its type there. Use the plural base key with numeric `count` even if the
+message omits the number. Keep the `_one`, `_few`, `_many` and `_other` forms in both
+catalogs. Leave the base key out of the dictionaries.
+
+```ts
+const t = useWikiT();
+t("restoreRevisionConfirm", { source: 2, head: 5 });
+t("editorWords", { count: 21 });
+```
+
+For a partial language, import [definePartialLocale](../../plugins/wiki/src/shared/i18n/locale.ts)
+in `src/web/translations.ts` and extend the exported catalogs as shown below. Omit
+untranslated keys. Use a valid language tag for each catalog. The checks reject
+equivalent identifiers such as `ru-RU` and `ru-ru` to prevent accidental replacement.
+Include a valid language tag such as `fr-FR` in `locale` to
+format dates in the selected language.
+
+```ts
+const english = messages("en-US");
+const french = definePartialLocale(english)({
+  locale: "fr-FR",
+  save: "Enregistrer",
+  unlinkDocument: "Détacher {{title}}",
+});
+
+export const translations = {
+  "en-US": english,
+  "ru-RU": messages("ru-RU"),
+  "fr-FR": french,
+};
+```
+
+Kaneo uses English for each missing key and interpolates the supplied values.
+An empty string stays empty. A template without `{{title}}` silently drops the title.
+Checks reject both mistakes, unknown keys and unexpected variables, even for partial
+languages. Omitting `head` from the restore call would leave a visible placeholder.
+The typed hook catches that mistake before runtime and delegates lookup to the SDK.
+
+Run `pnpm typecheck` after building the SDK to check the calls and
+[negative examples](../../plugins/wiki/src/web/translations.typecheck.ts).
+Run `pnpm test src/web/translations.test.ts` for completeness, collisions between
+modules, raw templates, interpolation and plural fallback.
 
 ## Branch materials
 

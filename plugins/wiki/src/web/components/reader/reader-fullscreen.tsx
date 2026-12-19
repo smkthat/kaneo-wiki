@@ -1,4 +1,4 @@
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 
 import type { Editor } from "@tiptap/core";
 import { Maximize, Minimize } from "lucide-react";
@@ -8,7 +8,7 @@ import { WikiButton } from "../primitives.js";
 import { usePageFullscreen } from "../../hooks/use-page-fullscreen.js";
 
 export function ReaderFullscreen({ editor }: { editor: Editor | null }) {
-  const t = useT();
+  const t = useWikiT();
   const trigger = useRef<HTMLButtonElement>(null);
   const screen = usePageFullscreen(editor, trigger);
   const Icon = screen?.expanded ? Minimize : Maximize;

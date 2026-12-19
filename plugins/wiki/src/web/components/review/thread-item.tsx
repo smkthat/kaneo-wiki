@@ -1,5 +1,5 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ReviewThread } from "../../../shared/review/contracts.js";
@@ -32,7 +32,7 @@ export function ThreadItem({
   setActive: (id: string) => void;
   onExplore: (id: string) => void;
 }) {
-  const t = useT();
+  const t = useWikiT();
   const { scope, names, pending } = review;
   const linked = thread.suggestionId;
   const action = thread.resolvedAt ? t("reviewReopen") : t("reviewResolve");

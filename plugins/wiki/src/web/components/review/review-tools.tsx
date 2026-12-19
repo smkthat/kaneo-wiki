@@ -1,6 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
-import { useT } from "@kaneo/plugin-sdk/web";
+import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ListChecks, MessageSquarePlus, PenLine, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { WikiPage } from "../../../contracts.js";
@@ -23,7 +23,7 @@ type View =
     };
 
 export function ReviewTools(props: ReviewProps) {
-  const t = useT();
+  const t = useWikiT();
   const { editor, page, flush, onBusyChange } = props;
   const [view, setView] = useState<View>();
   const [dirty, setDirty] = useState(false);
