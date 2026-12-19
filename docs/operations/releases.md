@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.3.0"
-date: "2026-12-19"
-reason: "Document the protected first-publication token bootstrap and subsequent OIDC operation."
+version: "1.3.1"
+date: "2026-12-20"
+reason: "Explain bounded registry visibility checks after npm publication."
 tags: [technical, wiki, plugins]
 ---
 
@@ -365,3 +365,16 @@ Expect `kaneo-plugin-wiki-X.Y.Z.tgz: OK` before using the archive for a
 [Repository publication](publication.md)
 
 [baseline]: https://github.com/smkthat/kaneo-wiki/commit/8ca49fb3e1f0729aa9f06924f21551ef9986a8a9
+
+## Registry visibility after publication
+
+After one successful `npm publish`, the publisher checks the exact version and
+archive integrity every 15 seconds for up to 10 minutes. npm staging and registry
+propagation can delay visibility. The wait never repeats publication. Integrity
+mismatches and registry errors stop immediately. If the version remains missing,
+inspect npm staging and registry status before retrying. An identical version
+already present is accepted without publishing again.
+
+The workflow runs the scripts frozen in the selected release tag. This fix takes
+effect in releases containing it and does not change the existing `wiki-v0.4.0`
+tag or its failed immediate post-publication check.

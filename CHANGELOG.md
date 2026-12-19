@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.2"
-date: "2026-12-19"
-reason: "Include the approved protected first npm publication bootstrap in 0.4.0."
+version: "1.7.4"
+date: "2026-12-20"
+reason: "Prepare experimental 0.4.1 for the first OIDC publication."
 tags: [technical, wiki, plugins]
 ---
 
@@ -20,6 +20,31 @@ Releases. The document version in the header tracks edits to this log.
 ## Unreleased
 
 _No pending changes._
+
+## 0.4.1 - 2026-12-20
+
+### Fixed
+
+- Wait up to ten minutes for npm registry visibility after publishing without
+  repeating publication. Increase the publish job timeout to allow verification.
+  [PR #52](https://github.com/smkthat/kaneo-wiki/pull/52)
+
+### Compatibility
+
+Tested with usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017 (main).
+Experimental Plugin API v1 configuration, one process, Linux ARM64.
+Runtime and migration bytes are unchanged from 0.4.0.
+
+### Upgrade
+
+Back up existing Wiki storage before maintenance and stop writes before replacing
+the package. No new migrations. Use the verified 0.4.1 archive or exact npm version
+with the existing installer and explicitly recreate the container when ready.
+
+### Rollback
+
+Restore the verified 0.4.0 package and previous configuration after stopping writes.
+No schema downgrade is needed. Retain the checked backup.
 
 ## 0.4.0 - 2026-12-19
 
