@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.1.2"
+version: "1.1.3"
 date: "2026-12-19"
-reason: "Record the separately verified CI archive and keep qualification distinct from release availability."
+reason: "Identify the canonical published GitHub 0.4.0 archive and successful release checks."
 tags: [reference, wiki, plugins]
 ---
 
@@ -27,11 +27,31 @@ version alone cannot establish compatibility.
 
 | Kaneo build                                     | Wiki 0.4.0            | Evidence                                                                   |
 | ----------------------------------------------- | --------------------- | -------------------------------------------------------------------------- |
-| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested                | [0.4.0 candidate](#wiki-040-candidate)                                     |
+| Kaneo core [`main`][core] at [`ed9a40fb`][host] | Tested                | [Published 0.4.0](#published-github-040)                                   |
 | [`91e5d74f`][preview]                           | Historical 0.3.0 only | [Earlier preview](#local-compose-checks)                                   |
 | [v2.52.0][release]                              | Incompatible          | No Plugin Host                                                             |
 | [v2.53.0][release53]                            | Incompatible          | [Release source check][guard53] excludes Plugin Host and the plugin loader |
 | Other builds                                    | Unverified            | [Test the exact build and package together](../development/host-check.md)  |
+
+## Published GitHub 0.4.0
+
+The [Wiki 0.4.0 release](https://github.com/smkthat/kaneo-wiki/releases/tag/wiki-v0.4.0)
+was published on 2026-12-19 from `f6e7decc6a77f6d61b6b9e2fe6aaf6b54e44ce3d`.
+Its canonical `kaneo-plugin-wiki-0.4.0.tgz` has SHA-256
+`87541b1d5672c98d3004eed152a5afab2fb03376b699a79fd3faa8f38d1cf140`.
+Use its attached `SHA256SUMS` for installation; earlier candidates below retain
+separate identities.
+
+The [release pipeline](https://github.com/smkthat/kaneo-wiki/actions/runs/50483188358)
+passed 82 operations tests and all 550 Wiki tests with PostgreSQL/S3, then published
+and rechecked both assets. The downloaded release archive matches its checksum,
+tag and source. All 59 members have the same metadata and executable/SQL/license
+bytes as the separately host-tested candidate; manifest values are identical,
+with only dependency key ordering differing between some builds.
+
+This qualification remains limited to Plugin API v1 on the pinned `ed9a40fb`
+Linux ARM64 host, one process, as detailed below. GitHub release availability
+and [npm publication](releases.md#prepare-npm-publication) remain separate stages.
 
 ## Wiki 0.4.0 candidate
 
