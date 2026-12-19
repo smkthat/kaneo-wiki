@@ -30,12 +30,17 @@ force pushes and branch deletion. Keep squash as the allowed merge method.
 No second human approval is required by the ruleset; independent review and
 explicit owner merge approval remain part of the project process.
 
-After a release, open a same-repository `master` to `develop` PR to return the
-released package version and changelog. Keep newer development changes during
-conflict resolution, retaining the released version. The check compares it with
-the immutable source commit recorded by the PR, rejects a version downgrade
-and preserves migration bytes. Forks cannot use this synchronization exception.
-Use the normal checked PR process. This synchronization cannot publish.
+After a release, create `sync/wiki-<ticket>-master` from current `develop`,
+merge current `origin/master` into that working branch, and open a PR into
+`develop`. Resolve conflicts there. Keep new development notes under Unreleased
+and retain the released version section from `master` unchanged. Review this
+placement even when Git reports a clean merge. Keep newer development changes.
+
+The check requires a same-repository source, inclusion of current `master` in
+the PR head, its released version and the unchanged released changelog section.
+It rejects downgrades and preserves migration bytes. Forks cannot use this
+exception. A direct `master` to `develop` PR is also accepted when it passes
+these checks without needing conflict resolution. Synchronization cannot publish.
 The next release branch starts from the synchronized development history.
 
 GitHub Release publication and npm publication remain separate. The owner merges

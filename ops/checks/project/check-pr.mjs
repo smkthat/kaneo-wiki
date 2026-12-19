@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { migrationName } from "../../../plugins/wiki/scripts/migration-name.mjs";
 import { branchVersion } from "../../release/wiki-release.mjs";
@@ -11,6 +11,13 @@ const migrations = (rev) => git("ls-tree", "-rz", `${rev}:plugins/wiki/migration
 
 const hasWork = () => git("ls-tree", "-z", "HEAD", "--", ".work").length > 0;
 const cleanMessage = "Run make prepare-develop and commit the removal of .work/ before merging into develop or master";
+const syncBranch = (ref) => ref === "master" || /^sync\/wiki-[1-9]\d*-master$/.test(ref);
+
+function releasedNotes(text, releaseVersion) {
+  const section = text.split(/^## /m).find((part) => part.startsWith(`${releaseVersion} - `));
+  assert(section, "Missing released changelog section");
+  return section.replace(/^\[[^\n]+\]: https?:\/\/[^\n]*$/gm, "").trim();
+}
 
 export function checkChange(base, head, releaseBranch, target, masterVersion) {
   if (["develop", "master"].includes(target)) assert(!head.hasWork, cleanMessage);
@@ -26,7 +33,7 @@ export function checkChange(base, head, releaseBranch, target, masterVersion) {
     assert.equal(target, "master", "Release PRs must target master");
     assert.equal(head.version, release, "Branch and manifest versions differ");
     assert(head.version.localeCompare(base.version, "en", { numeric: true }) > 0, "Release version must increase");
-  } else if (target === "develop" && releaseBranch === "master" && masterVersion) {
+  } else if (target === "develop" && syncBranch(releaseBranch) && masterVersion) {
     assert.equal(head.version, masterVersion, "Sync must retain the master version");
     assert(head.version.localeCompare(base.version, "en", { numeric: true }) >= 0, "Refusing a version downgrade");
   } else assert.equal(head.version, base.version, "Change the package version in a release PR");
@@ -85,11 +92,24 @@ if (import.meta.main && process.argv[2] === "--develop") {
     );
   }
   const sync =
-    releaseBranch === "master" &&
-    pr?.head.ref === "master" &&
+    process.env.GITHUB_BASE_REF === "develop" &&
+    syncBranch(releaseBranch) &&
+    pr?.head.ref === releaseBranch &&
+    pr.base.ref === "develop" &&
     pr.head.repo?.full_name === process.env.GITHUB_REPOSITORY &&
     pr.base.repo?.full_name === process.env.GITHUB_REPOSITORY;
-  const masterVersion = sync ? version(pr.head.sha) : undefined;
+  let masterVersion;
+  if (sync) {
+    const masterSha = git("rev-parse", "refs/remotes/origin/master").trim();
+    const ancestry = spawnSync("git", ["merge-base", "--is-ancestor", masterSha, pr.head.sha]);
+    assert.equal(ancestry.status, 0, "Sync must include current master");
+    masterVersion = version(masterSha);
+    assert.equal(
+      releasedNotes(git("show", "HEAD:CHANGELOG.md"), masterVersion),
+      releasedNotes(git("show", `${masterSha}:CHANGELOG.md`), masterVersion),
+      "Sync must preserve the released changelog section",
+    );
+  }
   checkChange(
     read(base),
     { ...read("HEAD"), hasWork: hasWork() },

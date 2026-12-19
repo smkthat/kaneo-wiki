@@ -79,6 +79,7 @@ test("only a matching release branch into master can bump the version", () => {
 test("same-repository master synchronization returns the release version to develop", () => {
   const bumped = { ...base, version: "0.4.0" };
   checkChange(base, bumped, "master", "develop", "0.4.0");
+  checkChange(base, bumped, "sync/wiki-152-master", "develop", "0.4.0");
   assert.throws(() => checkChange(base, bumped, "master", "develop"), /release PR/);
   assert.throws(() => checkChange(base, bumped, "master", "develop", "0.5.0"), /master version/);
   assert.throws(() => checkChange(bumped, base, "master", "develop", "0.3.0"), /downgrade/);
@@ -178,8 +179,10 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   pr("develop");
   git("switch", "-c", "master");
   write("plugins/wiki/package.json", '{"version":"0.4.0"}');
-  git("add", "plugins/wiki/package.json");
+  write("CHANGELOG.md", "## Unreleased\n\n_No pending changes._\n\n## 0.4.0 - 2026-12-19\n\n### Added\n\n- A\n");
+  git("add", "plugins/wiki/package.json", "CHANGELOG.md");
   git("commit", "-m", "Released version");
+  git("update-ref", "refs/remotes/origin/master", git("rev-parse", "HEAD"));
   const event = {
     pull_request: {
       head: { ref: "master", sha: git("rev-parse", "HEAD"), repo: { full_name: "owner/wiki" } },
@@ -208,4 +211,32 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   event.pull_request.head.repo.full_name = "owner/wiki";
   writeFileSync(eventPath, JSON.stringify(event));
   run(process.execPath, ["ops/checks/project/check-pr.mjs"], releaseEnv);
+  git("switch", "develop");
+  write("CHANGELOG.md", "## Unreleased\n\n### Added\n\n- A\n- B\n");
+  git("add", "CHANGELOG.md");
+  git("commit", "-m", "New development notes");
+  const developSha = git("rev-parse", "HEAD");
+  git("switch", "-c", "sync/wiki-152-master");
+  event.pull_request.base.ref = "develop";
+  event.pull_request.head.ref = "sync/wiki-152-master";
+  event.pull_request.head.sha = developSha;
+  writeFileSync(eventPath, JSON.stringify(event));
+  const resolvedEnv = { ...syncEnv, BASE_SHA: developSha, GITHUB_HEAD_REF: event.pull_request.head.ref };
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], resolvedEnv, /include current master/);
+  run("git", ["merge", "--no-commit", "master"], {}, /CONFLICT/);
+  const released = "## 0.4.0 - 2026-12-19\n\n### Added\n\n- A\n";
+  write("CHANGELOG.md", "## Unreleased\n\n### Added\n\n- B\n\n" + released);
+  git("add", "CHANGELOG.md", "plugins/wiki/package.json");
+  git("commit", "-m", "Resolve release sync on a working branch");
+  event.pull_request.base.ref = "develop";
+  event.pull_request.head.ref = "sync/wiki-152-master";
+  event.pull_request.head.sha = git("rev-parse", "HEAD");
+  writeFileSync(eventPath, JSON.stringify(event));
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], resolvedEnv);
+  write("CHANGELOG.md", "## Unreleased\n\n_No pending changes._\n\n" + released + "- B\n");
+  git("add", "CHANGELOG.md");
+  git("commit", "-m", "Incorrectly move new notes into a published section");
+  event.pull_request.head.sha = git("rev-parse", "HEAD");
+  writeFileSync(eventPath, JSON.stringify(event));
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], resolvedEnv, /released changelog/);
 });
