@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.1.1"
+version: "1.1.2"
 date: "2026-12-19"
-reason: "Record the exact 0.4.0 archive and successful full candidate qualification."
+reason: "Record the separately verified CI archive and keep qualification distinct from release availability."
 tags: [reference, wiki, plugins]
 ---
 
@@ -35,9 +35,10 @@ version alone cannot establish compatibility.
 
 ## Wiki 0.4.0 candidate
 
-This is a locally qualified candidate, not a published GitHub or npm release.
-The planned npm dist-tag is `experimental`. Rebuilt archives need their own digest
-and qualification; a matching manifest version does not identify their bytes.
+This record identifies local and CI qualification before publication. Check
+[GitHub Releases](https://github.com/smkthat/kaneo-wiki/releases) for published
+artifacts. The npm channel is `experimental`. Rebuilt archives need their own
+digest and qualification; a matching manifest version does not identify their bytes.
 
 | Field                 | Verified value                                                                                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -55,6 +56,14 @@ and qualification; a matching manifest version does not identify their bytes.
 | Host and browser      | Restricted keys, permissions, workspace handoff, retained history, S3/ZIP/CORS, five viewports, keyboard/focus, two editors, offline recovery and label conflicts passed                                |
 | Packaging             | Manifest/OpenAPI versions, immutable SQL and third-party notices passed; npm dry-run on the same archive with `--tag experimental --ignore-scripts` passed                                              |
 | Reproduce             | [Release rehearsal](releases.md#rehearse-without-publishing), [host checks](../development/host-check.md) and [full local suite](../development/setup.md#full-local-checks)                             |
+
+The separately downloaded [CI run 199](https://github.com/smkthat/kaneo-wiki/actions/runs/50481448416)
+archive has SHA-256 `cf8a677769c849b512ca554bddf964f5593e50df5753b6d609833bd763dfdcea`.
+It passed the real-host/S3/Chrome check with two editors after download. Its
+59 members match the local archive except for the order of two `devDependencies`
+keys in `package.json`; the manifest values are identical. Treat these as two
+qualified byte sequences, and use the checksum attached to the selected release.
+This comparison and the independent review did not publish a package.
 
 A local npm dry-run does not verify account ownership, Trusted Publisher/OIDC or
 provenance generation. No tag, release, npm version or deployment was created by

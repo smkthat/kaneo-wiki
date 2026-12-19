@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.1"
+version: "1.7.2"
 date: "2026-12-19"
-reason: "Finalize the experimental 0.4.0 release notes after owner publication approval."
+reason: "Include the approved protected first npm publication bootstrap in 0.4.0."
 tags: [technical, wiki, plugins]
 ---
 
@@ -25,6 +25,8 @@ _No pending changes._
 
 ### Added
 
+- The manual npm workflow supports an explicitly selected first-package token
+  bootstrap with provenance; ordinary subsequent publications use OIDC.
 - First experimental release for project Wiki pages, Markdown and visual editing,
   revision history, retained attachments, comments and suggestions, project labels,
   linked tasks and collaborative editing on a pinned Kaneo Plugin Host.

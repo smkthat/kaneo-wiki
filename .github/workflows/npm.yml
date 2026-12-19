@@ -14,6 +14,10 @@ on:
         description: "Publish the verified archive to npm experimental"
         type: boolean
         default: false
+      bootstrap:
+        description: "First package publication only: use the temporary npm environment token"
+        type: boolean
+        default: false
       confirmation:
         description: "For publication, type kaneo-plugin-wiki@X.Y.Z"
         type: string
@@ -67,9 +71,12 @@ jobs:
         with:
           node-version: 24.22.3
           package-manager-cache: false
+          registry-url: ${{ inputs.bootstrap && 'https://registry.npmjs.org' || '' }}
       - name: Recheck and publish the exact archive with provenance
         env:
           GH_TOKEN: ${{ github.token }}
           WIKI_NPM_PUBLISH: "true"
+          WIKI_NPM_BOOTSTRAP: ${{ inputs.bootstrap }}
+          NODE_AUTH_TOKEN: ${{ inputs.bootstrap && secrets.NPM_BOOTSTRAP_TOKEN || '' }}
           WIKI_NPM_DIRECTORY: ${{ runner.temp }}/wiki-npm
         run: node ops/release/npm-release.mjs

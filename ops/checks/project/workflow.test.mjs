@@ -56,3 +56,17 @@ test("operations checks include nested suites and preserve pilot entry points", 
   assert.ok(read("ops/dev/compose.dev.yml").includes("../../output/dev/runtime:/kaneo:ro"));
   assert.ok(read("ops/preview/compose.preview.yml").includes("../../.wiki-local/storage.env"));
 });
+
+test("the temporary bootstrap token is opt-in and confined to the protected publish step", () => {
+  assert.equal(npm.on.workflow_dispatch.inputs.bootstrap.default, false);
+  assert.ok(!JSON.stringify(npm.jobs.prepare).includes("NPM_BOOTSTRAP_TOKEN"));
+  const steps = npm.jobs.publish.steps;
+  const publish = steps.find((step) => step.run === "node ops/release/npm-release.mjs");
+  assert.equal(publish.env.WIKI_NPM_BOOTSTRAP, "${{ inputs.bootstrap }}");
+  assert.equal(publish.env.NODE_AUTH_TOKEN, "${{ inputs.bootstrap && secrets.NPM_BOOTSTRAP_TOKEN || '' }}");
+  assert.equal(
+    steps.find((step) => step.uses?.startsWith("actions/setup-node@")).with["registry-url"],
+    "${{ inputs.bootstrap && 'https://registry.npmjs.org' || '' }}",
+  );
+  assert.equal(steps.filter((step) => JSON.stringify(step).includes("secrets.NPM_BOOTSTRAP_TOKEN")).length, 1);
+});
