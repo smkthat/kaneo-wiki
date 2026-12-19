@@ -1,5 +1,5 @@
 {
-  "name": "@local/kaneo-wiki",
+  "name": "kaneo-plugin-wiki",
   "version": "0.3.0",
   "type": "module",
   "license": "MIT",
@@ -106,5 +106,19 @@
     "yazl": "3.3.1",
     "yjs": "13.6.33",
     "zod": "^4.4.3"
+  },
+  "description": "Wiki pages, revision history and collaborative editing for Kaneo.",
+  "keywords": [
+    "kaneo-plugin",
+    "wiki"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smkthat/kaneo-wiki.git",
+    "directory": "plugins/wiki"
+  },
+  "homepage": "https://github.com/smkthat/kaneo-wiki#readme",
+  "bugs": {
+    "url": "https://github.com/smkthat/kaneo-wiki/issues"
   }
 }

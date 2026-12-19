@@ -220,7 +220,7 @@ function checkArchive(archive, files) {
     execFileSync("tar", [flags, resolve(archive), ...args], { maxBuffer: 32 * 1024 * 1024 });
   const members = tar("-tzf").toString().trim().split("\n");
   const migrations = list("migrations").map((file) => `migrations/${migrationName(file)}`);
-  const expected = ["package.json", "LICENSE", notices, ...files, ...migrations];
+  const expected = ["package.json", "README.md", "LICENSE", notices, ...files, ...migrations];
   assert.deepEqual(
     [...members].sort(),
     expected.map((file) => `package/${file}`).sort(),

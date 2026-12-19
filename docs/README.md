@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.9"
+version: "1.4.10"
 date: "2026-12-19"
-reason: "Link the package installer for new and existing Compose hosts."
+reason: "Link the explicit npm publication preparation procedure."
 tags: [wiki, plugins, reference]
 ---
 
@@ -57,6 +57,7 @@ tags: [wiki, plugins, reference]
 - [Finish an interrupted MinIO setup](operations/pilot-controls.md#finish-an-interrupted-storage-setup).
 - [Move a project between workspaces](operations/transfer.md) or
   [import data from the legacy fork](operations/migration.md).
+- [Prepare npm publication](operations/releases.md#prepare-npm-publication) with an explicit dry-run.
 - [Prepare and verify a release](operations/releases.md), check the
   [changelog](../CHANGELOG.md) and review
   [repository publication](operations/publication.md) separately.

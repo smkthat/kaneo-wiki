@@ -8,7 +8,7 @@ const env = {
 };
 function report(id) {
   const plugins = [{ id: "goals", packageName: "goals", version: "1", status: "ok" }];
-  if (id) plugins.push({ id, packageName: "@local/kaneo-wiki", version: "0.3.0", status: "ok" });
+  if (id) plugins.push({ id, packageName: "kaneo-plugin-wiki", version: "0.3.0", status: "ok" });
   return { plugins, kaneoVersion: "2.50.0", failed: 0 };
 }
 test("every start checks the selected config, inventory and URL before the migrator", () => {

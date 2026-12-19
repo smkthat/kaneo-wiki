@@ -8,11 +8,11 @@ COPY vendor/ vendor/
 COPY plugins/wiki/package.json plugins/wiki/
 RUN pnpm install --frozen-lockfile
 COPY plugins/wiki/ plugins/wiki/
-RUN pnpm build && pnpm --filter @local/kaneo-wiki pack --pack-destination /tmp && \
-    mkdir -p /kaneo/node_modules/@local/kaneo-wiki && \
-    node plugins/wiki/scripts/licenses.mjs --check /tmp/local-kaneo-wiki-*.tgz && \
-    tar -xzf /tmp/local-kaneo-wiki-*.tgz -C /kaneo/node_modules/@local/kaneo-wiki --strip-components=1 && \
-    cd /tmp && sha256sum local-kaneo-wiki-*.tgz > /kaneo/SHA256SUMS
+RUN pnpm build && pnpm --filter kaneo-plugin-wiki pack --pack-destination /tmp && \
+    mkdir -p /kaneo/node_modules/kaneo-plugin-wiki && \
+    node plugins/wiki/scripts/licenses.mjs --check /tmp/kaneo-plugin-wiki-*.tgz && \
+    tar -xzf /tmp/kaneo-plugin-wiki-*.tgz -C /kaneo/node_modules/kaneo-plugin-wiki --strip-components=1 && \
+    cd /tmp && sha256sum kaneo-plugin-wiki-*.tgz > /kaneo/SHA256SUMS
 
 FROM kaneo-wiki-host:ed9a40fb
 ARG HOST_ID

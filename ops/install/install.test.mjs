@@ -20,7 +20,7 @@ const running = {
   },
 };
 const goal = { id: "goals", packageName: "kaneo-plugin-goals", version: "1.2.1", status: "ok" };
-const wiki = { id: "wiki", packageName: "@local/kaneo-wiki", version: "0.3.0", status: "ok" };
+const wiki = { id: "wiki", packageName: "kaneo-plugin-wiki", version: "0.3.0", status: "ok" };
 const report = (...plugins) => ({ kaneoVersion: "2.50.0", failed: 0, plugins });
 
 test("refuse an unqualified image, wrong project, custom entry command or conflicting Wiki", () => {
@@ -87,7 +87,7 @@ test("reject malformed settings, aliases to the same database name and partial S
 });
 
 test("registry errors and metadata drift stop before installation", async () => {
-  const spec = "@local/kaneo-wiki@0.3.0";
+  const spec = "kaneo-plugin-wiki@0.3.0";
   const unreachable = async () => {
     throw new Error("offline");
   };
@@ -104,7 +104,7 @@ test("registry errors and metadata drift stop before installation", async () => 
       : url.includes("config")
         ? new Response(null, { status: 404 })
         : Response.json({
-            name: "@local/kaneo-wiki",
+            name: "kaneo-plugin-wiki",
             version: "0.3.0",
             dist: { tarball: "https://registry.npmjs.org/archive.tgz" },
           });
@@ -113,7 +113,7 @@ test("registry errors and metadata drift stop before installation", async () => 
   assert.equal(result.config, false);
   assert.equal(result.bytes.toString(), "fixture");
   assert.deepEqual(requests, [
-    "https://registry.npmjs.org/@local%2fkaneo-wiki/0.3.0",
+    "https://registry.npmjs.org/kaneo-plugin-wiki/0.3.0",
     "https://registry.npmjs.org/@kaneo%2fconfig/2.50.0",
     "https://registry.npmjs.org/archive.tgz",
   ]);

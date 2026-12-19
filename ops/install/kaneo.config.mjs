@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import wiki from "@local/kaneo-wiki";
+import wiki from "kaneo-plugin-wiki";
 import { optionsFor } from "./storage.mjs";
 
 const { default: base } = await import(pathToFileURL(process.env.WIKI_ORIGINAL_CONFIG).href);

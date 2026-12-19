@@ -133,7 +133,7 @@ test("publish via a draft, recover an interrupted upload and refuse conflicting 
     if (path === "/releases/1") return release;
     assert.fail(`Unexpected API call ${method} ${path}`);
   };
-  const files = { "local-kaneo-wiki-0.3.1.tgz": Buffer.from("archive"), SHA256SUMS: Buffer.from("digest") };
+  const files = { "kaneo-plugin-wiki-0.3.1.tgz": Buffer.from("archive"), SHA256SUMS: Buffer.from("digest") };
   const run = () => publish(request, tag, sha, "Notes", files);
   await assert.rejects(
     publish(

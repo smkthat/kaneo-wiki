@@ -2,15 +2,15 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.12"
+version: "1.6.13"
 date: "2026-12-19"
-reason: "Keep one installation flag and require matching migrator metadata."
+reason: "Use the public npm package name and document explicit publication preparation."
 tags: [technical, wiki, plugins]
 ---
 
 # Changelog
 
-Record user-visible changes to `@local/kaneo-wiki` under **Unreleased**.
+Record user-visible changes to `kaneo-plugin-wiki` under **Unreleased**.
 Link the PR and flag required upgrade steps.
 
 Versions 0.1.0 through 0.3.0 were local pilot builds. Dates below refer to
@@ -18,6 +18,11 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- Prepare the public package as `kaneo-plugin-wiki`, retaining plugin ID `wiki`.
+  Rebuild unpublished pilot archives and update imports and package paths.
+  Follow the [npm release procedure](docs/operations/releases.md#prepare-npm-publication)
+  for explicit dry-run and publication. Existing data and migration locks stay unchanged.
 
 - The [Compose installer](docs/operations/installer.md) prepares a verified archive
   or pinned npm package for new and existing compatible hosts. When Wiki

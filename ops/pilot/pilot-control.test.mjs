@@ -19,7 +19,7 @@ test("the archive may only append migrations, including for a same-version rebui
     mkdirSync(join(path, "migrations"), { recursive: true });
     mkdirSync(join(path, "dist"));
     writeFileSync(join(path, "dist/migrate.mjs"), "// fixture");
-    writeFileSync(join(path, "package.json"), JSON.stringify({ name: "@local/kaneo-wiki", version }));
+    writeFileSync(join(path, "package.json"), JSON.stringify({ name: "kaneo-plugin-wiki", version }));
     for (const [name, sql] of Object.entries(files)) writeFileSync(join(path, "migrations", name), sql);
   }
   const current = { "001_initial.sql": "SELECT 1;\n", "002_more.sql": "SELECT 2;\n" };
@@ -37,6 +37,16 @@ test("the archive may only append migrations, including for a same-version rebui
   assert.throws(() => check("1.10.0", { "001_initial.sql": current["001_initial.sql"] }), /migration/);
   assert.throws(() => check("1.10.0", { ...current, "002_more.sql": "SELECT 2;" }), /migration/);
   assert.throws(() => check("2.0.0", { ...current, "001_extra.sql": "SELECT 3;" }), /migration/);
+  writeFileSync(
+    join(installed, "package.json"),
+    JSON.stringify({ name: "@local/kaneo-wiki", version: "1.10.0", kaneo: { id: "wiki" } }),
+  );
+  check("1.10.0", current);
+  writeFileSync(
+    join(installed, "package.json"),
+    JSON.stringify({ name: "@local/kaneo-wiki", version: "1.10.0", kaneo: { id: "other" } }),
+  );
+  assert.throws(() => check("1.10.0", current), /Wiki package/);
 });
 
 test("a complete backup applies only to its installation during the same stop interval", () => {

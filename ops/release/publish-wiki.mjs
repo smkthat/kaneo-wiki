@@ -114,7 +114,7 @@ if (import.meta.main) {
   assert(GITHUB_EVENT_NAME === "pull_request" && event.action === "closed" && event.pull_request.merged);
   assert.equal(event.pull_request.merge_commit_sha, sha);
   assert(/^\d+\.\d+\.\d+$/.test(version) && /^[a-f0-9]{40}$/.test(sha));
-  const name = `local-kaneo-wiki-${version}.tgz`;
+  const name = `kaneo-plugin-wiki-${version}.tgz`;
   const archive = readFileSync(`release/${name}`);
   const sums = readFileSync("release/SHA256SUMS");
   const notes = readFileSync("release/notes.md", "utf8");

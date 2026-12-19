@@ -4,6 +4,27 @@ import test from "node:test";
 import { load } from "js-yaml";
 
 const workflow = load(readFileSync(new URL("../../../.github/workflows/wiki.yml", import.meta.url), "utf8"));
+const npm = load(readFileSync(new URL("../../../.github/workflows/npm.yml", import.meta.url), "utf8"));
+
+test("npm publication is manual, owner-only and defaults to an unprivileged rehearsal", () => {
+  assert.deepEqual(Object.keys(npm.on), ["workflow_dispatch"]);
+  assert.equal(npm.on.workflow_dispatch.inputs.publish.default, false);
+  assert.deepEqual(npm.permissions, { contents: "read" });
+  assert.ok(!npm.jobs.prepare.permissions?.["id-token"]);
+  assert.equal(npm.jobs.prepare.steps.find((step) => step.id === "prepare").env.WIKI_NPM_PUBLISH, "false");
+  for (const job of [npm.jobs.prepare, npm.jobs.publish]) {
+    assert.ok(job.if.includes("github.ref == format('refs/tags/{0}', inputs.release)"));
+    assert.ok(job.if.includes("github.actor == github.repository_owner"));
+    assert.ok(job.if.includes("github.repository == 'smkthat/kaneo-wiki'"));
+  }
+  assert.ok(npm.jobs.publish.if.includes("inputs.publish"));
+  assert.ok(!npm.jobs.publish.if.includes("refs/heads/develop"));
+  assert.ok(npm.jobs.prepare.if.includes("refs/heads/develop"));
+  assert.equal(npm.jobs.publish.environment, "npm");
+  assert.deepEqual(npm.jobs.publish.permissions, { contents: "read", "id-token": "write" });
+  assert.equal(npm.jobs.publish.steps[0].with.ref, "${{ needs.prepare.outputs.sha }}");
+  assert.equal(npm.concurrency["cancel-in-progress"], false);
+});
 
 test("only PRs targeting develop can run checks, including retargeted PRs", () => {
   assert.deepEqual(Object.keys(workflow.on), ["pull_request"]);

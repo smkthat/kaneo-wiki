@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.3"
+version: "1.4.4"
 date: "2026-12-19"
-reason: "Describe the packaged installer checks and migration contract."
+reason: "Use the public npm package name and document explicit publication preparation."
 tags: [technical, wiki, plugins]
 ---
 
@@ -215,7 +215,7 @@ archive to the script below. It creates temporary Compose projects and uses
 local PostgreSQL 16, MinIO and pinned Kaneo images.
 
 ```bash
-bash ops/checks/host/pilot-control-check.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz
+bash ops/checks/host/pilot-control-check.sh output/wiki-release/kaneo-plugin-wiki-0.3.0.tgz
 ```
 
 ## Release rehearsal

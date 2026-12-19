@@ -50,6 +50,6 @@ REVOKE CONNECT ON DATABASE kaneo FROM PUBLIC;
 SQL
 compose stop kaneo
 WIKI_CHECK_HOST=1 CHECK_RUNTIME="$state/runtime" bash ops/checks/host/install-packed.sh "output/wiki-release/$(awk '{print $2}' output/wiki-release/SHA256SUMS)"
-compose run --rm --no-deps kaneo node /kaneo/node_modules/@local/kaneo-wiki/dist/migrate.mjs
+compose run --rm --no-deps kaneo node /kaneo/node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 compose up -d --wait --wait-timeout 120 kaneo
 echo "Development host ready at http://127.0.0.1:43881"

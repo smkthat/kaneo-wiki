@@ -52,7 +52,7 @@ if [[ "$WIKI_PILOT_FILES" = 1 ]]; then
   docker compose up -d moto
   curl -fsS --retry 20 --retry-all-errors --retry-delay 1 -X PUT http://127.0.0.1:42883/wiki-check
 fi
-docker compose run --rm --no-deps kaneo node /kaneo/node_modules/@local/kaneo-wiki/dist/migrate.mjs
+docker compose run --rm --no-deps kaneo node /kaneo/node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 docker compose run --rm --no-deps kaneo kaneo plugin check
 docker compose up -d --wait --wait-timeout 120 kaneo
 if [[ "${WIKI_CHECK_BROWSER:-}" = 1 ]]; then

@@ -113,7 +113,7 @@ function main() {
       "Bump the previous release version only in the release PR",
     );
   }
-  const archive = `local-kaneo-wiki-${version}.tgz`;
+  const archive = `kaneo-plugin-wiki-${version}.tgz`;
   const file = `output/wiki-release/${archive}`;
   const member = (name) =>
     execFileSync("tar", ["-xOzf", file, `package/${name}`], {
@@ -125,7 +125,7 @@ function main() {
   assert.match(css, /data:font\/woff2;/, "Missing embedded math fonts");
   assert.doesNotMatch(css, /data:font\/(woff|ttf);/, "Unexpected legacy font formats in the bundle");
   const packed = json("package.json");
-  assert.equal(packed.name, "@local/kaneo-wiki");
+  assert.equal(packed.name, "kaneo-plugin-wiki");
   const api = json("dist/openapi.json").info.version;
   const notes = prepare(
     { version, packed: packed.version, api, previous },
