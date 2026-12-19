@@ -9,7 +9,7 @@ const draft = `## Wiki ${version} release review
 
 Source branch: ${branch || "(detached)"}.
 
-- [ ] Use a same-repository release/wiki-<number>-v${version} branch into develop.
+- [ ] Use a same-repository release/wiki-<number>-v${version} branch into master.
 - [ ] Confirm the version bump, dated changelog, host revision and upgrade instructions.
 - [ ] Run make release-check on the final commit. Include results and the rollback rehearsal.
 - [ ] Verify checksums against the corresponding build and test the CI candidate.

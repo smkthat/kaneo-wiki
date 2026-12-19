@@ -10,7 +10,7 @@ const pr = {
   merged_by: { login: "owner" },
   merge_commit_sha: sha,
   head: { ref: "release/wiki-31-v0.3.1", repo: { full_name: repo } },
-  base: { ref: "develop", repo: { full_name: repo } },
+  base: { ref: "master", repo: { full_name: repo } },
 };
 
 test("direct pushes, manual runs and unmerged closures cannot replay an earlier release", () => {
@@ -35,6 +35,7 @@ test("only the owner's merged release PR at this commit is eligible", () => {
     { merged_by: { login: "other" } },
     { merge_commit_sha: "b".repeat(40) },
     { base: { ...pr.base, ref: "main" } },
+    { base: { ...pr.base, ref: "develop" } },
     { head: { ...pr.head, repo: { full_name: "fork/plugins" } } },
   ])
     assert.throws(() => candidate({ ...pr, ...change }, repo, sha));

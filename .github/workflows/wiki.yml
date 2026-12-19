@@ -1,7 +1,7 @@
 name: Wiki checks
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, master]
     types: [opened, synchronize, reopened, edited, closed]
 env:
   HUSKY: "0"
@@ -15,7 +15,7 @@ jobs:
     if: >-
       (github.event.action != 'closed' &&
       (github.event.action != 'edited' || github.event.changes.base.ref.from != null)) ||
-      (github.event.pull_request.merged && github.base_ref == 'develop' &&
+      (github.event.pull_request.merged && github.base_ref == 'master' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       startsWith(github.head_ref, 'release/wiki-'))
     runs-on: ubuntu-24.04
@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 20
     env:
       CANDIDATE: >-
-        ${{ github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository &&
+        ${{ github.base_ref == 'master' && github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.head_ref, 'release/wiki-') }}
     outputs:
       version: ${{ steps.prepare.outputs.release }}
@@ -91,7 +91,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && github.event.action == 'closed' &&
       github.event.pull_request.merged && github.event.pull_request.merge_commit_sha == github.sha &&
-      github.repository == 'smkthat/kaneo-wiki' && github.base_ref == 'develop' &&
+      github.repository == 'smkthat/kaneo-wiki' && github.base_ref == 'master' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.merged_by.login == github.repository_owner &&
       startsWith(github.head_ref, 'release/wiki-') &&

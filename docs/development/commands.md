@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.4"
+version: "1.4.5"
 date: "2026-12-19"
-reason: "Use the public npm package name and document explicit publication preparation."
+reason: "Separate master releases from develop work and preserve explicit npm publication."
 tags: [technical, wiki, plugins]
 ---
 
@@ -158,7 +158,7 @@ For example, on `feat/page-links` create these files as needed.
 ### Prepare a PR into develop
 
 Review the full diff, including inherited changes, before opening or retargeting
-a PR to `develop`. Keep private material out of every commit. Pushed notes can
+a PR to `develop` or `master`. Keep private material out of every commit. Pushed notes can
 remain visible through a PR.
 
 1. On the source branch, run `make prepare-develop`. It stages removal of all
@@ -169,11 +169,16 @@ remain visible through a PR.
    can stage them again.
 3. Run `make check-develop` and `make check`. The first checks HEAD and the index.
    The [PR workflow](../../.github/workflows/wiki.yml) checks the proposed merge
-   tree for `.work/` whenever the base is `develop`, including after a base change.
+   tree for `.work/` whenever the base is `develop` or `master`.
    Fix failures before merging.
 4. After explicit approval, use **Squash and merge** to keep intermediate commits
-   out of `develop`. Squashing retains every file in the final tree. The check
-   cannot prevent direct pushes or enforce the merge method.
+   out of protected branches. Squashing retains every file in the final tree.
+   GitHub rulesets enforce PRs and the successful `check` status.
+
+For release PRs into `master`, use the same commands above and follow the
+[release branch procedure](../operations/releases.md#branches-and-protection).
+Ordinary work targets `develop`. Only a release PR may target `master`; its
+version must match the manifest and dated changelog.
 
 ## Check the project overview
 

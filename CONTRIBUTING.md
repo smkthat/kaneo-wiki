@@ -2,9 +2,9 @@
 title: "Contributing to Wiki"
 description: "Plan a change, verify it locally and submit it for review."
 status: ACTIVE
-version: "1.1.3"
+version: "1.1.4"
 date: "2026-12-19"
-reason: "Direct contributors to the staged checks and source conventions."
+reason: "Separate master releases from develop work and preserve explicit npm publication."
 tags: [development, wiki, plugins]
 ---
 
@@ -47,8 +47,9 @@ fork code with personal credentials or access to a live installation.
 
 ## Submit for review
 
-Complete the [handoff for `develop`](docs/development/commands.md#prepare-a-pr-into-develop)
-before targeting that branch. Update affected guides and add an
+Working PRs target `develop`. Release PRs target `master` and follow the
+[release procedure](docs/operations/releases.md). Complete the [branch handoff](docs/development/commands.md#prepare-a-pr-into-develop)
+before targeting either protected branch. Update affected guides and add an
 [Unreleased entry](CHANGELOG.md#unreleased) for visible changes.
 Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) for results, risks,
 screenshots and recovery steps. Resolve review comments before requesting

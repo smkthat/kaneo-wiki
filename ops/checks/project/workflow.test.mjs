@@ -19,20 +19,20 @@ test("npm publication is manual, owner-only and defaults to an unprivileged rehe
   }
   assert.ok(npm.jobs.publish.if.includes("inputs.publish"));
   assert.ok(!npm.jobs.publish.if.includes("refs/heads/develop"));
-  assert.ok(npm.jobs.prepare.if.includes("refs/heads/develop"));
+  assert.ok(npm.jobs.prepare.if.includes("refs/heads/master"));
   assert.equal(npm.jobs.publish.environment, "npm");
   assert.deepEqual(npm.jobs.publish.permissions, { contents: "read", "id-token": "write" });
   assert.equal(npm.jobs.publish.steps[0].with.ref, "${{ needs.prepare.outputs.sha }}");
   assert.equal(npm.concurrency["cancel-in-progress"], false);
 });
 
-test("only PRs targeting develop can run checks, including retargeted PRs", () => {
+test("PRs targeting develop and master run checks, while only master releases publish", () => {
   assert.deepEqual(Object.keys(workflow.on), ["pull_request"]);
-  assert.deepEqual(workflow.on.pull_request.branches, ["develop"]);
+  assert.deepEqual(workflow.on.pull_request.branches, ["develop", "master"]);
   assert.deepEqual(workflow.on.pull_request.types, ["opened", "synchronize", "reopened", "edited", "closed"]);
   assert.match(workflow.jobs.check.if, /github\.event\.changes\.base\.ref\.from/);
   assert.match(workflow.jobs.publish.if, /github\.event\.pull_request\.merged_by\.login == github\.repository_owner/);
-  assert.match(workflow.jobs.publish.if, /github\.base_ref == 'develop'/);
+  assert.match(workflow.jobs.publish.if, /github\.base_ref == 'master'/);
   assert.match(workflow.jobs.publish.if, /startsWith\(github\.head_ref, 'release\/wiki-'\)/);
 });
 

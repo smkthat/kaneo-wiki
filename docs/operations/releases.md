@@ -2,18 +2,50 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.8"
+version: "1.2.9"
 date: "2026-12-19"
-reason: "Record the owner-selected npm account for the first publication."
+reason: "Separate master releases from develop work and preserve explicit npm publication."
 tags: [technical, wiki, plugins]
 ---
 
 # Wiki versioning and releases
 
-The owner’s merge of a **release PR** into `develop` triggers GitHub publication
+The owner’s merge of a **release PR** into `master` triggers GitHub publication
 of `kaneo-plugin-wiki` after checks pass. Obtain explicit release approval before
 merging. Ordinary merges never publish. Direct pushes do not trigger
 this workflow. Deployment requires separate authorization.
+
+## Branches and protection
+
+`develop` remains the default branch for working PRs. `master` is the release
+branch, initially created at the reviewed commit `87581aa` without a release.
+New work reaches `master` through a `release/wiki-<ticket>-vX.Y.Z` PR from the
+intended tested development state. A PR into `master` must match the package
+version, pass full release checks and include dated release notes. The PR title
+alone does not establish a version. Merges into `develop` never publish.
+
+Protect `master` with a GitHub branch ruleset requiring a PR and the successful
+GitHub Actions `check` status on an up-to-date base. Disable bypass actors,
+force pushes and branch deletion. Keep squash as the allowed merge method.
+No second human approval is required by the ruleset; independent review and
+explicit owner merge approval remain part of the project process.
+
+After a release, create `sync/wiki-<ticket>-master` from current `develop`,
+merge current `origin/master` into that working branch, and open a PR into
+`develop`. Resolve conflicts there. Keep new development notes under Unreleased
+and retain the released version section from `master` unchanged. Review this
+placement even when Git reports a clean merge. Keep newer development changes.
+
+The check requires a same-repository source, inclusion of current `master` in
+the PR head, its released version and the unchanged released changelog section.
+It rejects downgrades and preserves migration bytes. Forks cannot use this
+exception. A direct `master` to `develop` PR is also accepted when it passes
+these checks without needing conflict resolution. Synchronization cannot publish.
+The next release branch starts from the synchronized development history.
+
+GitHub Release publication and npm publication remain separate. The owner merges
+a release PR to authorize GitHub publication, then explicitly runs the npm
+workflow when ready. No npm workflow is dispatched automatically after a merge.
 
 ## Migration baseline
 
@@ -68,7 +100,7 @@ recovery. The pilot supports a [specific host build](compatibility.md).
    For the first release, summarize the pilot features.
 4. [Rehearse locally](#rehearse-without-publishing) and prepare the PR description.
    When authorized, follow the [develop handoff](../development/commands.md#prepare-a-pr-into-develop)
-   and open the PR into `develop`.
+   and open the PR into `master`.
 5. Review **Wiki checks** and download the candidate artifact. Run the
    [packed host check](../development/host-check.md#verify-the-package) and
    [pilot checks](../development/host-check.md#pilot-checks) in isolation, including
@@ -106,7 +138,7 @@ Restore the previous package, configuration, databases and object backup.
 
 If `develop` contains unrelated features, prepare an urgent patch from the last
 Wiki tag on a separate maintenance branch. Review that release separately.
-Automatic publication only targets `develop`. Bring the fix and changelog back
+Automatic GitHub publication only targets `master`. Bring the fix and changelog back
 to `develop`.
 
 ## Rehearse without publishing
@@ -128,9 +160,9 @@ release artifacts for seven days.
 
 ## Checks and publication
 
-The [workflow](../../.github/workflows/wiki.yml) accepts only PRs targeting
-`develop`. Opening, reopening, retargeting to `develop` or updating the head
-runs the checks. Editing the PR description alone skips the jobs. A new run
+The [workflow](../../.github/workflows/wiki.yml) checks PRs targeting `develop`
+and `master`. Opening, reopening, retargeting between these branches or updating
+the head runs the checks. Editing the PR description alone skips the jobs. A new run
 supersedes the previous checks on the same open PR.
 
 All open PR checks cover migration order, plugin version, documentation and
@@ -154,7 +186,7 @@ increase and dated notes with operator instructions.
 
 On `pull_request.closed`, the release check confirms the PR number, source
 repository, owner, branch and merge SHA against GitHub. Only an owner-merged
-release PR from the same repository into `develop` qualifies. The separate
+release PR from the same repository into `master` qualifies. The separate
 [publisher](../../ops/release/publish-wiki.mjs) receives verified files by artifact ID.
 Only this job has `contents: write`. It runs no package code. Publication runs
 for the same version are serialized.
@@ -169,7 +201,7 @@ publishes to npm or deploys. The separate manual
 
 This procedure prepares `kaneo-plugin-wiki` on npm after the existing GitHub
 release procedure. The [manual workflow](../../.github/workflows/npm.yml) accepts
-only an owner-triggered run from `develop` or the selected release tag. Actual
+only an owner-triggered run from `master` or the selected release tag. Actual
 publication requires that release tag. Ordinary PRs, pushes and GitHub release
 merges do not trigger it. Obtain separate owner approval before publishing.
 
@@ -195,7 +227,7 @@ merges do not trigger it. Obtain separate owner approval before publishing.
 ### Rehearse and publish
 
 In GitHub Actions, select **Prepare or publish Wiki on npm**, run it from
-`develop`, enter the release tag and the independently reviewed archive SHA-256,
+`master`, enter the release tag and the independently reviewed archive SHA-256,
 and keep **publish** disabled. The job downloads the archive and `SHA256SUMS`,
 checks the release tag, source SHA, package identity, installation manifest,
 SQL checksums and catalog metadata, then runs `npm publish --dry-run` on that
@@ -206,7 +238,8 @@ from the exact release tag using the same inputs and digest, enable **publish**,
 and enter the exact confirmation `kaneo-plugin-wiki@X.Y.Z`. The publication job
 checks that its event SHA and checkout HEAD match the release SHA,
 revalidates the inputs and archive, then publishes those bytes with provenance
-through OIDC. Only this job can request an ID token. Published source must remain
+through OIDC. The selected tag commit must belong to `master`; a release from
+another branch is refused. Only this job can request an ID token. Published source must remain
 public for npm provenance.
 
 A retry accepts an existing version only when its registry SHA-512 integrity

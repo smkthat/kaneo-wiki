@@ -32,7 +32,7 @@ export function dispatch(env, version) {
   const publish = env.WIKI_NPM_PUBLISH === "true";
   const releaseRef = `refs/tags/wiki-v${version}`;
   assert.ok(
-    env.GITHUB_REF === releaseRef || (!publish && env.GITHUB_REF === "refs/heads/develop"),
+    env.GITHUB_REF === releaseRef || (!publish && env.GITHUB_REF === "refs/heads/master"),
     "Select the release tag for publication",
   );
   if (publish)
@@ -126,6 +126,11 @@ export async function main(env = process.env, io = {}) {
   const release = await request(`/releases/tags/${tag}`);
   const ref = await request(`/git/ref/tags/${tag}`);
   const identity = releaseIdentity(release, ref, tag);
+  const comparison = await request(`/compare/${identity.sha}...master`);
+  assert.ok(
+    ["ahead", "identical"].includes(comparison.status) && comparison.merge_base_commit?.sha === identity.sha,
+    "Release source must belong to master",
+  );
   const bytes = await download(release, tag, identity.archive);
   const sums = await download(release, tag, "SHA256SUMS");
   assert.equal(hash(bytes), env.WIKI_NPM_SHA256, "Archive differs from the approved digest");
