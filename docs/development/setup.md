@@ -2,9 +2,9 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.1.7"
+version: "1.1.8"
 date: "2026-12-19"
-reason: "Explain local Git hook installation."
+reason: "Map operations by purpose and identify stable pilot paths."
 tags: [technical, wiki, plugins]
 ---
 
@@ -38,6 +38,13 @@ sets `engines.kaneo` to the host's internal version, `2.50.0`. For other builds,
 | `output/dev/`                                            | Persistent development configuration and credentials                                    |
 | `output/wiki-release/`                                   | Local packages and checksums                                                            |
 | `ops/runtime/`                                           | Ignored installation mounted by the operator’s Compose pilot                            |
+
+Use `ops/preview/` for the local demo, `ops/dev/` for the persistent development
+host and `ops/pilot/` for the original pilot controls. The pilot Compose files,
+database initializer, storage policy and credentials keep their original paths.
+Shared host checks live in `ops/host/`. Use `ops/checks/` for project, disposable
+host and browser checks, and `ops/release/` for packaging and publishing.
+Run `make test-ops` to test these tools without scanning installed pilot packages.
 
 Keep plugin code and tests under `plugins/<id>/`. Never clear the entire
 `output/` tree during a build.

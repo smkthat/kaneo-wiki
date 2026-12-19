@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd -- "$(dirname -- "$0")/.."
-bash ops/check-engine.sh
+cd -- "$(dirname -- "$0")/../.."
+bash ops/host/check-engine.sh
 state="$PWD/output/dev"
 # One checkout must never stop or migrate another checkout's project.
 project="wiki-dev-$(printf '%s' "$PWD" | shasum -a 256 | cut -c1-12)"
 unset COMPOSE_PROFILES DEV_DB_SECRET DEV_WIKI_SECRET DEV_AUTH_SECRET DEV_S3_SECRET DEV_BUCKET
 compose() {
-  docker compose -p "$project" -f ops/compose.dev.yml --env-file "$state/.env" "$@"
+  docker compose -p "$project" -f ops/dev/compose.dev.yml --env-file "$state/.env" "$@"
 }
 case "${1:-}" in
   stop) compose stop; exit ;;
   logs) compose logs --tail 100; exit ;;
   start) ;;
-  *) echo "Usage: bash ops/dev.sh start|stop|logs" >&2; exit 2 ;;
+  *) echo "Usage: bash ops/dev/dev.sh start|stop|logs" >&2; exit 2 ;;
 esac
-bash ops/check-image.sh
+bash ops/host/check-image.sh
 mkdir -p "$state"
 if [[ ! -f "$state/.env" ]]; then
   if [[ -n $(docker volume ls -q --filter "label=com.docker.compose.project=$project") ]]; then
@@ -49,7 +49,7 @@ SELECT 'CREATE DATABASE wiki OWNER wiki' WHERE NOT EXISTS (SELECT FROM pg_databa
 REVOKE CONNECT ON DATABASE kaneo FROM PUBLIC;
 SQL
 compose stop kaneo
-WIKI_CHECK_HOST=1 CHECK_RUNTIME="$state/runtime" bash ops/install-packed.sh "output/wiki-release/$(awk '{print $2}' output/wiki-release/SHA256SUMS)"
+WIKI_CHECK_HOST=1 CHECK_RUNTIME="$state/runtime" bash ops/checks/host/install-packed.sh "output/wiki-release/$(awk '{print $2}' output/wiki-release/SHA256SUMS)"
 compose run --rm --no-deps kaneo node /kaneo/node_modules/@local/kaneo-wiki/dist/migrate.mjs
 compose up -d --wait --wait-timeout 120 kaneo
 echo "Development host ready at http://127.0.0.1:43881"

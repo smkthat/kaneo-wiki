@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { migrationName } from "../plugins/wiki/scripts/migration-name.mjs";
-import { branchVersion } from "./wiki-release.mjs";
+import { migrationName } from "../../../plugins/wiki/scripts/migration-name.mjs";
+import { branchVersion } from "../../release/wiki-release.mjs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 const manifest = "plugins/wiki/package.json";

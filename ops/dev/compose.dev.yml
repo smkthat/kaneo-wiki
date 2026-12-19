@@ -38,7 +38,7 @@ services:
       WIKI_S3_ACCESS_KEY_ID: wiki-dev
       WIKI_S3_SECRET_ACCESS_KEY: ${DEV_S3_SECRET:?}
     volumes:
-      - ../output/dev/runtime:/kaneo:ro
+      - ../../output/dev/runtime:/kaneo:ro
     ports:
       - "127.0.0.1:43881:5173"
     healthcheck:

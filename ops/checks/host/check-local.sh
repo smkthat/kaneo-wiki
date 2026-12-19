@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run only against new containers. No operator credentials, fixed ports or shared volumes.
 set -euo pipefail
-cd -- "$(dirname -- "$0")/.."
+cd -- "$(dirname -- "$0")/../../.."
 [[ ${1:-} = ci || ${1:-} = upgrade ]] || exit 2
-bash ops/check-engine.sh
+bash ops/host/check-engine.sh
 scratch=$(mktemp -d "$PWD/output/validation.XXXXXXXX")
 pg=""
 s3=""
@@ -15,7 +15,7 @@ cleanup() {
   exit "$result"
 }
 trap cleanup EXIT
-GITHUB_STEP_SUMMARY='' GITHUB_OUTPUT="$scratch/meta" node ops/wiki-release.mjs --dry-run --verify >/dev/null
+GITHUB_STEP_SUMMARY='' GITHUB_OUTPUT="$scratch/meta" node ops/release/wiki-release.mjs --dry-run --verify >/dev/null
 archive=$(sed -n 's/^archive=//p' "$scratch/meta")
 baseline=$(sed -n 's/^baseline=//p' "$scratch/meta")
 git archive "$baseline" plugins/wiki/migrations | tar -xf - -C "$scratch"
@@ -51,5 +51,5 @@ for tool in psql pg_dump pg_restore; do
   printf '#!/bin/bash\nexec docker --host %q exec -i -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGUSER -e PGPASSWORD %s %s "$@"\n' "$endpoint" "$pg" "$tool" >"$scratch/$tool"
   chmod 700 "$scratch/$tool"
 done
-PATH="$scratch:$PATH" node ops/check-wiki-upgrade.mjs "output/wiki-release/$archive" "$scratch/plugins/wiki/migrations"
+PATH="$scratch:$PATH" node ops/checks/host/check-wiki-upgrade.mjs "output/wiki-release/$archive" "$scratch/plugins/wiki/migrations"
 (cd output/wiki-release && shasum -a 256 -c SHA256SUMS)

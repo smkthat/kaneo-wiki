@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.1"
+version: "1.4.2"
 date: "2026-12-19"
-reason: "Clarify dynamic arguments, locale collisions and named SDK imports."
+reason: "Update links and commands for operations grouped by purpose."
 tags: [technical, wiki, plugins]
 ---
 
@@ -48,7 +48,7 @@ and other shared logic independent of React, server adapters and database client
 Keep focused unit tests beside their modules and group
 [integration scenarios](../../plugins/wiki/tests/integration) by feature.
 
-The [structure check](../../ops/check-structure.mjs) counts comments and blank lines
+The [structure check](../../ops/checks/project/check-structure.mjs) counts comments and blank lines
 in handwritten Wiki source and tests. Tests take precedence over other categories.
 
 | File                    | Maximum lines |
@@ -202,8 +202,8 @@ files and verifies their language folders. For visual changes, start with the
   for project, backup, archive and digest variables.
 
 Use the Make targets above for host checks. The fixture script
-`ops/pilot.mjs` requires `WIKI_CHECK_HOST=1` and uses only the test ports.
-`ops/install-packed.sh` requires the same flag and an explicit `CHECK_RUNTIME`
+`ops/checks/host/host-fixture.mjs` requires `WIKI_CHECK_HOST=1` and uses only the test ports.
+`ops/checks/host/install-packed.sh` requires the same flag and an explicit `CHECK_RUNTIME`
 directory. It writes the config and package there.
 
 To rehearse the offline operator procedure on synthetic data, pass a trusted
@@ -211,7 +211,7 @@ archive to the script below. It creates temporary Compose projects and uses
 local PostgreSQL 16, MinIO and pinned Kaneo images.
 
 ```bash
-bash ops/pilot-control-check.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz
+bash ops/checks/host/pilot-control-check.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz
 ```
 
 ## Release rehearsal

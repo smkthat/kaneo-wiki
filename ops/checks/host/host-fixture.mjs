@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { checkAccess, checkTransfer } from "./check-host-access.mjs";
 
 if (process.env.WIKI_CHECK_HOST !== "1") {
-  throw new Error("Run ops/check-host.sh to set WIKI_CHECK_HOST=1 for the disposable host.");
+  throw new Error("Run ops/checks/host/check-host.sh to set WIKI_CHECK_HOST=1 for the disposable host.");
 }
 const base = "http://127.0.0.1:42881";
 const nonce = randomUUID().slice(0, 7);

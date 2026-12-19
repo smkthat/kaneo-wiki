@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.2"
+version: "1.2.3"
 date: "2026-12-19"
-reason: "Link to the relocated editor, review and synchronization modules."
+reason: "Update links and commands for operations grouped by purpose."
 tags: [technical, wiki, plugins]
 ---
 
@@ -70,7 +70,7 @@ and narrow layouts that preserve the title.
 Kaneo loads enabled plugins’ stylesheets in the host document, including on the
 board. Wiki scopes its layout rules to plugin elements. Its math stylesheet
 uses Wiki editor containers and private font family names. The
-[browser comparison](../../ops/check-browser-board-css.mjs) switches the packaged
+[browser comparison](../../ops/checks/browser/check-browser-board-css.mjs) switches the packaged
 Wiki stylesheet on and off on the same board. It compares native row geometry,
 typography and pixels after direct navigation and after returning from Wiki.
 

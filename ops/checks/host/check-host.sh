@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Run only a trusted local archive in a fresh, isolated Compose project.
 set -euo pipefail
-cd -- "$(dirname -- "$0")/.."
+cd -- "$(dirname -- "$0")/../../.."
 if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && "$2" != "--files" ) ]]; then
-  echo "Usage: bash ops/check-host.sh <wiki-package.tgz> [--files]" >&2
+  echo "Usage: bash ops/checks/host/check-host.sh <wiki-package.tgz> [--files]" >&2
   exit 2
 fi
 
-bash ops/check-engine.sh
+bash ops/host/check-engine.sh
 export WIKI_CHECK_HOST=1
 export CHECK_HOST_IMAGE
-CHECK_HOST_IMAGE=$(bash ops/check-image.sh)
+CHECK_HOST_IMAGE=$(bash ops/host/check-image.sh)
 export COMPOSE_PROJECT_NAME
 COMPOSE_PROJECT_NAME="wiki-check-$(openssl rand -hex 6)"
-export COMPOSE_FILE="$PWD/ops/compose.check.yml"
+export COMPOSE_FILE="$PWD/ops/checks/host/compose.check.yml"
 unset COMPOSE_PROFILES
 export CHECK_DB_PASSWORD CHECK_WIKI_PASSWORD CHECK_S3_SECRET CHECK_AUTH_SECRET CHECK_RUNTIME
 CHECK_DB_PASSWORD=$(openssl rand -hex 24)
@@ -36,7 +36,7 @@ cleanup() {
 trap cleanup EXIT
 mkdir -m 755 "$CHECK_RUNTIME"
 export WIKI_PILOT_FILES=0 CHECK_BUCKET=""
-bash ops/install-packed.sh "$1"
+bash ops/checks/host/install-packed.sh "$1"
 if [[ "${2:-}" = "--files" ]]; then
   export COMPOSE_PROFILES=files WIKI_PILOT_FILES=1 CHECK_BUCKET=wiki-check
 fi
@@ -56,10 +56,10 @@ docker compose run --rm --no-deps kaneo node /kaneo/node_modules/@local/kaneo-wi
 docker compose run --rm --no-deps kaneo kaneo plugin check
 docker compose up -d --wait --wait-timeout 120 kaneo
 if [[ "${WIKI_CHECK_BROWSER:-}" = 1 ]]; then
-  node ops/pilot.mjs "$scratch/users.json"
-  node ops/check-browser.mjs "$scratch/users.json"
+  node ops/checks/host/host-fixture.mjs "$scratch/users.json"
+  node ops/checks/browser/check-browser.mjs "$scratch/users.json"
 else
-  node ops/pilot.mjs ${WIKI_CHECK_FIXTURE:+"${WIKI_CHECK_FIXTURE}"}
+  node ops/checks/host/host-fixture.mjs ${WIKI_CHECK_FIXTURE:+"${WIKI_CHECK_FIXTURE}"}
 fi
 if [[ "${WIKI_CHECK_PAUSE:-}" = 1 ]]; then
   echo "Check http://127.0.0.1:42881 in a browser. Press Enter to stop the disposable host."

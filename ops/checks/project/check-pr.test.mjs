@@ -102,7 +102,7 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   const pr = (base, failure) =>
     run(
       process.execPath,
-      ["ops/check-pr.mjs"],
+      ["ops/checks/project/check-pr.mjs"],
       {
         BASE_SHA: git("rev-parse", base),
         GITHUB_BASE_REF: base,
@@ -115,7 +115,8 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   git("config", "user.name", "Wiki test");
   git("config", "user.email", "wiki@example.invalid");
   for (const dir of [
-    "ops",
+    "ops/checks/project",
+    "ops/release",
     "plugins/wiki/migrations",
     "plugins/wiki/scripts",
     ".work/feat/parent",
@@ -125,11 +126,11 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   }
   for (const file of [
     "Makefile",
-    "ops/check-pr.mjs",
-    "ops/wiki-release.mjs",
+    "ops/checks/project/check-pr.mjs",
+    "ops/release/wiki-release.mjs",
     "plugins/wiki/scripts/migration-name.mjs",
   ]) {
-    copyFileSync(new URL(`../${file}`, import.meta.url), join(cwd, file));
+    copyFileSync(new URL(`../../../${file}`, import.meta.url), join(cwd, file));
   }
   write("plugins/wiki/package.json", '{"version":"0.3.0"}');
   write("plugins/wiki/migrations/001.sql", "SELECT 1;");

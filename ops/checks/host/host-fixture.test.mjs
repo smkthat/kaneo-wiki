@@ -11,7 +11,10 @@ test("host fixtures require WIKI_CHECK_HOST=1 before any request or write", asyn
   const fixture = join(dir.path, "users.json");
   const stub = "data:text/javascript,globalThis.fetch = url => { console.log(url); process.exit(42); }";
   const run = (env) =>
-    spawnSync(process.execPath, ["--import", stub, "ops/pilot.mjs", fixture], { env, encoding: "utf8" });
+    spawnSync(process.execPath, ["--import", stub, "ops/checks/host/host-fixture.mjs", fixture], {
+      env,
+      encoding: "utf8",
+    });
   for (const env of [{}, { WIKI_CHECK_HOST: "0" }, { WIKI_CHECK_HOST: "true" }]) {
     const result = run(env);
     assert.equal(result.status, 1);

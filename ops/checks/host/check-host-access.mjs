@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 // These fixtures must never run on an operator's database.
 function postgres(command, args, input) {
   assert.match(process.env.COMPOSE_PROJECT_NAME ?? "", /^wiki-check-[0-9a-f]{12}$/);
-  assert.equal(process.env.COMPOSE_FILE, `${process.cwd()}/ops/compose.check.yml`);
+  assert.equal(process.env.COMPOSE_FILE, `${process.cwd()}/ops/checks/host/compose.check.yml`);
   return execFileSync("docker", ["compose", "exec", "-T", "postgres", command, "-U", "kaneo", ...args], { input });
 }
 

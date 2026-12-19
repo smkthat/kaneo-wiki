@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.8"
+version: "1.6.9"
 date: "2026-12-19"
-reason: "Record translation checks for contributors."
+reason: "Point operators to the new script locations."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,10 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- [Operations scripts](docs/development/setup.md#repository-map) are grouped by
+  purpose. Use the updated guide paths for direct script calls. The `./wiki`
+  and Make commands and the original pilot mounts are unchanged.
 
 - [Typed translations](docs/development/commands.md#translate-wiki) catch missing keys and
   incorrect arguments in the editor. English and Russian stay complete. Additional languages

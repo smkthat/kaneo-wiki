@@ -24,8 +24,8 @@ for (const command of [
   "shasum --version",
   "tar --version",
   "docker compose version",
-  "bash ops/check-engine.sh",
-  "bash ops/check-image.sh",
+  "bash ops/host/check-engine.sh",
+  "bash ops/host/check-image.sh",
 ]) {
   const [bin, ...args] = command.split(" ");
   report(command, spawnSync(bin, args, { stdio: "ignore", timeout: 10000 }).status === 0);

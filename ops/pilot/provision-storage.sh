@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd -- "$(dirname -- "$0")/.."
+cd -- "$(dirname -- "$0")/../.."
 if [[ $# -gt 1 || ( $# -eq 1 && $1 != --resume ) ]]; then
-  echo "Usage: bash ops/provision-storage.sh [--resume]" >&2
+  echo "Usage: bash ops/pilot/provision-storage.sh [--resume]" >&2
   exit 1
 fi
-bash ops/check-engine.sh
+bash ops/host/check-engine.sh
 compose=(docker compose --env-file ops/.env -p "${PILOT_PROJECT:?Select the local pilot}" -f ops/compose.yml)
 id=$("${compose[@]}" ps -q minio)
 files=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "${id:?Start pilot MinIO first}")

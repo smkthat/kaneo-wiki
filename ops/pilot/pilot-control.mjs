@@ -21,7 +21,7 @@ import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
-const ops = import.meta.dirname;
+const ops = dirname(import.meta.dirname);
 const root = dirname(ops);
 const runtime = join(ops, "runtime");
 const installedWiki = join(runtime, "node_modules/@local/kaneo-wiki");
@@ -238,7 +238,7 @@ async function update(pilot, archive, checksum) {
   requirePilot(Object.keys(inspect(network).Containers).length === 0, "Expected a dedicated stopped pilot network.");
   requirePilot(
     env.DISABLE_PLUGINS !== "true" &&
-      sha(readFileSync(join(ops, "kaneo.config.mjs"))) === sha(readFileSync(join(runtime, "kaneo.config.mjs"))),
+      sha(readFileSync(join(ops, "host/kaneo.config.mjs"))) === sha(readFileSync(join(runtime, "kaneo.config.mjs"))),
     "Custom host configuration or disabled plugins require a manual upgrade.",
   );
   const output = join(root, "output");
@@ -249,7 +249,7 @@ async function update(pilot, archive, checksum) {
   const artifact = join(staging, "wiki.tgz");
   copyFileSync(archive, artifact);
   requirePilot(sha(readFileSync(artifact)) === checksum, "Archive changed during staging.");
-  run("bash", [join(ops, "install-packed.sh"), artifact], {
+  run("bash", [join(ops, "checks/host/install-packed.sh"), artifact], {
     env: { ...process.env, WIKI_CHECK_HOST: "1", CHECK_RUNTIME: next },
   });
   const version = packageVersion(json(join(next, "node_modules/@local/kaneo-wiki/package.json")));

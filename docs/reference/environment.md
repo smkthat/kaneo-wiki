@@ -2,9 +2,9 @@
 title: "Wiki environment variables"
 description: "Find the settings for the local preview, development host and original Compose pilot."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-16"
-reason: "Map each launch mode to its private files, generated credentials and shell overrides."
+version: "1.0.1"
+date: "2026-12-19"
+reason: "Update links and commands for operations grouped by purpose."
 tags: [wiki, reference]
 ---
 
@@ -35,7 +35,7 @@ and reuses the saved port. It generates these private values once.
 
 ## Wiki database and storage
 
-[The host configuration](../../ops/kaneo.config.mjs) reads `WIKI_DATABASE_URL`
+[The host configuration](../../ops/host/kaneo.config.mjs) reads `WIKI_DATABASE_URL`
 for Wiki's PostgreSQL connection. Compose builds it separately from Kaneo's
 `DATABASE_URL`. Only the seven S3 settings below belong in the preview's
 [optional storage file](../operations/maintenance.md#storage).
@@ -51,13 +51,13 @@ for Wiki's PostgreSQL connection. Compose builds it separately from Kaneo's
 
 ## Development
 
-[The development script](../../ops/dev.sh) generates `DEV_DB_SECRET` and
+[The development script](../../ops/dev/dev.sh) generates `DEV_DB_SECRET` and
 `DEV_WIKI_SECRET` for the Kaneo and Wiki database roles, `DEV_AUTH_SECRET`
 for authentication and `DEV_S3_SECRET` for MinIO.
 
 - `WIKI_DEV_FILES` defaults to `1`. The script provisions MinIO and sets
   `DEV_BUCKET=wiki-dev`. Use `0` to stop storage and run without files.
-- `WIKI_DEV_MINIO_IMAGE` overrides the [pinned image](../../ops/compose.dev.yml).
+- `WIKI_DEV_MINIO_IMAGE` overrides the [pinned image](../../ops/dev/compose.dev.yml).
 - Keep [test settings](../development/setup.md#full-local-checks) separate
   from persistent development data.
 

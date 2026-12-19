@@ -6,7 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const [, , archive, previous] = process.argv;
-assert(archive && previous, "Usage: node ops/check-wiki-upgrade.mjs <package.tgz> <previous-migrations-directory>");
+assert(
+  archive && previous,
+  "Usage: node ops/checks/host/check-wiki-upgrade.mjs <package.tgz> <previous-migrations-directory>",
+);
 const url = URL.parse(process.env.WIKI_TEST_DATABASE_URL);
 assert(
   url &&

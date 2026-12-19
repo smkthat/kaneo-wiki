@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Only generated projects, credentials, mounts and data. No published ports.
 set -euo pipefail
-cd -- "$(dirname -- "$0")/.."
-bash ops/check-engine.sh
+cd -- "$(dirname -- "$0")/../../.."
+bash ops/host/check-engine.sh
 export PILOT_ARCHIVE PILOT_SHA256 PILOT_PROJECT PILOT_BACKUP CHECK_SECRET
 PILOT_ARCHIVE=$(realpath "${1:?Pass a trusted packed Wiki archive}")
 baseline=$(realpath "${2:-$PILOT_ARCHIVE}")
@@ -12,8 +12,10 @@ CHECK_SECRET=$(openssl rand -hex 24)
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES CHECK_RUNTIME WIKI_CHECK_HOST
 mkdir -p output
 scratch=$(mktemp -d "$PWD/output/check-pilot.XXXXXXXX")
-mkdir "$scratch/ops"
-cp ops/{install-packed.sh,kaneo.config.mjs,pilot-control.mjs} "$scratch/ops/"
+for file in ops/checks/host/install-packed.sh ops/host/kaneo.config.mjs ops/pilot/pilot-control.mjs; do
+  mkdir -p "$scratch/$(dirname "$file")"
+  cp "$file" "$scratch/$file"
+done
 cd "$scratch"
 PILOT_BACKUP="$PWD/output/snapshot"
 mkdir output
@@ -72,7 +74,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-control() { node ops/pilot-control.mjs "$@"; }
+control() { node ops/pilot/pilot-control.mjs "$@"; }
 refuses() {
   if control "$@" > output/refusal.log 2>&1 || grep -q "$CHECK_SECRET" output/refusal.log; then
     echo "Expected a safe refusal." >&2
@@ -88,7 +90,7 @@ assert_history() {
   ' | grep -qx historical
 }
 
-WIKI_CHECK_HOST=1 CHECK_RUNTIME="$scratch/ops/runtime" bash ops/install-packed.sh "$baseline"
+WIKI_CHECK_HOST=1 CHECK_RUNTIME="$scratch/ops/runtime" bash ops/checks/host/install-packed.sh "$baseline"
 pilot up -d --wait --pull never postgres minio
 pilot exec -T postgres psql -U kaneo -v ON_ERROR_STOP=1 <<SQL
 CREATE ROLE wiki LOGIN PASSWORD '$CHECK_SECRET';
@@ -155,7 +157,7 @@ test -z "$(find output -type d -name 'pilot-*')"
 restore create --pull never postgres minio
 mkdir output/restored
 tar -xf "$PILOT_BACKUP/kaneo.tar" -C output/restored
-cmp output/restored/kaneo.config.mjs ops/kaneo.config.mjs
+cmp output/restored/kaneo.config.mjs ops/host/kaneo.config.mjs
 cmp output/restored/node_modules/@local/kaneo-wiki/dist/migrate.mjs ops/runtime/node_modules/@local/kaneo-wiki/dist/migrate.mjs
 docker cp -a - "$(restore ps -aq postgres):/var/lib/postgresql/data" < "$PILOT_BACKUP/postgres.tar"
 docker cp -a - "$(restore ps -aq minio):/data" < "$PILOT_BACKUP/minio.tar"

@@ -19,7 +19,7 @@ assert(
   /^[a-f0-9]{32}$/.test(run) && [postgres, moto].every((id) => /^[a-f0-9]{64}$/.test(id)) && postgres !== moto,
   "Run make ci to provision disposable import targets",
 );
-execFileSync("bash", [fileURLToPath(new URL("../../../ops/check-engine.sh", import.meta.url))]);
+execFileSync("bash", [fileURLToPath(new URL("../../../ops/host/check-engine.sh", import.meta.url))]);
 function address(id, port) {
   const format = `{{index .Config.Labels "wiki.check"}} {{.State.Running}} {{json (index .NetworkSettings.Ports "${port}/tcp")}}`;
   const [owner, running, bindings] = execFileSync("docker", ["container", "inspect", "--format", format, id], {

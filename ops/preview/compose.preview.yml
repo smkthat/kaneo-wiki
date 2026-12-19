@@ -32,7 +32,7 @@ services:
       AUTH_SECRET: ${PREVIEW_AUTH:?}
       DISABLE_EMAIL_OTP_SIGN_IN: "true"
     env_file:
-      - path: ${PREVIEW_STORAGE:-../.wiki-local/storage.env}
+      - path: ${PREVIEW_STORAGE:-../../.wiki-local/storage.env}
         required: false
     command: ["/bin/sh", "/kaneo/preview-start.sh"]
     ports:

@@ -8,7 +8,7 @@ import test from "node:test";
 test("guide links cannot depend on working files, even when those files exist locally", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "wiki-guides-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  cpSync(new URL("../.github/ISSUE_TEMPLATE", import.meta.url), join(cwd, ".github/ISSUE_TEMPLATE"), {
+  cpSync(new URL("../../../.github/ISSUE_TEMPLATE", import.meta.url), join(cwd, ".github/ISSUE_TEMPLATE"), {
     recursive: true,
   });
   mkdirSync(join(cwd, "docs"));

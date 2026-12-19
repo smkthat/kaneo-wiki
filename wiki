@@ -5,7 +5,7 @@ umask 077
 fail() { echo "$*" >&2; exit 1; }
 action=${1:-start}
 case "$action" in start|plan|stop|backup) ;; *) fail "Usage: ./wiki [plan|stop|backup]" ;; esac
-bash ops/check-engine.sh
+bash ops/host/check-engine.sh
 
 project="wiki-preview-$(pwd -P | cksum | cut -d' ' -f1)"
 image="$project:local"
@@ -13,7 +13,7 @@ state="$PWD/.wiki-local"
 config="$state/preview.env"
 unset PREVIEW_ID PREVIEW_ADMIN PREVIEW_KANEO PREVIEW_WIKI PREVIEW_AUTH PREVIEW_STORAGE
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES COMPOSE_PROFILES
-compose() { docker compose -p "$project" -f ops/compose.preview.yml --env-file "$config" "$@"; }
+compose() { docker compose -p "$project" -f ops/preview/compose.preview.yml --env-file "$config" "$@"; }
 
 for path in "$state" "$config" "$state/ready" "$state/storage.env"; do
   [[ ! -L $path ]] || fail "Refusing linked settings."
@@ -122,14 +122,14 @@ if [[ -z $existing ]]; then
       -t "$host" "https://github.com/usekaneo/kaneo.git#$sha" ||
       fail "Kaneo build failed. Check Docker's network access, then retry with ./wiki."
   fi
-  bash ops/check-image.sh
+  bash ops/host/check-image.sh
   base=$(docker image inspect --format '{{.Id}}' "$host")
   docker build --build-arg HOST_ID="$base" --build-arg PREVIEW_ID="$token" \
-    -f ops/preview.Dockerfile -t "$image" .
+    -f ops/preview/preview.Dockerfile -t "$image" .
 fi
 if [[ ! -f $state/ready ]]; then
   compose up -d --wait --wait-timeout 120 postgres
-  compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres < ops/preview-init.sql
+  compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres < ops/preview/preview-init.sql
 fi
 compose up -d --wait --wait-timeout 180
 if [[ ! -f $state/ready ]]; then echo "$port" > "$state/ready"; fi

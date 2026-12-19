@@ -8,14 +8,15 @@ import test from "node:test";
 test("packed install requires an explicit host flag and runtime before writing", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "wiki-install-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  mkdirSync(join(cwd, "ops"));
-  copyFileSync(join(import.meta.dirname, "install-packed.sh"), join(cwd, "ops/install-packed.sh"));
-  writeFileSync(join(cwd, "ops/kaneo.config.mjs"), "");
+  mkdirSync(join(cwd, "ops/checks/host"), { recursive: true });
+  mkdirSync(join(cwd, "ops/host"));
+  copyFileSync(join(import.meta.dirname, "install-packed.sh"), join(cwd, "ops/checks/host/install-packed.sh"));
+  writeFileSync(join(cwd, "ops/host/kaneo.config.mjs"), "");
   writeFileSync(join(cwd, "wiki.tgz"), "fixture");
   writeFileSync(join(cwd, "npm"), "#!/bin/sh\n: > npm-called\n", { mode: 0o700 });
   const runtime = join(cwd, "runtime");
   const run = (env) =>
-    spawnSync("bash", ["ops/install-packed.sh", "wiki.tgz"], {
+    spawnSync("bash", ["ops/checks/host/install-packed.sh", "wiki.tgz"], {
       cwd,
       encoding: "utf8",
       env: { PATH: `${cwd}:/usr/bin:/bin`, ...env },

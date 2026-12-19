@@ -40,7 +40,7 @@ esac
   expected.Statement[0].Action.reverse();
   function run(env, writes, args = ["--resume"]) {
     writeFileSync(log, "");
-    const result = spawnSync("bash", ["ops/provision-storage.sh", ...args], {
+    const result = spawnSync("bash", ["ops/pilot/provision-storage.sh", ...args], {
       encoding: "utf8",
       env: {
         PATH: `${dir}:${process.env.PATH}`,

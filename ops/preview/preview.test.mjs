@@ -17,8 +17,8 @@ import test from "node:test";
 function checkout(t) {
   const dir = mkdtempSync(join(tmpdir(), "wiki-preview-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(join(dir, "ops"));
-  for (const path of ["wiki", "ops/check-engine.sh"]) copyFileSync(path, join(dir, path));
+  mkdirSync(join(dir, "ops/host"), { recursive: true });
+  for (const path of ["wiki", "ops/host/check-engine.sh"]) copyFileSync(path, join(dir, path));
   writeFileSync(
     join(dir, "docker"),
     `#!/bin/sh
@@ -75,21 +75,21 @@ test("invalid storage settings block startup but allow stop", (t) => {
 
 test("preview, development and pilot checks use the same Kaneo revision", () => {
   const source = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
-  const check = source("check-image.sh");
+  const check = source("../host/check-image.sh");
   const [, revision] = check.match(/^sha=([a-f0-9]{40})$/m);
   const image = "kaneo-wiki-host:" + revision.slice(0, 8);
   for (const file of [
-    "check-image.sh",
-    "../wiki",
+    "../host/check-image.sh",
+    "../../wiki",
     "preview.Dockerfile",
-    "compose.dev.yml",
-    "compose.yml",
-    "pilot-control-check.sh",
+    "../dev/compose.dev.yml",
+    "../compose.yml",
+    "../checks/host/pilot-control-check.sh",
   ]) {
     const text = source(file);
     const images = text.match(/kaneo-wiki-host:[a-f0-9]+/g) ?? [];
     assert.deepEqual([...new Set(images)], [image], file);
   }
-  assert.ok(source("../wiki").includes("sha=" + revision));
+  assert.ok(source("../../wiki").includes("sha=" + revision));
   assert.ok(source("preview.Dockerfile").includes('app.kaneo.host.revision="' + revision + '"'));
 });

@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.9"
-date: "2026-12-17"
-reason: "Document project labels, task mentions and their combined behavior."
+version: "1.0.10"
+date: "2026-12-19"
+reason: "Update links and commands for operations grouped by purpose."
 tags: [reference, wiki, plugins]
 ---
 
@@ -78,7 +78,7 @@ before changing the image or migrating data.
 ### Previous preview
 
 On 2026-12-16 two isolated Linux ARM64 projects used the
-[preview build](../../ops/preview.Dockerfile). Without S3, Wiki activated and
+[preview build](../../ops/preview/preview.Dockerfile). Without S3, Wiki activated and
 saved a page and an edit. Both revisions survived a restart. With an S3 emulator,
 attachment and ZIP downloads passed, as did browser checks with two editors
 and a mobile reader.
@@ -100,7 +100,7 @@ For a first installation on an existing server, follow these steps as the operat
 
 1. Create a separate PostgreSQL database and user for Wiki. Set the same
    `WIKI_DATABASE_URL` for the migration job and the Kaneo server.
-2. Install the verified package in the target project. Add [Wiki’s entry](../../ops/kaneo.config.mjs)
+2. Install the verified package in the target project. Add [Wiki’s entry](../../ops/host/kaneo.config.mjs)
    to the existing plugin list, preserving other plugins and settings.
 3. [Check the installed plugin](maintenance.md#check-the-installed-plugin) and
    [apply migrations](maintenance.md#migrations). Stop on any error.

@@ -16,8 +16,10 @@
 !plugins/wiki/scripts/**
 !plugins/wiki/src/**
 !ops/
-!ops/kaneo.config.mjs
-!ops/preview-start.sh
+!ops/host/
+!ops/preview/
+!ops/host/kaneo.config.mjs
+!ops/preview/preview-start.sh
 **/node_modules
 **/.cache
 **/dist

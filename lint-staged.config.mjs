@@ -2,6 +2,10 @@
 const format = "vp fmt --write --no-error-on-unmatched-pattern";
 
 export default {
-  "*.{ts,tsx,mjs}": [format, "vp lint --deny-warnings --no-error-on-unmatched-pattern", "node ops/check-structure.mjs"],
+  "*.{ts,tsx,mjs}": [
+    format,
+    "vp lint --deny-warnings --no-error-on-unmatched-pattern",
+    "node ops/checks/project/check-structure.mjs",
+  ],
   "*.{md,css,json,jsonc,yml,yaml}": format,
 };

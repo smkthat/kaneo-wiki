@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
-import { assertMathIsolation } from "../plugins/wiki/scripts/math-styles.mjs";
+import { assertMathIsolation } from "../../../plugins/wiki/scripts/math-styles.mjs";
 
 // Standalone Chromium smoke of the exact bundled CSS and font bytes; no host changes.
-const require = createRequire(new URL("../plugins/wiki/package.json", import.meta.url));
+const require = createRequire(new URL("../../../plugins/wiki/package.json", import.meta.url));
 const katex = require("katex");
-const css = await readFile(new URL("../plugins/wiki/dist/web/index.css", import.meta.url), "utf8");
+const css = await readFile(new URL("../../../plugins/wiki/dist/web/index.css", import.meta.url), "utf8");
 assertMathIsolation(css);
 const math = katex.renderToString("\\begin{equation}x^2+1=2\\end{equation}", { displayMode: true });
 const browser = await chromium.launch({ headless: true, channel: process.env.WIKI_BROWSER_CHANNEL });

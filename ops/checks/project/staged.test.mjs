@@ -20,7 +20,7 @@ test("the pre-commit pipeline formats only staged changes and blocks conditional
     "package.json",
     "lint-staged.config.mjs",
     "vite.config.ts",
-    "ops/check-structure.mjs",
+    "ops/checks/project/check-structure.mjs",
     ".husky/pre-commit",
   ]) {
     mkdirSync(dirname(join(cwd, name)), { recursive: true });
