@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.7"
+version: "1.2.8"
 date: "2026-12-19"
-reason: "Use the public npm package name and document explicit publication preparation."
+reason: "Record the owner-selected npm account for the first publication."
 tags: [technical, wiki, plugins]
 ---
 
@@ -181,8 +181,9 @@ merges do not trigger it. Obtain separate owner approval before publishing.
   release PR. Do not bump it in a preparation PR.
 - Review the release source, archive SHA-256, license inventory, notices, README,
   package metadata and the pinned host compatibility checks. Keep plugin ID `wiki`.
-- Confirm the npm account that owns `kaneo-plugin-wiki`. Configure a trusted
-  publisher for GitHub owner `smkthat`, repository `kaneo-wiki`, workflow filename
+- The owner-selected npm account is `smkthat`. Before the first publication,
+  verify access to that account and its ownership of `kaneo-plugin-wiki`.
+  Configure a trusted publisher for GitHub owner `smkthat`, repository `kaneo-wiki`, workflow filename
   `npm.yml` and environment `npm`, allowing direct npm publication. Configure the
   GitHub `npm` environment for owner approval and `wiki-v*` tags before enabling
   publication. Never place registry credentials in this repository.
