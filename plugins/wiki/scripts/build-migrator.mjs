@@ -33,3 +33,16 @@ await build({
     },
   },
 });
+
+await build({
+  configFile: false,
+  publicDir: false,
+  plugins: [licenseInputs("label-reconcile")],
+  ssr: { noExternal: true },
+  build: {
+    ssr: "scripts/reconcile-labels.mjs",
+    target: "node24",
+    emptyOutDir: false,
+    rolldownOptions: { output: { entryFileNames: "reconcile-labels.mjs" } },
+  },
+});

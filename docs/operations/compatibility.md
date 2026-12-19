@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.12"
+version: "1.0.13"
 date: "2026-12-19"
-reason: "Record exact readiness artifacts, source-only stable exclusions and the supported test platform."
+reason: "Document the offline label cutover needed before guarded startup on old YAML/BOM pages."
 tags: [reference, wiki, plugins]
 ---
 
@@ -52,6 +52,10 @@ release or qualification of all future packages with the same version.
 | Integration result      | Passed full local checks: 550 Wiki tests, PostgreSQL/S3, upgrade/restore and real-host Chrome checks with two clients, restricted keys and responsive layouts                               |
 | Reproduce               | [Full local checks](../development/setup.md#full-local-checks) and [migration checks](../development/commands.md#environments)                                                              |
 
+This earlier archive does not contain the offline label reconciliation command.
+Its migration checks did not qualify the guarded startup cutover for old YAML/BOM
+pages. Rebuild and qualify the 0.4.0 candidate before using that upgrade path.
+
 The stable tag `v2.53.0` resolves to
 `784f16fa3cf7535efecbfe4ed31d44e2f1a327f3`. Its complete source tree has no
 `apps/api/src/plugin-host/` files. The locally available official `2.53.0` image
@@ -84,10 +88,14 @@ installation covered two editors, a mobile reader and ZIP downloads.
 
 Before enabling migration 009, follow the [backup and rollback procedure](maintenance.md#rollback)
 and the [editor cutover](../decisions/host-integration.md#label-metadata-and-editor-generations).
-After upgrading, open **Wiki settings → Labels → Rebuild label index** for each
-existing project. This checks all heads, including trash, and fills missing
-assignments in one transaction. Repeating it preserves revisions. Repair invalid
-source before retrying. Filters and counts check the index in a read-only snapshot.
+Before enabling the upgraded package, run the
+[offline label reconciliation](maintenance.md#reconcile-labels-before-startup)
+while Kaneo is stopped. Guarded startup cannot expose Wiki settings until this
+cutover is complete. The maintenance command checks all heads, including trash,
+and fills missing assignments in one transaction per project. Repeating it
+preserves source and revisions. Repair invalid source before retrying. Once Wiki
+is running, **Wiki settings → Labels → Rebuild label index** remains available.
+Filters and counts check the index in a read-only snapshot.
 Bulk operations roll back if their work exceeds the 15-second database time budget.
 Keep the matching database backup for package rollback.
 

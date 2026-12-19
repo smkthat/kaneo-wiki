@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.1.3"
+version: "1.1.4"
 date: "2026-12-19"
-reason: "Record the accepted explicit upgrade policy and bounded transactional migration behavior."
+reason: "Provide offline label cutover before guarded startup without rewriting source or history."
 tags: [technical, wiki, plugins]
 ---
 
@@ -153,6 +153,35 @@ files (001–007); a second run adds no records and prints no `Applying` lines.
 Without `WIKI_DATABASE_URL`, the migrator must fail with
 `Set WIKI_DATABASE_URL to a dedicated Wiki database URL`. Use separate disposable
 databases when rehearsing old source and the current installed package.
+
+### Reconcile labels before startup
+
+Rehearse the full upgrade on a restored copy before changing a live installation.
+Migration 009 can leave YAML/BOM pages, including trash, without a verified label
+index. The guarded launcher rejects that state before Wiki settings are available.
+Keep writers stopped and use the matching packed maintenance command after SQL:
+
+```bash
+node node_modules/kaneo-plugin-wiki/dist/reconcile-labels.mjs
+node node_modules/kaneo-plugin-wiki/dist/reconcile-labels.mjs --apply
+node node_modules/kaneo-plugin-wiki/dist/migrate.mjs --install
+```
+
+The first command validates all project sources and rolls its index changes back;
+expect `applied: false`. The second persists the index and body offsets using the
+same decoder and project locks as Wiki settings. Expect `applied: true`. It keeps
+source text, revision history and trash unchanged. Each project commits atomically;
+if a later project fails, already completed projects remain repaired. Repeating
+the command is safe. The final command verifies the exact startup contract before
+activating the container.
+
+Malformed headers, incompatible schema or an unexpected migration ledger cause
+a nonzero exit. The failing project's transaction rolls back. The diagnostic
+identifies its workspace/project without printing document content or credentials.
+Use the rehearsal copy to find and repair the source through the old supported
+editing workflow, then repeat backup and migration. Restore a coordinated backup
+for [rollback](#rollback); a page ZIP is not a substitute for database and object
+history. Keep unknown headers and history intact while diagnosing a refusal.
 
 | [Migration](../../plugins/wiki/migrations) | Data                                                                                                                                                         |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

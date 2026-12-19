@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.7"
+version: "1.4.8"
 date: "2026-12-19"
-reason: "Document migration concurrency, checksum and interruption checks on disposable databases."
+reason: "Describe the packed offline label cutover regression check."
 tags: [technical, wiki, plugins]
 ---
 
@@ -209,6 +209,8 @@ files and verifies their language folders. For visual changes, start with the
   safety check also forces two simultaneous fresh/upgrade runs, rejects changed
   checksums, and rehearses lock timeout, failed SQL and a killed client with a
   bounded server-side timeout. It compares retained data after each rejection.
+  The label cutover check upgrades old YAML/BOM and trash pages, verifies dry-run
+  rollback and retries, and reaches guarded startup after offline reconciliation.
   When adding a SQL
   migration, update the [manifest](../../plugins/wiki/scripts/install-manifest.mjs)
   and [schema checks](../../plugins/wiki/scripts/install-target.mjs) together.

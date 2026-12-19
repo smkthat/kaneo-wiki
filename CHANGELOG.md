@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.19"
+version: "1.6.20"
 date: "2026-12-19"
-reason: "Record qualified installation boundaries and migration failure/concurrency rehearsals."
+reason: "Record the explicit offline label repair that closes old-schema startup cutover."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,10 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- The packed offline label reconciliation tool repairs YAML/BOM and trash indexes
+  before guarded startup after old-schema upgrades. It previews changes by default
+  and preserves source and history. See the [maintenance procedure](docs/operations/maintenance.md#reconcile-labels-before-startup).
 
 - The [installation decision](docs/decisions/installation.md) records the first
   experimental configuration: a pinned Plugin Host, a dedicated Wiki database,
