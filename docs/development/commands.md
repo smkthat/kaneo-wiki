@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.9"
-date: "2026-12-19"
-reason: "Use the approved 0.4.0 test candidate in executable package examples."
+version: "1.4.10"
+date: "2026-12-20"
+reason: "Prevent inherited commit lists in squash messages with explicit metadata."
 tags: [technical, wiki, plugins]
 ---
 
@@ -180,12 +180,47 @@ remain visible through a PR.
    Fix failures before merging.
 4. After explicit approval, use **Squash and merge** to keep intermediate commits
    out of protected branches. Squashing retains every file in the final tree.
-   GitHub rulesets enforce PRs and the successful `check` status.
+   GitHub rulesets enforce PRs and the successful `check` status. Follow the
+   [message procedure](#squash-commit-messages) for every squash merge.
 
 For release PRs into `master`, use the same commands above and follow the
 [release branch procedure](../operations/releases.md#branches-and-protection).
 Ordinary work targets `develop`. Only a release PR may target `master`; its
 version must match the manifest and dated changelog.
+
+### Squash commit messages
+
+For every squash merge into `develop` or `master`, including release and
+synchronization PRs, prepare and review an explicit subject and body.
+
+- Write a concise English Conventional Commit subject describing the final PR result.
+- Write a short body explaining the result and relevant task or PR references.
+  For a trivial change, a task reference is sufficient.
+- Replace GitHub's generated body. Do not copy lists of commits, merge messages or
+  inherited release history into it. Summarize the final diff.
+- With GitHub CLI, always pass `--subject` and `--body-file` (or an explicit
+  `--body`). Keep multiline text in an ignored file under the current branch's
+  output directory. Review the exact text before submitting the merge.
+- Keep `--match-head-commit` bound to the reviewed SHA and retain the existing CI
+  and owner approval requirements. In GitHub's UI, edit and review both message
+  fields before confirming.
+- After merging, read the resulting commit subject and body and verify they match
+  the reviewed text. Record its SHA in the task. If the published message is wrong,
+  report it; rewriting protected history requires separate owner authorization.
+
+A synchronization message can use the following form.
+
+```text
+chore(release): synchronize published Wiki 0.4.1
+
+Synchronize the published release from master into develop.
+Preserve release notes and migration files.
+
+Refs: WIKI-165
+```
+
+See the [GitHub CLI merge reference](https://cli.github.com/manual/gh_pr_merge)
+for message and reviewed-SHA options.
 
 ## Check the project overview
 
