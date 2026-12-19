@@ -2,9 +2,9 @@
 title: "Installation and storage boundaries"
 description: "Explain the supported installation model and accepted limits of the first experimental package."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-19"
-reason: "Close installation research with the implemented safeguards and the accepted separate upgrade step."
+reason: "Distinguish prepared Compose files from the first container recreation and later restarts."
 tags: [technical, wiki, plugins]
 ---
 
@@ -90,8 +90,11 @@ backup; it does not reverse SQL in place.
 - **Existing instance:** follow [the existing-host procedure](../operations/installer.md#existing-compose-service)
   to verify the current host and configuration, back up before maintenance,
   prepare the staged package while preserving other plugins, inspect the receipt
-  and choose when to restart. Any later restart uses the recorded configuration;
-  enabling Wiki in a workspace is still a separate action.
+  and choose when to activate it. Preparation alone does not change the existing
+  container. Explicitly recreate it with the generated Compose command to select
+  the prepared image and configuration. Before this first activation, an ordinary
+  server reboot retains the previous installation. Later restarts of the prepared
+  container use Wiki's guarded startup. Enabling Wiki in a workspace remains separate.
 
 ## Related documents
 
