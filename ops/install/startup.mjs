@@ -72,7 +72,7 @@ if (import.meta.main) {
         return result;
       },
       migrate() {
-        execFileSync(process.execPath, [plugin + "/dist/migrate.mjs", "--install-v2"], {
+        execFileSync(process.execPath, [plugin + "/dist/migrate.mjs", "--install"], {
           ...options,
           timeout: 30000,
           env: migrationEnv(process.env),

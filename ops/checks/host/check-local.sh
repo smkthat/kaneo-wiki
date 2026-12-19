@@ -41,8 +41,18 @@ unset POSTGRES_PASSWORD
   export WIKI_DATABASE_URL="postgresql://wiki:$WIKI_PASSWORD@$address/wiki"
   unset WIKI_PASSWORD
   tar -xzf "output/wiki-release/$archive" -C "$scratch"
+  # Unsupported combinations must fail argument parsing before reading database settings.
+  reject_flags() {
+    if env -i PATH="$PATH" node "$scratch/package/dist/migrate.mjs" "$@" >"$scratch/flags" 2>&1; then
+      echo "Unexpected acceptance of unsupported installer flags" >&2
+      exit 1
+    fi
+    grep -Fq 'Error: Usage: node dist/migrate.mjs' "$scratch/flags"
+  }
+  reject_flags --install-v2
+  reject_flags --install --install
   install_sql() { docker exec "$pg" psql -X -v ON_ERROR_STOP=1 -At -U wiki -d wiki -c "$1"; }
-  install_wiki() { node "$scratch/package/dist/migrate.mjs" --install-v2; }
+  install_wiki() { node "$scratch/package/dist/migrate.mjs" --install; }
   expect_refusal() {
     if install_wiki >"$scratch/rejection" 2>&1; then
       echo "Unexpected startup with an incomplete installation" >&2

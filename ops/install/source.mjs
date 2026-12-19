@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { checkMigrationList, installMigrations } from "../../plugins/wiki/scripts/install-manifest.mjs";
+import {
+  checkMigrationList,
+  installMetadata,
+  installMigrations,
+} from "../../plugins/wiki/scripts/install-manifest.mjs";
 import { packageName, engine } from "./policy.mjs";
 
 const max = 32 * 1024 * 1024;
@@ -35,9 +39,11 @@ export function verifyPackage(bytes, digest) {
       "Installation migration checksum mismatch",
     );
   }
-  assert.ok(
-    tar("-xOzf", "-", "package/dist/migrate.mjs").includes("--install-v2"),
-    "Expected the guarded --install-v2 migrator",
+  assert.ok(paths.includes("package/dist/install.json"), "Missing dist/install.json");
+  assert.deepEqual(
+    JSON.parse(tar("-xOzf", "-", "package/dist/install.json")),
+    installMetadata(tar("-xOzf", "-", "package/dist/migrate.mjs")),
+    "Incompatible migrator or mismatched digest",
   );
   const pkg = JSON.parse(tar("-xOzf", "-", "package/package.json"));
   assert.equal(pkg.name, packageName);

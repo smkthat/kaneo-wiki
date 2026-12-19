@@ -1,3 +1,11 @@
+import { createHash } from "node:crypto";
+
+export const installFlag = "--install";
+
+export function installMetadata(migrator) {
+  return { flag: installFlag, sha256: createHash("sha256").update(migrator).digest("hex") };
+}
+
 // Pin the installation contract independently of the files shipped in a tarball.
 // Extend only after rehearsing the new schema and its recovery.
 export const installMigrations = {

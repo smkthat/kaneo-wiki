@@ -153,8 +153,17 @@ test("archive must match digest, identity, exact engine and required payload", (
   writeFileSync(join(root, "migrations", last), "SELECT 1;");
   assert.throws(() => check(), /migration/i);
   copyFileSync(join(migrations, last), join(root, "migrations", last));
-  assert.throws(() => check(), /install-v2/);
-  writeFileSync(join(root, "dist/migrate.mjs"), "supports --install-v2");
+  // A legacy bundle can contain the same public option but lack the startup guards.
+  assert.throws(() => check(), /install.json/);
+  const migrator = "guarded --install";
+  const sha256 = createHash("sha256").update(migrator).digest("hex");
+  const metadata = join(root, "dist/install.json");
+  writeFileSync(metadata, JSON.stringify({ flag: "--install", sha256 }));
+  assert.throws(() => check(), /migrator/i);
+  writeFileSync(join(root, "dist/migrate.mjs"), migrator);
+  writeFileSync(metadata, JSON.stringify({ flag: "--other", sha256 }));
+  assert.throws(() => check(), /migrator/i);
+  writeFileSync(metadata, JSON.stringify({ flag: "--install", sha256 }));
   assert.equal(check().version, "0.3.0");
   for (const mismatch of [
     { name: "other" },

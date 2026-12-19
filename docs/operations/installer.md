@@ -2,9 +2,9 @@
 title: "Install a verified Wiki package with Docker Compose"
 description: "Prepare a new local Kaneo or add Wiki to a compatible Compose service."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-19"
-reason: "Explain startup environment checks, migration integrity and storage recovery."
+reason: "Use one installation command and verify the migrator against package metadata."
 tags: [technical, wiki, plugins]
 ---
 
@@ -23,11 +23,14 @@ existing installation. For the one-command demo, see [local preview](installatio
   `kaneo-wiki-host:ed9a40fb`. The installer checks the full revision label,
   internal version `2.50.0` and Plugin API v1. It never upgrades Kaneo.
   See [compatibility](compatibility.md#check-compatibility-first).
-- Use a trusted self-contained package with the guarded `--install-v2` migrator.
+- Use a trusted self-contained package with the guarded `--install` migrator.
   Check its SHA-256 against a trusted record. Plugins run with host privileges.
   The CLI checks the complete SQL inventory and checksums against the
   [installation manifest](../../plugins/wiki/scripts/install-manifest.mjs).
-  Earlier pilot archives with the same version can differ.
+  The build records the installation flag and migrator SHA-256 in
+  `dist/install.json`. Both archive and registry installs require a matching
+  record. If it is absent or stale, rebuild the package from the matching
+  checkout and verify its new digest before planning the installation.
 - Choose a private output path that does not exist under an existing directory.
   Protect the entire result, including generated passwords in `compose.yaml`.
   Never publish rendered Compose output or raw logs.

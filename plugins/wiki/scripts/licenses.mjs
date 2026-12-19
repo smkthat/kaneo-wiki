@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sha256 } from "./license-inputs.mjs";
+import { installMetadata } from "./install-manifest.mjs";
 import { migrationName } from "./migration-name.mjs";
 
 const root = dirname(import.meta.dirname);
@@ -37,7 +38,12 @@ function packageDir(id) {
 
 function inventory() {
   const packages = new Map();
-  const files = ["dist/index.d.ts", "dist/openapi.json"];
+  assert.deepEqual(
+    JSON.parse(text("dist/install.json")),
+    installMetadata(read("dist/migrate.mjs")),
+    "Rebuild stale installer metadata",
+  );
+  const files = ["dist/index.d.ts", "dist/openapi.json", "dist/install.json"];
   for (const target of ["server", "web", "migrator", "document-backfill"]) {
     const data = JSON.parse(text(`.cache/licenses-${target}.json`));
     assert(data.modules.length && Object.keys(data.files).length, `Missing ${target} inputs`);
