@@ -329,3 +329,91 @@ test("bootstrap rejects a token belonging to another npm account", async (t) => 
   );
   assert.equal(commands.filter(([command, args]) => command === "npm" && args[0] === "publish").length, 0);
 });
+
+test("publication waits for registry visibility without publishing twice", async (t) => {
+  const { env, io, commands } = fixture(t);
+  let reads = 0;
+  let waits = 0;
+  await main(
+    {
+      ...env,
+      GITHUB_REF: "refs/tags/wiki-v0.4.0",
+      GITHUB_SHA: sha,
+      WIKI_NPM_PUBLISH: "true",
+      WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0",
+    },
+    {
+      ...io,
+      registryVersion: async () => ++reads >= 4,
+      sleep: async () => {
+        waits++;
+      },
+    },
+  );
+  assert.equal(waits, 2);
+  assert.equal(commands.filter(([command]) => command === "npm").length, 1);
+});
+
+test("registry wait expires without republishing and rejects integrity errors immediately", async (t) => {
+  for (const mismatch of [false, true]) {
+    const { env, io, commands } = fixture(t);
+    let reads = 0;
+    let waits = 0;
+    await assert.rejects(
+      main(
+        {
+          ...env,
+          GITHUB_REF: "refs/tags/wiki-v0.4.0",
+          GITHUB_SHA: sha,
+          WIKI_NPM_PUBLISH: "true",
+          WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0",
+        },
+        {
+          ...io,
+          registryVersion: async () => {
+            if (++reads > 1 && mismatch) throw new Error("integrity mismatch");
+            return false;
+          },
+          sleep: async () => {
+            waits++;
+          },
+        },
+      ),
+      mismatch ? /integrity mismatch/ : /10 minutes.*Do not republish/,
+    );
+    assert.equal(waits, mismatch ? 0 : 40);
+    assert.equal(commands.filter(([command]) => command === "npm").length, 1);
+  }
+});
+
+test("slow registry responses consume the visibility wait budget", async (t) => {
+  const { env, io, commands } = fixture(t);
+  let time = 0;
+  let reads = 0;
+  await assert.rejects(
+    main(
+      {
+        ...env,
+        GITHUB_REF: "refs/tags/wiki-v0.4.0",
+        GITHUB_SHA: sha,
+        WIKI_NPM_PUBLISH: "true",
+        WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0",
+      },
+      {
+        ...io,
+        now: () => time,
+        sleep: async (ms) => {
+          time += ms;
+        },
+        registryVersion: async () => {
+          if (++reads > 1) time += 14_000;
+          return false;
+        },
+      },
+    ),
+    /10 minutes/,
+  );
+  assert.ok(time <= 615_000);
+  assert.ok(reads < 41);
+  assert.equal(commands.filter(([command]) => command === "npm").length, 1);
+});

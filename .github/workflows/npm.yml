@@ -57,7 +57,7 @@ jobs:
     needs: prepare
     if: inputs.publish && github.ref == format('refs/tags/{0}', inputs.release) && github.actor == github.repository_owner && github.repository == 'smkthat/kaneo-wiki'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     environment: npm
     permissions:
       contents: read
