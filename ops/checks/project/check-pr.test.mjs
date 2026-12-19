@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -179,10 +179,15 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   pr("develop");
   git("switch", "-c", "master");
   write("plugins/wiki/package.json", '{"version":"0.4.0"}');
-  write("CHANGELOG.md", "## Unreleased\n\n_No pending changes._\n\n## 0.4.0 - 2026-12-19\n\n### Added\n\n- A\n");
+  const released =
+    "## 0.4.0 - 2026-12-19\n\n### Added\n\n- A [pull request][pr], [pr][] and [pr]\n- [PR][full-followed](source), [collapsed-followed][](source), [inline-only](source)\n\n[Note]: This is text. [PR][visible-note]\n";
+  const definition =
+    "\n[pr]: https://example.invalid/pr/1\n[full-followed]: https://example.invalid/full/1\n[collapsed-followed]: https://example.invalid/collapsed/1\n[inline-only]: https://example.invalid/inline/1\n[visible-note]: https://example.invalid/visible/1\n";
+  write("CHANGELOG.md", "## Unreleased\n\n_No pending changes._\n\n" + released + definition);
   git("add", "plugins/wiki/package.json", "CHANGELOG.md");
   git("commit", "-m", "Released version");
-  git("update-ref", "refs/remotes/origin/master", git("rev-parse", "HEAD"));
+  const masterSha = git("rev-parse", "HEAD");
+  git("update-ref", "refs/remotes/origin/master", masterSha);
   const event = {
     pull_request: {
       head: { ref: "master", sha: git("rev-parse", "HEAD"), repo: { full_name: "owner/wiki" } },
@@ -224,8 +229,7 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   const resolvedEnv = { ...syncEnv, BASE_SHA: developSha, GITHUB_HEAD_REF: event.pull_request.head.ref };
   run(process.execPath, ["ops/checks/project/check-pr.mjs"], resolvedEnv, /include current master/);
   run("git", ["merge", "--no-commit", "master"], {}, /CONFLICT/);
-  const released = "## 0.4.0 - 2026-12-19\n\n### Added\n\n- A\n";
-  write("CHANGELOG.md", "## Unreleased\n\n### Added\n\n- B\n\n" + released);
+  write("CHANGELOG.md", "## Unreleased\n\n### Added\n\n- B\n\n" + released + definition);
   git("add", "CHANGELOG.md", "plugins/wiki/package.json");
   git("commit", "-m", "Resolve release sync on a working branch");
   event.pull_request.base.ref = "develop";
@@ -233,6 +237,109 @@ test("the develop handoff checks real commits and the index and keeps inherited 
   event.pull_request.head.sha = git("rev-parse", "HEAD");
   writeFileSync(eventPath, JSON.stringify(event));
   run(process.execPath, ["ops/checks/project/check-pr.mjs"], resolvedEnv);
+  assert.equal(existsSync(join(cwd, "node_modules")), false);
+  const unreleased = "## Unreleased\n\n### Added\n\n- B [new][next]\n\n";
+  const scenarios = [
+    ["indented duplicate", unreleased + released + "\n  " + released + definition, /exactly one released/],
+    [
+      "fenced examples",
+      unreleased +
+        "```markdown\n## 0.4.0\n[pr]: https://example.invalid/fake\n```\n\n~~~markdown\n## 0.4.0\n[pr]: https://example.invalid/fake\n~~~\n\n" +
+        released +
+        definition,
+    ],
+    ["duplicate date", unreleased + released + "\n" + released + definition, /exactly one released/],
+    [
+      "different date",
+      unreleased + released + "\n" + released.replace("2026-12-19", "2026-12-20") + definition,
+      /exactly one released/,
+    ],
+    ["invalid bare definition tail", unreleased + released + definition.replace("/1", "/1 bad text"), /Invalid/],
+    [
+      "invalid angle definition tail",
+      unreleased + released + "\n[pr]: <https://example.invalid/pr/1>suffix\n",
+      /Invalid/,
+    ],
+    [
+      "unsupported multiline definition",
+      "[pr]:\n  https://example.invalid/pr/2\n\n" + unreleased + released + definition,
+      /Invalid/,
+    ],
+    [
+      "unrelated invalid definitions",
+      "[unused]: broken tail\n[next]:\n  https://example.invalid/new\n\n" + unreleased + released + definition,
+    ],
+    ["valid reference title", unreleased + released + definition.replace("/1", '/1 "Pull request"')],
+    [
+      "full reference before parentheses",
+      unreleased + released + definition.replace("/full/1", "/full/2"),
+      /released changelog/,
+    ],
+    [
+      "collapsed reference before parentheses",
+      unreleased + released + definition.replace("/collapsed/1", "/collapsed/2"),
+      /released changelog/,
+    ],
+    ["inline link ignores reference definition", unreleased + released + definition.replace("/inline/1", "/inline/2")],
+    [
+      "visible definition-like text",
+      unreleased + released.replace("This is text.", "Changed release note.") + definition,
+      /released changelog/,
+    ],
+    [
+      "reference in visible definition-like text",
+      unreleased + released + definition.replace("/visible/1", "/visible/2"),
+      /released changelog/,
+    ],
+    ["replaced URL", unreleased + released + definition.replace("/1", "/2"), /released changelog/],
+    ["missing URL", unreleased + released, /reference/],
+    ["conflicting URL", unreleased + released + definition + definition.replace("/1", "/2"), /Conflicting/],
+    ["missing section", unreleased + definition, /exactly one released/],
+    ["changed header", unreleased + released.replace("2026-12-19", "2026-12-20") + definition, /released changelog/],
+    ["similar version", unreleased + released.replace("0.4.0", "0.4.01") + definition, /exactly one released/],
+    [
+      "moved definition and independent Unreleased link",
+      definition + "[next]: https://example.invalid/next\n\n" + unreleased + released,
+    ],
+    ["definition after paragraph", "## Unreleased\n\nNew work" + definition + "\n" + released, /reference/],
+    [
+      "definition block inside released section",
+      unreleased + released.replace("\n\n### Added", "\n" + definition + "\n### Added"),
+    ],
+    ["consecutive definitions after blank line", "## Unreleased\n\nNew work\n" + definition + "\n" + released],
+    [
+      "unrelated blank line change",
+      unreleased + released.replace("\n\n### Added", "\n\n\n### Added") + definition,
+      /released changelog/,
+    ],
+    ["new Unreleased", unreleased + released + definition + "[next]: https://example.invalid/other\n"],
+  ];
+  for (const ref of ["master", "sync/wiki-152-master"]) {
+    for (const [name, notes, failure] of scenarios) {
+      write("CHANGELOG.md", notes);
+      git("add", "CHANGELOG.md");
+      git("commit", "--allow-empty", "-m", name);
+      event.pull_request.head.ref = ref;
+      event.pull_request.head.sha = git("rev-parse", "HEAD");
+      writeFileSync(eventPath, JSON.stringify(event));
+      run(process.execPath, ["ops/checks/project/check-pr.mjs"], { ...resolvedEnv, GITHUB_HEAD_REF: ref }, failure);
+    }
+  }
+  event.pull_request.head.ref = "sync/wiki-152-master";
+  writeFileSync(eventPath, JSON.stringify(event));
+  git("update-ref", "-d", "refs/remotes/origin/master");
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], resolvedEnv, /origin\/master/);
+  write("CHANGELOG.md", unreleased + released + "\n" + released + definition);
+  git("add", "CHANGELOG.md");
+  git("commit", "-m", "Duplicate section on master");
+  git("update-ref", "refs/remotes/origin/master", git("rev-parse", "HEAD"));
+  write("CHANGELOG.md", unreleased + released + definition);
+  git("add", "CHANGELOG.md");
+  git("commit", "-m", "Valid head with duplicated master section");
+  event.pull_request.head.sha = git("rev-parse", "HEAD");
+  writeFileSync(eventPath, JSON.stringify(event));
+  run(process.execPath, ["ops/checks/project/check-pr.mjs"], resolvedEnv, /exactly one released/);
+  git("update-ref", "refs/remotes/origin/master", masterSha);
   write("CHANGELOG.md", "## Unreleased\n\n_No pending changes._\n\n" + released + "- B\n");
   git("add", "CHANGELOG.md");
   git("commit", "-m", "Incorrectly move new notes into a published section");
