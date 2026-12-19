@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.17"
+version: "1.6.18"
 date: "2026-12-19"
-reason: "Align Unreleased CI branch targets with release and manual npm workflows."
+reason: "Record the canonical task label guide for contributors and agents."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,9 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+- Contributors and agents share a [Kaneo task label guide](docs/development/task-labels.md)
+  with combinable work types, areas, colors and scoped assignment checks.
 
 - The Compose installer refuses `plan` and `prepare` when the selected host has
   `DISABLE_PLUGINS=true`, including repeat preparation. It stops before package

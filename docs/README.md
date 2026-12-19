@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.10"
+version: "1.4.11"
 date: "2026-12-19"
-reason: "Link the explicit npm publication preparation procedure."
+reason: "Expose the canonical Kaneo task label guide from the documentation index."
 tags: [wiki, plugins, reference]
 ---
 
@@ -30,6 +30,8 @@ tags: [wiki, plugins, reference]
 
 ## Develop and test
 
+- [Label tasks in Kaneo](development/task-labels.md) with the shared vocabulary,
+  combinations and scope checks.
 - [Set up a checkout](development/setup.md), review the [source layout](development/commands.md#source-layout-and-checks)
   and [run checks](development/commands.md).
 - [Add or check Wiki translations](development/commands.md#translate-wiki).

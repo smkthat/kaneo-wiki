@@ -2,9 +2,9 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.2.2"
+version: "1.2.3"
 date: "2026-12-19"
-reason: "Separate master releases from develop work and preserve explicit npm publication."
+reason: "Link the canonical task label vocabulary and require scoped, additive assignments."
 tags: [development, plugins]
 ---
 
@@ -42,6 +42,13 @@ Keep the short preview and full film as separate deliverables. Change only the r
 assets. Keep recording sessions, raw frames and render intermediates out of published files.
 
 ## Rules for each change
+
+Track each assignment in Kaneo and follow the
+[task label guide](docs/development/task-labels.md). Read the current task,
+comments and relations before work; keep its status and progress notes current.
+Combine work types, areas and flags by the agreed scope. Preserve unrelated
+labels and workflow fields, and recheck labels before handoff. Do not extend a
+project-only assignment to other projects or rename shared definitions implicitly.
 
 1. Inspect the worktree and branch. Preserve unrelated work. Keep parallel
    edits isolated. Never discard changes, delete user data or rewrite Git
