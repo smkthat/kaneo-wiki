@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.0"
+version: "1.7.1"
 date: "2026-12-19"
-reason: "Prepare the approved 0.4.0 experimental candidate without publication."
+reason: "Finalize the experimental 0.4.0 release notes after owner publication approval."
 tags: [technical, wiki, plugins]
 ---
 
@@ -25,12 +25,12 @@ _No pending changes._
 
 ### Added
 
-- First release candidate for project Wiki pages, Markdown and visual editing,
+- First experimental release for project Wiki pages, Markdown and visual editing,
   revision history, retained attachments, comments and suggestions, project labels,
   linked tasks and collaborative editing on a pinned Kaneo Plugin Host.
 - Prepare new and existing compatible installations with a verified archive or
   exact npm package, dedicated PostgreSQL storage and optional private S3 storage.
-  This is an experimental candidate; package and image publication remain separate.
+  Package and image publication remain separate operations.
 
 - The packed offline label reconciliation tool repairs YAML/BOM and trash indexes
   before guarded startup after old-schema upgrades. It previews changes by default
@@ -238,8 +238,8 @@ Tested host target: usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017 (mai
 Plugin API v1, Linux ARM64 containers and one Kaneo process. The host internally
 reports 2.50.0; this version string alone is not a compatibility guarantee.
 Stable Kaneo 2.52.0 and 2.53.0 lack Plugin Host. Other revisions, architectures
-and multiple replicas require separate qualification. The intended npm channel
-is `experimental`; this candidate does not authorize publication.
+and multiple replicas require separate qualification. The npm distribution channel
+is `experimental`.
 See the [compatibility matrix][v040-24].
 
 ### Upgrade
