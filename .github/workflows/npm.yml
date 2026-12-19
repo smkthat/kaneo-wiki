@@ -1,0 +1,77 @@
+name: Prepare or publish Wiki on npm
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Published GitHub release tag, wiki-vX.Y.Z"
+        required: true
+        type: string
+      sha256:
+        description: "Reviewed SHA-256 of the GitHub release archive"
+        required: true
+        type: string
+      publish:
+        description: "Publish the verified archive to npm experimental"
+        type: boolean
+        default: false
+      confirmation:
+        description: "For publication, type kaneo-plugin-wiki@X.Y.Z"
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: wiki-npm-publication
+  cancel-in-progress: false
+env:
+  WIKI_NPM_RELEASE: ${{ inputs.release }}
+  WIKI_NPM_SHA256: ${{ inputs.sha256 }}
+  WIKI_NPM_CONFIRM: ${{ inputs.confirmation }}
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/develop' && github.actor == github.repository_owner && github.repository == 'smkthat/kaneo-wiki'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      WIKI_NPM_DIRECTORY: ${{ runner.temp }}/wiki-npm
+    outputs:
+      sha: ${{ steps.prepare.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Verify the release archive and rehearse npm publication
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WIKI_NPM_PUBLISH: "false"
+        run: node ops/release/npm-release.mjs
+  publish:
+    needs: prepare
+    if: inputs.publish && github.ref == 'refs/heads/develop' && github.actor == github.repository_owner && github.repository == 'smkthat/kaneo-wiki'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm
+    env:
+      WIKI_NPM_DIRECTORY: ${{ runner.temp }}/wiki-npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Recheck and publish the exact archive with provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WIKI_NPM_PUBLISH: "true"
+        run: node ops/release/npm-release.mjs

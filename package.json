@@ -8,9 +8,9 @@
   },
   "scripts": {
     "sdk:build": "pnpm --filter @kaneo/plugin-sdk exec node scripts/build-lib.mjs && pnpm --filter @kaneo/plugin-sdk exec node scripts/build-cli.mjs",
-    "build": "pnpm sdk:build && pnpm --filter @local/kaneo-wiki build",
-    "typecheck": "pnpm --filter @local/kaneo-wiki typecheck",
-    "test": "pnpm --filter @local/kaneo-wiki test",
+    "build": "pnpm sdk:build && pnpm --filter kaneo-plugin-wiki build",
+    "typecheck": "pnpm --filter kaneo-plugin-wiki typecheck",
+    "test": "pnpm --filter kaneo-plugin-wiki test",
     "lint": "vp lint --deny-warnings && node ops/checks/project/check-structure.mjs",
     "prepare": "husky",
     "format": "vp fmt --write",

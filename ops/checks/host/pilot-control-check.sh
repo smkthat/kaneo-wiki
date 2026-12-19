@@ -96,7 +96,7 @@ pilot exec -T postgres psql -U kaneo -v ON_ERROR_STOP=1 <<SQL
 CREATE ROLE wiki LOGIN PASSWORD '$CHECK_SECRET';
 CREATE DATABASE wiki OWNER wiki;
 SQL
-pilot run --rm --no-deps kaneo node /kaneo/node_modules/@local/kaneo-wiki/dist/migrate.mjs
+pilot run --rm --no-deps kaneo node /kaneo/node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 # shellcheck disable=SC2016 # Resolve credentials inside MinIO.
 pilot exec -T minio sh -ec '
   mc alias set fixture http://127.0.0.1:9000 fixture "$MINIO_ROOT_PASSWORD" >/dev/null
@@ -125,7 +125,7 @@ control backup
 PILOT_PROJECT="" refuses update
 PILOT_SHA256=$(printf '%064d' 0) refuses update
 mkdir -p output/package/dist
-cp ops/runtime/node_modules/@local/kaneo-wiki/package.json output/package/
+cp ops/runtime/node_modules/kaneo-plugin-wiki/package.json output/package/
 touch output/package/dist/migrate.mjs
 tar -czf output/incomplete.tgz -C output package
 PILOT_ARCHIVE=output/incomplete.tgz PILOT_SHA256=$(shasum -a 256 output/incomplete.tgz | cut -d' ' -f1) refuses update
@@ -158,7 +158,7 @@ restore create --pull never postgres minio
 mkdir output/restored
 tar -xf "$PILOT_BACKUP/kaneo.tar" -C output/restored
 cmp output/restored/kaneo.config.mjs ops/host/kaneo.config.mjs
-cmp output/restored/node_modules/@local/kaneo-wiki/dist/migrate.mjs ops/runtime/node_modules/@local/kaneo-wiki/dist/migrate.mjs
+cmp output/restored/node_modules/kaneo-plugin-wiki/dist/migrate.mjs ops/runtime/node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 docker cp -a - "$(restore ps -aq postgres):/var/lib/postgresql/data" < "$PILOT_BACKUP/postgres.tar"
 docker cp -a - "$(restore ps -aq minio):/data" < "$PILOT_BACKUP/minio.tar"
 restore up -d --wait --pull never postgres minio

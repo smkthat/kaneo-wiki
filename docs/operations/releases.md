@@ -2,16 +2,16 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.6"
+version: "1.2.7"
 date: "2026-12-19"
-reason: "Update links and commands for operations grouped by purpose."
+reason: "Use the public npm package name and document explicit publication preparation."
 tags: [technical, wiki, plugins]
 ---
 
 # Wiki versioning and releases
 
 The owner’s merge of a **release PR** into `develop` triggers GitHub publication
-of `@local/kaneo-wiki` after checks pass. Obtain explicit release approval before
+of `kaneo-plugin-wiki` after checks pass. Obtain explicit release approval before
 merging. Ordinary merges never publish. Direct pushes do not trigger
 this workflow. Deployment requires separate authorization.
 
@@ -161,8 +161,76 @@ for the same version are serialized.
 
 The publisher creates a `wiki-vX.Y.Z` draft at the merge SHA, attaches the archive
 and checksums, verifies both downloads and publishes. It rechecks the tag and
-files after publication. Link the release from the PR. The workflow never publishes
-to npm or deploys.
+files after publication. Link the release from the PR. The release workflow never
+publishes to npm or deploys. The separate manual
+[npm workflow](#prepare-npm-publication) handles npm preparation and publication.
+
+## Prepare npm publication
+
+This procedure prepares `kaneo-plugin-wiki` on npm after the existing GitHub
+release procedure. The [manual workflow](../../.github/workflows/npm.yml) accepts
+only an owner-triggered run from `develop`. Ordinary PRs, pushes and GitHub release
+merges do not trigger it. Obtain separate owner approval before publishing.
+
+### Prerequisites
+
+- Select a published stable `wiki-vX.Y.Z` GitHub release built with this procedure.
+  The first npm distribution is experimental and uses the `experimental` dist-tag,
+  leaving `latest` unchanged. The package version still comes from the approved
+  release PR. Do not bump it in a preparation PR.
+- Review the release source, archive SHA-256, license inventory, notices, README,
+  package metadata and the pinned host compatibility checks. Keep plugin ID `wiki`.
+- Confirm the npm account that owns `kaneo-plugin-wiki`. Configure a trusted
+  publisher for GitHub owner `smkthat`, repository `kaneo-wiki`, workflow filename
+  `npm.yml` and environment `npm`, allowing direct npm publication. Configure the
+  GitHub `npm` environment for owner approval and `develop` runs before enabling
+  publication. Never place registry credentials in this repository.
+- A new package may require a separately approved first-publication/bootstrap
+  step before its npm settings are available. Decide that with the owner using
+  the [current npm setup instructions](https://docs.npmjs.com/trusted-publishers/).
+  A local dry-run cannot prove OIDC permissions or provenance generation.
+
+### Rehearse and publish
+
+In GitHub Actions, select **Prepare or publish Wiki on npm**, run it from
+`develop`, enter the release tag and the independently reviewed archive SHA-256,
+and keep **publish** disabled. The job downloads the archive and `SHA256SUMS`,
+checks the release tag, source SHA, package identity, installation manifest,
+SQL checksums and catalog metadata, then runs `npm publish --dry-run` on that
+archive with lifecycle scripts disabled. It installs no project dependencies.
+
+Review the successful run and obtain release approval. Run the same workflow
+with the same tag and digest, enable **publish**, and enter the exact confirmation
+`kaneo-plugin-wiki@X.Y.Z`. The publication job checks out the release SHA,
+revalidates the inputs and archive, then publishes those bytes with provenance
+through OIDC. Only this job can request an ID token. Published source must remain
+public for npm provenance.
+
+A retry accepts an existing version only when its registry SHA-512 integrity
+matches the archive. Different bytes or registry failures stop the run. The job
+never overwrites versions or changes dist-tags on a retry. If publication succeeds
+but verification is interrupted, retry the same release and digest. Verify the
+registry's version, integrity, `experimental` tag and provenance before announcing
+availability. Test the downloaded npm archive using the installer guide.
+
+### Compatibility and earlier pilot names
+
+The public name replaces the unpublished `@local/kaneo-wiki` pilot package.
+Rebuild old archives, change imports and installed package paths, and retain
+`kaneo.id` as `wiki`. PostgreSQL advisory lock identifiers retain their old names
+so older and newer migrators coordinate. No SQL migration or data move is needed
+solely for the npm rename. Stop the host, back up configuration, databases and
+objects, and rehearse the replacement on disposable data before a live change.
+The original pilot controller recognizes the legacy installed identity for backup
+and candidate inspection. A legacy host config requires the documented manual
+upgrade because the controller refuses configuration drift.
+
+The public registry currently lacks `@kaneo/config`. Do not advertise a verified
+`kaneo plugin add` path until that dependency is available and the exact host/CLI
+pair passes testing. The [verified archive/Compose installer](installer.md)
+remains the tested preparation path. See [compatibility](compatibility.md) for
+the pinned host and the limits of version-only checks. Formal acceptance of the
+installation research and the compatibility matrix remain release prerequisites.
 
 ## Verify a download
 
@@ -173,7 +241,7 @@ On Linux, run the following there. On macOS use `shasum -a 256 -c SHA256SUMS`.
 sha256sum -c SHA256SUMS
 ```
 
-Expect `local-kaneo-wiki-X.Y.Z.tgz: OK` before using the archive for a
+Expect `kaneo-plugin-wiki-X.Y.Z.tgz: OK` before using the archive for a
 [host upgrade](maintenance.md#upgrade-an-existing-pilot).
 
 ## Recover a failed run

@@ -36,7 +36,7 @@ test("the prepare containers use the same config paths as the real entrypoint", 
     environments.push(settings);
     const plugins = [{ id: "goals", packageName: "goals", version: "1", status: "ok" }];
     if (selected !== config)
-      plugins.push({ id: "wiki", packageName: "@local/kaneo-wiki", version: "0.3.0", status: "ok" });
+      plugins.push({ id: "wiki", packageName: "kaneo-plugin-wiki", version: "0.3.0", status: "ok" });
     return JSON.stringify({ configPath: selected, kaneoVersion: "2.50.0", failed: 0, plugins });
   };
   verifyLoader("fixture", { config }, "/fixture", "0.3.0", run);

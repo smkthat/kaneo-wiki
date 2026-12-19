@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.1.0"
-date: "2026-12-17"
-reason: "Describe migration 011 and the packed document target backfill."
+version: "1.1.1"
+date: "2026-12-19"
+reason: "Use the public npm package name and document explicit publication preparation."
 tags: [technical, wiki, plugins]
 ---
 
@@ -118,7 +118,7 @@ upgrade, verify that `WIKI_DATABASE_URL` points to the dedicated Wiki database.
 Run this from the plugin runtime directory before starting Kaneo.
 
 ```bash
-node node_modules/@local/kaneo-wiki/dist/migrate.mjs
+node node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 ```
 
 The packed migrator includes `pg`. It checks SQL checksums and applies missing
@@ -127,7 +127,7 @@ successful exit. A second run should apply nothing. Never edit applied migration
 
 For older archives without `dist/migrate.mjs`, use the matching source checkout,
 frozen dependencies and the same database URL. From the repository root, run
-`pnpm --filter @local/kaneo-wiki exec node scripts/migrate.mjs`.
+`pnpm --filter kaneo-plugin-wiki exec node scripts/migrate.mjs`.
 
 | [Migration](../../plugins/wiki/migrations) | Data                                                                                                                                                         |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -147,7 +147,7 @@ plugin runtime directory, set `WORKSPACE_ID` and `PROJECT_ID` to the source
 workspace and project IDs and run:
 
 ```bash
-node node_modules/@local/kaneo-wiki/dist/backfill-document-targets.mjs "$WORKSPACE_ID" "$PROJECT_ID"
+node node_modules/kaneo-plugin-wiki/dist/backfill-document-targets.mjs "$WORKSPACE_ID" "$PROJECT_ID"
 ```
 
 The dry run prints the number of resolvable links. Repeat with `--apply` to

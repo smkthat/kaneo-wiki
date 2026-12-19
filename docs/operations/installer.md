@@ -2,9 +2,9 @@
 title: "Install a verified Wiki package with Docker Compose"
 description: "Prepare a new local Kaneo or add Wiki to a compatible Compose service."
 status: ACTIVE
-version: "1.0.2"
+version: "1.0.3"
 date: "2026-12-19"
-reason: "Use one installation command and verify the migrator against package metadata."
+reason: "Use the public npm package name and document explicit publication preparation."
 tags: [technical, wiki, plugins]
 ---
 
@@ -51,7 +51,7 @@ array as follows. Set `REGISTRY` to its HTTPS origin and `digest` independently.
 The project has no public package or published combined image.
 
 ```bash
-source_args=(--npm @local/kaneo-wiki@0.3.0 --registry "${REGISTRY:?}" --sha256 "${digest:?}")
+source_args=(--npm kaneo-plugin-wiki@0.3.0 --registry "${REGISTRY:?}" --sha256 "${digest:?}")
 ```
 
 The registry path accepts an exact version, a same-origin tarball up to 32 MiB,

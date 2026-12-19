@@ -28,7 +28,7 @@ test-ops: ## Run the operations suites without scanning the pilot runtime.
 	node --test "ops/{checks,dev,host,install,pilot,preview,release}/**/*.test.mjs"
 
 test: test-ops ## Run fast tests. Set TEST to one plugin test file to focus the run.
-	env -u WIKI_TEST_DATABASE_URL -u WIKI_TEST_S3_ENDPOINT pnpm --filter @local/kaneo-wiki test $${TEST:+"$$TEST"}
+	env -u WIKI_TEST_DATABASE_URL -u WIKI_TEST_S3_ENDPOINT pnpm --filter kaneo-plugin-wiki test $${TEST:+"$$TEST"}
 
 docs-check: ## Check Markdown, metadata, relative links and anchors.
 	pnpm exec markdownlint-cli2 "*.md" "docs/**/*.md" ".github/PULL_REQUEST_TEMPLATE.md"
@@ -51,7 +51,7 @@ check-develop: ## Check that the current commit and index exclude .work/ before 
 	node ops/checks/project/check-pr.mjs --develop
 
 pack: build ## Verify the package, print the archive path and SHA-256.
-	pnpm --filter @local/kaneo-wiki pack --pack-destination "$$PWD/output/wiki-release"
+	pnpm --filter kaneo-plugin-wiki pack --pack-destination "$$PWD/output/wiki-release"
 	@node ops/release/wiki-release.mjs --dry-run > /dev/null
 	@node plugins/wiki/scripts/licenses.mjs --check "$(ARCHIVE)"
 	@awk '{print $$1 "  output/wiki-release/" $$2}' output/wiki-release/SHA256SUMS

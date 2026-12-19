@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { installMetadata } from "../../plugins/wiki/scripts/install-manifest.mjs";
+import { releaseIdentity, registryVersion, publicationArgs, dispatch, npmMetadata, main } from "./npm-release.mjs";
+
+const sha = "a".repeat(40);
+const tag = "wiki-v0.4.0";
+const release = {
+  draft: false,
+  prerelease: false,
+  tag_name: tag,
+  target_commitish: sha,
+  body: `Notes\n\nCommit: ${sha}\n`,
+};
+const ref = { object: { type: "commit", sha } };
+
+test("only a published Wiki release with matching immutable source can be selected", () => {
+  assert.deepEqual(releaseIdentity(release, ref, tag), {
+    version: "0.4.0",
+    sha,
+    archive: "kaneo-plugin-wiki-0.4.0.tgz",
+  });
+  for (const change of [
+    { draft: true },
+    { prerelease: true },
+    { tag_name: "other" },
+    { target_commitish: "develop" },
+    { body: "Notes" },
+  ])
+    assert.throws(() => releaseIdentity({ ...release, ...change }, ref, tag));
+  assert.throws(() => releaseIdentity(release, { object: { type: "tag", sha } }, tag));
+  for (const name of ["v0.4.0", "wiki-v0.4.0-rc.1", "wiki-v00.4.0", "../wiki-v0.4.0"])
+    assert.throws(() => releaseIdentity(release, ref, name));
+});
+
+test("publication requires develop, the repository owner and an exact confirmation", () => {
+  const env = {
+    GITHUB_EVENT_NAME: "workflow_dispatch",
+    GITHUB_REPOSITORY: "smkthat/kaneo-wiki",
+    GITHUB_ACTOR: "smkthat",
+    GITHUB_REF: "refs/heads/develop",
+    WIKI_NPM_PUBLISH: "false",
+  };
+  assert.equal(dispatch(env, "0.4.0"), false);
+  assert.throws(() => dispatch({ ...env, WIKI_NPM_PUBLISH: "true" }, "0.4.0"));
+  assert.equal(
+    dispatch({ ...env, WIKI_NPM_PUBLISH: "true", WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0" }, "0.4.0"),
+    true,
+  );
+  for (const change of [
+    { GITHUB_EVENT_NAME: "push" },
+    { GITHUB_ACTOR: "other" },
+    { GITHUB_REF: "refs/heads/main" },
+    { GITHUB_REPOSITORY: "fork/plugins" },
+    { WIKI_NPM_PUBLISH: "yes" },
+  ])
+    assert.throws(() => dispatch({ ...env, ...change }, "0.4.0"));
+});
+
+test("npm always uses the exact archive, disables scripts and selects the experimental channel", () => {
+  const args = publicationArgs("/tmp/candidate.tgz", false);
+  assert.deepEqual(args, [
+    "publish",
+    "/tmp/candidate.tgz",
+    "--ignore-scripts",
+    "--access",
+    "public",
+    "--tag",
+    "experimental",
+    "--registry",
+    "https://registry.npmjs.org",
+    "--dry-run",
+  ]);
+  assert.deepEqual(publicationArgs("/tmp/candidate.tgz", true), [...args.slice(0, -1), "--provenance"]);
+});
+
+test("retry verifies exact registry bytes and refuses conflicts and registry errors", async () => {
+  const bytes = Buffer.from("synthetic archive");
+  const manifest = {
+    name: "kaneo-plugin-wiki",
+    version: "0.4.0",
+    dist: { integrity: "sha512-" + createHash("sha512").update(bytes).digest("base64") },
+  };
+  assert.equal(await registryVersion("0.4.0", bytes, async () => new Response(null, { status: 404 })), false);
+  assert.equal(await registryVersion("0.4.0", bytes, async () => Response.json(manifest)), true);
+  for (const value of [
+    { ...manifest, name: "other" },
+    { ...manifest, version: "0.3.0" },
+    { ...manifest, dist: { integrity: "sha512-other" } },
+  ])
+    await assert.rejects(registryVersion("0.4.0", bytes, async () => Response.json(value)));
+  await assert.rejects(registryVersion("0.4.0", bytes, async () => new Response(null, { status: 503 })));
+  await assert.rejects(
+    registryVersion("0.4.0", bytes, async () => {
+      throw Error("offline");
+    }),
+    /offline/,
+  );
+});
+
+test("npm metadata rejects install scripts, missing catalog fields and changed entry points", () => {
+  const pkg = JSON.parse(readFileSync("plugins/wiki/package.json", "utf8"));
+  npmMetadata(pkg);
+  for (const change of [
+    { keywords: [] },
+    { repository: {} },
+    { description: "" },
+    { type: "commonjs" },
+    { exports: {} },
+    { kaneo: { id: "other" } },
+    { scripts: { postinstall: "node evil.js" } },
+  ])
+    assert.throws(() => npmMetadata({ ...pkg, ...change }));
+});
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), "wiki-npm-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "package");
+  mkdirSync(join(root, "dist/web"), { recursive: true });
+  mkdirSync(join(root, "migrations"));
+  const pkg = JSON.parse(readFileSync("plugins/wiki/package.json", "utf8"));
+  pkg.version = "0.4.0";
+  writeFileSync(join(root, "package.json"), JSON.stringify(pkg));
+  for (const file of ["dist/index.js", "dist/server.js", "dist/web/index.js", "LICENSE", "THIRD_PARTY_NOTICES.txt"])
+    writeFileSync(join(root, file), "synthetic fixture");
+  writeFileSync(join(root, "README.md"), "Experimental. See docs/operations/installer.md");
+  const migrator = "guarded --install";
+  writeFileSync(join(root, "dist/migrate.mjs"), migrator);
+  writeFileSync(join(root, "dist/install.json"), JSON.stringify(installMetadata(migrator)));
+  for (const file of readdirSync("plugins/wiki/migrations").filter((file) => file.endsWith(".sql")))
+    copyFileSync(join("plugins/wiki/migrations", file), join(root, "migrations", file));
+  const bytes = execFileSync("tar", ["-czf", "-", "package"], { cwd: dir });
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const env = {
+    GITHUB_EVENT_NAME: "workflow_dispatch",
+    GITHUB_REPOSITORY: "smkthat/kaneo-wiki",
+    GITHUB_ACTOR: "smkthat",
+    GITHUB_REF: "refs/heads/develop",
+    WIKI_NPM_PUBLISH: "false",
+    WIKI_NPM_RELEASE: tag,
+    WIKI_NPM_SHA256: digest,
+    WIKI_NPM_DIRECTORY: join(dir, "output"),
+    GITHUB_OUTPUT: join(dir, "outputs"),
+  };
+  const commands = [];
+  let published = false;
+  const io = {
+    github: async (path) => (path.startsWith("/releases/") ? release : ref),
+    asset: async (_release, _tag, file) =>
+      file === "SHA256SUMS" ? Buffer.from(`${digest}  kaneo-plugin-wiki-0.4.0.tgz\n`) : bytes,
+    registryVersion: async () => published,
+    run: (command, args) => {
+      commands.push([command, args]);
+      if (command === "git") return sha;
+      assert.equal(command, "npm");
+      if (!args.includes("--dry-run")) published = true;
+    },
+  };
+  return { env, io, commands };
+}
+
+test("dry-run validates a complete archive and never invokes real publication", async (t) => {
+  const { env, io, commands } = fixture(t);
+  await main(env, io);
+  assert.equal(commands.length, 1);
+  assert.ok(commands[0][1].includes("--dry-run"));
+  assert.ok(!commands[0][1].includes("--provenance"));
+  assert.match(readFileSync(env.GITHUB_OUTPUT, "utf8"), /sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
+});
+
+test("confirmed publication checks out the release source and repeats without publishing twice", async (t) => {
+  const { env, io, commands } = fixture(t);
+  const publish = { ...env, WIKI_NPM_PUBLISH: "true", WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0" };
+  await main(publish, io);
+  await main(publish, io);
+  assert.equal(commands.filter(([command]) => command === "npm").length, 1);
+  assert.ok(commands.find(([command]) => command === "npm")[1].includes("--provenance"));
+});
+
+test("digest drift, changed release assets, bad source and missing confirmation stop before npm", async (t) => {
+  const { env, io, commands } = fixture(t);
+  await assert.rejects(main({ ...env, WIKI_NPM_SHA256: "b".repeat(64) }, io), /digest/);
+  await assert.rejects(main(env, { ...io, asset: async () => Buffer.from("changed") }));
+  await assert.rejects(main({ ...env, WIKI_NPM_PUBLISH: "true" }, io), /confirmation/);
+  await assert.rejects(
+    main(
+      { ...env, WIKI_NPM_PUBLISH: "true", WIKI_NPM_CONFIRM: "kaneo-plugin-wiki@0.4.0" },
+      { ...io, run: () => "b".repeat(40) },
+    ),
+    /checkout/,
+  );
+  assert.equal(commands.length, 0);
+});

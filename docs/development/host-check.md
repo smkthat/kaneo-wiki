@@ -2,9 +2,9 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.7"
+version: "1.1.8"
 date: "2026-12-19"
-reason: "Update links and commands for operations grouped by purpose."
+reason: "Use the public npm package name and document explicit publication preparation."
 tags: [technical, wiki, plugins]
 ---
 
@@ -44,8 +44,8 @@ Return to the plugin repository. Substitute the archive from
 Run both modes in sequence.
 
 ```bash
-bash ops/checks/host/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz
-bash ops/checks/host/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
+bash ops/checks/host/check-host.sh output/wiki-release/kaneo-plugin-wiki-0.3.0.tgz
+bash ops/checks/host/check-host.sh output/wiki-release/kaneo-plugin-wiki-0.3.0.tgz --files
 ```
 
 Each run creates a Compose project, installs the package, applies migrations,
@@ -86,7 +86,7 @@ it. Keep this file private, outside Git, shared logs and the runtime mount.
   run_dir=$(mktemp -d "$branch_dir/host-check.XXXXXXXX")
   printf 'Test accounts: %s\n' "$run_dir/wiki-accounts.json"
   WIKI_CHECK_PAUSE=1 WIKI_CHECK_FIXTURE="$run_dir/wiki-accounts.json" \
-    bash ops/checks/host/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
+    bash ops/checks/host/check-host.sh output/wiki-release/kaneo-plugin-wiki-0.3.0.tgz --files
 )
 ```
 

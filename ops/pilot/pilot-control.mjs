@@ -24,7 +24,9 @@ import { isDeepStrictEqual } from "node:util";
 const ops = dirname(import.meta.dirname);
 const root = dirname(ops);
 const runtime = join(ops, "runtime");
-const installedWiki = join(runtime, "node_modules/@local/kaneo-wiki");
+const installedWiki = existsSync(join(runtime, "node_modules/kaneo-plugin-wiki/package.json"))
+  ? join(runtime, "node_modules/kaneo-plugin-wiki")
+  : join(runtime, "node_modules/@local/kaneo-wiki");
 const sources = { postgres: "/var/lib/postgresql/data", minio: "/data", kaneo: "/kaneo" };
 const services = Object.keys(sources);
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
@@ -43,9 +45,10 @@ function requirePilot(condition, message) {
   if (!condition) throw new Refusal(message);
 }
 
-function packageVersion(manifest) {
+function packageVersion(manifest, legacy = false) {
   requirePilot(
-    manifest.name === "@local/kaneo-wiki" &&
+    (manifest.name === "kaneo-plugin-wiki" ||
+      (legacy && manifest.name === "@local/kaneo-wiki" && manifest.kaneo?.id === "wiki")) &&
       typeof manifest.version === "string" &&
       /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(manifest.version),
     "Expected a stable Wiki package.",
@@ -55,7 +58,7 @@ function packageVersion(manifest) {
 
 export function verifyCandidate(installed, archive) {
   const member = (name) => execFileSync("tar", ["-xOzf", resolve(archive), `package/${name}`], { stdio: "pipe" });
-  const current = packageVersion(json(join(installed, "package.json")));
+  const current = packageVersion(json(join(installed, "package.json")), true);
   const version = packageVersion(JSON.parse(member("package.json")));
   requirePilot(version.localeCompare(current, "en", { numeric: true }) >= 0, "Refusing a Wiki downgrade.");
   const files = run("tar", ["-tzf", resolve(archive)]).split("\n");
@@ -157,7 +160,7 @@ function installation(project, offline) {
       /^[a-z0-9][a-z0-9.-]+$/.test(env.WIKI_S3_BUCKET),
     "Unsupported storage or host configuration.",
   );
-  const version = packageVersion(json(join(installedWiki, "package.json")));
+  const version = packageVersion(json(join(installedWiki, "package.json")), true);
   return { containers, identity, version, env };
 }
 
@@ -252,7 +255,7 @@ async function update(pilot, archive, checksum) {
   run("bash", [join(ops, "checks/host/install-packed.sh"), artifact], {
     env: { ...process.env, WIKI_CHECK_HOST: "1", CHECK_RUNTIME: next },
   });
-  const version = packageVersion(json(join(next, "node_modules/@local/kaneo-wiki/package.json")));
+  const version = packageVersion(json(join(next, "node_modules/kaneo-plugin-wiki/package.json")));
   requirePilot(
     isDeepStrictEqual(identity, installation(identity.project, true).identity),
     "Pilot changed during staging.",
@@ -275,7 +278,7 @@ async function update(pilot, archive, checksum) {
       `${next}:/kaneo:ro`,
       identity.kaneo.image,
       "node",
-      "/kaneo/node_modules/@local/kaneo-wiki/dist/migrate.mjs",
+      "/kaneo/node_modules/kaneo-plugin-wiki/dist/migrate.mjs",
     ],
     { env: { ...process.env, WIKI_DATABASE_URL: env.WIKI_DATABASE_URL } },
   );

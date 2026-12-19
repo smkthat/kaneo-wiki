@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { candidate, loaderEnv, inventory, compare, connection } from "./policy.mjs";
 
-const plugin = "/opt/wiki/node_modules/@local/kaneo-wiki";
+const plugin = "/opt/wiki/node_modules/kaneo-plugin-wiki";
 function stage(name, fn) {
   try {
     return fn();

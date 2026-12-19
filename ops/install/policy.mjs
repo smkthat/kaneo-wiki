@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 export const revision = "ed9a40fb66dfc2a756e1023b294033dfd0b57017";
 export const host = "kaneo-wiki-host:" + revision.slice(0, 8);
 export const engine = "2.50.0";
-export const packageName = "@local/kaneo-wiki";
+export const packageName = "kaneo-plugin-wiki";
 export const defaultConfig = "/kaneo/kaneo.config.mjs";
 
 export function target(project, image, container, prepared) {

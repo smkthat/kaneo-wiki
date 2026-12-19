@@ -1,4 +1,4 @@
-import wiki from "@local/kaneo-wiki";
+import wiki from "kaneo-plugin-wiki";
 
 export default {
   plugins: [
