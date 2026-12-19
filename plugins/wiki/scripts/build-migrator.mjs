@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { installMetadata } from "./install-manifest.mjs";
 import { build } from "vite";
 import { licenseInputs } from "./license-inputs.mjs";
 
@@ -13,6 +15,9 @@ await build({
     rolldownOptions: { output: { entryFileNames: "migrate.mjs" } },
   },
 });
+
+const metadata = installMetadata(readFileSync("dist/migrate.mjs"));
+writeFileSync("dist/install.json", JSON.stringify(metadata) + "\n");
 
 await build({
   configFile: false,

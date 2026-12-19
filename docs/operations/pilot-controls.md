@@ -2,9 +2,9 @@
 title: "Compose pilot backups and updates"
 description: "Check the original pilot, take a cold backup, update Wiki and test recovery."
 status: ACTIVE
-version: "1.1.6"
-date: "2026-12-17"
-reason: "Identify the pilot image and link to its verified build instructions."
+version: "1.1.7"
+date: "2026-12-19"
+reason: "Update links and commands for operations grouped by purpose."
 tags: [technical, wiki, plugins]
 ---
 
@@ -58,7 +58,7 @@ to overwrite an existing file.
 
 PostgreSQL runs [the initializer](../../ops/init-db.sql) on an empty volume.
 Set `PILOT_PROJECT` to the exact Compose project name. After starting its
-MinIO service, run `bash ops/provision-storage.sh` once to create the bucket,
+MinIO service, run `bash ops/pilot/provision-storage.sh` once to create the bucket,
 Wiki user and policy.
 
 ### Finish an interrupted storage setup
@@ -76,7 +76,7 @@ docker compose --env-file ops/.env -p "${PILOT_PROJECT:?Choose the original proj
 After correcting the cause of the failure, run the following command.
 
 ```bash
-bash ops/provision-storage.sh --resume
+bash ops/pilot/provision-storage.sh --resume
 ```
 
 The script checks the project volume, bucket and user credentials. It requires
@@ -133,7 +133,7 @@ outside the checkout or directly under `output/`.
 | `kaneo.tar`     | Runtime with installed packages and host configuration                      |
 | `manifest.json` | Project, container and image IDs, stop times, timestamp and SHA-256 digests |
 
-The [script](../../ops/pilot-control.mjs) rereads each stopped mount and compares
+The [script](../../ops/pilot/pilot-control.mjs) rereads each stopped mount and compares
 its digest with the archive before writing the manifest. Exclude incomplete backups
 from recovery. Save the Compose files, matching images and credentials separately.
 Encrypt the backups and keep a protected copy off the machine.
@@ -218,10 +218,10 @@ this installation before updating it.
 ## Rehearse with synthetic data
 
 With all three pilot images available locally, pass a trusted package to the
-[rehearsal script](../../ops/pilot-control-check.sh). It also needs OpenSSL.
+[rehearsal script](../../ops/checks/host/pilot-control-check.sh). It also needs OpenSSL.
 
 ```bash
-bash ops/pilot-control-check.sh "${PILOT_ARCHIVE:?Choose a trusted package}"
+bash ops/checks/host/pilot-control-check.sh "${PILOT_ARCHIVE:?Choose a trusted package}"
 ```
 
 The script creates two disposable projects without published ports, tests

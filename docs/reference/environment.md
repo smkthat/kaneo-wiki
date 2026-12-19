@@ -1,10 +1,10 @@
 ---
 title: "Wiki environment variables"
-description: "Find the settings for the local preview, development host and original Compose pilot."
+description: "Find settings for the package installer, local preview, development host and original pilot."
 status: ACTIVE
-version: "1.0.0"
-date: "2026-12-16"
-reason: "Map each launch mode to its private files, generated credentials and shell overrides."
+version: "1.0.2"
+date: "2026-12-19"
+reason: "Distinguish installer settings from preview and pilot configuration."
 tags: [wiki, reference]
 ---
 
@@ -14,11 +14,12 @@ Choose the row for the command you use. None of these launchers requires a
 root `.env`. Keep populated files private and preserve them with the matching
 data. Changing a generated password does not update an existing database.
 
-| Launch mode                                                         | Generated file            | Operator input                                                                                    |
-| ------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| [Local preview](../operations/installation.md)                      | `.wiki-local/preview.env` | Optional `.wiki-local/storage.env` from the [storage template](../operations/storage.env.example) |
-| [Development](../development/setup.md)                              | `output/dev/.env`         | Shell overrides only                                                                              |
-| [Original pilot](../operations/pilot-controls.md#pilot-credentials) | None at startup           | `ops/.env` following the [pilot template](../../ops/.env.example)                                 |
+| Launch mode                                                         | Generated file            | Operator input                                                                                     |
+| ------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Local preview](../operations/installation.md)                      | `.wiki-local/preview.env` | Optional `.wiki-local/storage.env` from the [storage template](../operations/storage.env.example)  |
+| [Development](../development/setup.md)                              | `output/dev/.env`         | Shell overrides only                                                                               |
+| [Package installer](../operations/installer.md)                     | Private Compose files     | `WIKI_PORT` (45891), `WIKI_FILE_PORT` (45893), dedicated URL and S3 settings for external services |
+| [Original pilot](../operations/pilot-controls.md#pilot-credentials) | None at startup           | `ops/.env` following the [pilot template](../../ops/.env.example)                                  |
 
 ## Local preview
 
@@ -35,7 +36,7 @@ and reuses the saved port. It generates these private values once.
 
 ## Wiki database and storage
 
-[The host configuration](../../ops/kaneo.config.mjs) reads `WIKI_DATABASE_URL`
+[The host configuration](../../ops/host/kaneo.config.mjs) reads `WIKI_DATABASE_URL`
 for Wiki's PostgreSQL connection. Compose builds it separately from Kaneo's
 `DATABASE_URL`. Only the seven S3 settings below belong in the preview's
 [optional storage file](../operations/maintenance.md#storage).
@@ -51,13 +52,13 @@ for Wiki's PostgreSQL connection. Compose builds it separately from Kaneo's
 
 ## Development
 
-[The development script](../../ops/dev.sh) generates `DEV_DB_SECRET` and
+[The development script](../../ops/dev/dev.sh) generates `DEV_DB_SECRET` and
 `DEV_WIKI_SECRET` for the Kaneo and Wiki database roles, `DEV_AUTH_SECRET`
 for authentication and `DEV_S3_SECRET` for MinIO.
 
 - `WIKI_DEV_FILES` defaults to `1`. The script provisions MinIO and sets
   `DEV_BUCKET=wiki-dev`. Use `0` to stop storage and run without files.
-- `WIKI_DEV_MINIO_IMAGE` overrides the [pinned image](../../ops/compose.dev.yml).
+- `WIKI_DEV_MINIO_IMAGE` overrides the [pinned image](../../ops/dev/compose.dev.yml).
 - Keep [test settings](../development/setup.md#full-local-checks) separate
   from persistent development data.
 

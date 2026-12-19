@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.2"
+version: "1.2.5"
 date: "2026-12-19"
-reason: "Link to the relocated editor, review and synchronization modules."
+reason: "Check each plugin configuration with the environment used at startup."
 tags: [technical, wiki, plugins]
 ---
 
@@ -30,6 +30,21 @@ in a single pass and produces the same IDs.
 Buttons, inputs and loading indicators come from `@kaneo/plugin-sdk/ui`.
 Menus, selection lists, editor tabs and dialogs use Kaneo's Base UI version
 and theme tokens. Field sorting uses the board's dnd-kit packages.
+
+### Compose installer
+
+The [startup wrapper](../../ops/install/start.sh) selects the original or extended
+configuration before the pinned host loads plugins. This avoids rewriting the
+operator's project and works without a matching registry version of
+`@kaneo/config`. The loader checks plugin identities and versions on both paths.
+It tests the original file without installer settings and sets
+`KANEO_CONFIG` to the wrapper when checking the candidate. A configuration
+that resolves sibling files from this variable must fail the candidate
+check if those files cannot be loaded from the wrapper directory.
+Use `make test-ops` and [rehearse startup](../operations/installer.md#verify-activation)
+with a second plugin and an unavailable Wiki database. Remove the wrapper when
+the supported host can stage the same checks, isolate a failed initialization
+and report its cause while serving the other plugins.
 
 ### Task cards
 
@@ -70,7 +85,7 @@ and narrow layouts that preserve the title.
 Kaneo loads enabled plugins’ stylesheets in the host document, including on the
 board. Wiki scopes its layout rules to plugin elements. Its math stylesheet
 uses Wiki editor containers and private font family names. The
-[browser comparison](../../ops/check-browser-board-css.mjs) switches the packaged
+[browser comparison](../../ops/checks/browser/check-browser-board-css.mjs) switches the packaged
 Wiki stylesheet on and off on the same board. It compares native row geometry,
 typography and pixels after direct navigation and after returning from Wiki.
 

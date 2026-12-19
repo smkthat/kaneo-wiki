@@ -2,9 +2,9 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.6"
-date: "2026-12-17"
-reason: "Record compact reader and single-line row checks."
+version: "1.1.7"
+date: "2026-12-19"
+reason: "Update links and commands for operations grouped by purpose."
 tags: [technical, wiki, plugins]
 ---
 
@@ -34,7 +34,7 @@ Check out [`ed9a40fb`][host] from `main` for the preview, development, pilot and
 )
 ```
 
-The [standard check](../../ops/check-image.sh) requires the `ed9a40fb` image and
+The [standard check](../../ops/host/check-image.sh) requires the `ed9a40fb` image and
 checks its revision label. Verify provenance separately for images from other operators.
 
 ## Verify the package
@@ -44,14 +44,14 @@ Return to the plugin repository. Substitute the archive from
 Run both modes in sequence.
 
 ```bash
-bash ops/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz
-bash ops/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
+bash ops/checks/host/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz
+bash ops/checks/host/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
 ```
 
 Each run creates a Compose project, installs the package, applies migrations,
 runs `kaneo plugin check` and starts Kaneo on loopback port 42881. Expect zero
 plugin failures and PASS messages for sessions, scoped keys, history, retention
-and workspace transfer. The [access check](../../ops/check-host-access.mjs)
+and workspace transfer. The [access check](../../ops/checks/host/check-host-access.mjs)
 restricts the permissions of new test keys only in the temporary database.
 
 `--files` starts the same digest-pinned Moto emulator as CI on port 42883.
@@ -64,7 +64,7 @@ Press Enter to stop. Cleanup removes this run's containers, network, temporary
 runtime, database and objects.
 
 The [full local suite](setup.md#full-local-checks) adds a
-[Chromium check](../../ops/check-browser.mjs) with storage enabled. It verifies
+[Chromium check](../../ops/checks/browser/check-browser.mjs) with storage enabled. It verifies
 task links in both panels, cursor navigation, pinning and focus in English
 and Russian. It compares a permitted task in the native List view and Wiki,
 checks one-line fields at multiple panel widths and verifies the reader tabs
@@ -86,7 +86,7 @@ it. Keep this file private, outside Git, shared logs and the runtime mount.
   run_dir=$(mktemp -d "$branch_dir/host-check.XXXXXXXX")
   printf 'Test accounts: %s\n' "$run_dir/wiki-accounts.json"
   WIKI_CHECK_PAUSE=1 WIKI_CHECK_FIXTURE="$run_dir/wiki-accounts.json" \
-    bash ops/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
+    bash ops/checks/host/check-host.sh output/wiki-release/local-kaneo-wiki-0.3.0.tgz --files
 )
 ```
 

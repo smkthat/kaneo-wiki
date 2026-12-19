@@ -1,0 +1,30 @@
+# Both stages use the same local build of the pinned Kaneo revision.
+FROM kaneo-wiki-host:ed9a40fb AS build
+USER root
+WORKDIR /build
+RUN corepack enable pnpm && corepack prepare pnpm@10.32.1 --activate
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml LICENSE ./
+COPY vendor/ vendor/
+COPY plugins/wiki/package.json plugins/wiki/
+RUN pnpm install --frozen-lockfile
+COPY plugins/wiki/ plugins/wiki/
+RUN pnpm build && pnpm --filter @local/kaneo-wiki pack --pack-destination /tmp && \
+    mkdir -p /kaneo/node_modules/@local/kaneo-wiki && \
+    node plugins/wiki/scripts/licenses.mjs --check /tmp/local-kaneo-wiki-*.tgz && \
+    tar -xzf /tmp/local-kaneo-wiki-*.tgz -C /kaneo/node_modules/@local/kaneo-wiki --strip-components=1 && \
+    cd /tmp && sha256sum local-kaneo-wiki-*.tgz > /kaneo/SHA256SUMS
+
+FROM kaneo-wiki-host:ed9a40fb
+ARG HOST_ID
+ARG PREVIEW_ID
+LABEL org.opencontainers.image.title="Kaneo with Wiki (local preview)" \
+      app.kaneo.wiki.preview="$PREVIEW_ID" \
+      org.opencontainers.image.base.name="kaneo-wiki-host:ed9a40fb" \
+      org.opencontainers.image.base.digest="$HOST_ID" \
+      org.opencontainers.image.source="https://github.com/smkthat/kaneo-wiki" \
+      app.kaneo.host.revision="ed9a40fb66dfc2a756e1023b294033dfd0b57017"
+COPY --from=build /kaneo/ /kaneo/
+COPY --chmod=0644 vendor/kaneo-editor/LICENSE /kaneo/KANEO-LICENSE
+COPY --chmod=0644 ops/host/kaneo.config.mjs /kaneo/kaneo.config.mjs
+COPY --chmod=0644 ops/preview/preview-start.sh /kaneo/preview-start.sh
+ENV KANEO_CONFIG=/kaneo/kaneo.config.mjs

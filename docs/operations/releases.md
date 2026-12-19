@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.5"
+version: "1.2.6"
 date: "2026-12-19"
-reason: "Describe checks for PRs targeting develop and local rehearsal."
+reason: "Update links and commands for operations grouped by purpose."
 tags: [technical, wiki, plugins]
 ---
 
@@ -17,7 +17,7 @@ this workflow. Deployment requires separate authorization.
 
 ## Migration baseline
 
-The [release script](../../ops/wiki-release.mjs) selects the highest stable
+The [release script](../../ops/release/wiki-release.mjs) selects the highest stable
 `wiki-v*` tag excluding the release candidate’s version. Without one it uses
 [pilot commit 8ca49fb][baseline] (0.3.0, migrations 001–007). Keep the commit,
 tags and original SQL files available. See [repository publication](publication.md)
@@ -142,20 +142,20 @@ Ordinary PRs produce no artifact.
 
 Release PRs and qualifying merges build and pack Wiki, check types
 and lint, and test with disposable PostgreSQL 16 and Moto S3. The
-[upgrade check](../../ops/check-wiki-upgrade.mjs) covers a fresh install,
+[upgrade check](../../ops/checks/host/check-wiki-upgrade.mjs) covers a fresh install,
 an upgrade from the baseline, repeat migrations and database restoration.
 It compares SQL checksums, page history, file metadata, task links, collaboration
 state and card defaults using synthetic records. Run [host and browser checks
 locally](../development/setup.md#full-local-checks) and back up real objects separately.
 
-[Release preparation](../../ops/wiki-release.mjs) compares the packed manifest
+[Release preparation](../../ops/release/wiki-release.mjs) compares the packed manifest
 and OpenAPI version. Release PRs require a matching branch version, a version
 increase and dated notes with operator instructions.
 
 On `pull_request.closed`, the release check confirms the PR number, source
 repository, owner, branch and merge SHA against GitHub. Only an owner-merged
 release PR from the same repository into `develop` qualifies. The separate
-[publisher](../../ops/publish-wiki.mjs) receives verified files by artifact ID.
+[publisher](../../ops/release/publish-wiki.mjs) receives verified files by artifact ID.
 Only this job has `contents: write`. It runs no package code. Publication runs
 for the same version are serialized.
 

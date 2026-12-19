@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.0.9"
-date: "2026-12-17"
-reason: "Document project labels, task mentions and their combined behavior."
+version: "1.0.11"
+date: "2026-12-19"
+reason: "Point first installations to the verified package workflow."
 tags: [reference, wiki, plugins]
 ---
 
@@ -78,7 +78,7 @@ before changing the image or migrating data.
 ### Previous preview
 
 On 2026-12-16 two isolated Linux ARM64 projects used the
-[preview build](../../ops/preview.Dockerfile). Without S3, Wiki activated and
+[preview build](../../ops/preview/preview.Dockerfile). Without S3, Wiki activated and
 saved a page and an edit. Both revisions survived a restart. With an S3 emulator,
 attachment and ZIP downloads passed, as did browser checks with two editors
 and a mobile reader.
@@ -96,16 +96,9 @@ Review [bundled licenses](../development/licensing.md) before redistribution.
 ## Prepare the server
 
 For managed Kaneo Cloud, ask the operator whether Wiki is available.
-For a first installation on an existing server, follow these steps as the operator.
-
-1. Create a separate PostgreSQL database and user for Wiki. Set the same
-   `WIKI_DATABASE_URL` for the migration job and the Kaneo server.
-2. Install the verified package in the target project. Add [Wiki’s entry](../../ops/kaneo.config.mjs)
-   to the existing plugin list, preserving other plugins and settings.
-3. [Check the installed plugin](maintenance.md#check-the-installed-plugin) and
-   [apply migrations](maintenance.md#migrations). Stop on any error.
-4. Restart the server only after both checks pass. A workspace administrator
-   can then enable Wiki in **Settings → Plugins**.
+For a first installation, follow the [Compose installer guide](installer.md).
+It requires the pinned host image and a package with guarded startup migrations.
+The original pilot and local preview have separate maintenance procedures.
 
 Only attachments and ZIP export require a [private S3-compatible bucket](maintenance.md#storage)
 and browser access. Collaboration uses [authenticated HTTP](../decisions/host-integration.md#operating-limits)

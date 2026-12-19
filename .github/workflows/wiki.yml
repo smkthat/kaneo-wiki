@@ -45,7 +45,7 @@ jobs:
         if: github.event_name == 'pull_request' && github.event.action != 'closed'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node ops/check-pr.mjs
+        run: node ops/checks/project/check-pr.mjs
       - run: make install
       - run: make docs-check format-check
       - name: Check metadata, types, lint and unit tests
@@ -61,15 +61,15 @@ jobs:
           cp output/wiki-release/SHA256SUMS "$RUNNER_TEMP/packed.sha256"
           make lint
           pnpm typecheck
-          node --test ops/*.test.mjs
-          bash ops/check-local.sh ci
+          make test-ops
+          bash ops/checks/host/check-local.sh ci
       - name: Check release metadata and prepare notes
         id: prepare
         if: env.CANDIDATE == 'true'
         env:
           GH_TOKEN: ${{ github.event_name == 'pull_request' && github.event.action == 'closed' && github.token || '' }}
         run: |
-          node ops/wiki-release.mjs --verify
+          node ops/release/wiki-release.mjs --verify
           cd output/wiki-release
           cmp SHA256SUMS "$RUNNER_TEMP/packed.sha256"
           sha256sum --strict -c "$RUNNER_TEMP/packed.sha256"
@@ -105,7 +105,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
-          sparse-checkout: /ops/publish-wiki.mjs
+          sparse-checkout: /ops/release/publish-wiki.mjs
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.22.3
@@ -119,4 +119,4 @@ jobs:
         env:
           WIKI_VERSION: ${{ needs.check.outputs.version }}
           GH_TOKEN: ${{ github.token }}
-        run: node ops/publish-wiki.mjs
+        run: node ops/release/publish-wiki.mjs
