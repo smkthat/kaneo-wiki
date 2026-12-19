@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.1.1"
+version: "1.1.2"
 date: "2026-12-19"
-reason: "Use the public npm package name and document explicit publication preparation."
+reason: "Run legacy source migrations independently of the workspace package name."
 tags: [technical, wiki, plugins]
 ---
 
@@ -126,8 +126,21 @@ files in order in one transaction. Expect `Applying` for each new file and a
 successful exit. A second run should apply nothing. Never edit applied migrations.
 
 For older archives without `dist/migrate.mjs`, use the matching source checkout,
-frozen dependencies and the same database URL. From the repository root, run
-`pnpm --filter kaneo-plugin-wiki exec node scripts/migrate.mjs`.
+frozen dependencies and the same dedicated database URL. From that repository root, run:
+
+```bash
+pnpm --dir plugins/wiki exec node scripts/migrate.mjs
+```
+
+This selects the source directory even when the legacy package is named
+`@local/kaneo-wiki`. A package-name filter for `kaneo-plugin-wiki` can match nothing
+and exit successfully without running the migrator. Require a successful migrator
+exit and verify the `wiki_migration` ledger against the matching SQL filenames and
+SHA-256 checksums. For source revision `8ca49fb3`, a fresh database records seven
+files (001–007); a second run adds no records and prints no `Applying` lines.
+Without `WIKI_DATABASE_URL`, the migrator must fail with
+`Set WIKI_DATABASE_URL to a dedicated Wiki database URL`. Use separate disposable
+databases when rehearsing old source and the current installed package.
 
 | [Migration](../../plugins/wiki/migrations) | Data                                                                                                                                                         |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

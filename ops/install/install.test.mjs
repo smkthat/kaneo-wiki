@@ -235,3 +235,23 @@ test("the selected database topology cannot drift on a later Compose restart", (
     "${WIKI_DATABASE_URL:-}",
   );
 });
+
+test("target rejects only the exact disabled flag on original and prepared containers", () => {
+  for (const prepared of [undefined, "prepared"]) {
+    const container = structuredClone(running);
+    if (prepared) {
+      container.Image = prepared;
+      container.Config.Cmd = ["/bin/sh", "/opt/wiki/start.sh"];
+      container.Config.Env.push("WIKI_DATABASE_URL=private");
+    }
+    for (const flag of [undefined, "false", "true"]) {
+      const current = structuredClone(container);
+      if (flag !== undefined) current.Config.Env.push("DISABLE_PLUGINS=" + flag);
+      const snapshot = structuredClone(current);
+      if (flag === "true") assert.throws(() => target("existing", image, current, prepared), /DISABLE_PLUGINS=true/);
+      else assert.equal(target("existing", image, current, prepared).config, "/kaneo/custom.mjs");
+      assert.deepEqual(current, snapshot);
+    }
+  }
+  assert.equal(target("fresh", image).existing, false);
+});

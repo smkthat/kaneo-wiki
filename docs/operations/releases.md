@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.2.10"
+version: "1.2.12"
 date: "2026-12-19"
-reason: "Validate workflow expression contexts before package checks and fix npm runner paths."
+reason: "Respect paragraph boundaries and local separators when moving changelog reference definitions."
 tags: [technical, wiki, plugins]
 ---
 
@@ -38,6 +38,28 @@ placement even when Git reports a clean merge. Keep newer development changes.
 
 The check requires a same-repository source, inclusion of current `master` in
 the PR head, its released version and the unchanged released changelog section.
+Both `origin/master` and the checked tree must contain exactly one second-level
+heading for that exact version; a duplicate with another date also fails.
+The heading and section text must match. Reference-style links used in that
+section must retain their resolved addresses, including definitions elsewhere
+in the changelog. Missing or conflicting definitions fail; moving definitions
+and adding unrelated Unreleased notes or links is allowed. Inline link addresses
+remain protected by the section text comparison.
+
+This early check uses only Node built-ins, before dependency installation. It
+recognizes ATX headings with up to three leading spaces, single-line reference
+definitions with optional quoted or parenthesized titles, and full, collapsed
+or shortcut reference links. Definition blocks must start at the beginning of
+Markdown, after a blank line or after an ATX heading; valid definitions can follow
+each other without blank lines. A definition-like line immediately following
+paragraph text is part of that paragraph and does not resolve a reference.
+Moving a valid block removes its lines and at most one following blank separator
+from the section comparison; other visible lines and blank lines remain protected.
+Invalid definitions and unsupported multiline
+definitions for used labels fail rather than being ignored. Backtick and tilde
+fenced examples are excluded from heading and reference detection. Use this
+syntax for release notes; the check is not a general Markdown renderer.
+
 It rejects downgrades and preserves migration bytes. Forks cannot use this
 exception. A direct `master` to `develop` PR is also accepted when it passes
 these checks without needing conflict resolution. Synchronization cannot publish.

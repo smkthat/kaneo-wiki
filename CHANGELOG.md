@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.6.15"
+version: "1.6.17"
 date: "2026-12-19"
-reason: "Validate workflow expression contexts before package checks and fix npm runner paths."
+reason: "Align Unreleased CI branch targets with release and manual npm workflows."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,11 +19,15 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
+- The Compose installer refuses `plan` and `prepare` when the selected host has
+  `DISABLE_PLUGINS=true`, including repeat preparation. It stops before package
+  access, image builds or output changes and leaves plugin settings to the operator.
+
 - Fix npm workflow validation by evaluating the temporary path inside its steps.
   CI now validates workflow expressions with checksum-pinned actionlint.
 
-- Release PRs target protected `master`; working PRs remain on `develop`.
-  GitHub Release checks run on release PRs, and npm publication still requires
+- CI checks working PRs into `develop` and release PRs into protected `master`. Only an
+  owner-merged release PR triggers GitHub Release publication; npm still requires
   a separate manual run from the verified release tag. See the
   [release branch procedure](docs/operations/releases.md#branches-and-protection).
 
@@ -48,7 +52,6 @@ Releases. The document version in the header tracks edits to this log.
   can use Kaneo’s English fallback for individual messages.
 
 - Contributors get [staged formatting and lint checks](docs/development/commands.md#source-layout-and-checks).
-  GitHub checks run only for pull requests targeting `develop`.
 
 - Both READMEs link to the localized feature catalog and the full promo video.
 

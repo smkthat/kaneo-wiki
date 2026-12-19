@@ -2,9 +2,9 @@
 title: "Install a verified Wiki package with Docker Compose"
 description: "Prepare a new local Kaneo or add Wiki to a compatible Compose service."
 status: ACTIVE
-version: "1.0.3"
+version: "1.0.4"
 date: "2026-12-19"
-reason: "Use the public npm package name and document explicit publication preparation."
+reason: "Refuse disabled Plugin Hosts before reading or fetching an installation package."
 tags: [technical, wiki, plugins]
 ---
 
@@ -131,6 +131,13 @@ container=$("${base[@]}" ps -q "$service")
 args=(--project "$project" --existing "${container:?}" --output "$dest" "${source_args[@]}")
 node ops/install/wiki.mjs plan "${args[@]}"
 ```
+
+Both `plan` and `prepare` refuse a running target with `DISABLE_PLUGINS=true`
+before reading an archive or querying npm, including repeat preparation with a
+receipt. No image is built, output written or service restarted. Review the
+host's plugin settings and recreate it yourself before retrying; the installer
+never enables plugins automatically. An absent flag or `false` permits the
+normal checks. Startup independently refuses Wiki when the flag is `true`.
 
 Check the proposed service and original config. Prepare compares package names,
 versions and plugin IDs before and after registration in isolated containers.

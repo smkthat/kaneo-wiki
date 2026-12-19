@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { definePartialLocale, pluralForms } from "../shared/i18n/locale.js";
+import { assembleLocale, definePartialLocale, pluralForms } from "../shared/i18n/locale.js";
 import { describe, expect, it } from "vitest";
 import { modules, translations } from "./translations.js";
 import { translate, translator } from "../../tests/translate.js";
@@ -177,4 +177,42 @@ it("rejects duplicate and invalid locale identifiers before host registration", 
   expect(invalidLocaleIds(["en-US", "fr_FR"])).toEqual(["fr_FR"]);
   expect(invalidLocaleIds(["en-US", "en-GB", "ru-RU", "fr-FR"])).toEqual([]);
   expect(invalidLocaleIds(Object.keys(translations))).toEqual([]);
+});
+
+it.each(["Sauvegarder", "Enregistrer"])("rejects partial locale collisions with value %s", (save) => {
+  const partial = definePartialLocale(translations["en-US"]);
+  const fragments = {
+    coreFrench: partial({ save: "Enregistrer" }),
+    editorFrench: partial({ save }),
+  };
+  expect(() => assembleLocale("fr-FR", fragments)).toThrow(
+    'Duplicate translation key "save" for locale "fr-FR" in modules "coreFrench" and "editorFrench"',
+  );
+});
+
+it("assembles distinct partial modules before English fallback", () => {
+  const registered = Object.keys(translations);
+  const partial = definePartialLocale(translations["en-US"]);
+  const french = assembleLocale("fr-FR", {
+    coreFrench: partial({ locale: "fr-FR", save: "Enregistrer" }),
+    editorFrench: partial({ cancel: "Annuler" }),
+  });
+  expect(french).toEqual({ locale: "fr-FR", save: "Enregistrer", cancel: "Annuler" });
+  const t = translator("fr-FR", french);
+  expect(t("save")).toBe("Enregistrer");
+  expect(t("cancel")).toBe("Annuler");
+  expect(t("unlinkDocument", { title: "Alpha" })).toBe("Unlink Alpha");
+  expect(t("editorWords", { count: 2 })).toBe("2 words");
+  expect(Object.keys(translations)).toEqual(registered);
+  expect(assembleLocale("de-DE", { coreGerman: { save: "Speichern" } })).toEqual({ save: "Speichern" });
+});
+
+it("checks only own keys and retains keys that match object prototype names", () => {
+  const inherited = Object.create({ save: "Inherited" }) as { cancel: string };
+  inherited.cancel = "Cancel";
+  expect(assembleLocale("fr-FR", { inherited, own: { save: "Enregistrer", toString: "Text" } })).toEqual({
+    cancel: "Cancel",
+    save: "Enregistrer",
+    toString: "Text",
+  });
 });

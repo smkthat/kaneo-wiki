@@ -6,10 +6,17 @@ export const engine = "2.50.0";
 export const packageName = "kaneo-plugin-wiki";
 export const defaultConfig = "/kaneo/kaneo.config.mjs";
 
+export class PluginsDisabledError extends Error {
+  constructor() {
+    super("DISABLE_PLUGINS=true");
+  }
+}
+
 export function target(project, image, container, prepared) {
   assert.match(project, /^[a-z0-9][a-z0-9_-]*$/);
   assert.equal(image.Config.Labels["org.opencontainers.image.revision"], revision);
   if (!container) return { project, service: "kaneo", config: defaultConfig, existing: false };
+  if (container.Config.Env.includes("DISABLE_PLUGINS=true")) throw new PluginsDisabledError();
   const managed = Boolean(prepared && container.Image === prepared);
   if (!managed) assert.equal(container.Image, image.Id);
   assert.ok(container.State.Running);
