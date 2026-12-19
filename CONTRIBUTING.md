@@ -2,9 +2,9 @@
 title: "Contributing to Wiki"
 description: "Plan a change, verify it locally and submit it for review."
 status: ACTIVE
-version: "1.1.4"
+version: "1.1.5"
 date: "2026-12-19"
-reason: "Separate master releases from develop work and preserve explicit npm publication."
+reason: "Link the agreed Kaneo task label vocabulary and combination rules."
 tags: [development, wiki, plugins]
 ---
 
@@ -19,6 +19,9 @@ Report suspected vulnerabilities [privately](SECURITY.md).
 A focused fix can go straight to a PR. Discuss new workflows, large refactors,
 architecture, storage and data formats first. Explain who is affected, what
 should change and how to verify it. Track agreed work in GitHub Issues if available.
+For work tracked in Kaneo, use the
+[task label vocabulary and combinations](docs/development/task-labels.md).
+Keep task status, priority and dependencies in their existing fields.
 
 Create a branch such as `fix/keep-page-selection` from `develop`. For a dependent
 change, branch from the agreed parent and target it in your PR. Follow the
