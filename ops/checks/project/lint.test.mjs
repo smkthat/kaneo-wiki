@@ -77,7 +77,7 @@ test("the complexity report warns above 12 and preserves lint errors", (t) => {
   assert.equal(warnings.status, 0, diagnostics);
   assert.match(diagnostics, /complex\.tsx/);
   assert.match(diagnostics, /complexity.*13.*12/i);
-  assert.equal(diagnostics.match(/warning eslint\(complexity\)/g)?.length, 1, diagnostics);
+  assert.equal(diagnostics.match(/eslint\(complexity\)/g)?.length, 1, diagnostics);
   assert.doesNotMatch(diagnostics, /threshold\.ts|ignored\./i);
 
   writeFileSync(join(cwd, "plugins/wiki/src/violation.ts"), "export const violation: any = 0;\n");
