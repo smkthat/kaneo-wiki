@@ -2,9 +2,12 @@
 
 Describe the problem and the change. Link the issue or summarize the agreed scope.
 
+List affected contracts and review the change with the
+[engineering guide](https://github.com/smkthat/kaneo-wiki/blob/develop/docs/development/engineering.md).
+
 ## How to verify
 
-List steps, expected results, commands and checks that passed, failed or were skipped.
+List focused checks with steps, expected results and pass or fail outcomes. Explain skipped or unavailable checks.
 For integration changes, include the commit, host revision and package SHA-256.
 For UI changes, include synthetic screenshots and keyboard, mobile and reader results.
 

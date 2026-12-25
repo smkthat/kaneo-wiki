@@ -1,25 +1,47 @@
+/** Enforce the Wiki plugin's physical line caps and direct import boundaries. */
 import { globSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve, posix } from "node:path";
+import { isBuiltin } from "node:module";
+import { dirname, relative, resolve, sep } from "node:path";
 import { parseSync, Visitor } from "vite-plus";
 
 const root = resolve("plugins/wiki");
+const transparentExpressions = new Set([
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSNonNullExpression",
+  "TSTypeAssertion",
+]);
+
+/** Classify a plugin-relative source path, with domain code in the shared layer. */
 const layer = (file) => file.match(/^src\/(web|server)(?:[./]|$)/)?.[1] ?? "shared";
+
+/** Map platform-specific SDK subpaths to the source layer that may use them. */
 function sdkLayer(name) {
   const entry = name.match(/^@kaneo\/plugin-sdk\/(web|ui|server)(?:$|\/)/)?.[1];
   return entry === "ui" ? "web" : entry;
 }
 
+/**
+ * Check line limits and direct module references in one Wiki source file.
+ * @param {string} file POSIX path relative to the Wiki plugin root.
+ * @param {string} text Full source text.
+ * @returns {string[]} Diagnostics in the order they were found.
+ */
 export function checkFile(file, text) {
   const test = file.startsWith("tests/") || /\.(?:test|spec)\.tsx?$/.test(file);
   const from = layer(file);
+  const fromFetcher = file.startsWith("src/web/fetchers/");
   const limit = test ? 600 : file.endsWith(".tsx") ? 400 : from === "server" ? 450 : 300;
   const lines = text.split(/\r?\n/).length - Number(text.endsWith("\n"));
   const problems = lines > limit ? [`${lines} lines exceed the limit of ${limit}`] : [];
   if (test) return problems;
   const { program, errors } = parseSync(file, text);
   for (const error of errors) problems.push(error.message);
+
+  /** Apply the same rules to all direct module references with literal specifiers. */
   function checkImport({ source, specifiers, type, importKind, exportKind }) {
-    while (source?.type === "ParenthesizedExpression") source = source.expression;
+    while (transparentExpressions.has(source?.type)) source = source.expression;
     const name =
       source?.type === "TemplateLiteral" && !source.expressions.length ? source.quasis[0].value.cooked : source?.value;
     if (typeof name !== "string") return;
@@ -31,6 +53,7 @@ export function checkFile(file, text) {
       exportKind !== "type" &&
       (type === "ExportAllDeclaration" ||
         type === "ImportExpression" ||
+        type === "TSImportEqualsDeclaration" ||
         specifiers?.some(
           ({ type: kind, imported, local }) =>
             kind === "ImportNamespaceSpecifier" ||
@@ -39,8 +62,19 @@ export function checkFile(file, text) {
     ) {
       problems.push("Use named SDK imports and useWikiT for typed Wiki translations");
     }
-    const to = name.startsWith(".") ? layer(posix.join(dirname(file), name)) : sdkLayer(name);
-    if ((to && to !== "shared" && to !== from) || (from === "shared" && /^(?:react(?:-dom)?|pg)(?:$|\/)/.test(name))) {
+    // Resolve from the plugin root so paths that leave and re-enter it still match their layer.
+    const localPath = name.startsWith(".")
+      ? relative(root, resolve(root, dirname(file), name))
+          .split(sep)
+          .join("/")
+      : "";
+    const to = localPath ? layer(localPath) : sdkLayer(name);
+    if (
+      (to && to !== "shared" && to !== from) ||
+      (from !== "server" && (isBuiltin(name) || /^(?:pg|@aws-sdk\/client-s3)(?:$|\/)/.test(name))) ||
+      (from === "shared" && /^react(?:-dom)?(?:$|\/)/.test(name)) ||
+      (fromFetcher && /^src\/web\/(?:components|hooks)(?:$|\/)/.test(localPath))
+    ) {
       problems.push(`${from} imports ${name}`);
     }
   }
@@ -50,6 +84,12 @@ export function checkFile(file, text) {
     ExportAllDeclaration: checkImport,
     ImportExpression: checkImport,
     TSImportType: checkImport,
+    /** Check external module aliases while leaving local namespace aliases alone. */
+    TSImportEqualsDeclaration({ type, importKind, moduleReference }) {
+      if (moduleReference.type === "TSExternalModuleReference") {
+        checkImport({ type, importKind, source: moduleReference.expression });
+      }
+    },
   }).visit(program);
   return problems;
 }

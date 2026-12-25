@@ -1,3 +1,4 @@
+/** Render editor actions for Wiki references using the host's navigation and member controls. */
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { Button } from "@kaneo/plugin-sdk/ui";
@@ -99,17 +100,17 @@ function UserDetails({
   );
 }
 
-function entityHref(scope: EntityContext["scope"], item: EntityRecord) {
-  switch (item.kind) {
+/** Build a workspace-scoped URL only for references that navigate through a link. */
+function entityHref(scope: EntityContext["scope"], kind: "page" | "project", id: string): string {
+  switch (kind) {
     case "page":
-      return wikiHref(scope.workspaceId, scope.projectId, item.id);
+      return wikiHref(scope.workspaceId, scope.projectId, id);
     case "project":
-      return `/dashboard/workspace/${encodeURIComponent(scope.workspaceId)}/project/${encodeURIComponent(item.id)}`;
-    default:
-      return undefined;
+      return `/dashboard/workspace/${encodeURIComponent(scope.workspaceId)}/project/${encodeURIComponent(id)}`;
   }
 }
 
+/** Open tasks and member details in place, leaving page and project navigation to the browser. */
 export function ReferenceAction({
   className,
   item,
@@ -136,7 +137,7 @@ export function ReferenceAction({
     );
   }
   return (
-    <a className={className} href={entityHref(context.scope, item)} title={item.title}>
+    <a className={className} href={entityHref(context.scope, item.kind, item.id)} title={item.title}>
       {children}
     </a>
   );

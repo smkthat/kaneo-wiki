@@ -2,9 +2,9 @@
 title: "Contributing to Wiki"
 description: "Plan a change, verify it locally and submit it for review."
 status: ACTIVE
-version: "1.1.5"
-date: "2026-12-19"
-reason: "Link the agreed Kaneo task label vocabulary and combination rules."
+version: "1.1.6"
+date: "2026-12-26"
+reason: "Point contributors to the shared engineering review criteria."
 tags: [development, wiki, plugins]
 ---
 
@@ -31,6 +31,7 @@ private files. Use Conventional Commits such as `fix(wiki): keep the selection a
 Stay within the Plugin API and SDK. Preserve server access checks, applied
 migrations, revisions and retained files. The [project rules](AGENTS.md)
 also apply to AI-assisted changes.
+Follow the [engineering guide](docs/development/engineering.md) when designing and testing a change.
 
 ## Check the change
 

@@ -11,7 +11,7 @@
     "build": "pnpm sdk:build && pnpm --filter kaneo-plugin-wiki build",
     "typecheck": "pnpm --filter kaneo-plugin-wiki typecheck",
     "test": "pnpm --filter kaneo-plugin-wiki test",
-    "lint": "vp lint --deny-warnings && node ops/checks/project/check-structure.mjs",
+    "lint": "vp lint --deny-warnings && vp lint --type-aware -A all -D typescript/switch-exhaustiveness-check plugins/wiki/src plugins/wiki/tests && node ops/checks/project/check-structure.mjs",
     "prepare": "husky",
     "format": "vp fmt --write",
     "format:check": "vp fmt --check"

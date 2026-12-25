@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
 ARCHIVE = output/wiki-release/$$(awk '{print $$2}' output/wiki-release/SHA256SUMS)
-.PHONY: help doctor install build typecheck lint test test-ops format format-check docs-check check prepare-develop check-develop pack dev dev-stop dev-logs \
+.PHONY: help doctor install build typecheck lint complexity test test-ops format format-check docs-check check prepare-develop check-develop pack dev dev-stop dev-logs \
         smoke smoke-files upgrade-check ci release-check release-prepare pilot-status pilot-backup pilot-update
 
 help: ## Show available commands. Nothing runs by default.
@@ -23,6 +23,11 @@ typecheck: ## Check TypeScript against the local SDK.
 
 lint: ## Lint the plugin and operations scripts.
 	pnpm lint
+
+complexity: ## Report Wiki source functions above complexity 12.
+	@find plugins/wiki/src -type f \( -name '*.ts' -o -name '*.tsx' \) \
+		! -name '*.d.ts' ! -name '*.test.*' ! -name '*.spec.*' ! -name '*.typecheck.ts' \
+		-exec env WIKI_REPORT_COMPLEXITY=1 pnpm exec vp lint {} +
 
 test-ops: ## Run the operations suites without scanning the pilot runtime.
 	node --test "ops/{checks,dev,host,install,pilot,preview,release}/**/*.test.mjs"

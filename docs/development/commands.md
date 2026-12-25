@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.10"
-date: "2026-12-20"
-reason: "Prevent inherited commit lists in squash messages with explicit metadata."
+version: "1.4.11"
+date: "2026-12-26"
+reason: "Link the engineering guide and document shared formatting, dependency checks, exhaustive switches and complexity reporting."
 tags: [technical, wiki, plugins]
 ---
 
@@ -22,7 +22,8 @@ See [setup](setup.md) for prerequisites and [ops](../../ops) for the scripts.
 | `make install`         | Install locked dependencies and enable Husky in a Git checkout.                                         |
 | `make build`           | Build the SDK, plugin, OpenAPI contract and migrator. Verify bundled notices.                           |
 | `make typecheck`       | Build SDK declarations and check the plugin.                                                            |
-| `make lint`            | Run Oxlint, then check Wiki file sizes and imports.                                                     |
+| `make lint`            | Run Oxlint, verify exhaustive switches and check Wiki file sizes and imports.                           |
+| `make complexity`      | Report Wiki source functions above cyclomatic complexity 12.                                            |
 | `make format`          | Format project files with Oxfmt.                                                                        |
 | `make format-check`    | Check formatting without writing files.                                                                 |
 | `make test`            | Run Node tests for tools and fast Vitest tests for Wiki. Skip database and S3 scenarios.                |
@@ -37,35 +38,51 @@ The Node tests still run.
 
 ## Source layout and checks
 
-Use Kaneo naming and group files by role, then feature. For example, a comment
-change can touch [components](../../plugins/wiki/src/web/components/review),
-[fetchers](../../plugins/wiki/src/web/fetchers/review) and
-[controllers](../../plugins/wiki/src/server/review/controllers).
-Each request and controller handles one operation. The
-[mutation hook](../../plugins/wiki/src/web/hooks/mutations/review/use-comment-mutations.ts)
-shares error handling and cache updates. Keep [document parsing](../../plugins/wiki/src/shared/document)
-and other shared logic independent of React, server adapters and database clients.
-Keep focused unit tests beside their modules and group
-[integration scenarios](../../plugins/wiki/tests/integration) by feature.
+See the [engineering guide](engineering.md) for source layout, dependency boundaries
+and review criteria. See [formatting](#formatting) for staged checks.
 
 The [structure check](../../ops/checks/project/check-structure.mjs) counts comments and blank lines
-in handwritten Wiki source and tests. Tests take precedence over other categories.
+in handwritten Wiki source and tests. Apply the first matching limit in the table.
 
 | File                    | Maximum lines |
 | ----------------------- | ------------: |
+| Tests and test fixtures |           600 |
 | UI (`.tsx`)             |           400 |
 | Server TypeScript       |           450 |
 | Other TypeScript        |           300 |
-| Tests and test fixtures |           600 |
 
-Split by responsibility before exceeding a limit. Review for duplicated business
-rules, cross-layer imports, unnecessary abstractions and unjustified suppressions.
-Narrow uncertain values instead of using `any` or assuming a lookup succeeded.
-Keep assertions unconditional. Check the error type with `toThrow` when sufficient
-and assert the message when callers rely on it.
+The full lint command runs the strict workspace checks first. A separate type-aware
+Oxlint pass checks only `typescript/switch-exhaustiveness-check` in Wiki sources and tests.
+The same command runs in code PR checks. A staged lint pass alone cannot verify the
+callers of a changed type.
 
-[Vite+](../../vite.config.ts) runs Oxfmt and Oxlint. The
-[pre-commit hook](../../.husky/pre-commit) uses [lint-staged](../../lint-staged.config.mjs)
+### Review complexity
+
+Run `make complexity` to review functions above cyclomatic complexity 12. The report scans
+handwritten `.ts` and `.tsx` files in `plugins/wiki/src` and excludes declarations, `*.test.*`,
+`*.spec.*` and `*.typecheck.ts` files. Complexity findings are warnings. Lint errors still fail
+the command. The report is opt-in and runs separately from routine lint and CI.
+
+Use the [review criteria](engineering.md#review-evidence) to assess a complexity finding.
+
+## Formatting
+
+[EditorConfig](../../.editorconfig) sets UTF-8, LF, final newlines and two-space indentation.
+It preserves Makefile recipe tabs and Markdown hard breaks. [Oxfmt](../../.oxfmtrc.json)
+formats supported files at a target width of 120. [Markdownlint](../../.markdownlint-cli2.jsonc)
+checks breakable prose at 120 and allows long links, unbreakable text, tables and code blocks.
+[Vite+](../../vite.config.ts) loads the shared Oxfmt settings. Oxlint checks code correctness.
+
+Open the repository root in VS Code with the EditorConfig and Oxc extensions enabled.
+The [workspace settings](../../.vscode/settings.json) set a 120-column ruler and select
+Oxc as the format-on-save provider. They use the Oxfmt and Oxlint binaries installed
+by the pnpm lockfile so the extension can find them in this workspace. Check the
+**Format Document With...** menu for TSX, CSS, YAML and Markdown files. If a language
+override selects a different formatter, select Oxc for that
+language in the workspace. Keep Markdown hard breaks by leaving **Trim Trailing Whitespace**
+disabled for Markdown. Use `make format-check` to check the resulting files with the CLI.
+
+The [pre-commit hook](../../.husky/pre-commit) uses [lint-staged](../../lint-staged.config.mjs)
 to format staged files, run lint on staged scripts and check affected Wiki modules.
 Review the staged diff after a failed check. Unstaged edits stay out of the commit.
 Keep vendored code, generated output, the lockfile and applied SQL migrations

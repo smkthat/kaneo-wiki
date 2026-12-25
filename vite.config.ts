@@ -1,29 +1,15 @@
+/** Share Oxfmt with editors and keep advisory complexity out of required lint runs. */
 import { defineConfig } from "vite-plus";
-
-const ignorePatterns = [
-  "**/node_modules/**",
-  "**/dist/**",
-  "**/coverage/**",
-  "vendor/**",
-  "ops/runtime/**",
-  "output/**",
-  "pnpm-lock.yaml",
-  ".husky/_/**",
-  ".work/**",
-  ".worktrees/**",
-  ".superpowers/**",
-  ".agents/**",
-  ".wiki-local/**",
-  ".pnpm-store/**",
-];
+import fmt from "./.oxfmtrc.json" with { type: "json" };
 
 export default defineConfig({
-  fmt: { printWidth: 120, useTabs: false, sortPackageJson: false, ignorePatterns },
+  fmt,
   lint: {
-    ignorePatterns,
+    ignorePatterns: fmt.ignorePatterns,
     plugins: ["typescript", "react", "unicorn", "import", "vitest", "jsx-a11y"],
     categories: { correctness: "error" },
     rules: {
+      ...(process.env.WIKI_REPORT_COMPLEXITY === "1" && { complexity: ["warn", 12] }),
       "typescript/no-explicit-any": "error",
       "react/rules-of-hooks": "error",
       "react/exhaustive-deps": "error",

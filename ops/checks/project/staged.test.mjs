@@ -1,3 +1,4 @@
+/** Verify the real pre-commit hook in a disposable repository with partially staged files. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -20,6 +21,7 @@ test("the pre-commit pipeline formats only staged changes and blocks conditional
     "package.json",
     "lint-staged.config.mjs",
     "vite.config.ts",
+    ".oxfmtrc.json",
     "ops/checks/project/check-structure.mjs",
     ".husky/pre-commit",
   ]) {
@@ -30,7 +32,7 @@ test("the pre-commit pipeline formats only staged changes and blocks conditional
   git("init", "-q");
   git("config", "user.name", "Wiki fixture");
   git("config", "user.email", "fixture@example.invalid");
-  git("add", "--", ".husky", "ops", "package.json", "lint-staged.config.mjs", "vite.config.ts");
+  git("add", "--", ".husky", "ops", "package.json", "lint-staged.config.mjs", "vite.config.ts", ".oxfmtrc.json");
   git("commit", "-qm", "fixture");
   execFileSync(resolve("node_modules/.bin/husky"), [], { cwd, env });
   assert.equal(git("config", "core.hooksPath").trim(), ".husky/_");

@@ -2,9 +2,9 @@
 title: "Working on Kaneo plugins"
 description: "Project rules for agents and the people reviewing their changes."
 status: ACTIVE
-version: "1.2.4"
-date: "2026-12-20"
-reason: "Require explicit squash commit messages and post-merge verification."
+version: "1.2.5"
+date: "2026-12-26"
+reason: "Link the engineering criteria for Wiki changes and reviews."
 tags: [development, plugins]
 ---
 
@@ -12,6 +12,7 @@ tags: [development, plugins]
 
 Before editing, read the nearest instructions, [contribution guide](CONTRIBUTING.md)
 and [relevant project guide](docs/README.md). The operator is responsible for the change.
+Use the [engineering guide](docs/development/engineering.md) to design and review Wiki changes.
 
 ## Branch materials
 
