@@ -67,6 +67,7 @@ it("waits for autosave and sends the selected text and revision", async () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("First");
     await enter("Add comment", "Check this");
     await click("Post comment");
+    expect(flush).toHaveBeenCalledOnce();
     expect(api.post).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(/review\/threads\?expectedWorkspaceId=workspace$/),
       {
