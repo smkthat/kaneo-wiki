@@ -23,6 +23,7 @@ Releases. The document version in the header tracks edits to this log.
 
 - Keep newer edits and the warning about unsaved changes when an earlier
   save finishes after you reopen the same page in the Markdown editor.
+  [PR #60](https://github.com/smkthat/kaneo-wiki/pull/60)
 
 ## 0.4.1 - 2026-12-20
 
