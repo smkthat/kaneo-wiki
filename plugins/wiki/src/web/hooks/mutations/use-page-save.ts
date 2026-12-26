@@ -23,25 +23,39 @@ export function usePageSave(options: PageSaveOptions) {
   const [reloadError, setReloadError] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [boundaryConflict, setBoundaryConflict] = useState(false);
-  const { base, draft, dirty, replaceDraft, clearDraft, saved } = usePageDraft(options, Boolean(conflict));
+  const { base, draft, dirty, replaceDraft, clearDraft, acknowledge } = usePageDraft(
+    { ...options, onSave: finishSave },
+    Boolean(conflict),
+  );
+
+  /** Update the server snapshot even when the editor has since closed or changed. */
+  function cachePage(saved: WikiPage) {
+    queryClient.setQueryData([...wikiKey(scope), "page", saved.id], saved);
+    void queryClient.invalidateQueries({ queryKey: wikiKey(scope) });
+  }
+
+  /** Refresh the accepting editor's query cache, which may have changed on remount. */
+  function finishSave(saved: WikiPage) {
+    options.onSave(saved);
+    cachePage(saved);
+  }
 
   const save = useMutation({
-    mutationFn: (title: string) => {
+    mutationFn: ({ title, submitted }: { title: string; submitted: Draft }) => {
       // A temporary Markdown edit can hide a selected label until undo.
-      const { content, tagColors } = draft;
+      const { content, tagColors, expectedRevision } = submitted;
       const doc = {
         title,
         content,
         tagColors: tagColors && selectedLabels(content, tagColors),
       };
       return page
-        ? api.patch<WikiPage>(path, { ...doc, expectedRevision: draft.expectedRevision })
+        ? api.patch<WikiPage>(path, { ...doc, expectedRevision })
         : api.post<WikiPage>(path, { ...doc, parentId });
     },
-    onSuccess: (page) => {
-      saved(page);
-      queryClient.setQueryData([...wikiKey(scope), "page", page.id], page);
-      void queryClient.invalidateQueries({ queryKey: wikiKey(scope) });
+    onSuccess: (page, { submitted }) => {
+      const accept = acknowledge(submitted) ?? cachePage;
+      accept(page);
     },
     onError: async (error) => {
       if (!isPluginApiError(error)) return;
@@ -105,7 +119,7 @@ export function usePageSave(options: PageSaveOptions) {
     clearDraft,
     pending: save.isPending,
     saveDisabled: save.isPending || changingAssets || Boolean(conflict),
-    save: save.mutate,
+    save: (title: string) => save.mutate({ title, submitted: draft }),
     conflict,
     boundaryConflict,
     reviewAgainstLatest,
