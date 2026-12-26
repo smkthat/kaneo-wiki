@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.12"
-date: "2026-12-19"
-reason: "Link the accepted installation model and first-release storage and upgrade boundaries."
+version: "1.4.13"
+date: "2026-12-26"
+reason: "Link the engineering guide for Wiki changes and reviews."
 tags: [wiki, plugins, reference]
 ---
 
@@ -32,6 +32,7 @@ tags: [wiki, plugins, reference]
 
 - [Label tasks in Kaneo](development/task-labels.md) with the shared vocabulary,
   combinations and scope checks.
+- [Design and review Wiki changes](development/engineering.md).
 - [Set up a checkout](development/setup.md), review the [source layout](development/commands.md#source-layout-and-checks)
   and [run checks](development/commands.md).
 - [Add or check Wiki translations](development/commands.md#translate-wiki).

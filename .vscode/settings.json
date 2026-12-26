@@ -1,0 +1,13 @@
+{
+  "editor.rulers": [120],
+  "oxc.path.oxfmt": "./node_modules/.pnpm/node_modules/oxfmt/bin/oxfmt",
+  "oxc.path.oxlint": "./node_modules/.pnpm/node_modules/oxlint/bin/oxlint",
+  "oxc.fmt.configPath": ".oxfmtrc.json",
+  "[javascript][javascriptreact][typescript][typescriptreact][css][json][jsonc][yaml][markdown]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false
+  }
+}

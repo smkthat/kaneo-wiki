@@ -1,3 +1,4 @@
+/** Regression fixtures for Wiki source boundaries and line caps. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { checkFile } from "./check-structure.mjs";
@@ -73,7 +74,66 @@ test("SDK namespaces and star exports cannot bypass the typed translator", () =>
     'export * as SDK from "@kaneo/plugin-sdk/web"',
     'export {useT as raw} from "@kaneo/plugin-sdk/web"',
     'const SDK = await import("@kaneo/plugin-sdk/web"); SDK.useT()("typo");',
+    'import SDK = require("@kaneo/plugin-sdk/web"); SDK.useT()("typo");',
   ])
     assert.match(checkFile(file, source)[0], /useWikiT/);
   assert.deepEqual(checkFile(file, 'import type * as SDK from "@kaneo/plugin-sdk/web"'), []);
+  assert.deepEqual(checkFile(file, 'import type SDK = require("@kaneo/plugin-sdk/web")'), []);
+});
+
+for (const [file, source, expected] of [
+  ["src/web/a.ts", 'import { readFile } from "node:fs"', "web imports node:fs"],
+  ["src/shared/a.ts", 'export * from "node:fs"', "shared imports node:fs"],
+  ["src/domain/a.ts", 'import type { FileHandle } from "fs/promises"', "shared imports fs/promises"],
+  ["src/web/a.ts", 'export type Handle = import("fs/promises").FileHandle', "web imports fs/promises"],
+  ["src/web/a.ts", 'const db = import("pg")', "web imports pg"],
+  ["src/domain/a.ts", 'export type Pool = import("pg").Pool', "shared imports pg"],
+  ["src/web/a.ts", 'import "@aws-sdk/client-s3/runtimeConfig"', "web imports @aws-sdk/client-s3/runtimeConfig"],
+  ["src/shared/a.ts", 'export { S3Client } from "@aws-sdk/client-s3"', "shared imports @aws-sdk/client-s3"],
+  ["src/domain/a.ts", 'import "node:test"', "shared imports node:test"],
+  ["src/web/fetchers/a.ts", 'export * from "../components/editor.js"', "web imports ../components/editor.js"],
+  [
+    "src/web/fetchers/review/a.ts",
+    'export type Mutation = import(".././../lib/../hooks/use-mutation.js").Mutation',
+    "web imports .././../lib/../hooks/use-mutation.js",
+  ],
+  ["src/web/fetchers/a.ts", "const ui = import((`../components/editor.js`))", "web imports ../components/editor.js"],
+  [
+    "src/web/fetchers/a.ts",
+    'import type Hooks = require("../hooks/use-wiki-t.js");',
+    "web imports ../hooks/use-wiki-t.js",
+  ],
+  [
+    "src/web/fetchers/review/create-comment.ts",
+    'import "../../../../../wiki/src/web/hooks/use-wiki-t.js"',
+    "web imports ../../../../../wiki/src/web/hooks/use-wiki-t.js",
+  ],
+  ["src/web/a.ts", 'const db = import("pg" as const)', "web imports pg"],
+  ["src/web/a.ts", 'const fs = import("node:fs" satisfies string)', "web imports node:fs"],
+  ["src/web/fetchers/a.ts", 'const ui = import(("../components/editor.js")!)', "web imports ../components/editor.js"],
+  ["src/web/a.ts", 'const storage = import(<string>"@aws-sdk/client-s3")', "web imports @aws-sdk/client-s3"],
+]) {
+  test(`${file} rejects ${source}`, () => {
+    assert.deepEqual(checkFile(file, source), [expected]);
+  });
+}
+
+test("boundary checks permit server adapters and approved browser and shared dependencies", () => {
+  for (const [file, source] of [
+    ["src/server/store/a.ts", 'import "node:fs"; import "fs/promises"; import "pg"; import "@aws-sdk/client-s3"'],
+    ["src/server/store/a.ts", 'const fs = import(("node:fs" as const) satisfies string)'],
+    ["src/web/a.ts", 'export { Button } from "@kaneo/plugin-sdk/ui"'],
+    ["src/web/fetchers/a.ts", 'import type { Contract } from "../hooks/../../shared/contracts.js"'],
+    ["src/web/fetchers/review/a.ts", 'export { load } from ".././pages.js"'],
+    ["src/web/components/a.ts", 'import { useMutation } from "../hooks/use-mutation.js"'],
+    ["src/shared/document/markdown.ts", 'import { createBaseExtensions } from "@local/kaneo-editor"'],
+    ["src/domain/a.ts", 'import "pg-format"; import "@aws-sdk/client-s3-compatible"; import "fs-extra"; import "test"'],
+    ["src/web/fetchers/a.ts", 'import "../hooks-extra/a.js"; import "../components-extra/a.js"'],
+    ["src/web/fetchers/a.test.ts", 'import "node:fs"; import "../hooks/use-mutation.js"'],
+    ["src/web/fetchers/a.ts", 'const ui = import("../components/" + view)'],
+    ["src/web/fetchers/a.ts", 'const ui = import(("../components/" + view) as string)'],
+    ["src/web/fetchers/a.ts", "namespace Types { export type Value = string; } import Value = Types.Value;"],
+  ]) {
+    assert.deepEqual(checkFile(file, source), [], `${file} allows ${source}`);
+  }
 });

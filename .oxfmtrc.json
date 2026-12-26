@@ -1,0 +1,23 @@
+{
+  "printWidth": 120,
+  "tabWidth": 2,
+  "useTabs": false,
+  "endOfLine": "lf",
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "vendor/**",
+    "ops/runtime/**",
+    "output/**",
+    "pnpm-lock.yaml",
+    ".husky/_/**",
+    ".work/**",
+    ".worktrees/**",
+    ".superpowers/**",
+    ".agents/**",
+    ".wiki-local/**",
+    ".pnpm-store/**"
+  ]
+}

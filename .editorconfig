@@ -1,0 +1,23 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = true
+max_line_length = 120
+
+[Makefile]
+indent_style = tab
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Skip save-time text changes on generated files, vendor files and applied migrations.
+[{**/node_modules/**,**/dist/**,**/coverage/**,vendor/**,ops/runtime/**,output/**,pnpm-lock.yaml,.husky/_/**,.work/**,.worktrees/**,.superpowers/**,.agents/**,.wiki-local/**,.pnpm-store/**,plugins/wiki/migrations/*.sql}]
+charset = unset
+end_of_line = unset
+insert_final_newline = false
+trim_trailing_whitespace = false
