@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+/** Verify the workspace's real leave guard, recovery and draft scope across routes. */
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { useWikiNavigation, wikiHref } from "../src/web/lib/navigation.js";
-import { apiError, setupWikiNavigation, t, typeInto } from "./wiki-navigation-fixture.js";
+import { apiError, fixturePage, setupWikiNavigation, t, typeInto } from "./wiki-navigation-fixture.js";
 
 let navigation: ReturnType<typeof useWikiNavigation>;
 function Page({ match }: { match: string }) {
@@ -165,6 +166,60 @@ it("retains a draft through a filtered search, cancelled navigation, refresh and
     expect.objectContaining({ title: "Updated routing", content: "Notes for Routing", expectedRevision: 1 }),
   );
   expect(location.hash).toBe("#project=p&page=b");
+});
+
+it("keeps a second project's draft when an earlier save for the same page ID completes", async () => {
+  const wiki = setupWikiNavigation("p", "a");
+  /** Locate the title in whichever project currently owns the editor. */
+  const title = () => wiki.host.querySelector<HTMLInputElement>("form input[aria-required]");
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  wiki.patch.mockImplementationOnce(async () => {
+    await pending;
+    return { ...fixturePage("a", "Saved in Library", 0), revision: 2 };
+  });
+  await wiki.render();
+  await wiki.until(() => wiki.expectDocument("Overview"));
+  await wiki.press(t("editPage"));
+  await wiki.until(() => expect(title()?.value).toBe("Overview"));
+  const libraryTitle = title();
+  if (!libraryTitle) throw new Error("Missing Library title");
+  await typeInto(libraryTitle, "Saved in Library");
+  await wiki.press(t("save"));
+  await wiki.until(() => expect(title()?.disabled).toBe(true));
+  await wiki.press(t("project"));
+  /** The project picker mounts its options in a portal. */
+  const workshopOption = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent === "Workshop");
+  await wiki.until(() => expect(workshopOption()).toBeTruthy());
+  const workshop = workshopOption();
+  if (!workshop) throw new Error("Missing Workshop project");
+  await wiki.click(workshop);
+  await wiki.press(t("discardDraft"), document);
+  await wiki.until(() => wiki.expectDocument("Workshop notes"));
+  await wiki.press(t("editPage"));
+  await wiki.until(() => expect(title()?.value).toBe("Workshop notes"));
+  const workshopTitle = title();
+  if (!workshopTitle) throw new Error("Missing Workshop title");
+  await typeInto(workshopTitle, "Workshop draft");
+  await act(async () => finish());
+  expect(location.hash).toBe("#project=q");
+  expect(title()?.value).toBe("Workshop draft");
+  expect(wiki.patch).toHaveBeenCalledExactlyOnceWith(
+    "/projects/p/pages/a?expectedWorkspaceId=w",
+    expect.objectContaining({ title: "Saved in Library", content: "Notes for Overview", expectedRevision: 1 }),
+  );
+  await wiki.refresh();
+  await wiki.until(() => expect(title()?.value).toBe("Workshop draft"));
+  await wiki.press(t("save"));
+  await wiki.until(() => wiki.expectDocument("Workshop draft"));
+  expect(wiki.patch).toHaveBeenNthCalledWith(
+    2,
+    "/projects/q/pages/a?expectedWorkspaceId=w",
+    expect.objectContaining({ title: "Workshop draft", content: "Notes for Workshop notes", expectedRevision: 1 }),
+  );
 });
 
 it("retries the editor connection for the selected page and returns keyboard focus to its heading", async () => {

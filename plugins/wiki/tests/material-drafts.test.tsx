@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Exercise manual draft retention, revision checks and material changes through the editor. */
 import {
   api,
   button,
@@ -6,6 +7,7 @@ import {
   client,
   file,
   host,
+  inlineFileMarkdown,
   initial,
   key,
   render,
@@ -19,7 +21,7 @@ import { expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { stubDomMethods } from "./stub-dom-methods.js";
 import * as Y from "yjs";
-import type { WikiPage } from "../src/contracts.js";
+import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH, type WikiPage } from "../src/contracts.js";
 import { encode } from "../src/web/lib/live/session.js";
 import { hasDraft, PageForm } from "../src/web/components/editor/page-form.js";
 import { translations } from "../src/web/translations.js";
@@ -34,6 +36,15 @@ function emptySession() {
   };
   room.destroy();
   return session;
+}
+/** Edit the controlled title through the same input event as typing. */
+async function changeTitle(value: string) {
+  const title = host.querySelector<HTMLInputElement>("input[aria-required]");
+  if (!title) throw new Error("Missing title field");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(title, value);
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 }
 it("keeps a rejected new draft bound to its original workspace", async () => {
   const onSave = vi.fn();
@@ -53,12 +64,7 @@ it("keeps a rejected new draft bound to its original workspace", async () => {
       </QueryClientProvider>,
     ),
   );
-  const title = host.querySelector("input");
-  if (!title) throw new Error("Missing title field");
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(title, "New draft");
-    title.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await changeTitle("New draft");
   await click("Save");
   await until(() => !!host.querySelector('[role="alert"]'));
   expect(api.post).toHaveBeenCalledWith("/projects/p/pages?expectedWorkspaceId=source+%26+team", {
@@ -68,6 +74,115 @@ it("keeps a rejected new draft bound to its original workspace", async () => {
   });
   expect(onSave).not.toHaveBeenCalled();
   expect(hasDraft(scope.userId, host.id)).toBe(true);
+});
+
+it("keeps the original revision after a failed conflict reload until explicit review and save", async () => {
+  const path = "/projects/p/pages/one?expectedWorkspaceId=w";
+  const latest = { ...initial, revision: 3, content: "Remote body" };
+  const get = api.get.getMockImplementation();
+  let reloads = 0;
+  api.get.mockImplementation(async (url: string) => {
+    if (url !== path) return get?.(url);
+    if (++reloads === 1) throw new Error("Offline");
+    return latest;
+  });
+  const conflict = Object.assign(new Error("Conflict"), { status: 409 });
+  api.patch.mockRejectedValueOnce(conflict).mockRejectedValueOnce(conflict);
+  await render(true);
+  await changeTitle("Local title");
+  await click("Save");
+  await until(() => host.querySelector('[role="alert"]')?.textContent === translations["en-US"].conflict);
+  expect(hasDraft(scope.userId, host.id)).toBe(true);
+  expect(button("Save")?.disabled).toBe(false);
+  expect(button("Review draft against revision")).toBeUndefined();
+  await click("Save");
+  await until(() => !!button("Review draft against revision 3"));
+  const original = { title: "Local title", content: initial.content, expectedRevision: 2 };
+  expect(api.patch.mock.calls).toEqual([
+    [path, original],
+    [path, original],
+  ]);
+  expect(button("Save")?.disabled).toBe(true);
+  await click("Review draft against revision 3");
+  expect(button("Remote body")).toBeTruthy();
+  expect(hasDraft(scope.userId, host.id)).toBe(true);
+  expect(api.patch).toHaveBeenCalledTimes(2);
+  await click("Save");
+  await until(() => !hasDraft(scope.userId, host.id));
+  expect(api.patch).toHaveBeenNthCalledWith(3, path, {
+    title: "Local title",
+    content: latest.content,
+    expectedRevision: 3,
+  });
+});
+
+it("clears a draft after review confirms a lost response had already saved its only link", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  state.page = { ...initial, content: "" };
+  client.setQueryData(key, state.page);
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation(async (path: string) =>
+    path === "/projects/p/pages/one?expectedWorkspaceId=w"
+      ? { ...initial, content: inlineFileMarkdown, revision: 3 }
+      : get?.(path),
+  );
+  api.patch
+    .mockRejectedValueOnce(new Error("Connection lost"))
+    .mockRejectedValueOnce(Object.assign(new Error("Conflict"), { status: 409 }));
+  await render(true);
+  expect(document.activeElement).toBe(host.querySelector("input[aria-required]"));
+  await click("Insert link");
+  await click("Save");
+  await until(() => host.querySelector('[role="alert"]')?.textContent === translations["en-US"].saveError);
+  expect(hasDraft(scope.userId, host.id)).toBe(true);
+  await click("Save");
+  await click("Review draft against revision 3");
+  expect(hasDraft(scope.userId, host.id)).toBe(false);
+  expect(api.patch).toHaveBeenCalledTimes(2);
+  expect(api.patch.mock.calls[0]?.[1]).toMatchObject({ content: inlineFileMarkdown, expectedRevision: 2 });
+});
+
+it("rejects empty or oversized drafts and accepts the exact Unicode limits", async () => {
+  await render(true);
+  await changeTitle("   ");
+  await click("Save");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe(translations["en-US"].titleRequired);
+  const title = "🌱".repeat(MAX_TITLE_LENGTH);
+  await changeTitle(title + "x");
+  await click("Save");
+  expect(host.querySelector("input[aria-required]")?.getAttribute("aria-invalid")).toBe("true");
+  await changeTitle(" " + title + " ");
+  const content = "x".repeat(MAX_CONTENT_LENGTH - 1) + "🌱";
+  state.editedSource = content + "y";
+  await click("Initial");
+  await click("Save");
+  expect(host.querySelector('[role="alert"]')).toBeTruthy();
+  expect(api.patch).not.toHaveBeenCalled();
+  expect(hasDraft(scope.userId, host.id)).toBe(true);
+  state.editedSource = content;
+  await click("🌱y");
+  await click("Save");
+  expect(api.patch).toHaveBeenCalledExactlyOnceWith("/projects/p/pages/one?expectedWorkspaceId=w", {
+    title,
+    content,
+    expectedRevision: 2,
+  });
+});
+
+it("keeps the draft on dismissed cancellation and clears it on undo or explicit discard", async () => {
+  await render(true);
+  await click("Initial");
+  await click("Cancel");
+  await click("Dismiss");
+  expect(hasDraft(scope.userId, host.id)).toBe(true);
+  state.editedSource = initial.content;
+  await click("Draft");
+  expect(hasDraft(scope.userId, host.id)).toBe(false);
+  await changeTitle("Unsaved");
+  await click("Cancel");
+  await click("Confirm");
+  expect(hasDraft(scope.userId, host.id)).toBe(false);
+  expect(api.patch).not.toHaveBeenCalled();
 });
 
 async function selectTeam(edit: true | "live") {
