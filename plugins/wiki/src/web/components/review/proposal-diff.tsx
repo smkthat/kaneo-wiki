@@ -2,14 +2,14 @@
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Revision } from "../../../contracts.js";
 import { compareRevisions } from "../../lib/comparison/revision-diff.js";
 import { translateChange } from "../comparison/translations.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
 
-/** Keep the text fallback when a refreshed comparison has no change at the saved position. */
+/** Keep the nearest available change selected when the same proposal refreshes. */
 export function ProposalDiff({
   review,
   baseRevision,
@@ -25,7 +25,8 @@ export function ProposalDiff({
 }) {
   const t = useWikiT();
   const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState(0);
+  const progress = useRef<HTMLSpanElement>(null);
+  const [cursor, setCursor] = useState(0);
   const diff = useMemo(() => {
     const snapshot: Revision = {
       title: "",
@@ -42,6 +43,17 @@ export function ProposalDiff({
     });
   }, [baseRevision, baseContent, content]);
   const count = diff.changes.length;
+  const position = Math.min(cursor, Math.max(0, count - 1));
+  const change = diff.changes[position];
+  if (cursor !== position) setCursor(position);
+
+  // Move focus before React removes the arrows, only if the reviewer was using them.
+  const navigation = useCallback((controls: HTMLSpanElement | null) => {
+    if (!controls) return;
+    return () => {
+      if (controls.contains(document.activeElement)) progress.current?.focus({ preventScroll: true });
+    };
+  }, []);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       for (const body of ref.current?.querySelectorAll(".wiki-review-version") ?? []) {
@@ -55,27 +67,27 @@ export function ProposalDiff({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [position]);
+  }, [diff, position]);
   return (
     <section className="wiki-review-diff" ref={ref}>
       <div className="wiki-review-row">
-        <span aria-live="polite">
-          {count
+        <span aria-live="polite" ref={progress} tabIndex={-1}>
+          {change !== undefined
             ? t("comparisonProgress", {
-                kind: translateChange(t, diff.changes[position] ?? "Text"),
+                kind: translateChange(t, change),
                 current: position + 1,
                 total: count,
               })
             : t("comparisonNoContent")}
         </span>
         {count > 1 && (
-          <>
+          <span className="wiki-review-row" ref={navigation}>
             <Button
               type="button"
               aria-label={t("comparisonPrevious")}
               size="icon-xs"
               variant="ghost"
-              onClick={() => setPosition((position + count - 1) % count)}
+              onClick={() => setCursor((position + count - 1) % count)}
             >
               <ArrowUp size={14} />
             </Button>
@@ -84,11 +96,11 @@ export function ProposalDiff({
               aria-label={t("comparisonNext")}
               size="icon-xs"
               variant="ghost"
-              onClick={() => setPosition((position + 1) % count)}
+              onClick={() => setCursor((position + 1) % count)}
             >
               <ArrowDown size={14} />
             </Button>
-          </>
+          </span>
         )}
       </div>
       <div className="wiki-review-versions">

@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.6"
+version: "1.7.8"
 date: "2026-12-26"
-reason: "Record keyboard navigation, review, link and recovery fixes."
+reason: "Record how suggestion navigation handles a shorter comparison."
 tags: [technical, wiki, plugins]
 ---
 
@@ -29,6 +29,11 @@ Releases. The document version in the header tracks edits to this log.
 - Prevent duplicate task links and conflicting document requests. Clear a
   failed revision reload notice on retry and dismiss stale review prompts
   after losing access. Readers can inspect historical labels.
+  [PR #61](https://github.com/smkthat/kaneo-wiki/pull/61)
+- Let Tab move from label suggestions to the page tree and Trash in the
+  Pages drawer. Keep focus in search after selecting or removing filters.
+- Keep the change counter and highlights aligned when a suggestion refreshes.
+  If the selected position disappears, show the last remaining change.
 
 ## 0.4.1 - 2026-12-20
 

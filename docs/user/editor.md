@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.5"
+version: "0.7.7"
 date: "2026-12-26"
-reason: "Describe focus after recovery, pending link operations and read-only labels."
+reason: "Explain selection and focus when a suggestion comparison refreshes."
 tags: [guide, wiki, plugins]
 ---
 
@@ -64,6 +64,11 @@ Names ignore case and outer spaces.
 If someone renames or deletes a label you just selected, open the picker,
 deselect the old label and choose the current entry before saving. This
 prevents a different label with the old name from taking its place.
+
+In **Pages**, press Tab from **Search pages** to browse the suggested labels.
+Press Enter to select one or Escape to dismiss the list. Choosing or removing
+a label returns focus to search. Tab past the filters to reach the page tree
+and **Trash**.
 
 Choose labels in **Search pages** to filter by them. Add text to narrow the
 results further. Choosing a label preserves the search text unless it matches that label
@@ -355,7 +360,11 @@ or pending suggestions. Hover for the count.
    text blocks. Large changes and changes to the block count stay together.
 3. In **Review → Suggestions**, filter by author or status, inspect changes
    and discuss a proposal. Select text before opening review to narrow the
-   list with **In selection**. Accept or reject one suggestion or select a
+   list with **In selection**. When the comparison refreshes, Wiki keeps your
+   position or selects the last remaining change. If no changes remain, the
+   next comparison starts at the first change. If a focused navigation arrow
+   disappears, focus moves to the change summary.
+   Accept or reject one suggestion or select a
    group for a decision. A batch can include up to 100 proposals.
 4. If the page changed, use **Check published changes** and review the new
    revision before deciding. Wiki uses surrounding text to locate an edit to a

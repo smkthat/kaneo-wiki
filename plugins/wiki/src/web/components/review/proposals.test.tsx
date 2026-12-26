@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Verify proposal decisions and navigation across review refreshes. */
 
 import {
   scope,
@@ -20,6 +21,57 @@ import { it, expect } from "vitest";
 import { act } from "react";
 import type { Editor } from "@tiptap/core";
 import { wikiKey } from "../../lib/wiki-data.js";
+
+const threeChanges = { ...suggestion, baseContent: "First\n\nMiddle\n\nLast", content: "One\n\nTwo\n\nThree" };
+
+/** Match the live position and both highlighted panes after the editor paints. */
+async function expectPosition(current: number, total: number) {
+  await settle();
+  const diff = document.querySelector(".wiki-review-diff");
+  expect(diff?.querySelector("[aria-live]")?.textContent).toContain(
+    total ? `${current} of ${total}` : "No content changes",
+  );
+  const active = [...(diff?.querySelectorAll("[data-history-active]") ?? [])];
+  expect(active.map((node) => node.getAttribute("data-wiki-change"))).toEqual(
+    total ? [String(current - 1), String(current - 1)] : [],
+  );
+}
+
+it("keeps the nearest change when a proposal shrinks and preserves that position as it grows", async () => {
+  await click("Review");
+  await refresh([threeChanges]);
+  button("Next change")?.focus();
+  await click("Next change");
+  await click("Next change");
+  await expectPosition(3, 3);
+  await refresh([{ ...threeChanges, content: "One\n\nTwo\n\nLast" }]);
+  await expectPosition(2, 2);
+  await refresh([{ ...threeChanges, content: "One\n\nChanged\n\nThree" }]);
+  await expectPosition(2, 3);
+  expect(document.activeElement).toBe(button("Next change"));
+  await refresh([suggestion]);
+  await expectPosition(1, 1);
+  expect(button("Next change")).toBeUndefined();
+  expect(document.activeElement).toBe(document.querySelector(".wiki-review-diff [aria-live]"));
+  expect(api.post).not.toHaveBeenCalled();
+  expect(api.patch).not.toHaveBeenCalled();
+  expect(api.delete).not.toHaveBeenCalled();
+});
+
+it("resets empty comparisons without stealing focus from a review decision", async () => {
+  await click("Review");
+  await refresh([threeChanges]);
+  await click("Next change");
+  button("Reject")?.focus();
+  await refresh([{ ...threeChanges, content: threeChanges.baseContent }]);
+  await expectPosition(0, 0);
+  expect(button("Previous change")).toBeUndefined();
+  expect(button("Next change")).toBeUndefined();
+  await refresh([threeChanges]);
+  await expectPosition(1, 3);
+  expect(document.activeElement).toBe(button("Reject"));
+  expect(api.post).not.toHaveBeenCalled();
+});
 
 it("filters proposals by status and author and clears the previous selection", async () => {
   await click("Review");

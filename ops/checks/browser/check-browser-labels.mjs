@@ -1,4 +1,61 @@
+/** Verify label permissions, filtering and keyboard navigation on the host. */
 import assert from "node:assert/strict";
+
+/** Follow native Tab order out of the suggestions without forcing focus past them. */
+async function checkDrawerTabOrder(page) {
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 820 });
+  const pages = page.getByRole("button", { name: "Pages", exact: true });
+  const drawer = page.getByRole("dialog", { name: "Pages", exact: true });
+  const expectFocus = (target) => target.and(page.locator(":focus")).waitFor({ state: "attached", timeout: 2000 });
+  try {
+    await pages.press("Enter");
+    const search = drawer.getByRole("searchbox");
+    await search.focus();
+    const options = drawer.locator(".wiki-label-options button:enabled");
+    const tree = drawer.locator(".wiki-tree");
+    const reset = drawer.getByRole("button", { name: "Reset filters", exact: true });
+    for (const key of ["Escape", "Enter"]) {
+      await options.first().waitFor();
+      await page.keyboard.press("Tab");
+      await expectFocus(options.first());
+      await page.keyboard.press(key);
+      await expectFocus(search);
+      if (key === "Enter") {
+        await reset.waitFor();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Tab");
+        await expectFocus(reset);
+        await page.keyboard.press("Enter");
+        await reset.waitFor({ state: "hidden" });
+        await expectFocus(search);
+      }
+      await options.first().waitFor({ state: "hidden" });
+      await page.keyboard.press("Tab");
+      await tree.locator(":focus").waitFor({ state: "attached", timeout: 2000 });
+      await page.keyboard.press("Shift+Tab");
+      await expectFocus(search);
+    }
+    await options.first().waitFor();
+    for (const option of await options.all()) {
+      await page.keyboard.press("Tab");
+      await expectFocus(option);
+    }
+    await page.keyboard.press("Tab");
+    await tree.locator(":focus").waitFor({ state: "attached", timeout: 2000 });
+    await drawer.locator(".wiki-label-options").waitFor({ state: "hidden" });
+    const limit = await tree.locator("a, button").count();
+    for (let i = 0; i < limit && (await tree.locator(":focus").count()); i++) await page.keyboard.press("Tab");
+    await expectFocus(drawer.locator(".wiki-sidebar-trash"));
+    await page.keyboard.press("Tab");
+    await drawer.and(page.locator(":focus-within")).waitFor({ state: "attached", timeout: 2000 });
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    await expectFocus(pages);
+  } finally {
+    if (viewport) await page.setViewportSize(viewport);
+  }
+}
 
 async function checkSearchLayout(page, anyName, allName, resetName) {
   const panel = page.locator(".wiki-label-search");
@@ -80,6 +137,7 @@ async function checkSearchLayout(page, anyName, allName, resetName) {
   }
 }
 
+/** Exercise owner and reader paths in a disposable project. */
 export async function checkBrowserLabels(owner, viewer, workspaceId) {
   const trigger = owner.getByRole("button", { name: "Edit labels", exact: true });
   const field = owner.locator(".wiki-label-picker input");
@@ -177,6 +235,7 @@ export async function checkBrowserLabels(owner, viewer, workspaceId) {
   await owner.locator(".wiki-search-result").getByText("Release handbook").waitFor();
   await owner.getByRole("button", { name: "Reset filters" }).click();
   await checkSearchLayout(owner, "Any", "All", "Reset filters");
+  await checkDrawerTabOrder(owner);
   const article = new URL(viewer.url());
   const ids = new URLSearchParams(article.hash.slice(1));
   const projectApi = "/api/plugins/wiki/projects/" + ids.get("project");
