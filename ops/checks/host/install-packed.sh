@@ -15,3 +15,12 @@ cp -- ops/host/kaneo.config.mjs "$runtime/kaneo.config.mjs"
 cd "$runtime"
 [ -f package.json ] || printf '%s\n' '{"private":true,"type":"module"}' > package.json
 npm install --ignore-scripts --save-exact --no-audit --no-fund "./.artifacts/wiki-$checksum.tgz"
+if [[ -n ${WIKI_CHECK_EXACT_ENGINE:-} ]]; then
+  node -e '
+    const pkg = require("./node_modules/kaneo-plugin-wiki/package.json");
+    if (pkg.engines?.kaneo !== process.env.WIKI_CHECK_EXACT_ENGINE) {
+      console.error("Installed Wiki must declare the exact pinned engines.kaneo version.");
+      process.exit(1);
+    }
+  '
+fi

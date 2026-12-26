@@ -2,9 +2,9 @@
 title: "Install a verified Wiki package with Docker Compose"
 description: "Prepare a new local Kaneo or add Wiki to a compatible Compose service."
 status: ACTIVE
-version: "1.0.7"
+version: "1.0.8"
 date: "2026-12-26"
-reason: "Require the matching snapshot and distinguish local builds from published archives."
+reason: "Explain why conflicting server version overrides block installation and startup."
 tags: [technical, wiki, plugins]
 ---
 
@@ -134,6 +134,11 @@ args=(--project "$project" --existing "${container:?}" --output "$dest" "${sourc
 node ops/install/wiki.mjs plan "${args[@]}"
 ```
 
+Leave `KANEO_VERSION` unset or set it to the pinned `2.53.0`. The server gives
+this variable priority over the installed version reported by the CLI.
+Both `plan` and `prepare` reject a conflicting override. The startup check
+repeats this validation before running the Wiki migrator.
+
 Both `plan` and `prepare` refuse a running target with `DISABLE_PLUGINS=true`
 before reading an archive or querying npm, including repeat preparation with a
 receipt. No image is built, output written or service restarted. Review the
@@ -219,7 +224,8 @@ partial label transitions or changed checksums require
 The wrapper allows 55 seconds for preparation, including 30 for migration.
 
 On failure, look for `Wiki preparation failed at` and the stage in the
-service logs. Check URLs and storage for `settings`, original plugins for
+service logs. For `KANEO_VERSION`, check the Compose environment against
+the [pinned host](#requirements). Check URLs and storage for `settings`, original plugins for
 `baseline`, registration for `candidate`, or database availability, ownership
 and schema for `migration`. For `permission denied`, verify the Wiki
 login's database and object grants. For query cancellations or timeouts,

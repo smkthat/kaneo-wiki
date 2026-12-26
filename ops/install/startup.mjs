@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { candidate, loaderEnv, inventory, compare, connection } from "./policy.mjs";
+import { candidate, loaderEnv, inventory, compare, connection, matchesHostVersion } from "./policy.mjs";
 
 const plugin = "/opt/wiki/node_modules/kaneo-plugin-wiki";
 function stage(name, fn) {
@@ -45,6 +45,7 @@ export function migrationIssue(error) {
 
 export function prepareStartup(env, version, { check, migrate }) {
   if (env.DISABLE_PLUGINS === "true") throw new Error("disabled");
+  if (!matchesHostVersion(env.KANEO_VERSION)) throw new Error("KANEO_VERSION");
   stage("settings", () => connection(env));
   const before = stage("baseline", () => {
     const plugins = inventory(check(env.KANEO_CONFIG, loaderEnv(env, env.KANEO_CONFIG)));

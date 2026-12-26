@@ -37,6 +37,24 @@ test("every start checks the selected config, inventory and URL before the migra
   }
 });
 
+test("a successful installation report cannot override a conflicting server version before migration", () => {
+  for (const version of [undefined, "", " 2.53.0 ", "2.50.0"]) {
+    const settings = { ...env };
+    if (version !== undefined) settings.KANEO_VERSION = version;
+    let migrated = false;
+    const run = () =>
+      prepareStartup(settings, "0.3.0", {
+        check: (config) => report(config === env.KANEO_CONFIG ? undefined : "wiki"),
+        migrate() {
+          migrated = true;
+        },
+      });
+    if (version === "2.50.0") assert.throws(run, /KANEO_VERSION/);
+    else run();
+    assert.equal(migrated, version !== "2.50.0");
+  }
+});
+
 test("start cannot upgrade an earlier ledger or initialize an unrelated database", async () => {
   const { verifyInstallTarget } = await import("../../plugins/wiki/scripts/install-target.mjs");
   const files = ["001.sql", "002.sql"];

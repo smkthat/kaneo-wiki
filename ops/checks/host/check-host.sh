@@ -7,6 +7,8 @@ if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && "$2" != "--files" ) ]]; then
   exit 2
 fi
 
+export WIKI_CHECK_EXACT_ENGINE
+WIKI_CHECK_EXACT_ENGINE=$(node --input-type=module -e 'import {engine} from "./ops/install/policy.mjs"; console.log(engine)')
 bash ops/host/check-engine.sh
 export WIKI_CHECK_HOST=1
 export CHECK_HOST_IMAGE

@@ -1,7 +1,7 @@
 /** Rehearse host checks before a Compose service can run migrations. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, cpSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, cpSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -32,16 +32,18 @@ test("the Compose preflight accepts only an exact package and a successful match
   };
   writeFileSync(join(cwd, "kaneo"), '#!/bin/sh\ncat "$REPORT"\n', { mode: 0o700 });
   /** Exercise the entry point used directly in the container. */
-  function run(changes, overrides = {}) {
+  function run(changes, overrides = {}, env = {}) {
     const file = join(cwd, "report.json");
     writeFileSync(file, JSON.stringify({ ...report, ...changes }));
     writeFileSync(join(pkg, "package.json"), JSON.stringify({ ...manifest, ...overrides }));
     return spawnSync(process.execPath, ["ops/install/policy.mjs"], {
       encoding: "utf8",
-      env: { PATH: cwd + ":/usr/bin:/bin", KANEO_CONFIG: configPath, REPORT: file },
+      env: { PATH: cwd + ":/usr/bin:/bin", KANEO_CONFIG: configPath, REPORT: file, ...env },
     });
   }
   assert.equal(run({}).status, 0);
+  assert.equal(run({}, {}, { KANEO_VERSION: engine }).status, 0);
+  assert.equal(run({}, {}, { KANEO_VERSION: "2.50.0" }).status, 1);
   for (const change of [
     { kaneoVersion: "2.50.0" },
     { failed: 1 },
@@ -141,46 +143,75 @@ esac
   }
 });
 
-for (const script of ["check-host.sh", "pilot-control-check.sh"]) {
-  test(`${script} refuses an incompatible baseline before touching its migration ledger`, (t) => {
-    const cwd = workspace(t);
-    const id = "sha256:" + "1".repeat(64);
-    for (const file of [
-      "ops/checks/host",
-      "ops/host/check-engine.sh",
-      "ops/host/check-image.sh",
-      "ops/host/kaneo.config.mjs",
-      "ops/pilot/pilot-control.mjs",
-      "ops/install/policy.mjs",
-    ])
-      cpSync(file, join(cwd, file), { recursive: true });
-    writeFileSync(join(cwd, "ops/checks/host/install-packed.sh"), "exit 0\n");
-    writeFileSync(join(cwd, "package.tgz"), "synthetic");
-    const ledger = join(cwd, "ledger");
-    writeFileSync(ledger, "unchanged");
-    writeFileSync(
-      join(cwd, "docker"),
-      `#!/bin/sh
+/** Install a synthetic manifest and observe whether the script ever invokes the migrator. */
+function rehearse(t, script, kaneo, cliStatus) {
+  const cwd = workspace(t);
+  const id = "sha256:" + "1".repeat(64);
+  for (const file of [
+    "ops/checks/host",
+    "ops/host/check-engine.sh",
+    "ops/host/check-image.sh",
+    "ops/host/kaneo.config.mjs",
+    "ops/pilot/pilot-control.mjs",
+    "ops/install/policy.mjs",
+  ])
+    cpSync(file, join(cwd, file), { recursive: true });
+  symlinkSync(process.execPath, join(cwd, "node"));
+  const manifest = join(cwd, "manifest.json");
+  writeFileSync(manifest, JSON.stringify({ name: packageName, engines: { kaneo } }));
+  writeFileSync(
+    join(cwd, "npm"),
+    `#!/bin/sh
+mkdir -p node_modules/${packageName}
+cp "$MANIFEST" node_modules/${packageName}/package.json
+`,
+    { mode: 0o700 },
+  );
+  writeFileSync(join(cwd, "package.tgz"), "synthetic");
+  const ledger = join(cwd, "ledger");
+  writeFileSync(ledger, "unchanged");
+  writeFileSync(
+    join(cwd, "docker"),
+    `#!/bin/sh
 case "$*" in
   "context inspect"*) echo unix:///local ;;
   "image inspect"*) echo "${id} ${revision}" ;;
   *"node /opt/wiki/policy.mjs") test "$PILOT_HOST_IMAGE" = "${id}" || exit 98; exit 45 ;;
-  *"kaneo plugin check") exit 45 ;;
+  *"kaneo plugin check") exit "$CLI_STATUS" ;;
   *"dist/migrate.mjs") echo changed > "$LEDGER"; exit 91 ;;
   "compose "*) ;;
   *) exit 99 ;;
 esac
 `,
-      { mode: 0o700 },
-    );
-    const args = ["ops/checks/host/" + script, "package.tgz"];
-    if (script === "pilot-control-check.sh") args.push("package.tgz");
-    const result = spawnSync("bash", args, {
-      cwd,
-      env: { PATH: cwd + ":/usr/bin:/bin", LEDGER: ledger },
-      encoding: "utf8",
-    });
-    assert.equal(readFileSync(ledger, "utf8"), "unchanged");
+    { mode: 0o700 },
+  );
+  const args = ["ops/checks/host/" + script, "package.tgz"];
+  if (script === "pilot-control-check.sh") args.push("package.tgz");
+  const result = spawnSync("bash", args, {
+    cwd,
+    env: { PATH: cwd + ":/usr/bin:/bin", LEDGER: ledger, MANIFEST: manifest, CLI_STATUS: String(cliStatus) },
+    encoding: "utf8",
+  });
+  return { ...result, ledger: readFileSync(ledger, "utf8") };
+}
+
+for (const script of ["check-host.sh", "pilot-control-check.sh"]) {
+  test(`${script} refuses an incompatible baseline before touching its migration ledger`, (t) => {
+    // The pilot uses its own runtime policy for an older baseline.
+    const result = rehearse(t, script, script === "check-host.sh" ? engine : "2.50.0", 45);
+    assert.equal(result.ledger, "unchanged");
     assert.equal(result.status, 45, result.stderr);
   });
 }
+
+test("a passing host CLI cannot admit a range or a missing engine to the migration step", (t) => {
+  const valid = rehearse(t, "check-host.sh", engine, 0);
+  assert.equal(valid.status, 91, valid.stderr);
+  assert.equal(valid.ledger.trim(), "changed");
+  for (const declared of ["^" + engine, undefined, "2.50.0"]) {
+    const result = rehearse(t, "check-host.sh", declared, 0);
+    assert.equal(result.ledger, "unchanged");
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /engines.kaneo/);
+  }
+});

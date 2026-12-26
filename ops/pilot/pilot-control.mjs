@@ -1,5 +1,5 @@
 /** Operate only a named local pilot and preserve its offline recovery boundary. */
-import { engine, revision } from "../install/policy.mjs";
+import { engine, matchesHostVersion, revision } from "../install/policy.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
@@ -372,6 +372,7 @@ async function main(
   }
   const pilot = installation(project, true);
   if (command === "update") {
+    requirePilot(matchesHostVersion(pilot.env.KANEO_VERSION), "Conflicting KANEO_VERSION on the pilot host.");
     const image = inspect(pilot.identity.kaneo.image);
     verifyCandidate(installedWiki, archive, image.Config.Labels?.["org.opencontainers.image.revision"]);
   }

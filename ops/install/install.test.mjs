@@ -37,6 +37,16 @@ test("only the pinned main snapshot is eligible, even if a different host report
   assert.throws(() => inventory({ ...report(goal), kaneoVersion: "2.50.0" }), assert.AssertionError);
 });
 
+test("existing Compose targets refuse a server version that conflicts with the installed host", () => {
+  for (const version of [undefined, "", "   ", " 2.53.0 ", "2.50.0", "2.53.0=other"]) {
+    const current = structuredClone(running);
+    if (version !== undefined) current.Config.Env.push("KANEO_VERSION=" + version);
+    const select = () => target("existing", image, current);
+    if (version === "2.50.0" || version === "2.53.0=other") assert.throws(select, /KANEO_VERSION/);
+    else assert.equal(select().existing, true);
+  }
+});
+
 test("refuse an unqualified image, wrong project, custom entry command or conflicting Wiki", () => {
   assert.throws(() => target("existing", { ...image, Config: { Labels: {} } }, running));
   assert.throws(() => target("existing", image, { ...running, Image: "other" }));

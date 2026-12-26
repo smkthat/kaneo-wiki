@@ -16,6 +16,12 @@ export class PluginsDisabledError extends Error {
   }
 }
 
+/** The server prefers a nonempty override even when the CLI reports the installed version. */
+export function matchesHostVersion(value) {
+  const override = value?.trim();
+  return !override || override === engine;
+}
+
 export function target(project, image, container, prepared) {
   assert.match(project, /^[a-z0-9][a-z0-9_-]*$/);
   assert.equal(image.Config.Labels["org.opencontainers.image.revision"], revision);
@@ -25,6 +31,10 @@ export function target(project, image, container, prepared) {
   if (!managed) assert.equal(container.Image, image.Id);
   assert.ok(container.State.Running);
   const { Cmd, Labels, Env } = container.Config;
+  for (const entry of Env) {
+    if (entry.startsWith("KANEO_VERSION="))
+      assert.ok(matchesHostVersion(entry.slice("KANEO_VERSION=".length)), "Conflicting KANEO_VERSION");
+  }
   assert.deepEqual(Cmd, managed ? ["/bin/sh", "/opt/wiki/start.sh"] : ["/usr/local/bin/kaneo-entrypoint.sh"]);
   assert.equal(Labels["com.docker.compose.project"], project);
   const service = Labels["com.docker.compose.service"];
@@ -87,6 +97,7 @@ export function connection(env) {
 
 /** Fail before Kaneo can migrate a persistent database with a mismatched runtime. */
 function checkRuntime(config) {
+  assert.ok(matchesHostVersion(process.env.KANEO_VERSION));
   const project = dirname(config);
   const pkg = JSON.parse(readFileSync(join(project, "node_modules", packageName, "package.json"), "utf8"));
   assert.equal(pkg.name, packageName);

@@ -104,17 +104,19 @@ tar -xzf .artifacts/*.tgz -C node_modules/${packageName} --strip-components=1
     { mode: 0o700 },
   );
   writeFileSync(join(cwd, "ledger"), "001_existing.sql");
-  const result = spawnSync(process.execPath, ["ops/pilot/pilot-control.mjs", "update"], {
-    cwd,
-    encoding: "utf8",
-    env: {
-      PATH: cwd + ":/usr/bin:/bin",
-      PILOT_PROJECT: identity.project,
-      PILOT_ARCHIVE: archive,
-      PILOT_BACKUP: backup,
-      PILOT_SHA256: checksum(readFileSync(archive)),
-    },
-  });
+  const update = () =>
+    spawnSync(process.execPath, ["ops/pilot/pilot-control.mjs", "update"], {
+      cwd,
+      encoding: "utf8",
+      env: {
+        PATH: cwd + ":/usr/bin:/bin",
+        PILOT_PROJECT: identity.project,
+        PILOT_ARCHIVE: archive,
+        PILOT_BACKUP: backup,
+        PILOT_SHA256: checksum(readFileSync(archive)),
+      },
+    });
+  const result = update();
   assert.equal(result.status, 1);
   assert.equal(readFileSync(join(cwd, "ledger"), "utf8"), "001_existing.sql");
   assert.equal(readFileSync(join(installed, "migrations/001_existing.sql"), "utf8"), "SELECT 1;");
@@ -125,4 +127,12 @@ tar -xzf .artifacts/*.tgz -C node_modules/${packageName} --strip-components=1
   assert.deepEqual(args.slice(-3), [image, "node", "/opt/wiki/policy.mjs"]);
   assert.ok(!JSON.stringify(args).includes(runtime));
   assert.ok(!(JSON.stringify(args) + result.stderr + result.stdout).includes(":private@"));
+
+  // The isolated check deliberately omits overrides from the stopped host.
+  records.kaneo.Config.Env.push("KANEO_VERSION=2.50.0");
+  writeFileSync(join(cwd, "state.json"), JSON.stringify(records));
+  const conflict = update();
+  assert.equal(conflict.status, 1);
+  assert.match(conflict.stderr, /KANEO_VERSION/);
+  assert.equal(readFileSync(join(cwd, "ledger"), "utf8"), "001_existing.sql");
 });
