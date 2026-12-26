@@ -1,3 +1,4 @@
+/** Project scoped Kaneo and Wiki responses into display-only records. */
 import type { PluginTask } from "@kaneo/plugin-sdk/web";
 import type { PageSummary, WikiPage } from "../../../../contracts.js";
 import { splitWikiSource } from "../../../../domain/source-body.js";
@@ -44,6 +45,9 @@ export type LiveTask = Pick<
 > &
   Partial<Pick<PluginTask, "description" | "assigneeId" | "startDate">> & {
     workspaceId?: string;
+    startDay?: string | null;
+    dueDay?: string | null;
+    dueDateTimeZone?: string | null;
     createdAt?: string;
     descriptionDeferred?: boolean;
     recurrence?: Recurrence | null;
@@ -83,9 +87,41 @@ export function pageRecord(page: PageSummary & Partial<WikiPage>): EntityRecord 
       };
 }
 
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Reject malformed SDK dates, including impossible days normalized by Date. */
+function calendarDay(value: unknown): value is string {
+  if (typeof value !== "string" || !dayPattern.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** Mirror Kaneo's selected day for raw API timestamps. Keep legacy timestamps local. */
+function taskDate(day: unknown, raw: string | null | undefined, timeZone?: string | null) {
+  if (calendarDay(day)) return day;
+  if (typeof raw !== "string" || !raw || !Number.isFinite(Date.parse(raw))) return undefined;
+  if (dayPattern.test(raw)) return calendarDay(raw) ? raw : undefined;
+  if (!timeZone || typeof timeZone !== "string") return raw;
+  try {
+    const parts = new Intl.DateTimeFormat("en", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    }).formatToParts(new Date(raw));
+    const { year, month, day: date } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${year}-${month}-${date}`;
+  } catch {
+    // Older browsers may not recognize the selected zone.
+    return raw;
+  }
+}
+
+/** Apply the due date's zone to the entire range only when a due date exists. */
 export function taskRecord(task: LiveTask, scope: WikiScope, slug?: string): EntityRecord | null {
   if (task.projectId !== scope.projectId || (task.workspaceId !== undefined && task.workspaceId !== scope.workspaceId))
     return null;
+  const due = taskDate(task.dueDay, task.dueDate, task.dueDateTimeZone);
   return {
     kind: "task",
     id: task.id,
@@ -95,11 +131,11 @@ export function taskRecord(task: LiveTask, scope: WikiScope, slug?: string): Ent
     priority: task.priority && task.priority !== "no-priority" ? task.priority : undefined,
     assignee: task.assigneeName ?? undefined,
     assigneeId: task.assigneeId ?? undefined,
-    start: task.startDate ?? undefined,
+    start: taskDate(task.startDay, task.startDate, due ? task.dueDateTimeZone : null),
     created: task.createdAt,
     recurrence: task.recurrence ?? undefined,
     subtasks: task.subtaskCounts,
-    due: task.dueDate ?? undefined,
+    due,
   };
 }
 

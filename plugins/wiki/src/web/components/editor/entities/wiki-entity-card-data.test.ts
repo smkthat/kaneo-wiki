@@ -3,12 +3,81 @@ import type { ApiClient } from "@kaneo/plugin-sdk/web";
 import { describe, expect, it, vi } from "vitest";
 import { fetchCardLabels, fetchCardValues, fetchDeferredText } from "./card-data.js";
 import { cardDate, cardExcerpt, checklistProgress, customDisplay } from "./card-text.js";
-import { resolveEntity } from "./data.js";
+import { resolveEntity, searchEntities } from "./data.js";
 
 /** Serve synthetic records through the SDK transport boundary. */
 function api(data: unknown): ApiClient {
   return { get: vi.fn().mockResolvedValue(data), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() };
 }
+
+describe("Kaneo task days", () => {
+  const scope = { userId: "u", projectId: "p", workspaceId: "w" };
+  const task = {
+    id: "t",
+    title: "Rollout",
+    projectId: "p",
+    startDate: "2026-04-04T17:00:00Z",
+    dueDate: "2026-04-05T17:00:00Z",
+    dueDateTimeZone: "Asia/Bangkok",
+  };
+
+  /** Resolve one host response through the same path as an embedded card. */
+  async function resolve(dates: Record<string, unknown>) {
+    const apis = { kaneo: api({ ...task, ...dates }), wiki: api({}) };
+    const [item] = await resolveEntity(apis, scope, { kind: "task", id: task.id });
+    if (!item) throw new Error("Missing task");
+    return item;
+  }
+
+  it("uses the chosen zone for raw board tasks including both ends of a range", async () => {
+    const data = {
+      id: scope.projectId,
+      workspaceId: scope.workspaceId,
+      slug: "P",
+      columns: [{ tasks: [task] }],
+      plannedTasks: [],
+      archivedTasks: [],
+    };
+    const items = await searchEntities({ kaneo: api({ data }), wiki: api({}) }, scope, "task", "");
+    expect(items).toMatchObject([{ start: "2026-04-05", due: "2026-04-06" }]);
+  });
+
+  it("resolves each offset separately across a daylight saving transition", async () => {
+    const item = await resolve({
+      startDate: "2026-03-08T07:30:00Z",
+      dueDate: "2026-03-09T07:30:00Z",
+      dueDateTimeZone: "America/Los_Angeles",
+    });
+    expect(item).toMatchObject({ start: "2026-03-07", due: "2026-03-09" });
+  });
+
+  it("prefers valid SDK days and falls back independently on malformed or impossible days", async () => {
+    expect(await resolve({ startDay: "2028-02-29", dueDay: "2028-03-01" })).toMatchObject({
+      start: "2028-02-29",
+      due: "2028-03-01",
+    });
+    expect(await resolve({ startDay: "bad", dueDay: "2026-02-29" })).toMatchObject({
+      start: "2026-04-05",
+      due: "2026-04-06",
+    });
+  });
+
+  it("never shifts plain date strings and ignores the zone for a start without a due date", async () => {
+    const dates = { startDate: "2026-03-07", dueDate: "2026-03-08", dueDateTimeZone: "America/Los_Angeles" };
+    expect(await resolve(dates)).toMatchObject({ start: dates.startDate, due: dates.dueDate });
+    expect(await resolve({ dueDate: null })).toMatchObject({ start: task.startDate, due: undefined });
+  });
+
+  it("discards invalid dates without shifting an isolated start", async () => {
+    expect(await resolve({ dueDate: "bad" })).toMatchObject({ start: task.startDate, due: undefined });
+    expect(await resolve({ dueDate: "2026-02-29" })).toMatchObject({ start: task.startDate, due: undefined });
+  });
+
+  it.each([null, undefined, "Unknown/Zone"])("keeps local timestamp display for zone %s", async (zone) => {
+    const item = await resolve({ dueDateTimeZone: zone });
+    expect(item).toMatchObject({ start: task.startDate, due: task.dueDate });
+  });
+});
 
 describe("Wiki entity card projections", () => {
   it("uses local days for timestamps and preserves calendar-only custom dates", () => {
