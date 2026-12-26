@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Exercise history selection, confirmation and refresh through the reader. */
 import {
   api,
   button,
@@ -58,8 +59,117 @@ it("uses historical file membership and invalidates confirmation on refetch", as
   await until(() => !button("Confirm"));
   expect(document.body.textContent).toContain(translations["en-US"].restoreConflict);
   expect(api.post).not.toHaveBeenCalled();
+  await click("Show the latest saved revision");
+  await until(() => button("Revision 3")?.getAttribute("aria-current") === "true");
+  expect(button("Restore this revision")).toBeUndefined();
+  await click("Revision 1");
+  expect(button("Confirm")).toBeUndefined();
+  await click("Restore this revision");
+  await click("Dismiss");
+  expect(button("Confirm")).toBeUndefined();
 });
-it("lets the reviewer omit a renamed historical identity after recreation fails", async () => {
+
+it("invalidates confirmation when history advances before the selected page refreshes", async () => {
+  await render();
+  await click("Compare");
+  await click("Swap revisions");
+  await click("Restore this revision");
+  await until(() => Boolean(button("Confirm")));
+  state.page = { ...initial, revision: 3 };
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: [...wikiKey(scope), "revisions", initial.id] });
+  });
+  await until(() => !button("Confirm"));
+  expect(client.getQueryData(key)).toEqual(initial);
+  expect(button("Restore this revision")?.disabled).toBe(true);
+  expect(document.body.textContent).toContain(translations["en-US"].restoreConflict);
+  await click("Show the latest saved revision");
+  await until(() => button("Revision 3")?.getAttribute("aria-current") === "true");
+  expect(button("Compare")?.getAttribute("aria-pressed")).toBe("false");
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("drops a pending confirmation when restore access is revoked", async () => {
+  await render();
+  await click("Revision 1");
+  await click("Restore this revision");
+  await until(() => Boolean(button("Confirm")));
+  state.canRestore = false;
+  await render();
+  expect(button("Confirm")).toBeUndefined();
+  expect(button("Restore this revision")).toBeUndefined();
+  state.canRestore = true;
+  await render();
+  expect(button("Confirm")).toBeUndefined();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("handles an empty history and an unavailable selection after refetch", async () => {
+  api.get.mockResolvedValueOnce([]);
+  await render();
+  await until(() => Boolean(document.body.textContent?.includes(translations["en-US"].historyEmpty)));
+  expect(button("Compare")).toBeUndefined();
+  const queryKey = [...wikiKey(scope), "revisions", initial.id];
+  await act(async () => client.invalidateQueries({ queryKey }));
+  await click("Revision 1");
+  await click("Restore this revision");
+  await until(() => Boolean(button("Confirm")));
+  api.get.mockResolvedValueOnce([{ ...initial, authorId: null, createdAt: initial.updatedAt }]);
+  await act(async () => client.invalidateQueries({ queryKey }));
+  await until(() => !button("Confirm"));
+  expect(document.body.textContent).toContain(translations["en-US"].comparisonChoose);
+  expect(button("Revision 2")?.textContent).toContain(translations["en-US"].comparisonImported);
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("returns focus on Escape and retries a denied restore against the reviewed head", async ({ onTestFinished }) => {
+  const controls = await import("../src/web/components/panel-controls.js");
+  const actual = await vi.importActual<typeof controls>("../src/web/components/panel-controls.js");
+  const confirm = vi.spyOn(controls, "WikiConfirm").mockImplementation(actual.WikiConfirm);
+  onTestFinished(() => confirm.mockRestore());
+  const restored = { ...initial, revision: 3, title: "Recovered draft" };
+  api.post
+    .mockRejectedValueOnce(Object.assign(new Error("Denied"), { status: 403 }))
+    .mockImplementationOnce(async () => {
+      state.page = restored;
+      return restored;
+    });
+  await render();
+  await click("Revision 1");
+  const trigger = button("Restore this revision");
+  trigger?.focus();
+  await click("Restore this revision");
+  await until(() => document.activeElement === button("Cancel") && Boolean(button("Cancel")));
+  await act(async () => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  await until(() => document.activeElement === trigger);
+  expect(api.post).not.toHaveBeenCalled();
+  await click("Restore this revision");
+  const submit = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find(
+      (element) => element.textContent === "Restore this revision",
+    );
+  await until(() => Boolean(submit()));
+  await act(async () => submit()?.click());
+  await until(
+    () =>
+      document.querySelector('[role="alertdialog"] [role="alert"]')?.textContent === translations["en-US"].saveError,
+  );
+  expect(client.getQueryData(key)).toEqual(initial);
+  expect(api.post).toHaveBeenCalledTimes(1);
+  await act(async () => submit()?.click());
+  await until(() => Boolean(button("Revision 3")));
+  expect(client.getQueryData(key)).toEqual(restored);
+  expect(api.post.mock.calls).toEqual(
+    Array(2).fill(["/projects/p/pages/one/revisions/1/restore?expectedWorkspaceId=w", { expectedRevision: 2 }]),
+  );
+});
+
+it.each([
+  ["wiki_tag_name_taken", true],
+  ["wiki_tag_restore_choice", false],
+] as const)("lets the reviewer change the recovery choice after %s", async (message, nameTaken) => {
   const get = api.get.getMockImplementation();
   api.get.mockImplementation(async (path: string) => {
     const result = await get?.(path);
@@ -71,10 +181,13 @@ it("lets the reviewer omit a renamed historical identity after recreation fails"
       : result;
   });
   api.post
-    .mockRejectedValueOnce(Object.assign(new Error("wiki_tag_name_taken"), { status: 409 }))
+    .mockRejectedValueOnce(Object.assign(new Error(message), { status: 409 }))
     .mockResolvedValueOnce({ ...initial, revision: 3 });
   await render();
   await click("Revision 1");
+  await click("Restore this revision");
+  expect(button("Confirm")).toBeUndefined();
+  expect(api.post).not.toHaveBeenCalled();
   const selectChoice = async (label: string) => {
     const input = [...document.querySelectorAll("label")]
       .find((el) => el.textContent === label)
@@ -87,7 +200,8 @@ it("lets the reviewer omit a renamed historical identity after recreation fails"
   await click("Confirm");
   await until(() => !button("Confirm"));
   expect(document.body.textContent).not.toContain(translations["en-US"].restoreConflict);
-  expect(document.body.textContent).toContain("already in use");
+  expect(document.body.textContent?.includes("already in use")).toBe(nameTaken);
+  expect(document.querySelector('input[name="wiki-label-recovery"]:checked')).toBeNull();
   await selectChoice(translations["en-US"].labelOmit);
   await click("Restore this revision");
   await click("Confirm");
@@ -278,7 +392,39 @@ it("allows readers to inspect older batches without offering restore", async () 
   expect(api.get).toHaveBeenCalledWith("/projects/p/pages/one/revisions?limit=20&before=2");
   expect(document.querySelector(".wiki-history-body")?.textContent).toContain("Body 1");
   await click("Compare");
+  expect(document.querySelector('[data-side="before"]')?.textContent).toContain("Body 21");
+  await click("Compare");
+  expect(button("Compare")?.getAttribute("aria-pressed")).toBe("false");
   expect(button("Restore this revision")).toBeUndefined();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("retries the first and older batches without losing the comparison or restoring from an incomplete list", async () => {
+  state.page = { ...initial, revision: 21 };
+  const rows = Array.from({ length: 21 }, (_, index) => ({
+    ...state.page,
+    revision: 21 - index,
+    content: `Body ${21 - index}`,
+    createdAt: initial.updatedAt,
+  }));
+  api.get
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockResolvedValueOnce(rows.slice(0, 20))
+    .mockRejectedValueOnce(new Error("Interrupted"))
+    .mockResolvedValueOnce(rows.slice(20));
+  await render();
+  await click("Try again");
+  await click("Revision 19");
+  await click("Compare");
+  await click("Load older revisions");
+  await until(() => document.querySelector("nav [role=alert]")?.textContent === translations["en-US"].loadError);
+  expect(button("Restore this revision")?.disabled).toBe(true);
+  expect(document.querySelector('[data-side="before"]')?.textContent).toContain("Body 18");
+  await click("Load older revisions");
+  await until(() => document.querySelectorAll(".wiki-history-entry").length === 21);
+  expect(button("Restore this revision")?.disabled).toBe(false);
+  expect(document.querySelector('[data-side="after"]')?.textContent).toContain("Body 19");
+  expect(button("Load older revisions")).toBeUndefined();
   expect(api.post).not.toHaveBeenCalled();
 });
 
