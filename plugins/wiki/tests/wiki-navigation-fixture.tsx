@@ -17,14 +17,14 @@ const projects = [
 const labels = [{ id: "guides", name: "Guides", count: 1, color: "#78716c", version: 1 }];
 
 /** Create a page with distinct reader and editor content. */
-function page(id: string, title: string, position: number): WikiPage {
+export function fixturePage(id: string, title: string, position: number, parentId: string | null = null): WikiPage {
   return {
     id,
     title,
     position,
     content: `Notes for ${title}`,
     authorId: null,
-    parentId: null,
+    parentId,
     revision: 1,
     updatedAt: "2026-12-01T10:00:00Z",
     deletedAt: null,
@@ -50,13 +50,14 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
   const originalUrl = location.href;
   history.replaceState(null, "", wikiHref("w", projectId, pageId));
   const pages = new Map([
-    ["p", [page("a", "Overview", 0), page("b", "Routing", 1)]],
-    ["q", [page("a", "Workshop notes", 0)]],
+    ["p", [fixturePage("a", "Overview", 0), fixturePage("b", "Routing", 1)]],
+    ["q", [fixturePage("a", "Workshop notes", 0)]],
   ]);
   const fixture = {
     canWrite: true,
     canRead: true,
     failSearch: false,
+    readTrash: async (_project: string): Promise<WikiPage[]> => [],
     readPage: async (project: string, id: string): Promise<WikiPage> => {
       const current = pages.get(project)?.find((item) => item.id === id);
       if (!current) throw apiError(404);
@@ -72,6 +73,7 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
     if (section === "access") return { canWrite: fixture.canWrite, canRestore: false };
     if (section === "card-defaults") return {};
     if (section === "tags") return id === "access" ? { create: false, update: false, remove: false } : labels;
+    if (section === "trash") return fixture.readTrash(project);
     if (section !== "pages") throw new Error(`Unexpected fixture endpoint: ${path}`);
     if (feature === "review" && detail === "summary") return { revision: 1, pending: 0, anchors: [] };
     if (feature === "review" && detail === "changes") return { revision: 1, threads: "1", suggestions: "1" };
@@ -82,7 +84,7 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
     if (fixture.failSearch && query) throw apiError(503);
     return pages.get(project)?.filter((item) => item.title.toLowerCase().includes(query) && (!tags || item.id === "b"));
   });
-  const post = vi.fn(async (_path: string, _body: unknown) => {
+  const post = vi.fn(async (_path: string, _body: unknown): Promise<WikiPage> => {
     // The server directs legacy pages to the Markdown editor.
     throw apiError(422);
   });
