@@ -1,6 +1,6 @@
 /** Run the real guest and host shell entries with synthetic guest tools. Never connect to a daemon. */
 import assert from "node:assert/strict";
-import { revision } from "../../install/policy.mjs";
+import { engine, revision } from "../../install/policy.mjs";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,6 +26,7 @@ function guest(path) {
   mkdirSync(join(root, "ops/checks"), { recursive: true });
   for (const dir of ["ops/host", "ops/checks/host", "ops/checks/compatibility"])
     cpSync(dir, join(root, dir), { recursive: true });
+  cpSync("ops/install/policy.mjs", join(root, "ops/install/policy.mjs"));
   mkdirSync(join(root, "ops/checks/browser"));
   writeFileSync(join(root, "ops/checks/browser/check-browser.mjs"), "test-release-browser");
   writeFileSync(join(root, "wiki.tgz"), "synthetic");
@@ -49,7 +50,11 @@ function guest(path) {
   );
   fake("curl", `if [[ "$*" = *registry.npmjs.org* ]]; then echo archive; fi`);
   fake("shasum", 'echo "$DIGEST  archive.tgz"');
-  fake("npm", ":");
+  fake(
+    "npm",
+    `mkdir -p node_modules/kaneo-plugin-wiki
+printf '{"engines":{"kaneo":"%s"}}\\n' "$TEST_ENGINE" > node_modules/kaneo-plugin-wiki/package.json`,
+  );
   fake(
     "node",
     `if [[ "$*" = ops/checks/host/host-fixture.mjs* || "$*" = *ops/checks/browser/check-browser.mjs* ]]; then
@@ -61,6 +66,7 @@ function guest(path) {
     `echo "$*" >>"$TRACE"
  case "$*" in
    "context inspect "*) echo "$SOCKET" ;;
+   "image inspect kaneo-wiki-host:"*"{{.Id}}"*) echo "$IMAGE $REVISION" ;;
    "image inspect kaneo-wiki-host:"*) echo "$REVISION" ;;
    "image inspect wiki-compatibility:"*) echo "linux/arm64 $IMAGE $REVISION" ;;
    "build "*) /bin/cat >/dev/null; echo "$IMAGE" > "$IID" ;;
@@ -85,6 +91,7 @@ function guest(path) {
         SOURCE: sha,
         REVISION: sha,
         IMAGE: img,
+        TEST_ENGINE: script === "ops/checks/host/check-host.sh" ? engine : cli.kaneoVersion,
         IID: join(root, "output/.worker-used/image"),
         DIGEST: digest,
         INVENTORY: JSON.stringify(cli),
