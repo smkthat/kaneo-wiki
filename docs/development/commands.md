@@ -2,9 +2,9 @@
 title: "Development commands"
 description: "Choose a Make target, understand its data boundary and locate its output."
 status: ACTIVE
-version: "1.4.11"
+version: "1.4.12"
 date: "2026-12-26"
-reason: "Link the engineering guide and document shared formatting, dependency checks, exhaustive switches and complexity reporting."
+reason: "Use the matching local package for the pilot rehearsal."
 tags: [technical, wiki, plugins]
 ---
 
@@ -280,12 +280,13 @@ Use the Make targets above for host checks. The fixture script
 `ops/checks/host/install-packed.sh` requires the same flag and an explicit `CHECK_RUNTIME`
 directory. It writes the config and package there.
 
-To rehearse the offline operator procedure on synthetic data, pass a trusted
-archive to the script below. It creates temporary Compose projects and uses
+To rehearse the offline operator procedure on synthetic data, run `make pack`
+and pass the matching archive to the script below. It creates temporary Compose projects and uses
 local PostgreSQL 16, MinIO and pinned Kaneo images.
 
 ```bash
-bash ops/checks/host/pilot-control-check.sh output/wiki-release/kaneo-plugin-wiki-0.4.0.tgz
+read -r digest file < output/wiki-release/SHA256SUMS &&
+  bash ops/checks/host/pilot-control-check.sh "output/wiki-release/$file"
 ```
 
 ## Release rehearsal

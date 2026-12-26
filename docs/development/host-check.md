@@ -2,9 +2,9 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.9"
-date: "2026-12-19"
-reason: "Use the approved 0.4.0 test candidate in executable package examples."
+version: "1.1.10"
+date: "2026-12-26"
+reason: "Qualify the pinned main snapshot using only the archive built for it."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,13 +19,13 @@ running scripts. Use only trusted packages. Plugins run with Kaneo's privileges.
 Use Docker with Compose v2, Bash, npm, OpenSSL, shasum, tar, realpath,
 curl 7.71 or later and the [project toolchain](setup.md#build).
 Use a separate, clean checkout of [Kaneo core](https://github.com/usekaneo/kaneo/tree/main).
-Check out [`ed9a40fb`][host] from `main` for the preview, development, pilot and
+Check out [`b93f839e`][host] from `main` for the preview, development, pilot and
 [package checks](#verify-the-package). Run this from the checkout root.
 
 ```bash
 (
   set -euo pipefail
-  sha=ed9a40fb66dfc2a756e1023b294033dfd0b57017
+  sha=b93f839e648ecf644f1d4af6c4e1ce268ebb5b51
   test "$(git rev-parse HEAD)" = "$sha"
   test -z "$(git status --porcelain --untracked-files=all)"
   git archive "$sha" | docker build -f Dockerfile.kaneo \
@@ -34,18 +34,20 @@ Check out [`ed9a40fb`][host] from `main` for the preview, development, pilot and
 )
 ```
 
-The [standard check](../../ops/host/check-image.sh) requires the `ed9a40fb` image and
+The [standard check](../../ops/host/check-image.sh) requires the `b93f839e` image and
 checks its revision label. Verify provenance separately for images from other operators.
 
 ## Verify the package
 
-Return to the plugin repository. Substitute the archive from
-[`make pack`](setup.md#build) or the verified release PR candidate.
-Run both modes in sequence.
+Return to the plugin repository. Use the [development candidate](../operations/compatibility.md#development-candidate)
+from [`make pack`](setup.md#build). Published 0.4.0 and 0.4.1 archives target the previous host.
+Verify the local checksum and run both modes in sequence.
 
 ```bash
-bash ops/checks/host/check-host.sh output/wiki-release/kaneo-plugin-wiki-0.4.0.tgz
-bash ops/checks/host/check-host.sh output/wiki-release/kaneo-plugin-wiki-0.4.0.tgz --files
+(cd output/wiki-release && shasum -a 256 -c SHA256SUMS) &&
+  read -r digest file < output/wiki-release/SHA256SUMS &&
+  bash ops/checks/host/check-host.sh "output/wiki-release/$file" &&
+  bash ops/checks/host/check-host.sh "output/wiki-release/$file" --files
 ```
 
 Each run creates a Compose project, installs the package, applies migrations,
@@ -85,8 +87,9 @@ it. Keep this file private, outside Git, shared logs and the runtime mount.
   mkdir -p "$branch_dir"
   run_dir=$(mktemp -d "$branch_dir/host-check.XXXXXXXX")
   printf 'Test accounts: %s\n' "$run_dir/wiki-accounts.json"
+  read -r digest file < output/wiki-release/SHA256SUMS
   WIKI_CHECK_PAUSE=1 WIKI_CHECK_FIXTURE="$run_dir/wiki-accounts.json" \
-    bash ops/checks/host/check-host.sh output/wiki-release/kaneo-plugin-wiki-0.4.0.tgz --files
+    bash ops/checks/host/check-host.sh "output/wiki-release/$file" --files
 )
 ```
 
@@ -117,4 +120,4 @@ an offline tab.
 [Transfer approval](../operations/transfer.md#source-approval) ·
 [Release checks](../operations/releases.md#prepare-a-release)
 
-[host]: https://github.com/usekaneo/kaneo/commit/ed9a40fb66dfc2a756e1023b294033dfd0b57017
+[host]: https://github.com/usekaneo/kaneo/commit/b93f839e648ecf644f1d4af6c4e1ce268ebb5b51

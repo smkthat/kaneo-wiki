@@ -21,7 +21,21 @@ const running = {
 };
 const goal = { id: "goals", packageName: "kaneo-plugin-goals", version: "1.2.1", status: "ok" };
 const wiki = { id: "wiki", packageName: "kaneo-plugin-wiki", version: "0.3.0", status: "ok" };
-const report = (...plugins) => ({ kaneoVersion: "2.50.0", failed: 0, plugins });
+const report = (...plugins) => ({ kaneoVersion: "2.53.0", kaneoVersionSource: "installation", failed: 0, plugins });
+
+test("only the pinned main snapshot is eligible, even if a different host reports the same version", () => {
+  const snapshot = (sha) => ({ ...image, Config: { Labels: { "org.opencontainers.image.revision": sha } } });
+  assert.equal(target("fresh", snapshot("b93f839e648ecf644f1d4af6c4e1ce268ebb5b51")).existing, false);
+  for (const sha of [
+    "ed9a40fb66dfc2a756e1023b294033dfd0b57017",
+    "784f16fa3cf7535efecbfe4ed31d44e2f1a327f3",
+    "b93f839e648ecf644f1d4af6c4e1ce268ebb5b50",
+  ]) {
+    assert.throws(() => target("fresh", snapshot(sha)), assert.AssertionError);
+    assert.throws(() => target("existing", snapshot(sha), running), assert.AssertionError);
+  }
+  assert.throws(() => inventory({ ...report(goal), kaneoVersion: "2.50.0" }), assert.AssertionError);
+});
 
 test("refuse an unqualified image, wrong project, custom entry command or conflicting Wiki", () => {
   assert.throws(() => target("existing", { ...image, Config: { Labels: {} } }, running));
@@ -66,6 +80,8 @@ test("compare loader results including all original versions and package identit
     [{ ...goal, packageName: "different" }, wiki],
   ])
     assert.throws(() => compare(original, inventory(report(...changed)), "0.3.0"));
+  for (const kaneoVersionSource of [undefined, "config-package", "flag"])
+    assert.throws(() => inventory({ ...report(goal), kaneoVersionSource }), assert.AssertionError);
   assert.throws(() => inventory({ ...report(goal), failed: 1 }));
   assert.throws(() => inventory({ ...report(goal), kaneoVersion: "2.51.0" }));
 });
@@ -114,7 +130,7 @@ test("registry errors and metadata drift stop before installation", async () => 
   assert.equal(result.bytes.toString(), "fixture");
   assert.deepEqual(requests, [
     "https://registry.npmjs.org/kaneo-plugin-wiki/0.3.0",
-    "https://registry.npmjs.org/@kaneo%2fconfig/2.50.0",
+    "https://registry.npmjs.org/@kaneo%2fconfig/2.53.0",
     "https://registry.npmjs.org/archive.tgz",
   ]);
 });
@@ -129,7 +145,7 @@ test("archive must match digest, identity, exact engine and required payload", (
     name: wiki.packageName,
     version: wiki.version,
     kaneo: { id: "wiki" },
-    engines: { kaneo: "2.50.0" },
+    engines: { kaneo: "2.53.0" },
   };
   function check(overrides = {}) {
     writeFileSync(join(root, "package.json"), JSON.stringify({ ...manifest, ...overrides }));
@@ -176,6 +192,8 @@ test("archive must match digest, identity, exact engine and required payload", (
   for (const mismatch of [
     { name: "other" },
     { engines: { kaneo: "2.51.0" } },
+    { engines: { kaneo: "2.50.0" } },
+    { engines: { kaneo: "^2.53.0" } },
     { kaneo: { id: "other" } },
     { dependencies: { extra: "*" } },
   ])

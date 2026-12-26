@@ -1,3 +1,5 @@
+/** Rehearse preview launch and refusal against a synthetic local engine. */
+import { revision as installerRevision } from "../install/policy.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -14,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+/** Set up an isolated launcher without a real Docker connection. */
 function checkout(t) {
   const dir = mkdtempSync(join(tmpdir(), "wiki-preview-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -26,7 +29,10 @@ case "$*" in
   "context inspect"*) echo unix:///local ;;
   "volume ls"*) echo "$VOLUME" ;;
   "ps "*service=kaneo*) echo running ;;
-  "ps "*|"network ls"*|"image ls"*|"compose "*config*) ;;
+  "ps "*|"network ls"*|"compose "*config*) ;;
+  "image ls"*) echo "$CACHED" ;;
+  "image inspect"*app.kaneo.host.revision*) echo "$REVISION" ;;
+  "image inspect"*) echo "$VOLUME" ;;
   "compose "*' stop') test "$PREVIEW_STORAGE" = /dev/null ;;
   "build "*) exit 42 ;;
   *) exit 99 ;;
@@ -73,16 +79,45 @@ test("invalid storage settings block startup but allow stop", (t) => {
   assert.equal(run("stop").status, 0);
 });
 
+test("an interrupted preview cannot rebuild onto an existing volume after its image is lost", (t) => {
+  const { run, state } = checkout(t);
+  const token = "b".repeat(64);
+  mkdirSync(state);
+  writeFileSync(join(state, "preview.env"), "PREVIEW_ID=" + token + "\n");
+  const result = run("start", { VOLUME: "owner=" + token });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /missing preview image/i);
+});
+
+test("a cached preview for another revision cannot start against the old volume", (t) => {
+  const { run, state } = checkout(t);
+  const token = "b".repeat(64);
+  mkdirSync(state);
+  writeFileSync(join(state, "preview.env"), "PREVIEW_ID=" + token + "\n");
+  writeFileSync(join(state, "ready"), "45881\n");
+  const env = { VOLUME: "owner=" + token, CACHED: "image" };
+  assert.equal(run("plan", { ...env, REVISION: installerRevision }).status, 0);
+  for (const REVISION of ["", "ed9a40fb66dfc2a756e1023b294033dfd0b57017", installerRevision.slice(0, 39) + "0"]) {
+    const start = run("start", { ...env, REVISION });
+    assert.equal(start.status, 1);
+    assert.match(start.stderr, /preview host revision/i);
+    assert.equal(run("stop", { ...env, REVISION }).status, 0);
+  }
+  assert.equal(readFileSync(join(state, "ready"), "utf8"), "45881\n");
+});
+
 test("preview, development and pilot checks use the same Kaneo revision", () => {
   const source = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
   const check = source("../host/check-image.sh");
   const [, revision] = check.match(/^sha=([a-f0-9]{40})$/m);
+  assert.equal(revision, installerRevision);
   const image = "kaneo-wiki-host:" + revision.slice(0, 8);
   for (const file of [
     "../host/check-image.sh",
     "../../wiki",
     "preview.Dockerfile",
     "../dev/compose.dev.yml",
+    "../install/Dockerfile",
     "../compose.yml",
     "../checks/host/pilot-control-check.sh",
   ]) {

@@ -2,9 +2,9 @@
 title: "Wiki versioning and releases"
 description: "Choose a version, rehearse a release and verify the published Wiki plugin."
 status: ACTIVE
-version: "1.3.1"
-date: "2026-12-20"
-reason: "Explain bounded registry visibility checks after npm publication."
+version: "1.3.2"
+date: "2026-12-26"
+reason: "Require a fresh release version and exact evidence for the host transition."
 tags: [technical, wiki, plugins]
 ---
 
@@ -134,6 +134,11 @@ Under **Compatibility**, follow `usekaneo/kaneo@` with the tested host’s full
 40-character lowercase commit SHA. Record the source branch as well. Replace the
 example below with the revision tested for that release.
 
+The [development candidate](compatibility.md#development-candidate) drops the
+previous host. Prepare a new minor version in the release PR, document the
+breaking change and rehearse the migration and cold rollback. Keep the
+published 0.4.1 archives unchanged.
+
 ```markdown
 ## Unreleased
 
@@ -147,7 +152,7 @@ _No pending changes._
 
 ### Compatibility
 
-Tested with usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017 (main).
+Tested with usekaneo/kaneo@b93f839e648ecf644f1d4af6c4e1ce268ebb5b51 (main).
 
 ### Upgrade
 

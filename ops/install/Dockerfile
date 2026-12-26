@@ -1,4 +1,4 @@
-FROM kaneo-wiki-host:ed9a40fb
+FROM kaneo-wiki-host:b93f839e
 USER root
 WORKDIR /opt/wiki
 COPY --chmod=0644 package.json wiki.tgz ./

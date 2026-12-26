@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { packageName } from "../install/policy.mjs";
+import { engine, packageName } from "../install/policy.mjs";
 
 const manifest = JSON.parse(readFileSync("plugins/wiki/package.json", "utf8"));
 
 test("the public package identifies Wiki and includes catalog metadata", () => {
   assert.equal(manifest.name, "kaneo-plugin-wiki");
   assert.equal(packageName, manifest.name);
+  assert.equal(manifest.engines.kaneo, engine);
   assert.equal(manifest.kaneo.id, "wiki");
   assert.equal(manifest.kaneo.name, "Wiki");
   assert.ok(manifest.description.length > 0 && manifest.description.length <= 160);
@@ -25,5 +26,5 @@ test("the package README explains host limits and links to canonical setup", () 
   assert.match(readme, /kaneo-plugin-wiki/);
   assert.match(readme, /experimental/i);
   assert.match(readme, /docs\/operations\/installer\.md/);
-  assert.match(readme, /ed9a40fb66dfc2a756e1023b294033dfd0b57017/);
+  assert.match(readme, /b93f839e648ecf644f1d4af6c4e1ce268ebb5b51/);
 });

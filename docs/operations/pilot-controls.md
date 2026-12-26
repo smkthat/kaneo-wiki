@@ -2,9 +2,9 @@
 title: "Compose pilot backups and updates"
 description: "Check the original pilot, take a cold backup, update Wiki and test recovery."
 status: ACTIVE
-version: "1.1.7"
-date: "2026-12-19"
-reason: "Update links and commands for operations grouped by purpose."
+version: "1.1.8"
+date: "2026-12-26"
+reason: "Refuse cross-host package updates before staging while preserving backup access."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,10 +19,12 @@ plugins, use the [manual procedure](maintenance.md#upgrade-an-existing-pilot).
 Use a local Docker Engine with Compose, Node.js 24.22.3, GNU Make, Bash, npm,
 tar, realpath and shasum. Run commands from the original checkout’s root.
 
-The [pilot image](../../ops/compose.yml) uses Kaneo core `ed9a40fb` from
-[`main`](https://github.com/usekaneo/kaneo/tree/main). Check the
-[verified package](compatibility.md#wiki-pilot) and
-[build the matching host](../development/host-check.md#build-the-host) before recreating it.
+This [pilot template](../../ops/compose.yml) targets the
+[development candidate](compatibility.md#development-candidate) on Kaneo `b93f839e`.
+Keep pilots on `ed9a40fb` with their original Compose files, host and package.
+For a new isolated rehearsal, [build the matching host](../development/host-check.md#build-the-host)
+and run `bash ops/host/check-image.sh` to verify its revision before creating services.
+The Compose startup check rejects a mismatched runtime before Kaneo can migrate its database.
 
 ## Pilot credentials
 
@@ -165,6 +167,10 @@ Both backup creation and the update’s backup check must finish within one hour
 of starting the backup, during the same uninterrupted stop. The script compares
 the manifest, archives and live mount contents. After a restart, data change or
 expiry, take a fresh backup in a new directory. Older backups remain usable for recovery.
+
+An update checks the stopped host image's full revision and the package's exact
+engine before staging. An older host can still be inspected and backed up.
+Use a [separate rehearsal](maintenance.md#rehearse-a-host-change) for a host change.
 
 The candidate must match or exceed the installed stable version and include
 the packed migrator. It may only append SQL migrations. The script checks

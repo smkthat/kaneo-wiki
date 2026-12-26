@@ -24,7 +24,7 @@ services:
     volumes:
       - objects:/data
   kaneo:
-    image: kaneo-wiki-host:ed9a40fb
+    image: kaneo-wiki-host:b93f839e
     environment:
       KANEO_CLIENT_URL: http://127.0.0.1:43881
       KANEO_CONFIG: /kaneo/kaneo.config.mjs
@@ -39,6 +39,8 @@ services:
       WIKI_S3_SECRET_ACCESS_KEY: ${DEV_S3_SECRET:?}
     volumes:
       - ../../output/dev/runtime:/kaneo:ro
+      - ../install/policy.mjs:/opt/wiki/policy.mjs:ro
+    command: ["/bin/sh", "-ec", "node /opt/wiki/policy.mjs && exec /usr/local/bin/kaneo-entrypoint.sh"]
     ports:
       - "127.0.0.1:43881:5173"
     healthcheck:

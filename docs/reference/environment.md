@@ -2,9 +2,9 @@
 title: "Wiki environment variables"
 description: "Find settings for the package installer, local preview, development host and original pilot."
 status: ACTIVE
-version: "1.0.2"
-date: "2026-12-19"
-reason: "Distinguish installer settings from preview and pilot configuration."
+version: "1.0.3"
+date: "2026-12-26"
+reason: "Describe how the development launcher protects older volumes."
 tags: [wiki, reference]
 ---
 
@@ -54,7 +54,10 @@ for Wiki's PostgreSQL connection. Compose builds it separately from Kaneo's
 
 [The development script](../../ops/dev/dev.sh) generates `DEV_DB_SECRET` and
 `DEV_WIKI_SECRET` for the Kaneo and Wiki database roles, `DEV_AUTH_SECRET`
-for authentication and `DEV_S3_SECRET` for MinIO.
+for authentication and `DEV_S3_SECRET` for MinIO. It stores the pinned Git
+revision as `DEV_HOST_REVISION` in the same file. Preserve it with the original
+volumes. Use [a new checkout](../development/setup.md#start-a-development-host)
+when testing a different host.
 
 - `WIKI_DEV_FILES` defaults to `1`. The script provisions MinIO and sets
   `DEV_BUCKET=wiki-dev`. Use `0` to stop storage and run without files.

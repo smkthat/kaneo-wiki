@@ -16,6 +16,7 @@ case "${1:-}" in
   *) echo "Usage: bash ops/dev/dev.sh start|stop|logs" >&2; exit 2 ;;
 esac
 bash ops/host/check-image.sh
+revision=$(node --input-type=module -e 'import { revision } from "./ops/install/policy.mjs"; console.log(revision)')
 mkdir -p "$state"
 if [[ ! -f "$state/.env" ]]; then
   if [[ -n $(docker volume ls -q --filter "label=com.docker.compose.project=$project") ]]; then
@@ -23,9 +24,16 @@ if [[ ! -f "$state/.env" ]]; then
     exit 1
   fi
   (umask 077; set -C
-    for secret in DB WIKI S3 AUTH; do
-      printf 'DEV_%s_SECRET=%s\n' "$secret" "$(openssl rand -hex 32)"
-    done > "$state/.env")
+    {
+      echo "DEV_HOST_REVISION=$revision"
+      for secret in DB WIKI S3 AUTH; do
+        printf 'DEV_%s_SECRET=%s\n' "$secret" "$(openssl rand -hex 32)"
+      done
+    } > "$state/.env")
+fi
+if [[ $(sed -n 's/^DEV_HOST_REVISION=//p' "$state/.env") != "$revision" ]]; then
+  echo "Development host revision mismatch. Use the original checkout or a new directory." >&2
+  exit 1
 fi
 case "${WIKI_DEV_FILES:-1}" in
   0) compose stop storage ;;
@@ -50,6 +58,7 @@ REVOKE CONNECT ON DATABASE kaneo FROM PUBLIC;
 SQL
 compose stop kaneo
 WIKI_CHECK_HOST=1 CHECK_RUNTIME="$state/runtime" bash ops/checks/host/install-packed.sh "output/wiki-release/$(awk '{print $2}' output/wiki-release/SHA256SUMS)"
+compose run --rm --no-deps kaneo node /opt/wiki/policy.mjs
 compose run --rm --no-deps kaneo node /kaneo/node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 compose up -d --wait --wait-timeout 120 kaneo
 echo "Development host ready at http://127.0.0.1:43881"

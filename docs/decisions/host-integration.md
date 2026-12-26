@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.6"
+version: "1.2.7"
 date: "2026-12-26"
-reason: "Document strict indexed access in the bundled pixel width parser."
+reason: "Record the task calendar adapter, runtime checks and conditions for removing the fallback."
 tags: [technical, wiki, plugins]
 ---
 
@@ -51,7 +51,28 @@ with a second plugin and an unavailable Wiki database. Remove the wrapper when
 the supported host can stage the same checks, isolate a failed initialization
 and report its cause while serving the other plugins.
 
+The local preview, development host and pilot template each declare only Wiki.
+Their [preflight](../../ops/install/policy.mjs) checks the package engine and
+the host CLI's installed version before Kaneo starts. It allows built-in plugins
+such as Gantt and requires a successful result for every entry. The installer
+checks the operator's complete inventory separately. Keep the preflight until
+Kaneo validates the pair before running core migrations. Run
+[the refusal tests](../../ops/host/preflight.test.mjs) when changing it.
+
 ### Task cards
+
+The [task adapter](../../plugins/wiki/src/web/components/editor/entities/records.ts)
+prefers valid SDK `startDay` and `dueDay` values. Raw board and task responses
+can supply timestamps with `dueDateTimeZone` instead. For a dated range, Wiki
+resolves both endpoints in that zone with the offset at each instant. Plain
+calendar days stay fixed. Legacy timestamps and unknown zones use the viewer's
+local day. Only the display changes.
+
+Remove the conversion when both API paths consistently return calendar days.
+Run the [projection tests](../../plugins/wiki/src/web/components/editor/entities/wiki-entity-card-data.test.ts),
+[card tests](../../plugins/wiki/tests/wiki-entities-view.test.tsx) and
+[linked row tests](../../plugins/wiki/tests/page-relations.test.tsx) in multiple time zones.
+Include a Bangkok midnight and a Los Angeles daylight saving transition.
 
 The SDK has no board card export. Wiki adapts the host styling. If the SDK
 adds a card, compare permission filtering, keyboard interaction and project
@@ -79,7 +100,7 @@ when the host handles nested states independently. Run the
 
 ### ListView and stylesheet isolation
 
-The SDK on `ed9a40fb` has no ListView row export. Wiki renders related pages and
+The vendored SDK has no ListView row export. Wiki renders related pages and
 related tasks with [one row component](../../plugins/wiki/src/web/components/materials/related-list-row.tsx).
 Tasks supply an identifier, priority and due date when available. Pages supply
 their last update. A mentioned task has separate finder and pin controls.

@@ -75,7 +75,15 @@ export function docker(args) {
     ]);
     const plugins =
       config === candidate ? [{ id: "wiki", packageName, version: process.env.FIXTURE_VERSION, status: "ok" }] : [];
-    return console.log(JSON.stringify({ configPath: config, kaneoVersion: engine, failed: 0, plugins }));
+    return console.log(
+      JSON.stringify({
+        configPath: config,
+        kaneoVersion: engine,
+        kaneoVersionSource: "installation",
+        failed: 0,
+        plugins,
+      }),
+    );
   }
   assert.deepEqual(args, ["image", "tag", imageId, "local/wiki-fixture:" + imageId.slice(7, 31)]);
   writeFileSync("tag", args.at(-1), { flag: "wx" });

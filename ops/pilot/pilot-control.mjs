@@ -1,3 +1,5 @@
+/** Operate only a named local pilot and preserve its offline recovery boundary. */
+import { engine, revision } from "../install/policy.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
@@ -56,10 +58,14 @@ function packageVersion(manifest, legacy = false) {
   return manifest.version;
 }
 
-export function verifyCandidate(installed, archive) {
+/** Reject mixed host and package versions before staging or starting any service. */
+export function verifyCandidate(installed, archive, hostRevision) {
+  requirePilot(hostRevision === revision, "Unsupported pilot host revision. Use the matching checkout and archive.");
   const member = (name) => execFileSync("tar", ["-xOzf", resolve(archive), `package/${name}`], { stdio: "pipe" });
   const current = packageVersion(json(join(installed, "package.json")), true);
-  const version = packageVersion(JSON.parse(member("package.json")));
+  const pkg = JSON.parse(member("package.json"));
+  requirePilot(pkg.engines?.kaneo === engine, "The Wiki archive must declare the exact pilot engine.");
+  const version = packageVersion(pkg);
   requirePilot(version.localeCompare(current, "en", { numeric: true }) >= 0, "Refusing a Wiki downgrade.");
   const files = run("tar", ["-tzf", resolve(archive)]).split("\n");
   requirePilot(files.includes("package/dist/migrate.mjs"), "The packed Wiki migrator is missing.");
@@ -298,6 +304,7 @@ async function update(pilot, archive, checksum) {
   console.log(`Wiki ${version} installed. Host healthy. Verify history and downloads before allowing writes.`);
 }
 
+/** Keep status and cold backup available even when the checkout targets a newer host. */
 async function main(
   command,
   { PILOT_PROJECT: project, PILOT_BACKUP: backup, PILOT_ARCHIVE: archive, PILOT_SHA256: checksum },
@@ -332,7 +339,10 @@ async function main(
     requirePilot(existsSync(directory) && lstatSync(directory).isDirectory(), "Missing backup directory.");
   }
   const pilot = installation(project, true);
-  if (command === "update") verifyCandidate(installedWiki, archive);
+  if (command === "update") {
+    const image = inspect(pilot.identity.kaneo.image);
+    verifyCandidate(installedWiki, archive, image.Config.Labels?.["org.opencontainers.image.revision"]);
+  }
   await snapshot(pilot, directory, command === "backup");
   if (command === "backup")
     console.log("Verified cold backup of PostgreSQL, MinIO and runtime. Pilot remains stopped.");

@@ -27,8 +27,9 @@
 
 > [!WARNING]
 > **Экспериментальная версия · Нужна сборка Kaneo с поддержкой плагинов.**
-> Новые сборки превью (`./wiki`), окружение разработки (`make dev`) и пилот
-> используют ядро Kaneo из [ветки `main`][core], [коммит `ed9a40fb`][host].
+> Кандидат для проверки использует [коммит `b93f839e`][host] из [ветки `main`][core] Kaneo.
+> Проверяйте его в отдельной копии репозитория на тестовых данных. Для опубликованных версий
+> Вики 0.4.0 и 0.4.1 нужны [`ed9a40fb`](docs/operations/compatibility.md#published-041) и установщик из их релиза.
 > В версиях [v2.52.0][release] и [v2.53.0][release53] нет Plugin Host для загрузки Вики.
 >
 > В рабочей среде вы используете Вики на свой риск. Плагин поставляется без гарантий.
@@ -144,7 +145,7 @@ HTTP-маршруты Kaneo с проверкой доступа. Плагин �
 [Безопасность](SECURITY.md) · [История изменений](CHANGELOG.md) · [Лицензия MIT](LICENSE)
 
 [core]: https://github.com/usekaneo/kaneo/tree/main
-[host]: https://github.com/usekaneo/kaneo/commit/ed9a40fb66dfc2a756e1023b294033dfd0b57017
+[host]: https://github.com/usekaneo/kaneo/commit/b93f839e648ecf644f1d4af6c4e1ce268ebb5b51
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
 [release53]: https://github.com/usekaneo/kaneo/releases/tag/v2.53.0
 [install]: docs/operations/installation.md

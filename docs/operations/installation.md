@@ -2,9 +2,9 @@
 title: "Try Wiki with Docker Compose"
 description: "Start a new local Kaneo instance with Wiki and create your first page."
 status: ACTIVE
-version: "2.0.2"
-date: "2026-12-16"
-reason: "Identify the local databases, default address and workspace owner on first launch."
+version: "2.0.3"
+date: "2026-12-26"
+reason: "Keep existing previews on their original host during candidate tests."
 tags: [technical, wiki, plugins]
 ---
 
@@ -36,6 +36,10 @@ Editing works without S3. [Configure storage](maintenance.md#storage) for files 
 
 Run `./wiki stop` to stop and `./wiki` in the same directory to resume.
 Keep the Docker volume, image and private `.wiki-local/` directory.
+The launcher refuses a cached image whose host revision differs from this checkout.
+If a volume remains after an interrupted launch, restore the original image before retrying.
+Use the original checkout to resume it. You can still stop it and [back up its data](maintenance.md#back-up-the-local-preview).
+Test the [development candidate](compatibility.md#development-candidate) in a new directory.
 
 ## Related documents
 

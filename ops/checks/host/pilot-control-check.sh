@@ -3,6 +3,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")/../../.."
 bash ops/host/check-engine.sh
+bash ops/host/check-image.sh
 export PILOT_ARCHIVE PILOT_SHA256 PILOT_PROJECT PILOT_BACKUP CHECK_SECRET
 PILOT_ARCHIVE=$(realpath "${1:?Pass a trusted packed Wiki archive}")
 baseline=$(realpath "${2:-$PILOT_ARCHIVE}")
@@ -12,7 +13,7 @@ CHECK_SECRET=$(openssl rand -hex 24)
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES CHECK_RUNTIME WIKI_CHECK_HOST
 mkdir -p output
 scratch=$(mktemp -d "$PWD/output/check-pilot.XXXXXXXX")
-for file in ops/checks/host/install-packed.sh ops/host/kaneo.config.mjs ops/pilot/pilot-control.mjs; do
+for file in ops/checks/host/install-packed.sh ops/host/kaneo.config.mjs ops/install/policy.mjs ops/pilot/pilot-control.mjs; do
   mkdir -p "$scratch/$(dirname "$file")"
   cp "$file" "$scratch/$file"
 done
@@ -41,7 +42,7 @@ services:
       MINIO_ROOT_PASSWORD: ${CHECK_SECRET:?}
     volumes: [pilot-objects:/data]
   kaneo:
-    image: kaneo-wiki-host:ed9a40fb
+    image: kaneo-wiki-host:b93f839e
     environment:
       KANEO_CLIENT_URL: http://localhost:5173
       DATABASE_URL: postgresql://kaneo:${CHECK_SECRET:?}@postgres/kaneo
@@ -52,7 +53,8 @@ services:
       WIKI_S3_ACCESS_KEY_ID: fixture
       WIKI_S3_SECRET_ACCESS_KEY: ${CHECK_SECRET:?}
       KANEO_CONFIG: /kaneo/kaneo.config.mjs
-    volumes: [./runtime:/kaneo:ro]
+    volumes: [./runtime:/kaneo:ro, ./install/policy.mjs:/opt/wiki/policy.mjs:ro]
+    command: ["/bin/sh", "-ec", "node /opt/wiki/policy.mjs && exec /usr/local/bin/kaneo-entrypoint.sh"]
     healthcheck:
       interval: 2s
       retries: 30
@@ -131,7 +133,7 @@ tar -czf output/incomplete.tgz -C output package
 PILOT_ARCHIVE=output/incomplete.tgz PILOT_SHA256=$(shasum -a 256 output/incomplete.tgz | cut -d' ' -f1) refuses update
 grep -q "Installed migrations" output/refusal.log
 for source in "type=bind,src=$PWD/ops/runtime" "type=volume,src=${PILOT_PROJECT}_pilot-pg" "type=volume,src=${PILOT_PROJECT}_pilot-objects"; do
-  consumer=$(docker create --pull never --network none --mount "$source,dst=/shared,readonly" kaneo-wiki-host:ed9a40fb)
+  consumer=$(docker create --pull never --network none --mount "$source,dst=/shared,readonly" kaneo-wiki-host:b93f839e)
   refuses update
   grep -q "must be exclusive" output/refusal.log
   docker rm -v "$consumer" >/dev/null

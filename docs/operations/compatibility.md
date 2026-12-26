@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.1.4"
-date: "2026-12-20"
-reason: "Qualify published 0.4.1 and record verified OIDC npm distribution."
+version: "1.1.5"
+date: "2026-12-26"
+reason: "Separate the local main candidate and its cold recovery evidence from published packages."
 tags: [reference, wiki, plugins]
 ---
 
@@ -21,17 +21,40 @@ For an existing server, check the exact Kaneo source revision before installing 
 
 ## Check compatibility first
 
-Wiki 0.4.0 and 0.4.1 target [Kaneo Plugin Host][plugins] and Plugin API v1. Each tested host
-reports `2.50.0` internally. Matching the [manifest](../../plugins/wiki/package.json)
-version alone cannot establish compatibility.
+Wiki requires [Kaneo Plugin Host][plugins] and Plugin API v1. The published 0.4.0 and 0.4.1
+archives require the original host reporting `2.50.0`. Use the matching release checkout,
+installer and Compose files for those archives. The [development manifest](../../plugins/wiki/package.json)
+requires exactly `2.53.0`. Verify the full revision and archive SHA-256 for each pair.
 
-| Kaneo build                         | Wiki 0.4.0   | Wiki 0.4.1   | Evidence                                                                   |
-| ----------------------------------- | ------------ | ------------ | -------------------------------------------------------------------------- |
-| Kaneo core main at [ed9a40fb][host] | Tested       | Tested       | [0.4.0](#published-github-040), [0.4.1](#published-041)                    |
-| [91e5d74f][preview]                 | Unverified   | Unverified   | [Historical 0.3.0 checks](#local-compose-checks)                           |
-| [v2.52.0][release]                  | Incompatible | Incompatible | No Plugin Host                                                             |
-| [v2.53.0][release53]                | Incompatible | Incompatible | [Release source check][guard53] excludes Plugin Host and the plugin loader |
-| Other builds                        | Unverified   | Unverified   | [Test the exact build and package together](../development/host-check.md)  |
+| Kaneo build                              | Wiki 0.4.0   | Wiki 0.4.1   | Evidence                                                                       |
+| ---------------------------------------- | ------------ | ------------ | ------------------------------------------------------------------------------ |
+| Kaneo core main at [ed9a40fb][host]      | Tested       | Tested       | [0.4.0](#published-github-040), [0.4.1](#published-041)                        |
+| Kaneo core main at [b93f839e][candidate] | Incompatible | Incompatible | Only the [development candidate](#development-candidate) targets this snapshot |
+| [91e5d74f][preview]                      | Unverified   | Unverified   | [Historical 0.3.0 checks](#local-compose-checks)                               |
+| [v2.52.0][release]                       | Incompatible | Incompatible | No Plugin Host                                                                 |
+| [v2.53.0][release53]                     | Incompatible | Incompatible | [Release source check][guard53] excludes Plugin Host and the plugin loader     |
+| Other builds                             | Unverified   | Unverified   | [Test the exact build and package together](../development/host-check.md)      |
+
+## Development candidate
+
+This local build keeps version 0.4.1 until a release PR assigns a new version.
+Its filename is the same as the published archive. Use the digest below to identify
+the tested bytes. Keep existing installations on the [published pair](#published-041).
+
+| Field                              | Local qualification on 2026-12-26                                                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host                               | `usekaneo/kaneo@b93f839e648ecf644f1d4af6c4e1ce268ebb5b51` from `main`, Plugin API v1                                                                                  |
+| Local Docker image ID, Linux ARM64 | `sha256:eefba6c280a3407b65a99313b1a52292e6c994d65c70466f62449ea2b4800de7`                                                                                             |
+| Local archive SHA-256              | `6eddd9132483e58f8fe7de9deb6efbb3f40bf7216880561507444842f927fdae`                                                                                                    |
+| Loader                             | CLI checks passed for both matching pairs. The new host rejected the published npm 0.4.1 archive before startup.                                                      |
+| Upgrade on disposable data         | From published npm 0.4.1 on `ed9a40fb`, core went from 82 to 84 applied migrations. The legacy timestamp and null zone, two Wiki revisions and MinIO object survived. |
+| Pilot controls                     | The [synthetic rehearsal](pilot-controls.md#rehearse-with-synthetic-data) passed refusal, cold restore, retained attachment and update checks with built-in Gantt.    |
+| Cold recovery                      | A separate project restored both databases, MinIO and runtime on the old image with 82 core migrations. The same task, both revisions and the object were verified.   |
+
+Use [the host check](../development/host-check.md) for a fresh test and
+[rehearse a host change](maintenance.md#rehearse-a-host-change) before any proposed cutover.
+This evidence covers only the identified pair on disposable data. Stable [v2.53.0][release53]
+has the same version string and lacks Plugin Host.
 
 ## Published 0.4.1
 
@@ -213,8 +236,8 @@ and task guards filtered linked pages for restricted API keys. Moving a task
 hid its existing pin and returning it restored visibility without a page revision.
 See [task-link recovery](maintenance.md#task-links-after-a-database-outage).
 
-Existing previews reuse their local Docker image. Updating the checkout alone
-does not upgrade them. [Back up the preview](maintenance.md#back-up-the-local-preview)
+Existing previews reuse their local Docker image with their original checkout.
+The development launcher refuses a different host revision. [Back up the preview](maintenance.md#back-up-the-local-preview)
 before changing the image or migrating data.
 
 ### Previous preview
@@ -265,6 +288,7 @@ A [snapshot rollback](maintenance.md#rollback) loses subsequent writes.
 [Pilot controls](pilot-controls.md) · [Project overview](../../README.md)
 
 [core]: https://github.com/usekaneo/kaneo/tree/main
+[candidate]: https://github.com/usekaneo/kaneo/commit/b93f839e648ecf644f1d4af6c4e1ce268ebb5b51
 [host]: https://github.com/usekaneo/kaneo/commit/ed9a40fb66dfc2a756e1023b294033dfd0b57017
 [preview]: https://github.com/usekaneo/kaneo/commit/91e5d74fee1be5693c86c91e1328d32a2369b928
 [release]: https://github.com/usekaneo/kaneo/releases/tag/v2.52.0
