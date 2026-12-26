@@ -1,0 +1,57 @@
+name: Check Kaneo release compatibility
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional published stable tag (vX.Y.Z), including historical releases"
+        type: string
+      force:
+        description: "Repeat a specific tag, preserving previous attempts in Git"
+        type: boolean
+        default: false
+      worker:
+        description: "Reserved for the trusted disposable VM dispatcher"
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: wiki-kaneo-compatibility
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: >-
+      github.repository == 'smkthat/kaneo-wiki' && github.ref == 'refs/heads/develop' &&
+      (github.event_name == 'schedule' || github.actor == github.repository_owner) &&
+      vars.WIKI_COMPATIBILITY_LEDGER != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps: &inspect
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ops/checks/compatibility
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Review immutable Kaneo sources and report candidate status
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WIKI_TAG: ${{ inputs.tag }}
+          WIKI_FORCE: ${{ inputs.force }}
+          WIKI_WORKER: ${{ inputs.worker }}
+          WIKI_LEDGER: ${{ vars.WIKI_COMPATIBILITY_LEDGER }}
+        run: node ops/checks/compatibility/workflow.mjs
+  record:
+    if: >-
+      github.repository == 'smkthat/kaneo-wiki' && github.ref == 'refs/heads/develop' &&
+      (github.event_name == 'schedule' || github.actor == github.repository_owner) &&
+      vars.WIKI_COMPATIBILITY_LEDGER == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps: *inspect
