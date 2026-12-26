@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.1.6"
+version: "1.1.7"
 date: "2026-12-26"
-reason: "Record local integration, preview and browser results for the tested candidate."
+reason: "Identify the WebKit task panel failure on both tested host and package pairs."
 tags: [reference, wiki, plugins]
 ---
 
@@ -49,7 +49,7 @@ the tested bytes. Keep existing installations on the [published pair](#published
 | Loader                             | CLI checks passed for both matching pairs. The new host rejected the published npm 0.4.1 archive before startup.                                                                                  |
 | Local CI                           | All 665 Wiki tests passed with PostgreSQL and S3. Both fresh installation modes, restricted keys and permissions passed.                                                                          |
 | Chrome                             | Two editing clients passed collaboration and offline recovery checks.                                                                                                                             |
-| WebKit                             | Unqualified. Opening the native Kaneo task panel failed. The cause remains under investigation.                                                                                                   |
+| WebKit                             | Partial coverage. The native task panel failed in Kaneo’s comment editor on [both pairs](#webkit-task-navigation).                                                                                |
 | Preview                            | The separately built preview passed the plugin loader check as the unprivileged application user.                                                                                                 |
 | Upgrade on disposable data         | From published npm 0.4.1 on `ed9a40fb`, core went from 82 to 84 applied migrations. The legacy timestamp and null zone, two Wiki revisions and MinIO object survived.                             |
 | Pilot controls                     | The [synthetic rehearsal](pilot-controls.md#rehearse-with-synthetic-data) used the verified image ID and passed refusal, cold restore, retained attachment and update checks with built-in Gantt. |
@@ -59,6 +59,14 @@ Use [the host check](../development/host-check.md) for a fresh test and
 [rehearse a host change](maintenance.md#rehearse-a-host-change) before any proposed cutover.
 This evidence covers only the identified pair on disposable data. Stable [v2.53.0][release53]
 has the same version string and lacks Plugin Host.
+
+### WebKit task navigation
+
+WebKit remains unqualified for task navigation. On this candidate, following a
+linked task from Wiki failed on the native Kaneo task route. On `ed9a40fb` with
+published npm 0.4.1, opening that route directly also failed without going through
+Wiki. Both failures came from `/assets/comment-editor-*.js:90:3161` with
+`TypeError: null is not an object (evaluating 'this.commandManager.commands')`.
 
 ## Published 0.4.1
 
