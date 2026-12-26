@@ -106,7 +106,7 @@ test("a cached preview for another revision cannot start against the old volume"
   assert.equal(readFileSync(join(state, "ready"), "utf8"), "45881\n");
 });
 
-test("preview, development and pilot checks use the same Kaneo revision", () => {
+test("preview, development and the installer use the same Kaneo revision", () => {
   const source = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
   const check = source("../host/check-image.sh");
   const [, revision] = check.match(/^sha=([a-f0-9]{40})$/m);
@@ -118,8 +118,6 @@ test("preview, development and pilot checks use the same Kaneo revision", () => 
     "preview.Dockerfile",
     "../dev/compose.dev.yml",
     "../install/Dockerfile",
-    "../compose.yml",
-    "../checks/host/pilot-control-check.sh",
   ]) {
     const text = source(file);
     const images = text.match(/kaneo-wiki-host:[a-f0-9]+/g) ?? [];
@@ -127,4 +125,20 @@ test("preview, development and pilot checks use the same Kaneo revision", () => 
   }
   assert.ok(source("../../wiki").includes("sha=" + revision));
   assert.ok(source("preview.Dockerfile").includes('app.kaneo.host.revision="' + revision + '"'));
+});
+
+test("the unprivileged preview starts the policy inside its traversable runtime directory", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "wiki-start-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const build = readFileSync(new URL("preview.Dockerfile", import.meta.url), "utf8");
+  const destination = build.match(/^COPY .*ops\/install\/policy\.mjs (\S+)$/m)?.[1];
+  writeFileSync(join(dir, "node"), '#!/bin/sh\nprintf "%s" "$1" > "$REQUEST"\nexit 41\n', { mode: 0o700 });
+  const request = join(dir, "requested");
+  const result = spawnSync("sh", ["ops/preview/preview-start.sh"], {
+    encoding: "utf8",
+    env: { PATH: dir + ":/usr/bin:/bin", REQUEST: request },
+  });
+  assert.equal(result.status, 41);
+  assert.equal(readFileSync(request, "utf8"), destination);
+  assert.equal(destination, "/kaneo/policy.mjs");
 });

@@ -4,7 +4,7 @@ description: "Build the supported Kaneo revision and test the packed plugin with
 status: ACTIVE
 version: "1.1.10"
 date: "2026-12-26"
-reason: "Qualify the pinned main snapshot using only the archive built for it."
+reason: "Check the pinned host and validate plugin loading before migration."
 tags: [technical, wiki, plugins]
 ---
 
@@ -50,8 +50,8 @@ Verify the local checksum and run both modes in sequence.
   bash ops/checks/host/check-host.sh "output/wiki-release/$file" --files
 ```
 
-Each run creates a Compose project, installs the package, applies migrations,
-runs `kaneo plugin check` and starts Kaneo on loopback port 42881. Expect zero
+Each run creates a Compose project, installs the package, runs `kaneo plugin check`,
+applies migrations and starts Kaneo on loopback port 42881. Expect zero
 plugin failures and PASS messages for sessions, scoped keys, history, retention
 and workspace transfer. The [access check](../../ops/checks/host/check-host-access.mjs)
 restricts the permissions of new test keys only in the temporary database.

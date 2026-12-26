@@ -26,6 +26,6 @@ LABEL org.opencontainers.image.title="Kaneo with Wiki (local preview)" \
 COPY --from=build /kaneo/ /kaneo/
 COPY --chmod=0644 vendor/kaneo-editor/LICENSE /kaneo/KANEO-LICENSE
 COPY --chmod=0644 ops/host/kaneo.config.mjs /kaneo/kaneo.config.mjs
-COPY --chmod=0644 ops/install/policy.mjs /opt/wiki/policy.mjs
+COPY --chmod=0644 ops/install/policy.mjs /kaneo/policy.mjs
 COPY --chmod=0644 ops/preview/preview-start.sh /kaneo/preview-start.sh
 ENV KANEO_CONFIG=/kaneo/kaneo.config.mjs

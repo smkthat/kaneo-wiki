@@ -2,9 +2,9 @@
 title: "Wiki environment variables"
 description: "Find settings for the package installer, local preview, development host and original pilot."
 status: ACTIVE
-version: "1.0.3"
+version: "1.0.4"
 date: "2026-12-26"
-reason: "Describe how the development launcher protects older volumes."
+reason: "Explain how pilot Compose receives the verified image ID."
 tags: [wiki, reference]
 ---
 
@@ -68,6 +68,9 @@ when testing a different host.
 ## Original pilot
 
 Set `PILOT_PROJECT` in the shell to the exact Compose project name.
+Before creating a Kaneo container, [verify the host](../operations/pilot-controls.md)
+and export its image ID as `PILOT_HOST_IMAGE` in the same shell. Keep this
+temporary value out of `ops/.env`.
 Follow [pilot credentials](../operations/pilot-controls.md#pilot-credentials)
 for generation or rotation. [Pilot Compose](../../ops/compose.yml) requires
 all five values below. Exported values can override the file.

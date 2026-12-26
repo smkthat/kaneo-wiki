@@ -241,6 +241,37 @@ async function healthy(id) {
   throw new Refusal("Service did not become healthy.");
 }
 
+/** Prove that the staged plugin loads on this exact image without exposing live mounts or credentials. */
+function verifyStagedRuntime(image, next) {
+  try {
+    docker(
+      "run",
+      "--pull",
+      "never",
+      "--rm",
+      "--network",
+      "none",
+      "--read-only",
+      "--tmpfs",
+      "/tmp",
+      "--env",
+      "KANEO_CONFIG=/kaneo/kaneo.config.mjs",
+      "--env",
+      "WIKI_DATABASE_URL=postgresql://wiki@db/wiki",
+      "--mount",
+      `type=bind,src=${next},dst=/kaneo,readonly`,
+      "--mount",
+      `type=bind,src=${join(ops, "install/policy.mjs")},dst=/opt/wiki/policy.mjs,readonly`,
+      image,
+      "node",
+      "/opt/wiki/policy.mjs",
+    );
+  } catch {
+    throw new Refusal("The staged runtime failed the offline plugin check. Keep the original pilot stopped.");
+  }
+}
+
+/** Stage and verify the replacement before starting the stores or running the migrator. */
 async function update(pilot, archive, checksum) {
   const { identity, env } = pilot;
   const network = `${identity.project}_default`;
@@ -262,6 +293,7 @@ async function update(pilot, archive, checksum) {
     env: { ...process.env, WIKI_CHECK_HOST: "1", CHECK_RUNTIME: next },
   });
   const version = packageVersion(json(join(next, "node_modules/kaneo-plugin-wiki/package.json")));
+  verifyStagedRuntime(identity.kaneo.image, next);
   requirePilot(
     isDeepStrictEqual(identity, installation(identity.project, true).identity),
     "Pilot changed during staging.",

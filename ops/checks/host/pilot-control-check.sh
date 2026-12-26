@@ -3,7 +3,8 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")/../../.."
 bash ops/host/check-engine.sh
-bash ops/host/check-image.sh
+export PILOT_HOST_IMAGE
+PILOT_HOST_IMAGE=$(bash ops/host/check-image.sh --id)
 export PILOT_ARCHIVE PILOT_SHA256 PILOT_PROJECT PILOT_BACKUP CHECK_SECRET
 PILOT_ARCHIVE=$(realpath "${1:?Pass a trusted packed Wiki archive}")
 baseline=$(realpath "${2:-$PILOT_ARCHIVE}")
@@ -42,7 +43,8 @@ services:
       MINIO_ROOT_PASSWORD: ${CHECK_SECRET:?}
     volumes: [pilot-objects:/data]
   kaneo:
-    image: kaneo-wiki-host:b93f839e
+    image: ${PILOT_HOST_IMAGE:?}
+    pull_policy: never
     environment:
       KANEO_CLIENT_URL: http://localhost:5173
       DATABASE_URL: postgresql://kaneo:${CHECK_SECRET:?}@postgres/kaneo
@@ -98,6 +100,7 @@ pilot exec -T postgres psql -U kaneo -v ON_ERROR_STOP=1 <<SQL
 CREATE ROLE wiki LOGIN PASSWORD '$CHECK_SECRET';
 CREATE DATABASE wiki OWNER wiki;
 SQL
+pilot run --rm --no-deps kaneo node /opt/wiki/policy.mjs
 pilot run --rm --no-deps kaneo node /kaneo/node_modules/kaneo-plugin-wiki/dist/migrate.mjs
 # shellcheck disable=SC2016 # Resolve credentials inside MinIO.
 pilot exec -T minio sh -ec '
@@ -133,7 +136,7 @@ tar -czf output/incomplete.tgz -C output package
 PILOT_ARCHIVE=output/incomplete.tgz PILOT_SHA256=$(shasum -a 256 output/incomplete.tgz | cut -d' ' -f1) refuses update
 grep -q "Installed migrations" output/refusal.log
 for source in "type=bind,src=$PWD/ops/runtime" "type=volume,src=${PILOT_PROJECT}_pilot-pg" "type=volume,src=${PILOT_PROJECT}_pilot-objects"; do
-  consumer=$(docker create --pull never --network none --mount "$source,dst=/shared,readonly" kaneo-wiki-host:b93f839e)
+  consumer=$(docker create --pull never --network none --mount "$source,dst=/shared,readonly" "$PILOT_HOST_IMAGE")
   refuses update
   grep -q "must be exclusive" output/refusal.log
   docker rm -v "$consumer" >/dev/null
@@ -156,6 +159,19 @@ mv output/held "$PILOT_BACKUP/minio.tar"
 test -z "$(pilot ps -q)"
 test -z "$(find output -type d -name 'pilot-*')"
 
+# Even valid SQL and an exact engine cannot make a broken plugin load.
+mkdir output/broken
+tar -xzf "$PILOT_ARCHIVE" -C output/broken
+mv output/broken/package/dist/index.js output/broken/disabled.js
+printf 'SELECT 1;\n' > output/broken/package/migrations/999_refused.sql
+tar -czf output/broken.tgz -C output/broken package
+PILOT_ARCHIVE=output/broken.tgz PILOT_SHA256=$(shasum -a 256 output/broken.tgz | cut -d' ' -f1) refuses update
+grep -q "staged runtime" output/refusal.log
+test -z "$(pilot ps -q)"
+PILOT_BACKUP="$PWD/output/after-refusal" control backup
+cmp "$PILOT_BACKUP/postgres.tar" output/after-refusal/postgres.tar
+cmp "$PILOT_BACKUP/kaneo.tar" output/after-refusal/kaneo.tar
+
 restore create --pull never postgres minio
 mkdir output/restored
 tar -xf "$PILOT_BACKUP/kaneo.tar" -C output/restored
@@ -167,6 +183,7 @@ restore up -d --wait --pull never postgres minio
 assert_history restore
 control update
 control status
+pilot exec -T postgres psql -U wiki -Atc "SELECT count(*) FROM wiki_migration WHERE name='999_refused.sql'" | grep -qx 0
 cmp "$PILOT_ARCHIVE" "ops/runtime/.artifacts/wiki-$PILOT_SHA256.tgz"
 assert_history pilot
 echo "Pilot refusal, cold restore, historical attachment and update checks passed."

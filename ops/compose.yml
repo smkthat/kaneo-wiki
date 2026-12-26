@@ -31,7 +31,10 @@ services:
       - pilot-objects:/data
       - ./minio-policy.json:/etc/wiki-policy.json:ro
   kaneo:
-    image: kaneo-wiki-host:b93f839e
+    # Keep ps, stop and storage provisioning available without a new image.
+    # An unset ID cannot start a service or pull an image from a registry.
+    image: ${PILOT_HOST_IMAGE:-sha256:0000000000000000000000000000000000000000000000000000000000000000}
+    pull_policy: never
     environment:
       KANEO_CLIENT_URL: http://127.0.0.1:41871
       DATABASE_URL: postgresql://kaneo:${PILOT_KANEO_DB_PASSWORD:?Set the pilot credentials in ops/.env}@postgres/kaneo

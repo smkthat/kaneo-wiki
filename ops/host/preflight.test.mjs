@@ -75,7 +75,7 @@ test("development saves its revision and rejects older settings before touching 
     `#!/bin/sh
 case "$*" in
   "context inspect"*) echo unix:///local ;;
-  "image inspect"*) echo "${revision}" ;;
+  "image inspect"*) echo "sha256:${"1".repeat(64)} ${revision}" ;;
   "volume ls"*) ;;
   *) exit 99 ;;
 esac
@@ -105,3 +105,82 @@ esac
     assert.equal(readFileSync(env, "utf8"), saved);
   }
 });
+
+test("pilot startup resolves a single verified image ID and refuses a different snapshot of the same version", (t) => {
+  const cwd = workspace(t);
+  const id = "sha256:" + "1".repeat(64);
+  writeFileSync(
+    join(cwd, "docker"),
+    `#!/bin/sh
+case "$*" in
+  "image inspect "*".Id"*"org.opencontainers.image.revision"*) echo "$ID $REVISION" ;;
+  "image inspect "*".Id"*) echo "sha256:${"f".repeat(64)}" ;;
+  "image inspect "*) echo "$REVISION" ;;
+  *) exit 99 ;;
+esac
+`,
+    { mode: 0o700 },
+  );
+  /** Inspect only synthetic metadata, even if a real Docker installation exists. */
+  const check = (sha, image = id) =>
+    spawnSync("bash", ["ops/host/check-image.sh", "--id"], {
+      encoding: "utf8",
+      env: { PATH: cwd + ":/usr/bin:/bin", ID: image, REVISION: sha },
+    });
+  const valid = check(revision);
+  assert.equal(valid.status, 0);
+  assert.equal(valid.stdout.trim(), id);
+  for (const result of [
+    check(revision.slice(0, 39) + "0"),
+    check(""),
+    check(revision + "\nother"),
+    check(revision, "kaneo:2.53.0"),
+  ]) {
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+  }
+});
+
+for (const script of ["check-host.sh", "pilot-control-check.sh"]) {
+  test(`${script} refuses an incompatible baseline before touching its migration ledger`, (t) => {
+    const cwd = workspace(t);
+    const id = "sha256:" + "1".repeat(64);
+    for (const file of [
+      "ops/checks/host",
+      "ops/host/check-engine.sh",
+      "ops/host/check-image.sh",
+      "ops/host/kaneo.config.mjs",
+      "ops/pilot/pilot-control.mjs",
+      "ops/install/policy.mjs",
+    ])
+      cpSync(file, join(cwd, file), { recursive: true });
+    writeFileSync(join(cwd, "ops/checks/host/install-packed.sh"), "exit 0\n");
+    writeFileSync(join(cwd, "package.tgz"), "synthetic");
+    const ledger = join(cwd, "ledger");
+    writeFileSync(ledger, "unchanged");
+    writeFileSync(
+      join(cwd, "docker"),
+      `#!/bin/sh
+case "$*" in
+  "context inspect"*) echo unix:///local ;;
+  "image inspect"*) echo "${id} ${revision}" ;;
+  *"node /opt/wiki/policy.mjs") test "$PILOT_HOST_IMAGE" = "${id}" || exit 98; exit 45 ;;
+  *"kaneo plugin check") exit 45 ;;
+  *"dist/migrate.mjs") echo changed > "$LEDGER"; exit 91 ;;
+  "compose "*) ;;
+  *) exit 99 ;;
+esac
+`,
+      { mode: 0o700 },
+    );
+    const args = ["ops/checks/host/" + script, "package.tgz"];
+    if (script === "pilot-control-check.sh") args.push("package.tgz");
+    const result = spawnSync("bash", args, {
+      cwd,
+      env: { PATH: cwd + ":/usr/bin:/bin", LEDGER: ledger },
+      encoding: "utf8",
+    });
+    assert.equal(readFileSync(ledger, "utf8"), "unchanged");
+    assert.equal(result.status, 45, result.stderr);
+  });
+}

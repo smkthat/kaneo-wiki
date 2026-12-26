@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.1.5"
+version: "1.1.6"
 date: "2026-12-26"
-reason: "Separate the local main candidate and its cold recovery evidence from published packages."
+reason: "Record local integration, preview and browser results for the tested candidate."
 tags: [reference, wiki, plugins]
 ---
 
@@ -41,15 +41,19 @@ This local build keeps version 0.4.1 until a release PR assigns a new version.
 Its filename is the same as the published archive. Use the digest below to identify
 the tested bytes. Keep existing installations on the [published pair](#published-041).
 
-| Field                              | Local qualification on 2026-12-26                                                                                                                                     |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host                               | `usekaneo/kaneo@b93f839e648ecf644f1d4af6c4e1ce268ebb5b51` from `main`, Plugin API v1                                                                                  |
-| Local Docker image ID, Linux ARM64 | `sha256:eefba6c280a3407b65a99313b1a52292e6c994d65c70466f62449ea2b4800de7`                                                                                             |
-| Local archive SHA-256              | `6eddd9132483e58f8fe7de9deb6efbb3f40bf7216880561507444842f927fdae`                                                                                                    |
-| Loader                             | CLI checks passed for both matching pairs. The new host rejected the published npm 0.4.1 archive before startup.                                                      |
-| Upgrade on disposable data         | From published npm 0.4.1 on `ed9a40fb`, core went from 82 to 84 applied migrations. The legacy timestamp and null zone, two Wiki revisions and MinIO object survived. |
-| Pilot controls                     | The [synthetic rehearsal](pilot-controls.md#rehearse-with-synthetic-data) passed refusal, cold restore, retained attachment and update checks with built-in Gantt.    |
-| Cold recovery                      | A separate project restored both databases, MinIO and runtime on the old image with 82 core migrations. The same task, both revisions and the object were verified.   |
+| Field                              | Local qualification on 2026-12-26                                                                                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host                               | `usekaneo/kaneo@b93f839e648ecf644f1d4af6c4e1ce268ebb5b51` from `main`, Plugin API v1                                                                                                              |
+| Local Docker image ID, Linux ARM64 | `sha256:eefba6c280a3407b65a99313b1a52292e6c994d65c70466f62449ea2b4800de7`                                                                                                                         |
+| Local archive SHA-256              | `6eddd9132483e58f8fe7de9deb6efbb3f40bf7216880561507444842f927fdae`                                                                                                                                |
+| Loader                             | CLI checks passed for both matching pairs. The new host rejected the published npm 0.4.1 archive before startup.                                                                                  |
+| Local CI                           | All 665 Wiki tests passed with PostgreSQL and S3. Both fresh installation modes, restricted keys and permissions passed.                                                                          |
+| Chrome                             | Two editing clients passed collaboration and offline recovery checks.                                                                                                                             |
+| WebKit                             | Unqualified. Opening the native Kaneo task panel failed. The cause remains under investigation.                                                                                                   |
+| Preview                            | The separately built preview passed the plugin loader check as the unprivileged application user.                                                                                                 |
+| Upgrade on disposable data         | From published npm 0.4.1 on `ed9a40fb`, core went from 82 to 84 applied migrations. The legacy timestamp and null zone, two Wiki revisions and MinIO object survived.                             |
+| Pilot controls                     | The [synthetic rehearsal](pilot-controls.md#rehearse-with-synthetic-data) used the verified image ID and passed refusal, cold restore, retained attachment and update checks with built-in Gantt. |
+| Cold recovery                      | A separate project restored both databases, MinIO and runtime on the old image with 82 core migrations. The same task, both revisions and the object were verified.                               |
 
 Use [the host check](../development/host-check.md) for a fresh test and
 [rehearse a host change](maintenance.md#rehearse-a-host-change) before any proposed cutover.
