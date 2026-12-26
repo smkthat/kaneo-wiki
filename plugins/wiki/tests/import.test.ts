@@ -1,5 +1,6 @@
+/** Check import planning, revision consistency and rewriting of managed asset links. */
 import { splitWikiSource } from "../src/domain/source-body.js";
-import { expect, test } from "vitest";
+import { assert, expect, test } from "vitest";
 import { planImport } from "../scripts/plan-import.mjs";
 import { rewriteAssetLinks } from "../scripts/import-objects.mjs";
 
@@ -55,7 +56,9 @@ test("preserves IDs, order, the trash group, and links in the allowed project", 
   expect(plan.skipped.taskLinks).toEqual([{ pageId: root.id, taskId: "task-other" }]);
   rewriteAssetLinks(plan, plan.assets, splitWikiSource);
   expect(plan.pages[0].content).toContain("/api/plugins/wiki/projects/project-a/pages/root/assets/document/download");
-  expect(plan.revisions[0].content).toBe(plan.pages[0].content);
+  const [revision] = plan.revisions;
+  assert.isDefined(revision, "Missing imported revision");
+  expect(revision.content).toBe(plan.pages[0].content);
 });
 
 test("rejects a cycle in the page tree before writing to PostgreSQL", () => {
@@ -88,14 +91,16 @@ test("rewrites managed links and preserves code examples", () => {
   ].join("\n");
   const plan = { pages: [{ ...root, content }], revisions: [] };
   rewriteAssetLinks(plan, [{ page_id: root.id, project_id: projectId, id: "document" }], splitWikiSource);
-  expect(plan.pages[0].content).toContain(
+  const [rewritten] = plan.pages;
+  assert.isDefined(rewritten, "Missing rewritten page");
+  expect(rewritten.content).toContain(
     "[doc]: /api/plugins/wiki/projects/project-a/pages/root/assets/document/download",
   );
-  expect(plan.pages[0].content).toContain(
+  expect(rewritten.content).toContain(
     "[Résumé](/dashboard/workspace/workspace-a/plugin/wiki/docs#project=project-a&page=root)",
   );
-  expect(plan.pages[0].content).toContain("https://elsewhere.test/api/wiki/assets/document");
-  expect(plan.pages[0].content).toContain("[Example](/api/wiki/assets/document)");
+  expect(rewritten.content).toContain("https://elsewhere.test/api/wiki/assets/document");
+  expect(rewritten.content).toContain("[Example](/api/wiki/assets/document)");
 });
 
 test.each([{ revision: 1, title: "Mismatch" }, { revision: 1, content: "Mismatch" }, { revision: 2 }])(

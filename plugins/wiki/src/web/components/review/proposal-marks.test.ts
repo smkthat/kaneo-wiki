@@ -1,3 +1,4 @@
+/** Verify proposal markings and selection limits, including Markdown metadata. */
 import { Editor } from "@tiptap/core";
 import { expect, it } from "vitest";
 import { createWikiExtensions, parseWikiMarkdown } from "../../../shared/document/markdown.js";
@@ -18,8 +19,9 @@ it("marks additions, deletion widgets and pure styling without mutating the prop
 it("limits range decisions to suggestions fully inside the current selection", async () => {
   const { suggestionsWithin } = await import("./proposal-marks.js");
   const baseContent = "First\n\nLast";
+  const firstChange = "One\n\nLast";
   const rows = [
-    { id: "a", baseContent, content: "One\n\nLast" },
+    { id: "a", baseContent, content: firstChange },
     { id: "b", baseContent, content: "First\n\nTwo" },
     { id: "both", baseContent, content: "A\n\nB" },
     { id: "stale", baseContent: "First", content: "One" },
@@ -34,7 +36,7 @@ it("limits range decisions to suggestions fully inside the current selection", a
   labeled.push({
     id: "metadata",
     baseContent: prefix + baseContent,
-    content: prefix.replace("QA", "Ops") + rows[0].content,
+    content: prefix.replace("QA", "Ops") + firstChange,
   });
   expect([...suggestionsWithin(labeled, prefix + baseContent, { from: 1, to: 6 })]).toEqual(["a"]);
 });

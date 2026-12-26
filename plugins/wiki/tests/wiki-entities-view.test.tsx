@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Cover localized entity search, insertion and display in the mounted editor. */
 import { stubDomMethods } from "./stub-dom-methods.js";
 import type { ButtonProps, InputProps } from "@kaneo/plugin-sdk/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -309,7 +310,7 @@ it("updates node views, marks and the picker without changing author content on 
   await vi.waitFor(() => {
     const matches = document.querySelectorAll(".wiki-entity-option");
     expect(matches).toHaveLength(1);
-    expect(matches[0].textContent).toContain(user.name);
+    expect(matches[0]?.textContent).toContain(user.name);
   });
   expect(editor.getJSON()).toEqual(before);
 });
@@ -363,7 +364,7 @@ it("inserts a mention with the editor keyboard and uses only the reference ID", 
   expect(surface.getAttribute("aria-activedescendant")).not.toBeNull();
   expect(document.querySelector(".wiki-entity-picker")?.textContent).not.toContain("Private project task");
   await act(async () => key(surface, "Enter"));
-  expect(current.getJSON().content?.[0].content).toEqual([
+  expect(current.getJSON().content?.[0]?.content).toEqual([
     { type: "text", text: "See " },
     { type: entityNames.mention, attrs: { kind: "task", id: task.id } },
     { type: "text", text: " " },
@@ -387,7 +388,7 @@ it("preserves the selected author text when picking a reference from the toolbar
   await act(async () => key(input, "ArrowDown"));
   await act(async () => key(input, "Enter"));
   expect(current.getText()).toBe("Chosen text");
-  expect(current.getJSON().content?.[0].content?.[0]).toEqual({
+  expect(current.getJSON().content?.[0]?.content?.[0]).toEqual({
     type: "text",
     text: "Chosen",
     marks: [{ type: entityNames.link, attrs: { kind: "task", id: task.id } }],

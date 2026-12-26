@@ -1,3 +1,4 @@
+/** Support dragging, keyboard reordering and the field move dialog in card settings. */
 import { Dialog } from "@base-ui/react/dialog";
 import { closestCenter, DndContext, type Modifier, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -19,6 +20,7 @@ function destinations(index: number, total: number) {
   return { Home: 0, ArrowUp: index - 1, ArrowDown: index + 1, End: total - 1 };
 }
 
+/** Keep Escape on the opening grip inside the dialog until focus reaches the portal. */
 function SortableRow({
   id,
   index,
@@ -26,6 +28,7 @@ function SortableRow({
   name,
   move,
   showMenu,
+  dismissMenu,
   children,
 }: {
   id: string;
@@ -34,6 +37,7 @@ function SortableRow({
   name: string;
   move: (position: number) => void;
   showMenu: () => void;
+  dismissMenu?: () => void;
   children: ReactNode;
 }) {
   const t = useWikiT();
@@ -52,7 +56,7 @@ function SortableRow({
           event.target instanceof Element &&
           !event.target.closest('button,[role="switch"],input,label')
         )
-          listeners?.onPointerDown(event);
+          listeners?.onPointerDown?.(event);
       }}
     >
       <button
@@ -66,6 +70,12 @@ function SortableRow({
         aria-describedby={attributes["aria-describedby"]}
         onClick={showMenu}
         onKeyDown={(event) => {
+          if (dismissMenu && event.key === "Escape" && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.stopPropagation();
+            dismissMenu();
+            return;
+          }
           const match = moves.find(([key]) => key === event.key);
           if (!match || event.altKey || event.metaKey || event.ctrlKey) return;
           event.preventDefault();
@@ -136,6 +146,7 @@ function trackPointer(list: HTMLElement, start: PointerEvent) {
   };
 }
 
+/** Track the selected field and commit an order only after a move completes. */
 export function SortableFields({
   order,
   name,
@@ -265,6 +276,7 @@ export function SortableFields({
                 total={total}
                 move={(at) => move(id, at)}
                 showMenu={() => setSelected(id)}
+                dismissMenu={index === i ? () => setSelected(null) : undefined}
               >
                 {children(id)}
               </SortableRow>

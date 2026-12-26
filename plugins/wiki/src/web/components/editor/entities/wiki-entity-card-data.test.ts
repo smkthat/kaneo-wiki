@@ -1,11 +1,13 @@
+/** Verify the fields projected from task and page responses into cards. */
 import type { ApiClient } from "@kaneo/plugin-sdk/web";
 import { describe, expect, it, vi } from "vitest";
 import { fetchCardLabels, fetchCardValues, fetchDeferredText } from "./card-data.js";
 import { cardDate, cardExcerpt, checklistProgress, customDisplay } from "./card-text.js";
 import { resolveEntity } from "./data.js";
 
-function api(data: unknown) {
-  return { get: vi.fn().mockResolvedValue(data) } as unknown as ApiClient;
+/** Serve synthetic records through the SDK transport boundary. */
+function api(data: unknown): ApiClient {
+  return { get: vi.fn().mockResolvedValue(data), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() };
 }
 
 describe("Wiki entity card projections", () => {
@@ -76,6 +78,7 @@ describe("Wiki entity card projections", () => {
       kind: "page",
       id: "page",
     });
+    if (!task || !page) throw new Error("Missing task or page projection");
     expect(task.excerpt).toBe("Review ship");
     expect(task.checklist).toEqual({ completed: 1, total: 2 });
     expect(task.priority).toBeUndefined();
@@ -96,6 +99,7 @@ describe("Wiki entity card projections", () => {
       kind: "page",
       id: "page",
     });
+    if (!page) throw new Error("Missing page projection");
     expect(page.excerpt).toBe("First paragraph");
     expect(apis.wiki.get).toHaveBeenCalledExactlyOnceWith("/projects/p/pages/page?expectedWorkspaceId=w");
   });

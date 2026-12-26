@@ -13,7 +13,7 @@ import { LoadState, WikiButton, WikiEmptyState, WikiIcon } from "../primitives.j
 import { WikiEntityProvider } from "../editor/entities/index.js";
 import { isolateWikiSurface } from "../../hooks/use-page-fullscreen.js";
 import { LivePageForm } from "../live/live-page-form.js";
-import { cardSettingsHref, type useWikiNavigation, wikiHref } from "../../lib/navigation.js";
+import { cardSettingsHref, handledTaskLinks, type useWikiNavigation, wikiHref } from "../../lib/navigation.js";
 import { PageForm } from "../editor/page-form.js";
 import { projectRead, workspacePath, type WikiScope, wikiFreshness, wikiKey } from "../../lib/wiki-data.js";
 import { useProjectAccess } from "../../hooks/queries/use-project-access.js";
@@ -80,7 +80,7 @@ export function ProjectView({
         scope,
       ),
   });
-  const { tree, pageId, mode, editing, formKey, show, close } = useProjectSelection({
+  const { tree, pageId, mode, editing, formKey, show, close, closeIfCurrent } = useProjectSelection({
     scope,
     pages: pages.data,
     navigation,
@@ -100,7 +100,7 @@ export function ProjectView({
       ),
   });
   const document = selected.data;
-  const focusLabelPage = useRef<string | null>(null);
+  const focusPage = useRef<string | null>(null);
   const main = useRef<HTMLElement>(null);
   const trashTrigger = useRef<HTMLButtonElement>(null);
   const restoreDocumentFocus = useRef(false);
@@ -139,14 +139,15 @@ export function ProjectView({
   }, [settings]);
 
   useLayoutEffect(() => {
-    if (!settings && document?.id === focusLabelPage.current) {
-      const heading = main.current?.querySelector<HTMLElement>("#wiki-page-heading");
-      if (heading) {
-        heading.focus();
-        focusLabelPage.current = null;
-      }
+    // Hash navigation can commit after closing the panel. Wait for the intended reader.
+    if (!focusPage.current || navigation.location.hash !== window.location.hash) return;
+    if (pageId !== focusPage.current || settings || editing || mode || !allowed) {
+      focusPage.current = null;
+    } else if (document?.id === focusPage.current) {
+      main.current?.querySelector<HTMLElement>("#wiki-page-heading")?.focus();
+      focusPage.current = null;
     }
-  }, [document?.id, settings]);
+  }, [allowed, document?.id, editing, focusPage, mode, navigation.location, pageId, settings]);
 
   function openSettings(kind: CardKind = "task", fromArticle = false) {
     const target = fromArticle
@@ -170,6 +171,15 @@ export function ProjectView({
   function closeForm() {
     restoreDocumentFocus.current = true;
     close();
+  }
+
+  /** Focus the accepted article, preserving the existing URL on an edit. */
+  function finish(id: string) {
+    if (!closeIfCurrent()) return;
+    // Saving supersedes the original finder request, even if its lookup failed or is still pending.
+    if (mode?.kind === "edit") handledTaskLinks.add(navigation.location);
+    focusPage.current = id;
+    if (mode?.kind === "trash") navigation.navigate(project.id, id);
   }
 
   function closeTrash() {
@@ -201,7 +211,7 @@ export function ProjectView({
         key={id}
         onCancel={closeForm}
         onLeave={close}
-        onSave={close}
+        onSave={(page) => finish(page.id)}
         page={document}
         parentId={document.parentId}
         scope={scope}
@@ -236,7 +246,7 @@ export function ProjectView({
               <LabelDirectory
                 scope={scope}
                 openPage={(id) => {
-                  focusLabelPage.current = id;
+                  focusPage.current = id;
                   navigation.navigate(project.id, id);
                 }}
               />
@@ -312,10 +322,7 @@ export function ProjectView({
                 <WikiTrash
                   canWrite={canWrite}
                   onClose={closeTrash}
-                  onRestore={(id) => {
-                    close();
-                    navigation.navigate(project.id, id);
-                  }}
+                  onRestore={finish}
                   pages={pages.data ?? []}
                   scope={scope}
                 />

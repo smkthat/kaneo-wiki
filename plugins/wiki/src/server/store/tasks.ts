@@ -1,5 +1,6 @@
+/** Manage task links and their history across owning projects. */
 import type { Pool } from "pg";
-import { inScope, metadata, requirePage, type Scope, scopeArgs, transaction } from "./db.js";
+import { inScope, metadata, requirePage, type Scope, scopeArgs, transaction, unavailable } from "./db.js";
 import { recordMaterialChange } from "./materials.js";
 
 export async function listPageTasks(pool: Pool, scope: Scope, id: string, limit: number, offset: number) {
@@ -35,6 +36,7 @@ export function linkTask(pool: Pool, scope: Scope, id: string, taskId: string, a
   });
 }
 
+/** Remove stale links atomically after locking the event project and all affected owners. */
 export async function cleanTaskLinks(pool: Pool, scope: Scope, taskId: string, author: string | null = null) {
   // Lock the event project as well as dormant pin owners before recording any revisions.
   const projects = await pool.query<{ project_id: string }>(
@@ -46,6 +48,7 @@ export async function cleanTaskLinks(pool: Pool, scope: Scope, taskId: string, a
     workspaceId: scope.workspaceId,
     projectId,
   }));
+  if (!owners[0]) throw unavailable();
   await transaction(pool, owners[0], async (db) => {
     for (const owner of owners.slice(1))
       await db.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))", scopeArgs(owner));

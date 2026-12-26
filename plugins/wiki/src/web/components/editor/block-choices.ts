@@ -1,3 +1,4 @@
+/** Build insertion and block action menus for the editor toolbar and slash commands. */
 import type { Editor } from "@tiptap/core";
 import {
   ArrowDown,
@@ -49,6 +50,7 @@ export function showBlocks(editor: Editor, menu: Menu = "insert") {
   editor.view.dom.dispatchEvent(new CustomEvent("wiki-blocks", { detail: menu }));
 }
 
+/** Pair each heading level with the icon for the command it applies. */
 export function choices({ editor: e, panel }: BlockPickerProps, mode: Menu): Choice[] {
   const block = activeBlockPosition(e.state);
   const chain = () => e.chain().focus();
@@ -89,9 +91,17 @@ export function choices({ editor: e, panel }: BlockPickerProps, mode: Menu): Cho
       icon: Text,
       run: () => chain().clearNodes().setParagraph().run(),
     },
-    ...([2, 3, 4, 5, 6] as const).map((level, i) => ({
+    ...(
+      [
+        [2, Heading2],
+        [3, Heading3],
+        [4, Heading4],
+        [5, Heading5],
+        [6, Heading6],
+      ] as const
+    ).map(([level, icon]) => ({
       key: `editorBlockHeading${level}` as const,
-      icon: [Heading2, Heading3, Heading4, Heading5, Heading6][i],
+      icon,
       run: () => chain().setHeading({ level }).run(),
     })),
     {

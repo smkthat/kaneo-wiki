@@ -166,20 +166,54 @@ it("returns focus on Escape and retries a denied restore against the reviewed he
   );
 });
 
+/** Find the recovery option by its visible label and fail if it is unavailable. */
+async function selectChoice(label: string) {
+  const input = [...document.querySelectorAll("label")].find((el) => el.textContent === label)?.querySelector("input");
+  if (!input) throw new Error(`Missing recovery option: ${label}`);
+  await act(async () => input.click());
+}
+
+it("keeps historical labels visible to readers without interactive recovery choices", async () => {
+  state.missingTags = true;
+  state.canRestore = false;
+  await render();
+  await click("Revision 1");
+  expect(document.querySelector(".wiki-labels")?.textContent).toContain("Archived");
+  expect(document.body.textContent).toContain(translations["en-US"].labelMissingReadOnly);
+  expect(document.querySelector('input[type="radio"]:enabled')).toBeNull();
+  expect(button("Restore this revision")).toBeUndefined();
+  await click("Compare");
+  expect(document.querySelector('[data-side="after"]')?.textContent).toContain("Archived");
+  expect(document.querySelector('input[type="radio"]:enabled')).toBeNull();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("clears the decision and confirmation when restore access is lost with a deleted label selected", async () => {
+  state.missingTags = true;
+  await render();
+  await click("Revision 1");
+  await selectChoice(translations["en-US"].labelRecreate);
+  await click("Restore this revision");
+  await until(() => Boolean(button("Confirm")));
+  state.canRestore = false;
+  await render();
+  expect(button("Confirm")).toBeUndefined();
+  expect(button("Restore this revision")).toBeUndefined();
+  expect(document.querySelector('input[type="radio"]:enabled')).toBeNull();
+  expect(document.querySelector(".wiki-labels")?.textContent).toContain("Archived");
+  state.canRestore = true;
+  await render();
+  expect(document.querySelector('input[type="radio"]:checked')).toBeNull();
+  await click("Restore this revision");
+  expect(button("Confirm")).toBeUndefined();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
 it.each([
   ["wiki_tag_name_taken", true],
   ["wiki_tag_restore_choice", false],
 ] as const)("lets the reviewer change the recovery choice after %s", async (message, nameTaken) => {
-  const get = api.get.getMockImplementation();
-  api.get.mockImplementation(async (path: string) => {
-    const result = await get?.(path);
-    return path.includes("/revisions")
-      ? result.map((row: { revision: number }) => ({
-          ...row,
-          missingTags: row.revision === 1,
-        }))
-      : result;
-  });
+  state.missingTags = true;
   api.post
     .mockRejectedValueOnce(Object.assign(new Error(message), { status: 409 }))
     .mockResolvedValueOnce({ ...initial, revision: 3 });
@@ -188,13 +222,6 @@ it.each([
   await click("Restore this revision");
   expect(button("Confirm")).toBeUndefined();
   expect(api.post).not.toHaveBeenCalled();
-  const selectChoice = async (label: string) => {
-    const input = [...document.querySelectorAll("label")]
-      .find((el) => el.textContent === label)
-      ?.querySelector("input");
-    expect(input).toBeTruthy();
-    await act(async () => input?.click());
-  };
   await selectChoice(translations["en-US"].labelRecreate);
   await click("Restore this revision");
   await click("Confirm");
@@ -388,7 +415,9 @@ it("allows readers to inspect older batches without offering restore", async () 
   await render();
   await click("Load older revisions");
   await until(() => document.querySelectorAll(".wiki-history-entry").length === 21);
-  await act(async () => document.querySelectorAll<HTMLButtonElement>(".wiki-history-entry")[20].click());
+  const oldest = document.querySelectorAll<HTMLButtonElement>(".wiki-history-entry")[20];
+  if (!oldest) throw new Error("Missing oldest revision");
+  await act(async () => oldest.click());
   expect(api.get).toHaveBeenCalledWith("/projects/p/pages/one/revisions?limit=20&before=2");
   expect(document.querySelector(".wiki-history-body")?.textContent).toContain("Body 1");
   await click("Compare");
@@ -456,5 +485,5 @@ it("reveals nested collapsed details before scrolling to a change", async () => 
   pane?.append(child);
   await click("Next change");
   await until(() => scroll.mock.calls.length > 0);
-  expect(scroll.mock.results[0].value).toBeNull();
+  expect(scroll.mock.results[0]?.value).toBeNull();
 });

@@ -1,7 +1,9 @@
-import { expect, it } from "vitest";
+/** Check card preference versioning, isolation and validation against PostgreSQL. */
+import { assert, expect, it } from "vitest";
 import { fixture } from "./host.js";
 import type { DatabaseFixture } from "./database.js";
 
+/** Register card settings scenarios using the suite's isolated database. */
 export function registerCardDefaultTests({ call, pool, openPair }: DatabaseFixture) {
   it("allows one card default writer per version, including initial creation and reset", async () => {
     const { initial, open, page } = await openPair("Card settings");
@@ -29,8 +31,12 @@ export function registerCardDefaultTests({ call, pool, openPair }: DatabaseFixtu
       const responses = await Promise.all(choices.map((choice) => save(version, choice)));
       expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
       const winner = responses.findIndex((response) => response.ok);
-      const task = { version: version + 1, preferences: choices[winner] };
-      expect(await responses[winner].json()).toEqual(task);
+      const response = responses[winner];
+      const preferences = choices[winner];
+      assert.isDefined(response, "Missing successful settings response");
+      assert.isDefined(preferences, "Missing settings for the successful request");
+      const task = { version: version + 1, preferences };
+      expect(await response.json()).toEqual(task);
       expect(await read()).toEqual({ task });
     }
     expect((await save(1, {})).status).toBe(409);

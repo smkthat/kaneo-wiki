@@ -1,3 +1,4 @@
+/** Resolve insertion queries and apply a single block edit to a valid editor selection. */
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment } from "@tiptap/pm/model";
@@ -18,6 +19,7 @@ export function activeBlockPosition({ selection }: EditorState) {
   return $from.depth ? $from.before(1) : $from.pos;
 }
 
+/** Return false without dispatching if the target or the required block type is unavailable. */
 export function actOnBlock(editor: Editor, pos: number, action: BlockAction) {
   const { doc, tr, schema } = editor.state;
   if (!editor.isEditable || pos < 0 || pos >= doc.content.size) return false;
@@ -29,8 +31,8 @@ export function actOnBlock(editor: Editor, pos: number, action: BlockAction) {
   const end = pos + node.nodeSize;
   let target = pos;
   if (action === "below" || action === "duplicate") {
-    const copy = action === "below" ? schema.nodes.paragraph.create() : node;
-    if (!parent.canReplaceWith(index + 1, index + 1, copy.type)) return false;
+    const copy = action === "below" ? schema.nodes.paragraph?.create() : node;
+    if (!copy || !parent.canReplaceWith(index + 1, index + 1, copy.type)) return false;
     tr.insert(end, copy);
     target = end;
   } else if (action === "delete") {

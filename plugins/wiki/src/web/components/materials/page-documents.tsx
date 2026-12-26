@@ -1,7 +1,9 @@
+/** Manage document links separately from the page source. */
 import { Input, Spinner } from "@kaneo/plugin-sdk/ui";
 import { isPluginApiError } from "@kaneo/plugin-sdk/web";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { usePageLinkMutation } from "../../hooks/mutations/use-page-link-mutation.js";
 import { Check, Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { type DocumentLink, pagePath } from "../../../contracts.js";
@@ -13,12 +15,13 @@ import { RelatedListRow } from "./related-list-row.js";
 import { useWorkspaceApi } from "../../hooks/use-workspace-api.js";
 import { type WikiScope, wikiFreshness, wikiKey, workspacePath } from "../../lib/wiki-data.js";
 
+/** Keep drafts and unlink errors available until the current write settles. */
 export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; pageId: string; canWrite: boolean }) {
   const t = useWikiT(),
-    api = useWorkspaceApi(scope),
-    client = useQueryClient();
+    api = useWorkspaceApi(scope);
   const headingId = useId();
   const restoreFocus = useRef(false);
+  const unlink = useRef<HTMLButtonElement | null>(null);
   const path = `${pagePath(scope.projectId, pageId)}/documents`;
   const queryKey = [...wikiKey(scope), "documents", pageId];
   const links = useQuery({
@@ -46,22 +49,29 @@ export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; p
     setInvalid(false);
     restoreFocus.current = true;
   }
-  const mutation = useMutation({
+  const mutation = usePageLinkMutation(scope, pageId, "documents", {
     mutationFn: async (value: { kind: "add"; title: string; url: string } | { kind: "remove"; id: string }) =>
       value.kind === "add"
         ? api.post(path, { title: value.title, url: value.url })
         : api.delete(`${path}/${encodeURIComponent(value.id)}`),
-    onSuccess: async (_, value) => {
+    onSuccess: (value) => {
       if (value.kind === "add") reset();
-      await client.invalidateQueries({ queryKey: wikiKey(scope) });
     },
   });
   useEffect(() => {
-    if (!adding && !mutation.isPending && restoreFocus.current) {
-      restoreFocus.current = false;
-      (trigger.current?.disabled ? document.getElementById(headingId) : trigger.current)?.focus();
+    if (mutation.isPending) return;
+    const previous = unlink.current;
+    unlink.current = null;
+    if (previous && document.activeElement === document.body) {
+      (previous.isConnected ? previous : document.getElementById(headingId))?.focus();
     }
-  }, [adding, mutation.isPending, headingId]);
+    if (!adding && restoreFocus.current) {
+      restoreFocus.current = false;
+      const heading = document.getElementById(headingId);
+      if (document.activeElement === document.body || document.activeElement === heading)
+        (trigger.current?.disabled ? heading : trigger.current)?.focus();
+    }
+  }, [adding, mutation.isPending, mutation.isError, headingId]);
 
   return (
     <MaterialsSection
@@ -80,10 +90,9 @@ export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; p
               aria-label={t("addDocument")}
               title={t("addDocument")}
               aria-expanded={adding}
-              disabled={adding || !ready || links.data.length >= MAX_DOCUMENT_LINKS}
+              disabled={adding || mutation.isPending || !ready || links.data.length >= MAX_DOCUMENT_LINKS}
               onClick={() => {
-                mutation.reset();
-                setAdding(true);
+                if (mutation.resetIfIdle()) setAdding(true);
               }}
             >
               <Plus aria-hidden="true" size={14} />
@@ -140,11 +149,15 @@ export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; p
                       size="icon-xs"
                       variant="ghost"
                       disabled={mutation.isPending}
-                      onClick={() => mutation.mutate({ kind: "remove", id: link.id })}
+                      onClick={(event) => {
+                        if (
+                          mutation.mutate({ kind: "remove", id: link.id }) &&
+                          document.activeElement === event.currentTarget
+                        )
+                          unlink.current = event.currentTarget;
+                      }}
                     >
-                      {mutation.isPending &&
-                      mutation.variables.kind === "remove" &&
-                      mutation.variables.id === link.id ? (
+                      {mutation.pending?.kind === "remove" && mutation.pending.id === link.id ? (
                         <Spinner />
                       ) : (
                         <X aria-hidden="true" size={14} />
@@ -212,8 +225,7 @@ export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; p
               title={t("cancel")}
               disabled={mutation.isPending}
               onClick={() => {
-                mutation.reset();
-                reset();
+                if (mutation.resetIfIdle()) reset();
               }}
             >
               <X aria-hidden="true" size={14} />

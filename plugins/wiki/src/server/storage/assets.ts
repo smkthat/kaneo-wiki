@@ -1,8 +1,9 @@
+/** Manage page attachments and deferred object cleanup. */
 import { randomUUID } from "node:crypto";
 import type { PluginLogger } from "@kaneo/plugin-sdk/server";
 import type { Pool } from "pg";
 import type { Asset, StoredAsset } from "../../domain/assets.js";
-import { missing, requirePage, type Scope, scopeArgs, transaction } from "../store/db.js";
+import { missing, requirePage, type Scope, scopeArgs, transaction, unavailable } from "../store/db.js";
 import { recordMaterialChange } from "../store/materials.js";
 import type { Objects } from "./objects.js";
 
@@ -123,6 +124,7 @@ async function sweepObject(pool: Pool, objects: Pick<Objects, "remove">, job: Cl
   );
 }
 
+/** Process a bounded batch of due objects and report the remaining queue only if both counts are available. */
 export async function runCleanup(pool: Pool, objects: Pick<Objects, "remove">, log?: Pick<PluginLogger, "warn">) {
   const {
     rows: [queue],
@@ -130,6 +132,7 @@ export async function runCleanup(pool: Pool, objects: Pick<Objects, "remove">, l
 		SELECT count(*)::int AS due,
 		  coalesce(floor(extract(epoch FROM now()-min(due_at))),0)::int AS "oldestOverdueSeconds"
 		FROM wiki_object_cleanup WHERE due_at<=now()`);
+  if (!queue) throw unavailable();
   const stats = { ...queue, processed: 0, failed: 0, protected: 0, backlog: 0 };
   if (!queue.due) return stats;
   // A crash delays only the current four operations until their leases expire.
@@ -157,6 +160,7 @@ export async function runCleanup(pool: Pool, objects: Pick<Objects, "remove">, l
   const {
     rows: [pending],
   } = await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM wiki_object_cleanup WHERE due_at<=now()");
+  if (!pending) throw unavailable();
   stats.backlog = pending.count;
   if (stats.failed || stats.backlog || stats.protected || stats.oldestOverdueSeconds >= 300)
     log?.warn("Wiki object cleanup needs attention", stats);

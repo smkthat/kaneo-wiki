@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Verify visible Wiki state and cache updates when permissions change. */
 import { stubDomMethods } from "./stub-dom-methods.js";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -214,7 +215,7 @@ it("refreshes open directory controls on project access, revisions and a forbidd
     revision = 1;
   const tag = { id: "x", name: "Ops", count: 1, color: "#78716c", version: 1 };
   const get = vi.fn(async (path: string) => {
-    switch (path.split("?")[0]) {
+    switch (path.split("?", 1)[0] ?? path) {
       case "/project":
         return [{ id: "p", workspaceId: "w", name: "Team", slug: "team" }];
       case "/projects/p/access":
@@ -281,7 +282,7 @@ it("refreshes open directory controls on project access, revisions and a forbidd
 
 it("skips label access requests when only a page reader is open", async () => {
   const get = vi.fn(async (path: string) => {
-    switch (path.split("?")[0]) {
+    switch (path.split("?", 1)[0] ?? path) {
       case "/project":
         return [{ id: "p", workspaceId: "w", name: "Team", slug: "team" }];
       case "/projects/p/access":
@@ -374,8 +375,12 @@ it("keeps all filters through a cached directory and a failed refresh, then remo
       await settle(() => expect(choice()).toBeTruthy());
       await act(async () => choice()?.click());
     }
+    const matchAll = [...host.querySelectorAll<HTMLButtonElement>(".wiki-label-search [aria-pressed]")].find(
+      (mode) => mode.textContent === translate("en-US")("labelAll"),
+    );
+    if (!matchAll) throw new Error("Missing match-all label filter");
     await act(async () => {
-      host.querySelectorAll<HTMLButtonElement>(".wiki-label-search [aria-pressed]")[1].click();
+      matchAll.click();
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "Hand");
       search.dispatchEvent(new Event("input", { bubbles: true }));
     });

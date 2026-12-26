@@ -1,3 +1,4 @@
+/** Describe the Wiki HTTP operations from their shared contracts. */
 import { z } from "zod";
 import manifest from "../../package.json" with { type: "json" };
 import { cardKind } from "./routes/card-defaults.js";
@@ -14,6 +15,7 @@ const json = (schema: z.ZodType) => ({
   "application/json": { schema: jsonSchema(schema) },
 });
 
+/** Group operations by path without replacing previously registered methods. */
 export function generateWikiOpenApi() {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const op of operations) {
@@ -80,8 +82,8 @@ export function generateWikiOpenApi() {
         description:
           "wiki_generation_conflict, wiki_title_conflict, wiki_label_conflict or wiki_label_selection_changed. For a label conflict, sync without labels to read the saved set. For a changed selection, refresh the directory and reselect the label.",
       };
-    paths[op.path] ??= {};
-    paths[op.path][op.method] = {
+    const methods = (paths[op.path] ??= {});
+    methods[op.method] = {
       operationId: op.id,
       parameters,
       responses,

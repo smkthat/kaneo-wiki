@@ -1,12 +1,12 @@
+/** Track short-lived peer selections outside page history. */
 import type { SyncInput, SyncPeer } from "../../sync.js";
 
-const colors = ["#2563eb", "#be185d", "#0f766e", "#9333ea", "#c2410c", "#047857", "#4f46e5", "#b91c1c"];
+const colors = ["#2563eb", "#be185d", "#0f766e", "#9333ea", "#c2410c", "#047857", "#4f46e5", "#b91c1c"] as const;
 const timeout = 20_000;
 
 type Entry = { peer: SyncPeer; expires: number };
 
-// The host runs one plugin process. Keep ephemeral selections out of page
-// history, bound idle memory and discard the room after a generation reset.
+/** Keep presence in one plugin process and discard idle or reset rooms. */
 export function createPresence() {
   const rooms = new Map<string, Map<number, Entry>>();
   let nextSweep = 0;
@@ -31,7 +31,7 @@ export function createPresence() {
               userId,
               clientId,
               cursor,
-              color: colors[clientId % colors.length],
+              color: colors[clientId % colors.length] ?? colors[0],
             },
             expires: now + timeout,
           });

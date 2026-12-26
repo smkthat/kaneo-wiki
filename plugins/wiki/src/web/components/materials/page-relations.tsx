@@ -1,8 +1,10 @@
+/** Link readable project tasks and locate their occurrences on the current page. */
 import { createPortal } from "react-dom";
 import { MaterialsSection } from "./materials-section.js";
 import { useTasks } from "@kaneo/plugin-sdk/web";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { usePageLinkMutation } from "../../hooks/mutations/use-page-link-mutation.js";
 import type { Editor } from "@tiptap/core";
 import { Check, Plus, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
@@ -11,7 +13,7 @@ import type { RelatedTask } from "../../../domain/task-occurrences.js";
 import { WikiButton as Button, LoadState } from "../primitives.js";
 import { useEntityContext } from "../editor/entities/context.js";
 import { readEntity } from "../../../shared/document/entities/schema.js";
-import { WikiLocation } from "../../lib/navigation.js";
+import { handledTaskLinks, WikiLocation } from "../../lib/navigation.js";
 import { LinkedTaskRow } from "./linked-task-row.js";
 import { TaskFinder } from "./task-finder.js";
 import { projectTaskPagesPath, readableTaskIds } from "../../fetchers/tasks.js";
@@ -84,6 +86,7 @@ function TaskPicker({
   );
 }
 
+/** Keep manual task changes exclusive, independently of read-only occurrence navigation. */
 export function PageRelations({
   scope,
   pageId,
@@ -103,10 +106,10 @@ export function PageRelations({
 }) {
   const t = useWikiT(),
     api = useWorkspaceApi(scope),
-    context = useEntityContext(),
-    client = useQueryClient();
+    context = useEntityContext();
   const heading = useId(),
     add = useRef<HTMLButtonElement>(null),
+    restoreFocus = useRef(false),
     returnTo = useRef<HTMLElement | null>(null);
   const [adding, setAdding] = useState(false),
     [selected, select] = useState<string | null>(null);
@@ -136,19 +139,26 @@ export function PageRelations({
       return [...rows.values()];
     },
   });
-  const mutation = useMutation({
+  const mutation = usePageLinkMutation(scope, pageId, "tasks", {
     mutationFn: ({ id, pin }: { id: string; pin: boolean }) => {
       const dest = projectTaskPagesPath(scope.projectId, id) + "/" + encodeURIComponent(pageId);
       return pin ? api.put(dest) : api.delete(dest);
     },
-    onSuccess: async () => {
+    onSuccess: () => {
       if (adding) {
         setAdding(false);
-        requestAnimationFrame(() => add.current?.focus());
+        restoreFocus.current = true;
       }
-      await client.invalidateQueries({ queryKey: wikiKey(scope) });
     },
   });
+  useEffect(() => {
+    if (!adding && !mutation.isPending && restoreFocus.current) {
+      restoreFocus.current = false;
+      // MaterialsSection may have focused the heading when the picker disappeared.
+      if (document.activeElement === document.body || document.activeElement === document.getElementById(heading))
+        add.current?.focus();
+    }
+  }, [adding, mutation.isPending, heading]);
   const { refetch } = links;
   const check = useCallback(
     async (id: string) => {
@@ -157,12 +167,14 @@ export function PageRelations({
     },
     [refetch],
   );
+  /** Consume a task link only once its access check completes in the current panel. */
   const find = useCallback(
-    async (id: string, button: HTMLElement | null) => {
+    async (id: string, button: HTMLElement | null, link?: { hash: string }) => {
       select(null);
       const token = ++generation.current;
       const allowed = await check(id);
       if (token !== generation.current) return;
+      if (allowed && link) handledTaskLinks.add(link);
       returnTo.current = button;
       if (allowed) onLocate?.();
       select(allowed ? id : null);
@@ -187,7 +199,8 @@ export function PageRelations({
   useEffect(() => {
     const q = new URLSearchParams(location?.hash.slice(1));
     const target = readEntity({ kind: "task", id: q.get("task") });
-    if (q.get("project") === scope.projectId && q.get("page") === pageId && target) void find(target.id, null);
+    const samePage = q.get("project") === scope.projectId && q.get("page") === pageId;
+    if (location && samePage && target && !handledTaskLinks.has(location)) void find(target.id, null, location);
     else select(null);
     // Invalidate every outstanding lookup, including requests started after mount.
     return invalidateLookup;
@@ -215,8 +228,10 @@ export function PageRelations({
               aria-label={t("addTask")}
               title={t("addTask")}
               aria-expanded={adding}
-              disabled={!ready || adding}
-              onClick={() => setAdding(true)}
+              disabled={!ready || adding || mutation.isPending}
+              onClick={() => {
+                if (mutation.resetIfIdle()) setAdding(true);
+              }}
             >
               <Plus />
             </Button>
@@ -252,8 +267,9 @@ export function PageRelations({
           pending={mutation.isPending}
           onPick={(id) => mutation.mutate({ id, pin: true })}
           onCancel={() => {
+            if (!mutation.resetIfIdle()) return;
             setAdding(false);
-            requestAnimationFrame(() => add.current?.focus());
+            restoreFocus.current = true;
           }}
         />
       )}

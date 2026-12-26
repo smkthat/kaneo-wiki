@@ -1,8 +1,10 @@
-import { expect, it, vi } from "vitest";
+/** Check bulk label changes on older pages and concurrent label creation by autosaves. */
+import { assert, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { openSync, syncPage } from "../../../src/server/store/sync.js";
 import type { DatabaseFixture } from "../database.js";
 
+/** Register label scenarios with synthetic page revisions in the test database. */
 export function registerLegacyTitleAndLabelAutosaveTests({ call, projects, root, pool }: DatabaseFixture) {
   it("bulk edits preserve legacy long titles in every affected revision", async () => {
     projects.set("legacy-long-titles", "w2");
@@ -10,7 +12,7 @@ export function registerLegacyTitleAndLabelAutosaveTests({ call, projects, root,
       pages = "/projects/legacy-long-titles/pages";
     const tag = await (await call(path, "POST", { name: "Archive length", color: "#123456" })).json();
     const content = "---\ntags: [Archive length]\n---\nBody";
-    const ids: string[] = [];
+    const originals: { id: string; title: string }[] = [];
     for (const size of [300, 301, 8192]) {
       const created = await call(pages, "POST", {
         title: "T".repeat(300),
@@ -18,8 +20,8 @@ export function registerLegacyTitleAndLabelAutosaveTests({ call, projects, root,
       });
       expect(created.status).toBe(201);
       const { id } = await created.json();
-      ids.push(id);
       const title = "T".repeat(size);
+      originals.push({ id, title });
       await pool.query("UPDATE wiki_page SET title=$2 WHERE id=$1", [id, title]);
       await pool.query("UPDATE wiki_revision SET title=$2 WHERE page_id=$1", [id, title]);
       if (size <= 300) continue;
@@ -45,9 +47,8 @@ export function registerLegacyTitleAndLabelAutosaveTests({ call, projects, root,
       ).status,
     ).toBe(204);
     expect((await call(target + "/remove", "POST", { confirmation: await impact() })).status).toBe(204);
-    for (const [i, id] of ids.entries()) {
+    for (const { id, title } of originals) {
       const history = await (await call(pages + "/" + id + "/revisions")).json();
-      const title = "T".repeat([300, 301, 8192][i]);
       expect(history).toMatchObject([
         { revision: 3, title, content: "---\n---\nBody" },
         {
@@ -110,7 +111,9 @@ export function registerLegacyTitleAndLabelAutosaveTests({ call, projects, root,
       );
       for (const [i, result] of results.entries()) {
         if (result.status === "rejected") throw result.reason;
-        const { id, ordered, content } = inputs[i];
+        const request = inputs[i];
+        assert.isDefined(request, "Missing concurrent autosave input");
+        const { id, ordered, content } = request;
         expect(result.value.page).toMatchObject({ revision: 2, content });
         const assignments = await pool.query(
           "SELECT t.name FROM wiki_page_tag p JOIN wiki_tag t ON (t.workspace_id,t.project_id,t.id)=(p.workspace_id,p.project_id,p.tag_id) WHERE p.page_id=$1 ORDER BY p.position",

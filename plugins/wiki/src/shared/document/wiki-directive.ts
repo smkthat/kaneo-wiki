@@ -1,3 +1,4 @@
+/** Validate and encode structured Wiki blocks outside native Markdown. */
 import type { Attrs, Mark, Node, Schema } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { isSafeWikiHref } from "./wiki-href.js";
@@ -14,13 +15,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-// ProseMirror drops unknown attributes and extra JSON properties on construction.
-// Check the wire shape first, including nesting limits before recursive decoding.
+/** Reject unknown fields and excessive nesting before ProseMirror can discard extra properties. */
 function checkShape(schema: Schema, value: unknown, depth = 0, mark = false) {
   requireValid(depth <= 100 && isRecord(value) && typeof value.type === "string");
   const types = mark ? schema.marks : schema.nodes;
-  requireValid(Object.hasOwn(types, value.type));
   const type = types[value.type];
+  requireValid(Object.hasOwn(types, value.type) && type);
   const allowed = mark
     ? ["type", "attrs"]
     : value.type === "text"
@@ -36,7 +36,10 @@ function checkShape(schema: Schema, value: unknown, depth = 0, mark = false) {
         const destination = asset.exec(attr);
         // ZIP import/export only recognizes CommonMark destinations.
         requireValid(destination || !assetRoute.test(attr));
-        if (destination) value.attrs[key] = destination[1];
+        if (destination) {
+          requireValid(destination[1]);
+          value.attrs[key] = destination[1];
+        }
       }
     }
   }
@@ -105,11 +108,13 @@ function validAttribute(key: string, value: unknown, attrs: Attrs, defaultValue:
   return typeof value === "string" || typeof value === "boolean" || Number.isFinite(value);
 }
 
+/** Validate every supplied attribute against the owning schema and node constraints. */
 function checkAttrs(item: Node | Mark) {
   const { attrs, type } = item;
   const specs = type.spec.attrs ?? {};
   for (const [key, value] of Object.entries(attrs)) {
-    requireValid(Object.hasOwn(specs, key) && validAttribute(key, value, attrs, specs[key].default));
+    const spec = specs[key];
+    requireValid(Object.hasOwn(specs, key) && spec && validAttribute(key, value, attrs, spec.default));
   }
   if (type.name === "embedBlock") requireValid(attrs.mode === "embed" || attrs.mode === "link");
   if (type.name === "orderedList") requireValid(attrs.type === null || ["1", "i", "I", "a", "A"].includes(attrs.type));
@@ -122,8 +127,7 @@ function checkAttrs(item: Node | Mark) {
   }
 }
 
-// Bound the expanded grid before TableMap allocates width × height entries.
-// Physical cell counts alone miss long spans and cells carried from prior rows.
+/** Bound the expanded grid, including carried spans, before TableMap allocates it. */
 function checkTable(table: Node) {
   const height = table.childCount;
   requireValid(height <= 1000);
@@ -133,8 +137,11 @@ function checkTable(table: Node) {
       const { colspan, rowspan } = cell.attrs;
       requireValid(index + rowspan <= height);
       for (let y = index; y < index + rowspan; y++) {
-        widths[y] += colspan;
-        requireValid(widths[y] <= 1000 && widths[y] * height <= 20_000);
+        const previous = widths[y];
+        requireValid(previous !== undefined);
+        const width = previous + colspan;
+        requireValid(width <= 1000 && width * height <= 20_000);
+        widths[y] = width;
       }
     });
   });

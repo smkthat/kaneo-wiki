@@ -1,3 +1,4 @@
+/** Position and navigate block actions near the editor selection. */
 import { autoUpdate, computePosition, flip, offset, shift, size } from "@floating-ui/dom";
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
@@ -19,6 +20,7 @@ function caretRect(editor: Editor) {
   return new DOMRect(left, top, 1, bottom - top);
 }
 
+/** Apply only commands present in the filtered menu, whether clicked or selected with Enter. */
 export function BlockPicker(props: BlockPickerProps) {
   const { editor } = props;
   const t = useWikiT();
@@ -43,6 +45,7 @@ export function BlockPicker(props: BlockPickerProps) {
         )
     : [];
   const current = Math.min(index, items.length - 1);
+  const active = items[current];
   function close() {
     setManual(undefined);
     dismiss(query?.from);
@@ -104,12 +107,13 @@ export function BlockPicker(props: BlockPickerProps) {
     function outside(event: Event) {
       if (event.target instanceof Node && !list.current?.contains(event.target)) close();
     }
+    /** Leave unmatched keys and composition events to the editor. */
     function key(event: KeyboardEvent) {
       if (event.isComposing) return;
       if (event.key === "Escape") close();
       else if (items.length && ["ArrowDown", "ArrowUp"].includes(event.key))
         select((current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);
-      else if (items.length && event.key === "Enter") choose(items[current]);
+      else if (active && event.key === "Enter") choose(active);
       else {
         if (manual || event.key === "Tab") close();
         return;
@@ -120,7 +124,7 @@ export function BlockPicker(props: BlockPickerProps) {
     el.addEventListener("keydown", key, true);
     el.ownerDocument.addEventListener("pointerdown", outside, true);
     el.setAttribute("aria-controls", id);
-    if (current >= 0) {
+    if (active) {
       const activeId = `${id}-${current}`;
       el.setAttribute("aria-activedescendant", activeId);
       el.ownerDocument.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
@@ -184,20 +188,20 @@ export function BlockPicker(props: BlockPickerProps) {
             ref={list}
           >
             {!items.length && <span>{t("editorNoMatchingBlocks")}</span>}
-            {items.map(({ key, title, icon: Icon }, i) => (
+            {items.map((item, i) => (
               <button
                 type="button"
                 role="option"
                 tabIndex={-1}
                 aria-selected={current === i}
                 id={`${id}-${i}`}
-                key={key}
+                key={item.key}
                 onMouseDown={(event) => event.preventDefault()}
                 onPointerMove={() => select(i)}
-                onClick={() => choose(items[i])}
+                onClick={() => choose(item)}
               >
-                <Icon size={15} />
-                {title}
+                <item.icon size={15} />
+                {item.title}
               </button>
             ))}
           </div>,

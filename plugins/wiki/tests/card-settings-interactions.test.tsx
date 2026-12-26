@@ -161,6 +161,30 @@ it("offers no card display action when the workspace has no projects", async () 
   expect(host.querySelector("button")).toBeNull();
 });
 
+it("cancels the move without exiting settings when Escape reaches the opening grip", async () => {
+  const back = vi.fn();
+  await render(
+    <CardProvider scope={scope} allowed settings>
+      <CardSettings projectName="Tools" canManage={false} initialKind="task" guard={guard} onBack={back} />
+    </CardProvider>,
+  );
+  await act(settleReads);
+  const initial = fieldOrder();
+  const grip = button("Move Task number");
+  await act(async () => {
+    grip.focus();
+    grip.click();
+  });
+  expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+  await press(grip, "Escape");
+  expect(back).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(fieldOrder()).toEqual(initial);
+  expect(document.activeElement).toBe(grip);
+  await press(grip, "Escape");
+  expect(back).toHaveBeenCalledOnce();
+});
+
 it("persists keyboard moves across reopen and restores the default order and first grip focus", async () => {
   const settings = () => (
     <CardProvider scope={scope} allowed settings>

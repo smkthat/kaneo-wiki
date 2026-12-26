@@ -1,3 +1,4 @@
+/** Verify raw label preservation and conflict handling in manual merges and suggestions. */
 import { expect, it } from "vitest";
 import { mergeManualSource } from "../src/domain/manual-source.js";
 import { mergeSuggestions } from "../src/server/review/merge-suggestions.js";
@@ -28,7 +29,7 @@ it("merges identical label pairs when accepting suggestions in either order", ()
   for (const [head, content] of [
     [label, both],
     [both, label],
-  ]) {
+  ] as const) {
     expect(mergeSuggestions(head, [{ baseContent, content }])).toBe(both);
     expect(mergeManualSource(baseContent, head, content)).toBe(both);
   }
@@ -60,7 +61,7 @@ it("keeps a moved label pair when the other edit changes the version", () => {
   for (const [head, content] of [
     [moved, changed],
     [changed, moved],
-  ]) {
+  ] as const) {
     expect(mergeSuggestions(head, [{ baseContent, content }])).toBe(want);
     expect(mergeManualSource(baseContent, head, content)).toBe(want);
   }
@@ -105,7 +106,7 @@ it.each(["\ufeffBody\r\n", start + end])(
     for (const [head, content] of [
       [labels, both],
       [both, labels],
-    ]) {
+    ] as const) {
       expect(mergeManualSource(baseContent, head, content)).toBe(both);
       expect(mergeSuggestions(head, [{ baseContent, content }])).toBe(both);
     }

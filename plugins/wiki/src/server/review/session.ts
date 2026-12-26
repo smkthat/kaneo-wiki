@@ -1,3 +1,4 @@
+/** Scope review queries to an authorized page and revision. */
 import { HTTPException } from "hono/http-exception";
 import type { Pool, PoolClient } from "pg";
 import type { WikiPage } from "../../contracts.js";
@@ -39,12 +40,13 @@ export function withReview<T>(
 
 export const scoped = "workspace_id=$1 AND project_id=$2 AND page_id=$3";
 
+/** Read an existing revision or fail if the scoped revision cannot be found. */
 export async function contentAt({ db, args }: ReviewSession, revision: number) {
   const { rows } = await db.query<{ content: string }>(
     `SELECT content FROM wiki_revision WHERE ${scoped} AND revision=$4`,
     [...args, revision],
   );
-  if (!rows.length) throw missing();
+  if (!rows[0]) throw missing();
   return rows[0].content;
 }
 

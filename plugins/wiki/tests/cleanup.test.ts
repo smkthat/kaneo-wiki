@@ -1,3 +1,4 @@
+/** Verify bounded cleanup, retries and historical retention in an isolated PostgreSQL schema. */
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
@@ -52,7 +53,7 @@ describe.skipIf(!dsn)("PostgreSQL object cleanup", () => {
     expect(remove).toHaveBeenCalledTimes(64);
     expect(warn).toHaveBeenCalledOnce();
     expect(JSON.stringify(warn.mock.calls)).not.toContain("private-");
-    expect(warn.mock.calls[0][1]).toEqual(summary);
+    expect(warn.mock.calls[0]?.[1]).toEqual(summary);
     expect(await runCleanup(pool, { remove })).toMatchObject({
       due: 6,
       processed: 6,

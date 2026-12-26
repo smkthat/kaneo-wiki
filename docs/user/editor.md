@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.4"
+version: "0.7.5"
 date: "2026-12-26"
-reason: "Explain how the manual editor keeps newer edits when a previous save finishes."
+reason: "Describe focus after recovery, pending link operations and read-only labels."
 tags: [guide, wiki, plugins]
 ---
 
@@ -42,6 +42,8 @@ In **Page actions**, editors can choose **New child page** or **Move page**.
 **Move to trash** includes the page’s subpages. To recover the branch,
 open **Trash** and choose **Restore**. If the parent is also in the trash,
 restore it first or choose **Restore to project root**.
+When the restored page opens, focus moves to its heading. If you already
+left Trash, the completed restore keeps you on your current page.
 
 **On this page** highlights your position as you scroll. Choose **Materials**
 to reach tasks, documents and attachments, even on a page without headings.
@@ -96,13 +98,14 @@ Saving a task card, inline reference, mention or linked text adds the task to
 open the task. Select the count to highlight its first occurrence. Previous
 and next wrap around. The finder opens collapsed blocks that contain the match.
 Typing elsewhere in the article updates the matches without scrolling back.
-Escape closes the finder. In a task, the page name opens the article and the
+Escape closes the finder and returns focus to the count. In a task, the page name opens the article and the
 count jumps to the first occurrence. If the connection drops while loading task
 details, choose **Try again** in the affected row.
 
 Use the pin to keep a task linked after removing its last mention. Use **+**
 to link another readable task. Manual links appear first, ordered by task ID.
 Other tasks follow in article order. Unpinning leaves the text intact.
+Wait for the current link request to finish before submitting another.
 A text link to a task counts once even when some words inside it are formatted.
 A link whose entire label is inline code, code examples and unsupported source
 contribute no automatic links.
@@ -110,6 +113,7 @@ contribute no automatic links.
 ### Link a document
 
 In **Related documents**, choose `+`, enter a name and URL, then choose **Link**.
+While Wiki removes a document link, adding a new one is unavailable.
 Use an internal path starting with a single `/` or an HTTP(S) URL without credentials.
 Each page accepts up to 100 distinct document URLs. External links open in
 a new tab. Wiki stores the links with the page, separately from its Markdown.
@@ -222,7 +226,8 @@ under the workspace name. The Wiki panel lets you choose an accessible project.
 
 - Drag the dots with a mouse or finger. Swipe outside the handle to scroll.
   Tap the dots for move options, or focus them and press an arrow, Home or
-  End. Escape cancels a drag. Hidden fields keep their positions.
+  End. Escape cancels a drag or closes the move menu and keeps settings open.
+  Hidden fields keep their positions.
 - Choose hidden, two lines or three lines for descriptions and page excerpts.
   The name and excerpt stay together. The preview uses sample values.
 - Tasks show up to two labels and two selected custom fields with values.
@@ -290,7 +295,8 @@ editing. The **Visual editor** and **Markdown source** tabs share this
 draft. Choose **Save** to publish it. Saving a replacement body restarts
 live editing.
 
-If you reopen the same page in the same tab while a save is pending, you can
+After saving an existing Markdown page, focus moves to the article heading
+if you stayed on that page. If you reopen the same page in the same tab while a save is pending, you can
 keep editing the recovered draft. When the earlier save finishes, your newer
 edits stay in the draft. Save them separately before closing or reloading the tab.
 
@@ -371,7 +377,8 @@ revisions** as needed. Choose **Compare**, set **Compare from** and select
 the other revision in the list. **Swap revisions** reverses the comparison.
 Inspect title, text, formatting, block structure and materials. Step through
 changes or choose **Compare Markdown source**. Browsing leaves the saved
-page unchanged.
+page unchanged. Readers can inspect historical labels even without restore
+permission. Only editors with restore access can choose how to recover them.
 
 To restore, select the desired older revision, choose **Restore this
 revision** and verify both revision numbers before confirming. A changed

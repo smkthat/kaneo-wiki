@@ -1,8 +1,10 @@
+/** Exercise collaborative page editing and replay through the synchronization API. */
 import { assert, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { SyncResult } from "../../src/sync.js";
 import type { DatabaseFixture } from "./database.js";
 
+/** Register concurrent editing scenarios with independent client documents. */
 export function registerCollaborationTests({ call, openPair }: DatabaseFixture) {
   it("persists concurrent text, deletes, title changes and duplicate delivery without a revision per poll", async () => {
     const { page, initial, open, submit, connect } = await openPair("Pair");
@@ -18,7 +20,7 @@ export function registerCollaborationTests({ call, openPair }: DatabaseFixture) 
         title: { expected: "Pair", value: "Shared" },
       },
       { vector: b.vector(), update: b.update() },
-    ];
+    ] as const;
     const results = await Promise.all(requests.map((req, i) => submit(req, i ? "writer" : "editor")));
     for (const response of results) assert.strictEqual(response.status, 200, await response.clone().text());
     expect((await submit(requests[0])).status).toBe(200);

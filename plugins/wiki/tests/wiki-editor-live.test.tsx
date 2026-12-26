@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Verify synchronized edits, presence and independent undo histories in two editor views. */
 import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -72,6 +73,7 @@ it("binds two visual editors to the HTTP projection and isolates their undo hist
     const [one, two] = Array.from(
       fixture.host.querySelectorAll<HTMLElement & { editor: Editor }>(".wiki-editor-content"),
     );
+    if (!one || !two) throw new Error("Expected both collaborative editors to mount");
     expect(one.textContent).toBe("Shared🧭 Start");
     await act(async () => {
       await a.sync();

@@ -1,3 +1,4 @@
+/** Display navigable differences between a proposal's base and its proposed or published text. */
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -8,6 +9,7 @@ import { translateChange } from "../comparison/translations.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
 
+/** Keep the text fallback when a refreshed comparison has no change at the saved position. */
 export function ProposalDiff({
   review,
   baseRevision,
@@ -60,7 +62,7 @@ export function ProposalDiff({
         <span aria-live="polite">
           {count
             ? t("comparisonProgress", {
-                kind: translateChange(t, diff.changes[position]),
+                kind: translateChange(t, diff.changes[position] ?? "Text"),
                 current: position + 1,
                 total: count,
               })

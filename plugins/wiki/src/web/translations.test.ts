@@ -1,3 +1,4 @@
+/** Check locale completeness, syntax and interpolation parity. */
 import { isDeepStrictEqual } from "node:util";
 import { assembleLocale, definePartialLocale, pluralForms } from "../shared/i18n/locale.js";
 import { describe, expect, it } from "vitest";
@@ -54,6 +55,7 @@ function invalidLocaleIds(ids: string[]) {
   });
 }
 
+/** Report unmatched translation keys and malformed localized messages. */
 function invalidMessages(catalog: Record<string, string>) {
   const en: Record<string, string> = translations["en-US"];
   const parameters = (message: string) =>
@@ -63,12 +65,14 @@ function invalidMessages(catalog: Record<string, string>) {
       .join() ?? "";
   return Object.keys(catalog).filter((key) => {
     const value = catalog[key];
+    const reference = en[key];
     return (
       !Object.hasOwn(en, key) ||
+      reference === undefined ||
       !value?.trim() ||
       (key === "locale" && !canonicalLocale(value)) ||
       /[{}]/.test(value.replace(/{{\w+}}/g, "")) ||
-      parameters(value) !== parameters(en[key])
+      parameters(value) !== parameters(reference)
     );
   });
 }

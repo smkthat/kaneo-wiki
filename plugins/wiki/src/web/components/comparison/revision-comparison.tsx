@@ -1,3 +1,4 @@
+/** Render navigable differences between saved revisions. */
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ArrowLeftRight, ChevronDown, ChevronUp, CodeXml } from "lucide-react";
@@ -9,6 +10,7 @@ import { compareRevisions } from "../../lib/comparison/revision-diff.js";
 import { type PreviewContext, RevisionPreview } from "./revision-preview.js";
 import { translateChange } from "./translations.js";
 
+/** Keep the selected change in sync with both revision panes. */
 export function RevisionComparison({
   selected,
   baseline,
@@ -34,6 +36,7 @@ export function RevisionComparison({
     () => (cursor.pair === pair && cursor.index < total ? cursor : { pair, index: 0 }),
     [cursor, pair, total],
   );
+  const activeChange = diff.changes[current.index];
   function move(delta: number) {
     setCursor({ pair, index: (current.index + delta + total) % total });
   }
@@ -92,11 +95,11 @@ export function RevisionComparison({
             <CodeXml size={15} />
           </Button>
         </div>
-        {total ? (
+        {activeChange !== undefined ? (
           <div className="wiki-history-navigation">
             <span aria-live="polite" aria-atomic="true">
               {t("comparisonProgress", {
-                kind: translateChange(t, diff.changes[current.index]),
+                kind: translateChange(t, activeChange),
                 current: current.index + 1,
                 total,
               })}

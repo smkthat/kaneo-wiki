@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.5"
-date: "2026-12-19"
-reason: "Check each plugin configuration with the environment used at startup."
+version: "1.2.6"
+date: "2026-12-26"
+reason: "Document strict indexed access in the bundled pixel width parser."
 tags: [technical, wiki, plugins]
 ---
 
@@ -21,6 +21,11 @@ task links and settings.
 The [supported host](../development/setup.md#compatibility) supplies
 [React, React DOM and TanStack Query][shared].
 Wiki bundles Tiptap 3.32.0 and the [Kaneo editor](../../vendor/kaneo-editor/UPSTREAM.md).
+The local `parseWidth` checks the required digit capture before parsing it under
+`noUncheckedIndexedAccess`. The [width regression](../../plugins/wiki/tests/index-access.test.ts)
+covers pixel values, zero and other units. Remove the guard when the upstream
+parser passes the same tests and strict type check unchanged.
+
 The build uses the [vendored SDK](../../vendor/kaneo-sdk/UPSTREAM.md) because npm
 lacked this revision. When updating the SDK, run the
 [package manifest tests](../../vendor/kaneo-sdk/packages/plugin-sdk/src/package/parse-plugin-package.test.ts).

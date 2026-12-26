@@ -2,9 +2,9 @@
 title: "Wiki engineering guide"
 description: "Review responsibilities, dependency boundaries, contracts and test evidence for Wiki changes."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-26"
-reason: "Clarify external input validation and establish a test baseline before refactoring."
+reason: "Apply strict indexed access to Wiki code and tests."
 tags: [development, wiki, plugins]
 ---
 
@@ -61,7 +61,9 @@ ownership, access, atomicity and retry guarantees where they matter to callers. 
 generated and upstream code. Apply this to the changed declarations and modules without bulk backfill.
 
 Treat external input as `unknown` and validate it at the boundary before using it as a domain value.
-Narrow caught errors before reading their fields. Verify lookups before using their results. Favor narrow,
+Narrow caught errors before reading their fields. Wiki enables `noUncheckedIndexedAccess` for source
+and tests. Check a lookup before using it. Preserve valid zero offsets and distinguish missing required
+rows from empty results. Use tuples for fixed pairs and assert required fixtures in tests. Favor narrow,
 justified casts and typed failures that callers can handle. Redact private data from errors and logs.
 Mark type-only imports explicitly and check them during review. Require a separately approved cleanup and
 a clean lint rerun before making the type-import rule blocking. For a closed union, handle every member.

@@ -1,3 +1,4 @@
+/** Read and merge ordered label assignments without rewriting unrelated source bytes. */
 import { EVENT_ID, parseEvents } from "js-yaml";
 import { loadWikiHeader, splitWikiSource } from "./source-body.js";
 
@@ -113,33 +114,47 @@ function matchingFirstEnvelope(base: string, labels: LabelPrefix, rest: LabelPre
   return JSON.stringify(metadata(withoutTrivia).fields) === JSON.stringify(rest.fields);
 }
 
-// After review the author can choose a disputed scalar if every surrounding byte agrees.
+/** Keep the exact bytes around one disputed top-level scalar. */
+function scalarFrame(line: string | undefined) {
+  if (line === undefined) throw unsupported();
+  const [, map, key, value, end] = parseEvents(line, { maxDepth: 32 });
+  if (
+    map?.type !== EVENT_ID.MAPPING ||
+    key?.type !== EVENT_ID.SCALAR ||
+    key.valueStart !== 0 ||
+    value?.type !== EVENT_ID.SCALAR ||
+    end?.type !== EVENT_ID.POP
+  )
+    throw unsupported();
+  return [line.slice(0, value.valueStart), line.slice(value.valueEnd)] as const;
+}
+
+/** After review the author can choose a disputed scalar if every surrounding byte agrees. */
 function sameScalarEdit(base: string, head: string, next: string) {
-  const lines = [base, head, next].map((source) => source.split("\n"));
-  if (lines.some((part) => part.length !== lines[0].length)) return false;
-  const changed = lines[0].findIndex((line, i) => line !== lines[1][i] || line !== lines[2][i]);
-  if (changed < 0 || lines.some((part) => part.some((line, i) => i !== changed && line !== lines[0][i]))) return false;
-  const frames = lines.map((part) => {
-    const line = part[changed];
-    const [, map, key, value, end] = parseEvents(line, { maxDepth: 32 });
-    if (
-      map?.type !== EVENT_ID.MAPPING ||
-      key?.type !== EVENT_ID.SCALAR ||
-      key.valueStart !== 0 ||
-      value?.type !== EVENT_ID.SCALAR ||
-      end?.type !== EVENT_ID.POP
-    )
-      throw unsupported();
-    return [line.slice(0, value.valueStart), line.slice(value.valueEnd)];
+  const original = base.split("\n");
+  const sides = [head.split("\n"), next.split("\n")];
+  if (sides.some((part) => part.length !== original.length)) return false;
+  const changed = original.findIndex((line, i) => sides.some((part) => part[i] !== line));
+  if (changed < 0 || sides.some((part) => part.some((line, i) => i !== changed && line !== original[i]))) return false;
+  const [prefix, suffix] = scalarFrame(original[changed]);
+  return sides.every((part) => {
+    const [before, after] = scalarFrame(part[changed]);
+    return before === prefix && after === suffix;
   });
-  return frames.every(([before, after]) => before === frames[0][0] && after === frames[0][1]);
 }
 
+/** Compare ordered assignments using canonical label keys. */
 export function sameAssignments(left: string[], right: string[]) {
-  return left.length === right.length && left.every((name, i) => tagKey(name) === tagKey(right[i]));
+  return (
+    left.length === right.length &&
+    left.every((name, i) => {
+      const other = right[i];
+      return other !== undefined && tagKey(name) === tagKey(other);
+    })
+  );
 }
 
-// Choose the raw tags pair and the remaining header separately, without serializing either.
+/** Choose the raw tags pair and the remaining header separately, without serializing either. */
 export function mergeLabelPrefixes(base: string, head: string, next: string, reviewed = false) {
   const original = describePrefix(base),
     current = describePrefix(head),
@@ -167,7 +182,8 @@ export function mergeLabelPrefixes(base: string, head: string, next: string, rev
     const moves = [current, proposed].filter(
       (side) => side.pair && side.other === original.other && side.from !== original.from,
     );
-    if (!reviewed && moves.length === 2 && moves[0].from !== moves[1].from) throw unsupported();
+    const [first, second] = moves;
+    if (!reviewed && first && second && first.from !== second.from) throw unsupported();
     const moved = moves.at(-1);
     if (moved && moved !== target) {
       at = pairPosition(moved, target.other);

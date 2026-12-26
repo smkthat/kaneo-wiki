@@ -1,3 +1,4 @@
+/** Cover Wiki links, tree ordering and pagination across shifting search results. */
 import { describe, expect, it, vi } from "vitest";
 import type { PageSummary } from "../../contracts.js";
 import { cardSelection, cardSettingsHref, wikiHref, wikiSelection } from "./navigation.js";
@@ -51,8 +52,10 @@ describe("Wiki page tree", () => {
       page("sample", "examples", 0),
     ]);
     expect(forest.map(({ page }) => page.id)).toEqual(["documentation", "appendix"]);
-    expect(forest[0].children.map(({ page }) => page.id)).toEqual(["examples", "reference"]);
-    expect([...branchIds(forest[0])]).toEqual(["documentation", "reference", "examples", "sample"]);
+    const [root] = forest;
+    if (!root) throw new Error("Missing documentation branch");
+    expect(root.children.map(({ page }) => page.id)).toEqual(["examples", "reference"]);
+    expect([...branchIds(root)]).toEqual(["documentation", "reference", "examples", "sample"]);
   });
 
   it("keeps a page visible when a returned parent is absent", () => {
@@ -98,7 +101,7 @@ it.each([
 
 it("reports an unstable label list instead of showing the same duplicated page twice", async () => {
   const full = Array.from({ length: 1000 }, (_, i) => page(String(i), null, i));
-  const get = vi.fn(async (path: string) => (path.includes("offset=1000") ? [full[999]] : full));
+  const get = vi.fn(async (path: string) => (path.includes("offset=1000") ? full.slice(-1) : full));
   await expect(
     fetchProjectPages(get, { projectId: "p", workspaceId: "w", userId: "u" }, "", { tags: "x" }),
   ).rejects.toThrow("wiki_label_list_changed");

@@ -7,7 +7,7 @@ export function parseWidth(value: unknown) {
   // would read `50%` as 50 pixels. Match the whole value instead, so only a
   // pixel count gets through and every other unit is rejected.
   const match = /^(\d+)(?:px)?$/i.exec(String(value ?? "").trim());
-  if (!match) return null;
+  if (!match?.[1]) return null;
 
   const width = Number.parseInt(match[1], 10);
   return Number.isSafeInteger(width) && width > 0 ? width : null;

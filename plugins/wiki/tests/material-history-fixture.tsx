@@ -1,3 +1,4 @@
+/** Render the reader or editor against synthetic page history, materials and host permissions. */
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -28,12 +29,14 @@ export const api = { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(
 export const inlineFilePath = "/api/plugins/wiki/projects/p/pages/one/assets/f/download";
 export const inlineFileMarkdown = `[note.txt](${inlineFilePath})`;
 
+/** Provide per-test settings for the page and its prior revision. */
 function defaults() {
   return {
     page: initial,
     files: [file],
     legacy: false,
     canRestore: true,
+    missingTags: false,
     editedSource: "Draft",
     authorImage: null as string | null,
     locale: "en-US" as Parameters<typeof translate>[0],
@@ -215,10 +218,11 @@ beforeEach(() => {
   root = createRoot(host);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   api.get.mockImplementation(async (path: string) => {
-    if (path.split("?")[0].endsWith("/tags")) return [];
-    if (path.split("?")[0].endsWith("/tags/access")) return { create: false, update: false, remove: false };
+    const endpoint = path.replace(/\?.*$/, "");
+    if (endpoint.endsWith("/tags")) return [];
+    if (endpoint.endsWith("/tags/access")) return { create: false, update: false, remove: false };
     if (path.endsWith("/review/summary")) return { revision: state.page.revision, pending: 0, anchors: [] };
-    if (path.split("?")[0].endsWith("/documents"))
+    if (endpoint.endsWith("/documents"))
       return state.page.revision === 2 ? [] : [{ id: "doc", title: "Remote link", url: "/docs" }];
     if (path.includes("/related-tasks?"))
       return {
@@ -231,6 +235,8 @@ beforeEach(() => {
         {
           ...initial,
           revision: 1,
+          missingTags: state.missingTags,
+          content: state.missingTags ? "---\ntags: [Archived]\n---\nInitial" : initial.content,
           materials: state.legacy
             ? null
             : {

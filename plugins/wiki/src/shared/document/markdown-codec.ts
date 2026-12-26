@@ -1,3 +1,4 @@
+/** Parse and serialize Markdown while preserving reversible document content. */
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { Marked } from "marked";
@@ -43,7 +44,7 @@ export function inspectWikiSource(editor: Editor, source: string) {
     }
     blocks.push(...nativeBlocks(editor, native.replace(/^\n\n/, "")));
   }
-  if (!blocks.length) blocks.push(schema.nodes.paragraph.create());
+  if (!blocks.length) blocks.push(schema.node("paragraph"));
   const doc = schema.topNodeType.create(null, blocks);
   checkWikiDocument(doc);
   return doc;

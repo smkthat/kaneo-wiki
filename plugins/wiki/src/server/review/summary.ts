@@ -1,6 +1,7 @@
+/** Summarize pending review work and map anchors to the current page. */
 import type { Pool } from "pg";
 import type { ReviewAnchor, ReviewChanges } from "../../shared/review/contracts.js";
-import { missing, type Scope, scopeArgs } from "../store/db.js";
+import { missing, type Scope, scopeArgs, unavailable } from "../store/db.js";
 import { resolveAnchors } from "./anchors.js";
 import { type ReviewSession, scoped } from "./session.js";
 
@@ -25,9 +26,10 @@ export async function getReviewChanges(pool: Pool, scope: Scope, pageId: string)
   return rows[0];
 }
 
+/** Require a complete pending count before mapping historical anchors. */
 export async function reviewSummary({ db, args, page }: ReviewSession) {
   const {
-    rows: [{ pending }],
+    rows: [counts],
   } = await db.query<{ pending: number }>(
     `SELECT (
       (SELECT count(*) FROM wiki_thread WHERE ${scoped} AND resolved_at IS NULL) +
@@ -35,6 +37,8 @@ export async function reviewSummary({ db, args, page }: ReviewSession) {
     )::int AS pending`,
     args,
   );
+  if (!counts) throw unavailable();
+  const { pending } = counts;
   const anchors: { id: string; mappedAnchor: ReviewAnchor }[] = [];
   if (pending) {
     // Fetch each historical source once, even for many comments on one revision.

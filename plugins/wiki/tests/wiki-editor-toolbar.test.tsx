@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Exercise editing, keyboard navigation and selection state through the toolbar. */
 import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -216,7 +217,7 @@ it("switches modes by keyboard and shows the selection’s formatting", async ()
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   });
   expect(surface.querySelector("strong")).toBeNull();
-  const [visual, source] = fixture.host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+  const { visual, source } = fixture.tabs();
   await act(async () => {
     visual.focus();
     visual.dispatchEvent(

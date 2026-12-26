@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.5"
+version: "1.7.6"
 date: "2026-12-26"
-reason: "Record the fix for late saves clearing newer manual edits."
+reason: "Record keyboard navigation, review, link and recovery fixes."
 tags: [technical, wiki, plugins]
 ---
 
@@ -24,6 +24,11 @@ Releases. The document version in the header tracks edits to this log.
 - Keep newer edits and the warning about unsaved changes when an earlier
   save finishes after you reopen the same page in the Markdown editor.
   [PR #60](https://github.com/smkthat/kaneo-wiki/pull/60)
+- Return focus to the opened article after saving Markdown or restoring
+  from Trash. Escape closes the card field menu even while it opens.
+- Prevent duplicate task links and conflicting document requests. Clear a
+  failed revision reload notice on retry and dismiss stale review prompts
+  after losing access. Readers can inspect historical labels.
 
 ## 0.4.1 - 2026-12-20
 

@@ -76,6 +76,28 @@ it("keeps a rejected new draft bound to its original workspace", async () => {
   expect(hasDraft(scope.userId, host.id)).toBe(true);
 });
 
+it.each(["en-US", "ru-RU"] as const)("shows the latest retry error after conflict in %s", async (locale) => {
+  state.locale = locale;
+  const messages = translations[locale];
+  const path = "/projects/p/pages/one?expectedWorkspaceId=w";
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation((url: string) => (url === path ? Promise.reject(new Error("Offline")) : get?.(url)));
+  api.patch
+    .mockRejectedValueOnce(Object.assign(new Error("Conflict"), { status: 409 }))
+    .mockRejectedValueOnce(new Error("Network"));
+  await render(true);
+  await changeTitle("Retry");
+  await click(messages.save);
+  await until(() => host.querySelector('[role="alert"]')?.textContent === messages.conflict);
+  await click(messages.save);
+  await until(() => host.querySelector('[role="alert"]')?.textContent === messages.saveError);
+  expect(hasDraft(scope.userId, host.id)).toBe(true);
+  await click(messages.save);
+  await until(() => !hasDraft(scope.userId, host.id));
+  const attempt = [path, { title: "Retry", content: initial.content, expectedRevision: initial.revision }];
+  expect(api.patch.mock.calls).toEqual([attempt, attempt, attempt]);
+});
+
 it("keeps the original revision after a failed conflict reload until explicit review and save", async () => {
   const path = "/projects/p/pages/one?expectedWorkspaceId=w";
   const latest = { ...initial, revision: 3, content: "Remote body" };

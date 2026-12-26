@@ -1,3 +1,4 @@
+/** Insert uploaded files and media into an editable page. */
 import { Button, Spinner } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import type { Editor, JSONContent } from "@tiptap/core";
@@ -12,10 +13,11 @@ import { filesEvent, pickerEvent } from "./events.js";
 
 export { insertFiles, openMediaPicker } from "./events.js";
 
+/** Embed recognized media and keep other MIME types as download links. */
 function attachmentContent(asset: Asset, projectId: string, pageId: string) {
   const url = assetDownloadPath(projectId, pageId, asset.id);
   const kind = asset.mimeType.split("/")[0];
-  if (["image", "audio", "video"].includes(kind)) {
+  if (kind === "image" || kind === "audio" || kind === "video") {
     return mediaContent(kind, url, asset.filename);
   }
   return {

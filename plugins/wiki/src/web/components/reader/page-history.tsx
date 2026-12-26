@@ -111,7 +111,8 @@ export function PageHistory({
   });
   useEffect(() => {
     if (!eligibility.canConfirm) setConfirmation(null);
-  }, [eligibility.canConfirm]);
+    if (!canRestore) setChoice(undefined);
+  }, [canRestore, eligibility.canConfirm]);
 
   const date = new Intl.DateTimeFormat(t("locale"), {
     dateStyle: "medium",
@@ -119,7 +120,7 @@ export function PageHistory({
   });
   const context = { scope, pageId: page.id, author, date, onAssetClick };
   const error = history.isError && !history.isFetchNextPageError;
-  const { selected, review } = selection;
+  const { selected } = selection;
 
   return (
     <Dialog.Root
@@ -143,7 +144,7 @@ export function PageHistory({
               setConfirmation(request);
             }}
           />
-          {eligibility.warning === "nameTaken" && (
+          {canRestore && eligibility.warning === "nameTaken" && (
             <p role="alert" className="wiki-panel-error wiki-history-warning">
               {t("labelRestoreNameTaken")}
             </p>
@@ -168,22 +169,7 @@ export function PageHistory({
           )}
           {downloadStatus}
           <HistoryContent history={history} error={error} selection={selection} context={context} />
-          {selected?.missingTags && review && (
-            <fieldset>
-              <legend>{t("labelMissing")}</legend>
-              {(["omit", "recreate"] as const).map((value) => (
-                <label key={value}>
-                  <input
-                    type="radio"
-                    name="wiki-label-recovery"
-                    checked={choice === value}
-                    onChange={() => setChoice(value)}
-                  />
-                  {t(value === "omit" ? "labelOmit" : "labelRecreate")}
-                </label>
-              ))}
-            </fieldset>
-          )}
+          <LabelRecovery selection={selection} canRestore={canRestore} choice={choice} onChange={setChoice} />
           <WikiConfirm
             confirmLabel={t("restoreRevision")}
             description={confirmationDescription(t, confirmation, selected)}
@@ -203,6 +189,34 @@ export function PageHistory({
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** Explain missing labels to readers and offer decisions only to users allowed to restore. */
+function LabelRecovery({
+  selection,
+  canRestore,
+  choice,
+  onChange,
+}: {
+  selection: Selection;
+  canRestore: boolean;
+  choice: RestoreRequest["deletedTags"];
+  onChange: (choice: NonNullable<RestoreRequest["deletedTags"]>) => void;
+}) {
+  const t = useWikiT();
+  if (!selection.review || !selection.selected?.missingTags) return null;
+  if (!canRestore) return <p className="wiki-panel-notice">{t("labelMissingReadOnly")}</p>;
+  return (
+    <fieldset>
+      <legend>{t("labelMissing")}</legend>
+      {(["omit", "recreate"] as const).map((value) => (
+        <label key={value}>
+          <input type="radio" name="wiki-label-recovery" checked={choice === value} onChange={() => onChange(value)} />
+          {t(value === "omit" ? "labelOmit" : "labelRecreate")}
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

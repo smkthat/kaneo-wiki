@@ -161,6 +161,7 @@ it("retains a draft through a filtered search, cancelled navigation, refresh and
   await typeInto(routing, "Updated routing");
   await wiki.press(t("save"));
   await wiki.until(() => wiki.expectDocument("Updated routing"));
+  expect(document.activeElement).toBe(wiki.host.querySelector("#wiki-page-heading"));
   expect(wiki.patch).toHaveBeenCalledExactlyOnceWith(
     "/projects/p/pages/b?expectedWorkspaceId=w",
     expect.objectContaining({ title: "Updated routing", content: "Notes for Routing", expectedRevision: 1 }),
@@ -204,9 +205,11 @@ it("keeps a second project's draft when an earlier save for the same page ID com
   const workshopTitle = title();
   if (!workshopTitle) throw new Error("Missing Workshop title");
   await typeInto(workshopTitle, "Workshop draft");
+  workshopTitle.focus();
   await act(async () => finish());
   expect(location.hash).toBe("#project=q");
   expect(title()?.value).toBe("Workshop draft");
+  expect(document.activeElement).toBe(workshopTitle);
   expect(wiki.patch).toHaveBeenCalledExactlyOnceWith(
     "/projects/p/pages/a?expectedWorkspaceId=w",
     expect.objectContaining({ title: "Saved in Library", content: "Notes for Overview", expectedRevision: 1 }),
@@ -220,6 +223,31 @@ it("keeps a second project's draft when an earlier save for the same page ID com
     "/projects/q/pages/a?expectedWorkspaceId=w",
     expect.objectContaining({ title: "Workshop draft", content: "Notes for Workshop notes", expectedRevision: 1 }),
   );
+});
+
+it("keeps a failed manual edit open and focuses the implicit article only after retry", async () => {
+  const wiki = setupWikiNavigation("p");
+  await wiki.render();
+  await wiki.press(t("editPage"));
+  const titleField = () => wiki.host.querySelector<HTMLInputElement>("form input[aria-required]");
+  await wiki.until(() => expect(titleField()?.value).toBe("Overview"));
+  const title = titleField();
+  if (!title) throw new Error("Missing Overview title");
+  await typeInto(title, "Revised overview");
+  const source = wiki.host.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${t("editorSource")}"]`);
+  if (!source) throw new Error("Missing Markdown source");
+  await typeInto(source, "## Next steps");
+  wiki.patch.mockRejectedValueOnce(apiError(503));
+  await wiki.press(t("save"));
+  await wiki.until(() => expect(wiki.host.querySelector('form [role="alert"]')?.textContent).toBe(t("saveError")));
+  expect(titleField()?.value).toBe("Revised overview");
+  expect(source.value).toBe("## Next steps");
+  expect(wiki.host.querySelector("#wiki-page-heading")).toBeNull();
+  await wiki.press(t("save"));
+  await wiki.until(() => wiki.expectDocument("Revised overview"));
+  expect(document.activeElement).toBe(wiki.host.querySelector("#wiki-page-heading"));
+  expect(wiki.host.querySelector(".wiki-document-body h2")?.textContent).toBe("Next steps");
+  expect(location.hash).toBe("#project=p");
 });
 
 it("retries the editor connection for the selected page and returns keyboard focus to its heading", async () => {

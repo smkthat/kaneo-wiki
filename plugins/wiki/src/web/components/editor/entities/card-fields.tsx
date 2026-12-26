@@ -1,3 +1,4 @@
+/** Render available entity fields and grouped custom values in card order. */
 import { type WikiTranslate } from "../../../hooks/use-wiki-t.js";
 import {
   Calendar,
@@ -37,6 +38,7 @@ const fieldIcons = new Map([
   ["multiselect", List],
 ]);
 
+/** Skip unavailable values without shifting later chips into the wrong field. */
 function customEntries(item: EntityRecord, view: CardView, fields: CustomField[], locale: string) {
   const entries: GroupEntry[] = [];
   if (!item.values) return entries;
@@ -45,6 +47,7 @@ function customEntries(item: EntityRecord, view: CardView, fields: CustomField[]
     const field = definitions.get(id);
     if (!field || !view.visible[id] || !Object.hasOwn(item.values, field.id)) continue;
     const raw = item.values[field.id];
+    if (raw === undefined) continue;
     const text = customDisplay(field, raw, locale);
     if (!text) continue;
     const expanded =
@@ -85,6 +88,7 @@ function repeatLabel(rule: Recurrence, t: WikiTranslate) {
   return `${summary} · ${new Intl.ListFormat(locale).format(days)}`;
 }
 
+/** Associate compact and expanded task cells with their original field identifiers. */
 function taskFields(
   item: EntityRecord,
   view: CardView,
@@ -173,7 +177,8 @@ function taskFields(
   const entries = customEntries(item, view, custom, locale);
   const chips = groupChips(entries, t("entityMoreFields", { total: entries.length - 2 }));
   chips.forEach((chip, index) => {
-    cells.set(entries[index].id, chip);
+    const entry = entries[index];
+    if (entry) cells.set(entry.id, chip);
   });
   return cells;
 }

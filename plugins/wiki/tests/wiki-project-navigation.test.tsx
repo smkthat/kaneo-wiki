@@ -6,6 +6,34 @@ import type { WikiPage } from "../src/contracts.js";
 import { wikiHref } from "../src/web/lib/navigation.js";
 import { apiError, setupWikiNavigation, t, typeInto } from "./wiki-navigation-fixture.js";
 
+it("resizes the sidebar with keyboard commands and ignores unrelated keys", async () => {
+  const wiki = setupWikiNavigation("p", "a");
+  await wiki.render();
+  await wiki.until(() => wiki.expectDocument("Overview"));
+  const splitter = wiki.host.querySelector<HTMLHRElement>(`hr[aria-label="${t("resizePages")}"]`);
+  if (!splitter) throw new Error("Missing sidebar separator");
+  const key = "wiki-sidebar-width:u:w";
+  const previous = localStorage.getItem(key);
+  /** Send the key to the separator and report whether it consumed the event. */
+  const press = async (key: string, shiftKey = false) => {
+    const event = new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true });
+    await act(async () => {
+      splitter.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  };
+  try {
+    expect(await press("Home")).toBe(true);
+    expect(await press("ArrowRight", true)).toBe(true);
+    expect(splitter.getAttribute("aria-valuenow")).toBe("248");
+    expect(await press("Tab")).toBe(false);
+    expect(localStorage.getItem(key)).toBe("248");
+  } finally {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  }
+});
+
 it("keeps an implicit page open while the tree reorders during a review, and reselects from the tree after refresh", async () => {
   const wiki = setupWikiNavigation("p");
   await wiki.render();
