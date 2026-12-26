@@ -5,7 +5,7 @@ import { commit, controls, inspect, releases, resolveTag, validTag } from "./ups
 /** Freeze the tested release independently of the working plugin manifest or npm tags. */
 export const profile = Object.freeze({
   name: "linux-both-s3-chromium",
-  revision: 2,
+  revision: 3,
   referenceSource: "ed9a40fb66dfc2a756e1023b294033dfd0b57017",
   browserSource: "df24e686b137245fc95bb606f6a77cdcf3cca65e",
   digest: "0e8e63cd76e6d5e0d6cdc6bcc9c8bb34fd619384ce8504a990b4b7c729c22c2a",

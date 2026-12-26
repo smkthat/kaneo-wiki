@@ -1,5 +1,6 @@
 /** Run the real guest and host shell entries with synthetic guest tools. Never connect to a daemon. */
 import assert from "node:assert/strict";
+import { revision } from "../../install/policy.mjs";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,10 +61,10 @@ function guest(path) {
     `echo "$*" >>"$TRACE"
  case "$*" in
    "context inspect "*) echo "$SOCKET" ;;
-   "image inspect kaneo-wiki-host:ed9a40fb "*) echo "$REVISION" ;;
+   "image inspect kaneo-wiki-host:"*) echo "$REVISION" ;;
    "image inspect wiki-compatibility:"*) echo "linux/arm64 $IMAGE $REVISION" ;;
    "build "*) /bin/cat >/dev/null; echo "$IMAGE" > "$IID" ;;
-   "compose run "*"plugin check"*) echo "$INVENTORY" ;;
+   "compose run "*"plugin check"*) echo "$INVENTORY"; exit "$CHECK_STATUS" ;;
    "compose "*) ;;
    *) exit 99 ;;
  esac`,
@@ -87,6 +88,7 @@ function guest(path) {
         IID: join(root, "output/.worker-used/image"),
         DIGEST: digest,
         INVENTORY: JSON.stringify(cli),
+        CHECK_STATUS: "0",
         ...changes,
       },
     });
@@ -120,6 +122,12 @@ test("a fresh disposable VM runs the pinned archive in both storage modes, inclu
   assert.equal(result.trace.match(/plugin check/g)?.length, 2);
   assert.equal(result.trace.match(/host-fixture.mjs/g)?.length, 2);
   assert.equal(result.trace.match(/up -d moto/g)?.length, 1);
+  assert.deepEqual(result.trace.match(/plugin check|migrate\.mjs/g), [
+    "plugin check",
+    "migrate.mjs",
+    "plugin check",
+    "migrate.mjs",
+  ]);
   assert.equal(result.trace.match(/check-browser.mjs/g)?.length, 1);
   assert.match(result.trace, /output\/host-check\.[^ ]+\/ops\/checks\/browser\/check-browser.mjs/);
   assert.equal(result.trace.match(/compose down/g)?.length, 2);
@@ -156,3 +164,18 @@ test("the published reference profile preserves the exact image and browser suit
   assert.equal(result.trace.match(/plugin check/g)?.length, 2);
   assert.match(result.trace, /output\/host-check\.[^ ]+\/ops\/checks\/browser\/check-browser.mjs/);
 });
+
+for (const [script, source] of [
+  ["ops/checks/host/check-host.sh", revision],
+  ["ops/checks/compatibility/check-reference.sh", "ed9a40fb66dfc2a756e1023b294033dfd0b57017"],
+]) {
+  test(script + " stops before migrations when the loader rejects the package", () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), "reject-loader-"));
+    const run = guest(dir.path);
+    const failed = run({ REVISION: source, CHECK_STATUS: "1" }, "", script, ["wiki.tgz"]);
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.trace, /plugin check/);
+    assert.doesNotMatch(failed.trace, /migrate\.mjs|host-fixture/);
+    assert.match(failed.trace, /compose down/);
+  });
+}

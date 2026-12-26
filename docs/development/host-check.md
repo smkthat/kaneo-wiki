@@ -2,9 +2,9 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.9"
-date: "2026-12-19"
-reason: "Use the approved 0.4.0 test candidate in executable package examples."
+version: "1.1.10"
+date: "2026-12-26"
+reason: "Check the pinned host and validate plugin loading before migration."
 tags: [technical, wiki, plugins]
 ---
 
@@ -48,8 +48,8 @@ bash ops/checks/host/check-host.sh output/wiki-release/kaneo-plugin-wiki-0.4.0.t
 bash ops/checks/host/check-host.sh output/wiki-release/kaneo-plugin-wiki-0.4.0.tgz --files
 ```
 
-Each run creates a Compose project, installs the package, applies migrations,
-runs `kaneo plugin check` and starts Kaneo on loopback port 42881. Expect zero
+Each run creates a Compose project, installs the package, runs `kaneo plugin check`,
+applies migrations and starts Kaneo on loopback port 42881. Expect zero
 plugin failures and PASS messages for sessions, scoped keys, history, retention
 and workspace transfer. The [access check](../../ops/checks/host/check-host-access.mjs)
 restricts the permissions of new test keys only in the temporary database.
