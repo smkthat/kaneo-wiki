@@ -13,7 +13,7 @@ import { LoadState, WikiButton, WikiEmptyState, WikiIcon } from "../primitives.j
 import { WikiEntityProvider } from "../editor/entities/index.js";
 import { isolateWikiSurface } from "../../hooks/use-page-fullscreen.js";
 import { LivePageForm } from "../live/live-page-form.js";
-import { cardSettingsHref, type useWikiNavigation, wikiHref } from "../../lib/navigation.js";
+import { cardSettingsHref, handledTaskLinks, type useWikiNavigation, wikiHref } from "../../lib/navigation.js";
 import { PageForm } from "../editor/page-form.js";
 import { projectRead, workspacePath, type WikiScope, wikiFreshness, wikiKey } from "../../lib/wiki-data.js";
 import { useProjectAccess } from "../../hooks/queries/use-project-access.js";
@@ -176,6 +176,8 @@ export function ProjectView({
   /** Focus the accepted article, preserving the existing URL on an edit. */
   function finish(id: string) {
     if (!closeIfCurrent()) return;
+    // Saving supersedes the original finder request, even if its lookup failed or is still pending.
+    if (mode?.kind === "edit") handledTaskLinks.add(navigation.location);
     focusPage.current = id;
     if (mode?.kind === "trash") navigation.navigate(project.id, id);
   }

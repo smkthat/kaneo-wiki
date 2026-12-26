@@ -1,3 +1,4 @@
+/** Keep Wiki deep links scoped to one accepted browser navigation. */
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { type CardKind, isCardKind } from "../../card-preferences.js";
 
@@ -50,6 +51,9 @@ type PendingNavigation = {
 };
 
 export const WikiLocation = createContext<{ hash: string } | null>(null);
+
+/** Editor and reader share a visit. Following the same task link again creates a fresh location. */
+export const handledTaskLinks = new WeakSet<{ hash: string }>();
 
 export function useWikiNavigation(workspaceId: string) {
   const [location, setLocation] = useState(() => ({

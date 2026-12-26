@@ -13,7 +13,7 @@ import type { RelatedTask } from "../../../domain/task-occurrences.js";
 import { WikiButton as Button, LoadState } from "../primitives.js";
 import { useEntityContext } from "../editor/entities/context.js";
 import { readEntity } from "../../../shared/document/entities/schema.js";
-import { WikiLocation } from "../../lib/navigation.js";
+import { handledTaskLinks, WikiLocation } from "../../lib/navigation.js";
 import { LinkedTaskRow } from "./linked-task-row.js";
 import { TaskFinder } from "./task-finder.js";
 import { projectTaskPagesPath, readableTaskIds } from "../../fetchers/tasks.js";
@@ -22,9 +22,6 @@ import { type WikiScope, wikiFreshness, wikiKey } from "../../lib/wiki-data.js";
 import { WikiSelect } from "../panel-controls.js";
 
 type Batch = { items: RelatedTask[]; nextOffset: number | null };
-
-// Reader and editor remounts share a location. An intentional repeat visit creates a new one.
-const handledTaskLinks = new WeakSet<{ hash: string }>();
 
 function TaskPicker({
   scope,
