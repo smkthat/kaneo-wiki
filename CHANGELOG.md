@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.4"
-date: "2026-12-20"
-reason: "Prepare experimental 0.4.1 for the first OIDC publication."
+version: "1.7.5"
+date: "2026-12-26"
+reason: "Record the fix for late saves clearing newer manual edits."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,7 +19,10 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
-_No pending changes._
+### Fixed
+
+- Keep newer edits and the warning about unsaved changes when an earlier
+  save finishes after you reopen the same page in the Markdown editor.
 
 ## 0.4.1 - 2026-12-20
 

@@ -26,20 +26,20 @@ export function usePageSave(options: PageSaveOptions) {
   const { base, draft, dirty, replaceDraft, clearDraft, saved } = usePageDraft(options, Boolean(conflict));
 
   const save = useMutation({
-    mutationFn: (title: string) => {
+    mutationFn: ({ title, submitted }: { title: string; submitted: Draft }) => {
       // A temporary Markdown edit can hide a selected label until undo.
-      const { content, tagColors } = draft;
+      const { content, tagColors, expectedRevision } = submitted;
       const doc = {
         title,
         content,
         tagColors: tagColors && selectedLabels(content, tagColors),
       };
       return page
-        ? api.patch<WikiPage>(path, { ...doc, expectedRevision: draft.expectedRevision })
+        ? api.patch<WikiPage>(path, { ...doc, expectedRevision })
         : api.post<WikiPage>(path, { ...doc, parentId });
     },
-    onSuccess: (page) => {
-      saved(page);
+    onSuccess: (page, { submitted }) => {
+      saved(page, submitted);
       queryClient.setQueryData([...wikiKey(scope), "page", page.id], page);
       void queryClient.invalidateQueries({ queryKey: wikiKey(scope) });
     },
@@ -105,7 +105,7 @@ export function usePageSave(options: PageSaveOptions) {
     clearDraft,
     pending: save.isPending,
     saveDisabled: save.isPending || changingAssets || Boolean(conflict),
-    save: save.mutate,
+    save: (title: string) => save.mutate({ title, submitted: draft }),
     conflict,
     boundaryConflict,
     reviewAgainstLatest,

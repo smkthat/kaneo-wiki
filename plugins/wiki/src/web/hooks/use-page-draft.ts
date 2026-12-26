@@ -61,14 +61,16 @@ export function usePageDraft({ scope, guard, formKey, page, onLeave, onSave }: P
     });
   }, [base, dirty, draft, guard, key, onLeave]);
 
-  /** Clear the stored draft by key without checking its version. Only a mounted editor clears its guard. */
+  /** Only a mounted editor may release its leave guard. */
   function clearDraft() {
     forgetDraft(key);
     if (mounted.current) clearLeaveGuard(guard);
   }
 
-  /** Notify the originating view only while it is still open. */
-  function saved(page: WikiPage) {
+  /** Recovery reuses the submitted object until an edit replaces it, even across remounts. */
+  function saved(page: WikiPage, submitted: Draft) {
+    const retained = readDraft(key);
+    if (draft !== submitted || (retained && retained.value !== submitted)) return;
     clearDraft();
     if (mounted.current) onSave(page);
   }

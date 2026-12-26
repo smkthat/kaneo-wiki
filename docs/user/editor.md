@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.3"
-date: "2026-12-18"
-reason: "Describe the full-screen Pages drawer on narrow layouts."
+version: "0.7.4"
+date: "2026-12-26"
+reason: "Explain how the manual editor keeps newer edits when a previous save finishes."
 tags: [guide, wiki, plugins]
 ---
 
@@ -288,7 +288,13 @@ If you still have read access,
 Choose **Markdown** to finish pending live saves and switch to manual
 editing. The **Visual editor** and **Markdown source** tabs share this
 draft. Choose **Save** to publish it. Saving a replacement body restarts
-live editing. Independent edits to labels and other YAML metadata can save in either order.
+live editing.
+
+If you reopen the same page in the same tab while a save is pending, you can
+keep editing the recovered draft. When the earlier save finishes, your newer
+edits stay in the draft. Save them separately before closing or reloading the tab.
+
+Independent edits to labels and other YAML metadata can save in either order.
 Two drafts that select the same labels in the same order keep the directory's
 spelling, even if both authors typed a different case. Clearing the last label
 with `tags: []`, `tags: null` or an empty `tags:` removes that field. In both
