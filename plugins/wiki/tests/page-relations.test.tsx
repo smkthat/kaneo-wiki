@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Verify readable task selection, single writes and recovery in the page panel. */
 import type { PluginTask, QueryState } from "@kaneo/plugin-sdk/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
@@ -44,6 +45,7 @@ function fixture() {
   document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
   let taskState: QueryState<PluginTask[]> = { data: [], isLoading: false, error: null };
   let rows: RelatedTask[] = [];
   const get = vi.fn(async (path: string) => {
@@ -90,6 +92,12 @@ function fixture() {
   const add = () => host.querySelector<HTMLButtonElement>('button[aria-label="Link a task"][aria-expanded]')!;
   const cancel = () => host.querySelector<HTMLButtonElement>('button[aria-label="Cancel"]')!;
   const options = () => Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
+  /** Fail explicitly if a readable choice is missing from the open list. */
+  function option(title: string) {
+    const item = options().find((element) => element.textContent === title);
+    if (!item) throw new Error(`Missing option: ${title}`);
+    return item;
+  }
   const setRows = (value: RelatedTask[]) => {
     rows = value;
   };
@@ -98,6 +106,7 @@ function fixture() {
   };
   return {
     host,
+    invalidate,
     get,
     post,
     put,
@@ -110,6 +119,7 @@ function fixture() {
     add,
     cancel,
     options,
+    option,
     setRows,
     setTasks,
   };
@@ -197,7 +207,7 @@ it("blocks a stale choice when task or page permissions change while leaving eli
   });
   await until(() => expect(view.options()).toHaveLength(2));
   expect(view.options().map((option) => option.textContent)).toEqual([active.title, alternate.title]);
-  await act(async () => key(view.options()[0], "Enter"));
+  await act(async () => key(view.option(active.title), "Enter"));
   expect(view.link().disabled).toBe(false);
   expect(document.activeElement).toBe(view.picker());
   expect(view.post).toHaveBeenCalledExactlyOnceWith(readablePath, { ids: [active.id, alternate.id, privateTask.id] });
@@ -209,7 +219,7 @@ it("blocks a stale choice when task or page permissions change while leaving eli
   expect(view.picker().disabled).toBe(false);
   await act(async () => view.picker().click());
   expect(view.options().map((option) => option.textContent)).toEqual([alternate.title]);
-  await act(async () => view.options()[0].click());
+  await act(async () => view.option(alternate.title).click());
   expect(view.link().disabled).toBe(false);
 
   await view.render(false);
@@ -218,19 +228,30 @@ it("blocks a stale choice when task or page permissions change while leaving eli
   expect(view.put).not.toHaveBeenCalled();
 });
 
-it("sends one scoped link while pending, refreshes the list and restores focus after saving", async () => {
-  const view = fixture();
-  const pin = deferred<void>();
+/** Choose the readable task without submitting the picker. */
+async function chooseTask(view: ReturnType<typeof fixture>) {
   view.setTasks([active]);
   view.post.mockResolvedValue([active.id]);
-  view.put.mockReturnValueOnce(pin.promise);
   await view.render();
   await until(() => expect(view.add().disabled).toBe(false));
   await act(async () => view.add().click());
   await until(() => expect(view.picker().disabled).toBe(false));
   await act(async () => view.picker().click());
-  await act(async () => view.options()[0].click());
-  await act(async () => view.link().click());
+  await act(async () => view.option(active.title).click());
+}
+
+it("sends one scoped link for a double click before pending renders and restores focus after saving", async () => {
+  const view = fixture();
+  const pin = deferred<void>();
+  view.put.mockReturnValue(pin.promise);
+  await chooseTask(view);
+  await act(async () => {
+    view.link().click();
+    view.link().click();
+    view.cancel().click();
+  });
+  expect(view.put).toHaveBeenCalledExactlyOnceWith(pinPath, undefined);
+  expect(view.invalidate).not.toHaveBeenCalled();
   await until(() => {
     expect(view.link().disabled).toBe(true);
     expect(view.picker().disabled).toBe(true);
@@ -248,10 +269,45 @@ it("sends one scoped link while pending, refreshes the list and restores focus a
     expect(document.activeElement).toBe(view.add());
   });
   expect(view.get.mock.calls.filter(([path]) => path === relatedPath)).toEqual([[relatedPath], [relatedPath]]);
+  expect(view.invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: wikiKey(scope) });
   const preReopenCalls = view.post.mock.calls.length;
   await act(async () => view.add().click());
   await until(() => expect(view.picker().disabled).toBe(true));
   expect(view.post).toHaveBeenCalledTimes(preReopenCalls);
+});
+
+it("keeps the failed task choice until one explicit retry succeeds", async () => {
+  const view = fixture();
+  view.put.mockRejectedValueOnce(new Error("Fixture link failed"));
+  await chooseTask(view);
+  await act(async () => view.link().click());
+  await until(() => expect(view.host.querySelector('[role="alert"]')).not.toBeNull());
+  expect(view.put).toHaveBeenCalledExactlyOnceWith(pinPath, undefined);
+  expect(view.invalidate).not.toHaveBeenCalled();
+  view.setRows([{ taskId: active.id, count: 0, manual: true }]);
+  await act(async () => view.link().click());
+  await until(() => expect(view.host.querySelector('button[aria-label="Unlink Active task"]')).not.toBeNull());
+  expect(view.host.querySelector('[role="alert"]')).toBeNull();
+  expect(view.put.mock.calls).toEqual([
+    [pinPath, undefined],
+    [pinPath, undefined],
+  ]);
+  expect(view.invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: wikiKey(scope) });
+});
+
+it("cancels a failed choice without another write", async () => {
+  const view = fixture();
+  view.put.mockRejectedValueOnce(new Error("Fixture link failed"));
+  await chooseTask(view);
+  await act(async () => view.link().click());
+  await until(() => expect(view.host.querySelector('[role="alert"]')).not.toBeNull());
+  expect(view.put).toHaveBeenCalledExactlyOnceWith(pinPath, undefined);
+  expect(view.link().disabled).toBe(false);
+  await act(async () => view.cancel().click());
+  await until(() => expect(document.activeElement).toBe(view.add()));
+  expect(view.host.querySelector('[role="alert"]')).toBeNull();
+  expect(view.put).toHaveBeenCalledTimes(1);
+  expect(view.invalidate).not.toHaveBeenCalled();
 });
 
 it("keeps a failed unlink visible and refreshes the list after retrying it", async () => {

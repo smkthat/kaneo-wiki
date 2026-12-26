@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Verify localized task finder navigation without changing the document or editor selection. */
 import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -88,7 +89,13 @@ it.each(["en-US", "ru-RU"] as const)(
       const doc = surface.state.doc,
         selection = surface.state.selection;
       await act(async () => fixture.root.render(view(surface)));
-      const controls = () => Array.from(fixture.host.querySelectorAll<HTMLButtonElement>(".wiki-task-finder button"));
+      /** Locate the current control by its localized accessible name. */
+      const control = (key: "taskMatchPrevious" | "taskMatchNext" | "close") => {
+        const label = translate(lang)(key);
+        const button = fixture.host.querySelector<HTMLButtonElement>(`.wiki-task-finder button[aria-label="${label}"]`);
+        if (!button) throw new Error(`Missing task finder control: ${label}`);
+        return button;
+      };
       const position = () => fixture.host.querySelector(".wiki-task-finder [role=status]")?.textContent;
       const first = translate(lang)("taskMatchPosition", {
         current: 1,
@@ -99,11 +106,11 @@ it.each(["en-US", "ru-RU"] as const)(
         total: 2,
       });
       expect(position()).toBe(first);
-      expect(document.activeElement).toBe(controls().at(-1));
+      expect(document.activeElement).toBe(control("close"));
       expect(fixture.host.querySelectorAll(".wiki-task-match")).toHaveLength(1);
-      await act(async () => controls()[0].click());
+      await act(async () => control("taskMatchPrevious").click());
       expect(position()).toBe(second);
-      await act(async () => controls()[1].click());
+      await act(async () => control("taskMatchNext").click());
       expect(position()).toBe(first);
       expect(check).toHaveBeenCalledTimes(2);
       expect(surface.state.doc).toBe(doc);

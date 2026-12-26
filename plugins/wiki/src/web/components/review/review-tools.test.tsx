@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Verify review transitions, including saves that outlive a draft or the toolbar. */
 
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -205,7 +206,7 @@ it.each(["resolves", "rejects"] as const)("ignores a page save that %s after the
   expect(api.post).not.toHaveBeenCalled();
 });
 
-it("clears the draft and keeps review data unavailable when access is revoked during a save", async () => {
+it.each(["resolves", "rejects"] as const)("ignores a page save that %s after access is revoked", async (result) => {
   const saved = deferred<WikiPage>();
   const flush = vi.fn(() => saved.promise);
   const onBusyChange = vi.fn();
@@ -225,12 +226,49 @@ it("clears the draft and keeps review data unavailable when access is revoked du
   expect(document.body.textContent).toContain("Review access is no longer available.");
   expect(onBusyChange).toHaveBeenLastCalledWith(true);
 
-  await act(async () => saved.resolve({ ...page, revision: 6 }));
+  const retry = button("Retry");
+  retry?.focus();
+  await act(async () => {
+    if (result === "resolves") saved.resolve({ ...page, revision: 6 });
+    else saved.reject(new Error("Save failed"));
+  });
   await settle();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  expect(document.activeElement).toBe(retry);
   expect(document.body.textContent).toContain("Review access is no longer available.");
   expect(document.querySelector("textarea")).toBeNull();
   expect(button("New suggestion")).toBeUndefined();
   expect(button("Comment")?.disabled).toBe(true);
   expect(onBusyChange).toHaveBeenLastCalledWith(false);
+  expect(button("Close review")?.disabled).toBe(false);
+  await refresh([suggestion]);
+  await click("Comments");
+  expect(button("Reply")).toBeDefined();
+  expect(document.querySelector("textarea")).toBeNull();
+  expect(blocksUnload()).toBe(false);
+  expect(api.post).not.toHaveBeenCalled();
+  expect(api.patch).not.toHaveBeenCalled();
+  expect(api.delete).not.toHaveBeenCalled();
+});
+
+it("drops the old transition even if review access returns before the save completes", async () => {
+  const saved = deferred<WikiPage>();
+  await renderReview(page, { flush: () => saved.promise });
+  await click("Review");
+  await click("Comments");
+  await click("Reply");
+  await enter("Reply", "Unavailable draft");
+  await click("New suggestion");
+  await pollFailure(403);
+  await refresh([suggestion]);
+  expect(button("Retry")).toBeUndefined();
+  await act(async () => saved.resolve({ ...page, revision: 6 }));
+  await settle();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(button("Suggestions")?.getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector("textarea")).toBeNull();
+  await click("New suggestion");
+  expect(document.body.textContent).toContain("Suggesting on revision 6.");
   expect(api.post).not.toHaveBeenCalled();
 });

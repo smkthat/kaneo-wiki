@@ -1,7 +1,9 @@
+/** Verify access checks for both host accounts and scoped API keys. */
 import { expect, it } from "vitest";
 import { createPoolProvider } from "../../src/server/store/db.js";
 import { fixture } from "./host.js";
 
+/** Register permission scenarios that must reject requests before database access. */
 export function registerPermissionTests() {
   it("preserves key scopes and independent account permissions across direct and derived guards", async () => {
     const { call, app } = fixture(createPoolProvider());
@@ -46,7 +48,7 @@ export function registerPermissionTests() {
       [task, "GET"],
       [`${task}/doc`, "PUT"],
       [`${task}/doc`, "DELETE"],
-    ]) {
+    ] as const) {
       expect((await call(path, method, undefined, "writer", "update")).status).toBe(403);
       expect((await call(path, method, undefined, "no-task-read", "links")).status).toBe(403);
       expect((await call(path, method, undefined, "writer", "links")).status).toBe(503);

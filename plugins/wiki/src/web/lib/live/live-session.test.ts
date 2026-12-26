@@ -1,4 +1,5 @@
-import { expect, it, vi } from "vitest";
+/** Exercise live-session synchronization and label-conflict recovery. */
+import { assert, expect, it, vi } from "vitest";
 import { patchTags } from "../../../domain/tags.js";
 import * as Y from "yjs";
 import type { SyncInput, SyncResult } from "../../../sync.js";
@@ -216,7 +217,9 @@ it("retains the exact label draft on denial and when a stale generation reopens"
     });
     await expect(restored.flush()).rejects.toThrow();
     expect(post).toHaveBeenCalledTimes(2);
-    expect(post.mock.calls[1][0].labels).toBeUndefined();
+    const retry = post.mock.calls[1];
+    assert.isDefined(retry);
+    expect(retry[0].labels).toBeUndefined();
   } finally {
     restored.destroy();
     remote.destroy();

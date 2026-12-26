@@ -1,10 +1,12 @@
-import { expect, it } from "vitest";
+/** Test revision-aware retention and restoration of page materials. */
+import { assert, expect, it } from "vitest";
 import type { Revision } from "../../../src/contracts.js";
 import { assetPath } from "../../../src/domain/assets.js";
 import { cleanTaskLinks } from "../../../src/server/store/tasks.js";
 import type { SyncOpen } from "../../../src/sync.js";
 import type { DatabaseFixture } from "../database.js";
 
+/** Register history checks, including object retention when the S3 fixture is available. */
 export function registerMaterialHistoryTests({ call, taskProjects, root, make, pool, options }: DatabaseFixture) {
   it.skipIf(!options)(
     "retains unlinked objects for the correct revision, rolls back failures and excludes them from both archives",
@@ -98,6 +100,7 @@ export function registerMaterialHistoryTests({ call, taskProjects, root, make, p
       }
       expect((await restore()).status).toBe(200);
       const [restored, ...previous] = await revisions();
+      assert.isDefined(restored, "Missing restored revision");
       expect(previous).toEqual(before);
       expect(restored).toMatchObject({
         revision: 7,

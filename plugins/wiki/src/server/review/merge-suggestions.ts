@@ -1,3 +1,4 @@
+/** Merge non-conflicting proposals against the current source. */
 import { mergeSourceParts } from "../../domain/manual-source.js";
 import type { Node, ResolvedPos } from "@tiptap/pm/model";
 import type { ReviewSuggestion } from "../../shared/review/contracts.js";
@@ -5,17 +6,18 @@ import { conflict } from "../store/db.js";
 import { documentOf, parts } from "./document.js";
 import { contextOffset, differences, shiftFor, uniqueBlock } from "./positions.js";
 
+/** Expand a change to the surrounding word boundaries within its parent. */
 function wordsAt(pos: ResolvedPos, to: number) {
   const start = pos.start();
   const text = pos.parent.textBetween(0, pos.parent.content.size, "", "\uFFFC");
   let left = pos.pos;
   let right = to;
   if (left === right) {
-    while (left > start && /\s/.test(text[left - start - 1])) left--;
-    while (right < pos.end() && /\s/.test(text[right - start])) right++;
+    while (left > start && /\s/.test(text.charAt(left - start - 1))) left--;
+    while (right < pos.end() && /\s/.test(text.charAt(right - start))) right++;
   }
-  while (left > start && !/\s/.test(text[left - start - 1])) left--;
-  while (right < pos.end() && !/\s/.test(text[right - start])) right++;
+  while (left > start && !/\s/.test(text.charAt(left - start - 1))) left--;
+  while (right < pos.end() && !/\s/.test(text.charAt(right - start))) right++;
   return { left, right };
 }
 

@@ -1,5 +1,5 @@
 /** Resolve the active project page independently of sidebar search results and rendering. */
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PageSummary } from "../../../contracts.js";
 import { hasPendingSession } from "../../lib/live/session.js";
 import type { useWikiNavigation } from "../../lib/navigation.js";
@@ -11,7 +11,7 @@ type ViewMode = { kind: "trash" } | { kind: "edit"; id: string } | { kind: "new"
 type SelectionOptions = {
   scope: WikiScope;
   pages: PageSummary[] | null | undefined;
-  navigation: Pick<ReturnType<typeof useWikiNavigation>, "selection" | "confirmLeave">;
+  navigation: Pick<ReturnType<typeof useWikiNavigation>, "selection" | "confirmLeave" | "location">;
   canWrite: boolean;
   settingsOpen: boolean;
 };
@@ -35,6 +35,7 @@ export function useProjectSelection({ scope, pages, navigation, canWrite, settin
   const requestedPageId = navigation.selection.pageId;
   const [view, setView] = useState<{ requestedPageId: string | null; mode: ViewMode } | null>(null);
   const mode = view?.requestedPageId === requestedPageId ? view.mode : undefined;
+  const activePanel = useRef<ViewMode>(undefined);
   const { tree, pageId } = usePageTreeSelection(pages, requestedPageId, mode);
   const formKey = JSON.stringify([scope.workspaceId, scope.projectId, pageId]);
   const [suppressedDraft, setSuppressedDraft] = useState<string>();
@@ -51,6 +52,14 @@ export function useProjectSelection({ scope, pages, navigation, canWrite, settin
     if (editing && !mode && pageId) setView({ requestedPageId, mode: { kind: "edit", id: pageId } });
   }, [editing, mode, pageId, requestedPageId]);
 
+  // A mutation can finish after its panel closed or the entire project unmounted.
+  useLayoutEffect(() => {
+    if (canWrite && !settingsOpen) activePanel.current = mode;
+    return () => {
+      activePanel.current = undefined;
+    };
+  }, [canWrite, mode, settingsOpen]);
+
   /** Respect unsaved changes before opening a different panel. */
   function show(next: ViewMode) {
     navigation.confirmLeave(() => setView({ requestedPageId, mode: next }));
@@ -62,5 +71,12 @@ export function useProjectSelection({ scope, pages, navigation, canWrite, settin
     setSuppressedDraft(formKey);
   }
 
-  return { tree, pageId, mode, editing, formKey, show, close };
+  /** Only the active editor or trash panel may change navigation after a successful write. */
+  function closeIfCurrent() {
+    if (!mode || mode !== activePanel.current || navigation.location.hash !== window.location.hash) return false;
+    close();
+    return true;
+  }
+
+  return { tree, pageId, mode, editing, formKey, show, close, closeIfCurrent };
 }

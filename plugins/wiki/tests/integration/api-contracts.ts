@@ -1,3 +1,4 @@
+/** Compare the generated API contract with the deployed project routes and guards. */
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { tagColors } from "../../src/domain/input.js";
@@ -5,6 +6,7 @@ import { generateWikiOpenApi } from "../../src/server/openapi.js";
 import { createPoolProvider } from "../../src/server/store/db.js";
 import { fixture } from "./host.js";
 
+/** Register host contract tests that run without PostgreSQL. */
 export function registerApiContractTests() {
   it("reports the Wiki package version in the OpenAPI contract", async () => {
     const manifest = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
@@ -35,13 +37,13 @@ export function registerApiContractTests() {
       .flatMap(([path, spec]) => Object.keys(spec).map((method) => `${method} ${path}`))
       .sort();
     expect(described).toEqual(mounted);
-    expect(api.paths["/projects/{projectId}/pages/{pageId}/sync"].post).toMatchObject({
+    expect(api.paths["/projects/{projectId}/pages/{pageId}/sync"]?.post).toMatchObject({
       responses: {
         "409": { description: expect.stringContaining("wiki_label_conflict") },
       },
     });
     for (const path of ["pages", "pages/{pageId}", "access", "tags", "tags/access", "tags/{tagId}/impact"]) {
-      expect(api.paths["/projects/{projectId}/" + path].get).toMatchObject({
+      expect(api.paths["/projects/{projectId}/" + path]?.get).toMatchObject({
         parameters: expect.arrayContaining([
           expect.objectContaining({
             in: "query",
@@ -55,8 +57,8 @@ export function registerApiContractTests() {
       ["/projects/{projectId}/pages/{pageId}/related-tasks", "get"],
       ["/projects/{projectId}/pages/{pageId}/readable-task-ids", "post"],
       ["/projects/{projectId}/tasks/{taskId}/related-pages", "get"],
-    ]) {
-      expect(api.paths[path][method]).toMatchObject({
+    ] as const) {
+      expect(api.paths[path]?.[method]).toMatchObject({
         parameters: expect.arrayContaining([
           {
             name: "expectedWorkspaceId",

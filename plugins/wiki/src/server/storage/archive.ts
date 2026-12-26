@@ -1,3 +1,4 @@
+/** Export a consistent snapshot of Wiki content and authorized assets. */
 import { splitWikiSource } from "../../domain/source-body.js";
 import type { Readable } from "node:stream";
 import { HTTPException } from "hono/http-exception";
@@ -7,7 +8,7 @@ import { parseWikiLinks, transformWikiLinks } from "../../../scripts/wiki-links.
 import type { DocumentLink } from "../../contracts.js";
 import { assetPath, maxUploadBytes, type StoredAsset } from "../../domain/assets.js";
 import { relatedDocumentsMarkdown } from "../../domain/document-links.js";
-import { missing, requirePage, type Scope, scopeArgs, transaction } from "../store/db.js";
+import { missing, requirePage, type Scope, scopeArgs, transaction, unavailable } from "../store/db.js";
 import type { Objects } from "./objects.js";
 
 const maxPages = 1200;
@@ -25,6 +26,7 @@ type SnapshotPage = {
   content: string;
 };
 
+/** Enforce export budgets inside the transaction before loading attachments and links. */
 async function snapshot(pool: Pool, scope: Scope, pageId?: string) {
   return transaction(pool, scope, async (db) => {
     const where = "workspace_id=$1 AND project_id=$2 AND deleted_at IS NULL AND ($3::text IS NULL OR id=$3)";
@@ -79,6 +81,7 @@ async function snapshot(pool: Pool, scope: Scope, pageId?: string) {
         [...scopeArgs(scope), pages.map((page) => page.id)],
       )
     ).rows[0];
+    if (!linkBudget) throw unavailable();
     if (bytes + Number(linkBudget.bytes) > maxBytes) throw tooLarge();
 
     const documentLinks = (
@@ -131,6 +134,7 @@ async function snapshotAttachments(pool: Pool, scope: Scope, pageId: string) {
   });
 }
 
+/** Recognize a legacy reference or a canonical download path for this page. */
 function ownedAssetId(href: string, projectId: string, pageId: string) {
   // Absolute legacy links may only name the configured Kaneo instance.
   let path = href;
@@ -152,9 +156,9 @@ function ownedAssetId(href: string, projectId: string, pageId: string) {
     }
   }
   const legacy = /^\/api\/wiki\/assets\/([A-Za-z0-9._-]+)\/?$/.exec(path);
-  if (legacy) return legacy[1];
+  if (legacy?.[1]) return legacy[1];
   const match = /^\/api\/plugins\/wiki\/projects\/[^/]+\/pages\/[^/]+\/assets\/([^/]+)\/download$/.exec(path);
-  if (!match) return null;
+  if (!match?.[1]) return null;
   try {
     const id = decodeURIComponent(match[1]);
     return assetPath(projectId, pageId, id) === path ? id : null;

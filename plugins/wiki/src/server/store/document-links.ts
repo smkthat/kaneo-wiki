@@ -1,3 +1,4 @@
+/** Store scoped links from pages to documents. */
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import type { DocumentLink } from "../../contracts.js";
@@ -122,6 +123,7 @@ export function removeDocumentLink(pool: Pool, scope: Scope, pageId: string, id:
 
 // Offline operator backfill. Verify each candidate in its own project and preserve
 // every saved URL/title/timestamp and revision; this only adds soft target references.
+/** Scan links in page order and optionally persist recognized document targets. */
 export function backfillDocumentTargets(pool: Pool, scope: Scope, origins: string[], apply = false) {
   return transaction(pool, scope, async (db) => {
     let afterPage = "",
@@ -134,7 +136,8 @@ export function backfillDocumentTargets(pool: Pool, scope: Scope, origins: strin
      ORDER BY page_id,id LIMIT 64`,
         [...scopeArgs(scope), afterPage, afterId],
       );
-      if (!rows.length) break;
+      const last = rows.at(-1);
+      if (!last) break;
       const key = (row: (typeof rows)[number]) => JSON.stringify([row.page_id, row.id]);
       const metadata = await targets(
         db,
@@ -153,7 +156,6 @@ export function backfillDocumentTargets(pool: Pool, scope: Scope, origins: strin
             [...scopeArgs(scope), row.page_id, row.id, target.projectId, target.pageId],
           );
         }
-      const last = rows[rows.length - 1];
       afterPage = last.page_id;
       afterId = last.id;
     }

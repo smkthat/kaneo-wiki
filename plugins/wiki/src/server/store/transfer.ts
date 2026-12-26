@@ -1,6 +1,7 @@
+/** Bind workspace transfers to a time-limited approval of a source snapshot. */
 import { createHash, randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { conflict, type Scope, scopeArgs, transaction } from "./db.js";
+import { conflict, type Scope, scopeArgs, transaction, unavailable } from "./db.js";
 
 // All SQL identifiers come from this fixed list. The migration test checks it
 // against the schema so a new project table cannot silently be left behind.
@@ -50,23 +51,27 @@ const moveSql = `WITH ${transferTables
   )
   .join(", ")} SELECT 1`;
 
+/** Read counts and digest together and reject empty or incomplete snapshots. */
 async function snapshot(db: PoolClient, scope: Scope) {
   const args = scopeArgs(scope);
   const pending = await db.query(`SELECT 1 FROM wiki_asset WHERE ${scopeFilter} AND status='pending' LIMIT 1`, args);
   if (pending.rowCount) throw conflict("wiki_transfer_pending_upload");
   await db.query("SET LOCAL TIME ZONE 'UTC'");
   const {
-    rows: [{ digest, ...summary }],
+    rows: [row],
   } = await db.query<{
     pages: number;
     revisions: number;
     assets: number;
     digest: Buffer | null;
   }>(snapshotSql, args);
+  if (!row) throw unavailable();
+  const { digest, ...summary } = row;
   if (!digest) throw conflict("wiki_transfer_empty");
   return { summary, digest };
 }
 
+/** Preview the snapshot or issue an expiring approval for the destination workspace. */
 export function approveTransfer(pool: Pool, source: Scope, toWorkspaceId: string, actor: string, dryRun: boolean) {
   return transaction(pool, source, async (db) => {
     const { summary, digest } = await snapshot(db, source);
@@ -84,12 +89,14 @@ export function approveTransfer(pool: Pool, source: Scope, toWorkspaceId: string
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING expires_at AS "expiresAt"`,
       [...scopeArgs(source), toWorkspaceId, actor, hash(ticket), digest],
     );
+    if (!approval) throw unavailable();
     return { ...summary, ticket, expiresAt: approval.expiresAt.toISOString() };
   });
 }
 
 const valid = "accepted_at IS NULL AND expires_at > clock_timestamp()";
 
+/** Validate the ticket and move an unchanged project while holding the source lock. */
 export function acceptTransfer(
   pool: Pool,
   target: Scope,
@@ -120,6 +127,7 @@ export function acceptTransfer(
       "SELECT pg_try_advisory_xact_lock(hashtext($1),hashtext($2)) AS available",
       scopeArgs(source),
     );
+    if (!lock) throw unavailable();
     if (!lock.available) throw conflict("wiki_transfer_busy");
     // Every other scoped table references wiki_page directly or indirectly.
     const occupied = await db.query(

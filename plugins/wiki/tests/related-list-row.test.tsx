@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Exercise related row actions and document metadata as access changes. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -96,12 +97,12 @@ it("shows target update date without list labels and removes stale metadata afte
     expect(host.querySelectorAll(".wiki-label-chip")).toHaveLength(0);
     expect(host.querySelector("time")?.dateTime).toBe("2026-12-02T12:00:00Z");
     expect(host.querySelector("time")?.textContent).toContain("Page last updated:");
-    const previous = links[0].target;
-    if (!previous) throw new Error("Missing fixture target");
+    const previous = links[0];
+    if (!previous?.target) throw new Error("Missing fixture target");
     links = [
       {
-        ...links[0],
-        target: { ...previous, updatedAt: "2026-12-04T12:00:00Z" },
+        ...previous,
+        target: { ...previous.target, updatedAt: "2026-12-04T12:00:00Z" },
       },
     ];
     await act(async () => {

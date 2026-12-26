@@ -1,3 +1,4 @@
+/** Request additional card details only for visible cards and enabled fields. */
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { CardView, CustomField } from "../../../../card-preferences.js";
@@ -6,12 +7,13 @@ import { fetchCardColumns, fetchCardLabels, fetchCardValues, fetchDeferredText }
 import { type EntityContext, queryOptions, useEntityRecord } from "./context.js";
 import type { EntityRecord } from "./data.js";
 
+/** Keep optional reads disabled until an observer entry confirms visibility. */
 export function useCardVisibility() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(typeof IntersectionObserver === "undefined");
   useEffect(() => {
     if (!ref.current || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry?.isIntersecting === true));
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
@@ -32,6 +34,7 @@ function useCardQuery<T>(context: EntityContext, key: unknown[], enabled: boolea
   };
 }
 
+/** Load the column first and opt into labels, assignees and custom values according to the view. */
 export function useTaskDetails(
   context: EntityContext,
   task: EntityRecord,
@@ -54,7 +57,7 @@ export function useTaskDetails(
     .filter(({ id }) => view.visible[`custom:${id}`])
     .map(({ id }) => id)
     .sort();
-  const labels = useCardQuery(context, ["labels", id], extra && view.visible.labels, () =>
+  const labels = useCardQuery(context, ["labels", id], extra && view.visible.labels === true, () =>
     fetchCardLabels(kaneo, scope.workspaceId, id),
   );
   const values = useCardQuery(context, ["values", id, ids], extra && ids.length > 0, () =>
@@ -66,7 +69,7 @@ export function useTaskDetails(
   const member = useEntityRecord(
     context,
     { kind: "user", id: task.assigneeId ?? "" },
-    visible && view.visible.person && !!task.assigneeId,
+    visible && view.visible.person === true && !!task.assigneeId,
   );
   return {
     ...task,
@@ -80,6 +83,7 @@ export function useTaskDetails(
   };
 }
 
+/** Resolve only requested author and parent references. */
 export function usePageDetails(
   context: EntityContext,
   page: EntityRecord,
@@ -89,12 +93,12 @@ export function usePageDetails(
   const author = useEntityRecord(
     context,
     { kind: "user", id: page.authorId ?? "" },
-    visible && view.visible.author && !!page.authorId,
+    visible && view.visible.author === true && !!page.authorId,
   );
   const parent = useEntityRecord(
     context,
     { kind: "page", id: page.parentId ?? "" },
-    visible && view.visible.parent && !!page.parentId && page.parentId !== page.id,
+    visible && view.visible.parent === true && !!page.parentId && page.parentId !== page.id,
   );
   return { ...page, author: author.item?.title, parent: parent.item?.title };
 }

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Check Markdown round trips, editor controls and reader behavior in the mounted view. */
 import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -71,13 +72,15 @@ it("renders disabled Kaneo checkboxes for readers, including nested items", asyn
   );
   expect(boxes).toHaveLength(3);
   expect(Array.from(boxes, (box) => box.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
-  expect(boxes[1].closest("ul ul")).not.toBeNull();
-  expect(boxes[0].getAttribute("aria-label")).toBe("Task item checkbox for Release");
+  const [release, nested] = boxes;
+  if (!release || !nested) throw new Error("Missing parent or nested checkbox");
+  expect(nested.closest("ul ul")).not.toBeNull();
+  expect(release.getAttribute("aria-label")).toBe("Task item checkbox for Release");
   for (const box of boxes) {
     expect(box.hasAttribute("data-disabled")).toBe(true);
     await act(async () => box.click());
   }
-  expect(boxes[0].getAttribute("aria-checked")).toBe("true");
+  expect(release.getAttribute("aria-checked")).toBe("true");
   expect(changed).not.toHaveBeenCalled();
 });
 
@@ -129,7 +132,7 @@ it("switches the language of node controls without modifying the draft", async (
   await act(async () => toggle?.click());
   expect(toggle?.getAttribute("aria-label")).toBe(t("editorCollapseDetails"));
   expect(fixture.host.textContent).toContain(t("editorToolbarShortcut"));
-  await act(async () => fixture.host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click());
+  await act(async () => fixture.tabs().source.click());
   expect(fixture.host.querySelector("textarea")?.value).toBe(original);
   expect(onChange).not.toHaveBeenCalled();
 });
@@ -151,7 +154,7 @@ it("uses Russian labels and English aliases for the same slash command", async (
     });
     const choices = document.querySelectorAll(".wiki-block-list button");
     expect(choices).toHaveLength(1);
-    expect(choices[0].textContent).toBe(t("editorBlockHeading3"));
+    expect(choices[0]?.textContent).toBe(t("editorBlockHeading3"));
   }
   await act(async () => document.querySelector<HTMLButtonElement>(".wiki-block-list button")?.click());
   expect(surface.querySelector("h3")?.textContent).toBe("");
@@ -237,7 +240,7 @@ it("keeps a block without an ID byte-identical across visual and source tabs", a
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 15));
   });
-  const [visual, source] = fixture.host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+  const { visual, source } = fixture.tabs();
   await act(async () => source.click());
   expect(fixture.host.querySelector("textarea")?.value).toBe(original);
   await act(async () => visual.click());
@@ -254,7 +257,7 @@ it("edits Wiki directives as source and never automatically loads embedded media
   await act(async () => fixture.root.render(<Draft original={original} onChange={onChange} />));
   expect(fixture.host.querySelector("iframe,img")).toBeNull();
   expect(fixture.host.querySelector("a")?.href).toBe("https://www.youtube.com/watch?v=abc123");
-  const [visual, source] = fixture.host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+  const { visual, source } = fixture.tabs();
   await act(async () => source.click());
   const textarea = fixture.host.querySelector("textarea");
   if (!textarea) throw new Error("Missing source");
@@ -280,7 +283,7 @@ it("keeps unchanged mixed line endings through textarea insertions and deletions
   const original = "\uFEFF---\r\ntags: []\n---\r\nA\nB\r\nC";
   const onChange = vi.fn();
   await act(async () => fixture.root.render(<Draft original={original} onChange={onChange} />));
-  await act(async () => fixture.host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click());
+  await act(async () => fixture.tabs().source.click());
   const area = fixture.host.querySelector("textarea");
   if (!area) throw new Error("Missing source textarea");
   const edit = async (from: number, to: number, insert: string) => {

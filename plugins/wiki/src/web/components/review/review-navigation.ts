@@ -1,5 +1,5 @@
 /** Coordinate review navigation, draft protection and saving before composition. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WikiPage } from "../../../contracts.js";
 import type { ReviewSuggestion } from "../../../shared/review/contracts.js";
 import { type ReviewProps, useReview } from "../../hooks/queries/review/use-review.js";
@@ -35,11 +35,14 @@ export function useReviewNavigation(props: ReviewProps) {
   const [starting, setStarting] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const alive = useRef(false);
+  const accessVersion = useRef(0);
   const review = useReview(props, !!view);
   const busy = starting || review.pending;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!review.denied) return;
+    accessVersion.current++;
+    setSaveFailed(false);
     setDirty(false);
     setLeaving(undefined);
     setView((current) => (current ? { kind: "changes" } : undefined));
@@ -68,18 +71,19 @@ export function useReviewNavigation(props: ReviewProps) {
     else display(target);
   }
 
-  /** Read the selection after flushing. Save failures keep the existing draft available for retry. */
+  /** Keep the save busy until it settles, but drop its transition on revocation, even if access returns. */
   async function compose(kind: "suggest" | "comments") {
     if (busy || review.denied) return;
+    const version = accessVersion.current;
     setStarting(true);
     setSaveFailed(false);
     try {
       const head = flush ? await flush() : page;
-      if (!alive.current) return;
+      if (!alive.current || version !== accessVersion.current) return;
       if (kind === "suggest") show({ kind, base: head });
       else show({ kind, discussion: { anchor: commentAnchor(editor, head.revision), compose: true } });
     } catch {
-      if (alive.current) setSaveFailed(true);
+      if (alive.current && version === accessVersion.current) setSaveFailed(true);
     } finally {
       if (alive.current) setStarting(false);
     }

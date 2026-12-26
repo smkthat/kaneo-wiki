@@ -41,6 +41,7 @@ export function usePageSave(options: PageSaveOptions) {
   }
 
   const save = useMutation({
+    onMutate: () => setReloadError(false),
     mutationFn: ({ title, submitted }: { title: string; submitted: Draft }) => {
       // A temporary Markdown edit can hide a selected label until undo.
       const { content, tagColors, expectedRevision } = submitted;
@@ -71,7 +72,6 @@ export function usePageSave(options: PageSaveOptions) {
       try {
         const latest = await api.get<WikiPage>(workspacePath(path, scope.workspaceId));
         setConflict(latest);
-        setReloadError(false);
       } catch {
         setReloadError(true);
       }

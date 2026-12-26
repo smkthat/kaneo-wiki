@@ -1,3 +1,4 @@
+/** Mount the Wiki editor with synthetic host controls and a selectable locale. */
 import type { ButtonProps, SeparatorProps, TextareaProps } from "@kaneo/plugin-sdk/ui";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,6 +20,7 @@ const ui = {
   ),
 };
 
+/** Provide a fresh editor host and restore simulated browser geometry after each test. */
 export function setupEditorView() {
   let locale: "en-US" | "ru-RU";
   let host: HTMLDivElement;
@@ -65,6 +67,15 @@ export function setupEditorView() {
   });
 
   return {
+    /** Require both labeled mode tabs before switching editor views. */
+    tabs() {
+      const tabs = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const t = translate(locale);
+      const visual = tabs.find((tab) => tab.textContent === t("editorVisual"));
+      const source = tabs.find((tab) => tab.textContent === t("editorSource"));
+      if (!visual || !source) throw new Error("Missing visual or Markdown editor tab");
+      return { visual, source };
+    },
     get host() {
       return host;
     },

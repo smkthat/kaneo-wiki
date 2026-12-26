@@ -1,3 +1,4 @@
+/** Build text ranges and material differences for side-by-side revision comparison. */
 import { splitWikiSource } from "../../../domain/source-body.js";
 import { Editor } from "@tiptap/core";
 import { ChangeSet, simplifyChanges } from "@tiptap/pm/changeset";
@@ -40,9 +41,11 @@ function ranges(a: Node, b: Node) {
   }));
 }
 
+/** Wrap plain text in a paragraph for the document change algorithm. */
 function asText(schema: Schema, value: string) {
-  return schema.topNodeType.create(null, schema.nodes.paragraph.create(null, value ? schema.text(value) : null));
+  return schema.topNodeType.create(null, schema.node("paragraph", null, value ? schema.text(value) : undefined));
 }
+/** Return both sides in display order with shared change indexes. */
 function compareText(schema: Schema, a: string, b: string, changes: string[], label: string) {
   const rows = ranges(asText(schema, a), asText(schema, b)).map((r) => ({
     ...r,
@@ -62,7 +65,7 @@ function compareText(schema: Schema, a: string, b: string, changes: string[], la
     if (cursor < text.length) result.push({ text: text.slice(cursor) });
     return result;
   }
-  return [parts(a, "before"), parts(b, "after")];
+  return [parts(a, "before"), parts(b, "after")] as const;
 }
 
 function highlight(doc: Node, { from, to }: Range, index: number, result: Decoration[]) {
@@ -142,6 +145,7 @@ function side(): ComparisonSide {
   return { title: [], decorations: DecorationSet.empty, materials: new Map() };
 }
 
+/** Compare source or rich text together with the title and any available material snapshots. */
 export function compareRevisions(a: Revision, b: Revision, asSource = false) {
   const changes: string[] = [];
   const before = side();
@@ -168,7 +172,7 @@ export function compareRevisions(a: Revision, b: Revision, asSource = false) {
     const right = materialValues(b.materials);
     for (const key of new Set([...left.keys(), ...right.keys()])) {
       if (left.get(key) === right.get(key)) continue;
-      const change = changes.push(key.split("/")[0]) - 1;
+      const change = changes.push(key.split("/", 1)[0] ?? key) - 1;
       if (left.has(key)) before.materials.set(key, change);
       if (right.has(key)) after.materials.set(key, change);
     }

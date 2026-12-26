@@ -1,8 +1,10 @@
+/** Link readable project tasks and locate their occurrences on the current page. */
 import { createPortal } from "react-dom";
 import { MaterialsSection } from "./materials-section.js";
 import { useTasks } from "@kaneo/plugin-sdk/web";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { usePageLinkMutation } from "../../hooks/mutations/use-page-link-mutation.js";
 import type { Editor } from "@tiptap/core";
 import { Check, Plus, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
@@ -84,6 +86,7 @@ function TaskPicker({
   );
 }
 
+/** Keep manual task changes exclusive, independently of read-only occurrence navigation. */
 export function PageRelations({
   scope,
   pageId,
@@ -103,10 +106,10 @@ export function PageRelations({
 }) {
   const t = useWikiT(),
     api = useWorkspaceApi(scope),
-    context = useEntityContext(),
-    client = useQueryClient();
+    context = useEntityContext();
   const heading = useId(),
     add = useRef<HTMLButtonElement>(null),
+    restoreFocus = useRef(false),
     returnTo = useRef<HTMLElement | null>(null);
   const [adding, setAdding] = useState(false),
     [selected, select] = useState<string | null>(null);
@@ -136,19 +139,24 @@ export function PageRelations({
       return [...rows.values()];
     },
   });
-  const mutation = useMutation({
+  const mutation = usePageLinkMutation(scope, {
     mutationFn: ({ id, pin }: { id: string; pin: boolean }) => {
       const dest = projectTaskPagesPath(scope.projectId, id) + "/" + encodeURIComponent(pageId);
       return pin ? api.put(dest) : api.delete(dest);
     },
-    onSuccess: async () => {
+    onSuccess: () => {
       if (adding) {
         setAdding(false);
-        requestAnimationFrame(() => add.current?.focus());
+        restoreFocus.current = true;
       }
-      await client.invalidateQueries({ queryKey: wikiKey(scope) });
     },
   });
+  useEffect(() => {
+    if (!adding && !mutation.isPending && restoreFocus.current) {
+      restoreFocus.current = false;
+      add.current?.focus();
+    }
+  }, [adding, mutation.isPending]);
   const { refetch } = links;
   const check = useCallback(
     async (id: string) => {
@@ -215,8 +223,10 @@ export function PageRelations({
               aria-label={t("addTask")}
               title={t("addTask")}
               aria-expanded={adding}
-              disabled={!ready || adding}
-              onClick={() => setAdding(true)}
+              disabled={!ready || adding || mutation.isPending}
+              onClick={() => {
+                if (mutation.resetIfIdle()) setAdding(true);
+              }}
             >
               <Plus />
             </Button>
@@ -252,8 +262,9 @@ export function PageRelations({
           pending={mutation.isPending}
           onPick={(id) => mutation.mutate({ id, pin: true })}
           onCancel={() => {
+            if (!mutation.resetIfIdle()) return;
             setAdding(false);
-            requestAnimationFrame(() => add.current?.focus());
+            restoreFocus.current = true;
           }}
         />
       )}

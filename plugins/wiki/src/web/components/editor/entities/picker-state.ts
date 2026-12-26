@@ -1,3 +1,4 @@
+/** Track the entity picker range across editor transactions. */
 import { type Editor, Extension, type Range } from "@tiptap/core";
 import { type EditorState, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EntityDisplay, EntityKind } from "../../../../shared/document/entities/schema.js";
@@ -14,6 +15,7 @@ type Action = { type: "open"; request: EntityPickerRequest } | { type: "close" }
 
 export const entityPickerKey = new PluginKey<PickerState>("wikiEntityPicker");
 
+/** Permit an empty mention term immediately after a valid @ trigger. */
 function mentionAtCursor(state: EditorState): EntityPickerRequest | null {
   const { selection } = state;
   if (!(selection instanceof TextSelection) || !selection.empty) return null;
@@ -26,11 +28,11 @@ function mentionAtCursor(state: EditorState): EntityPickerRequest | null {
     undefined,
     "\uFFFC",
   );
-  const match = /(?:^|\s)@([^\uFFFC\n@]{0,80})$/u.exec(before);
-  if (!match) return null;
-  const from = head - match[1].length - 1;
+  const term = /(?:^|\s)@([^\uFFFC\n@]{0,80})$/u.exec(before)?.[1];
+  if (term === undefined) return null;
+  const from = head - term.length - 1;
   if (from > $from.start() && !/\s/u.test(state.doc.textBetween(from - 1, from, undefined, "\uFFFC"))) return null;
-  return { mode: "mention", range: { from, to: head }, term: match[1] };
+  return { mode: "mention", range: { from, to: head }, term };
 }
 
 export const EntityPickerExtension = Extension.create({

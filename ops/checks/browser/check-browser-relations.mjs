@@ -1,3 +1,4 @@
+/** Check task links, reader navigation and keyboard return paths on the disposable host. */
 import { checkBoardCss } from "./check-browser-board-css.mjs";
 import { checkBrowserMaterials, showCompactMaterials } from "./check-browser-materials.mjs";
 import assert from "node:assert/strict";
@@ -67,6 +68,7 @@ async function assertSubjectSeparation(row, width) {
 }
 
 // Called only by the disposable host fixture, with signed-in synthetic accounts.
+/** Exercise related materials as an editor and a reader on a real Wiki page. */
 export async function checkBrowserRelations({
   owner,
   viewer,
@@ -384,6 +386,7 @@ export async function checkBrowserRelations({
     });
   await panel.evaluate((el) => el.style.removeProperty("width"));
   await count(owner).focus();
+  const trigger = await count(owner).elementHandle();
   await owner.keyboard.press("Enter");
   const finder = owner.locator(".wiki-task-finder");
   await finder.getByText("1 of 4").waitFor();
@@ -393,9 +396,17 @@ export async function checkBrowserRelations({
   await finder.getByRole("button", { name: "Next occurrence" }).click();
   await finder.getByText("1 of 4").waitFor();
   assert.equal(await owner.locator(".wiki-task-match").count(), 1);
-  await owner.keyboard.press("Escape");
-  await finder.waitFor({ state: "detached" });
-  assert.ok(await count(owner).evaluate((el) => el === document.activeElement));
+  // The reader returns focus on the next animation frame. Reopen using only the restored focus.
+  for (let cycle = 0; cycle < 3; cycle++) {
+    if (cycle) {
+      await owner.keyboard.press("Enter");
+      await finder.waitFor();
+    }
+    await owner.keyboard.press("Escape");
+    await finder.waitFor({ state: "detached" });
+    await owner.waitForFunction((button) => button === document.activeElement, trigger, { timeout: 2_000 });
+  }
+  await trigger.dispose();
   // Preferences belong to this fresh disposable account and isolated browser context.
   assert.ok((await viewer.request.post("/api/auth/update-user", options({ locale: "ru-RU" }))).ok());
   await viewer.addInitScript(() =>

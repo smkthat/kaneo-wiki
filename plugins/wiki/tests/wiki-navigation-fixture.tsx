@@ -1,3 +1,4 @@
+/** Mount real Wiki navigation against a synthetic host and project-scoped API. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ButtonHTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
@@ -69,6 +70,7 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
     if (url.pathname === "/project") return projects;
     const [, resource, project, section, id, feature, detail] = url.pathname.split("/");
     if (resource !== "projects") return [];
+    if (!project) throw new Error(`Missing fixture project: ${path}`);
     if (!fixture.canRead) throw apiError(403);
     if (section === "access") return { canWrite: fixture.canWrite, canRestore: false };
     if (section === "card-defaults") return {};
@@ -77,6 +79,7 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
     if (section !== "pages") throw new Error(`Unexpected fixture endpoint: ${path}`);
     if (feature === "review" && detail === "summary") return { revision: 1, pending: 0, anchors: [] };
     if (feature === "review" && detail === "changes") return { revision: 1, threads: "1", suggestions: "1" };
+    if (feature === "related-tasks") return { items: [], nextOffset: null };
     if (feature) return [];
     if (id) return fixture.readPage(project, id);
     const query = url.searchParams.get("q")?.toLowerCase() ?? "";
@@ -90,6 +93,7 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
   });
   const patch = vi.fn(async (path: string, change: { title: string; content: string; expectedRevision: number }) => {
     const [, , project, , id] = new URL(path, location.origin).pathname.split("/");
+    if (!project || !id) throw new Error(`Missing fixture page: ${path}`);
     if (!fixture.canRead || !fixture.canWrite) throw apiError(403);
     const current = await fixture.readPage(project, id);
     const saved = { ...current, title: change.title, content: change.content, revision: current.revision + 1 };

@@ -1,3 +1,4 @@
+/** Project source labels into a scoped tag directory and check index integrity. */
 import { refreshTaskProjection } from "./task-projection.js";
 import { MAX_CONTENT_LENGTH } from "../../contracts.js";
 import type { LabelValue } from "../../domain/input.js";
@@ -107,6 +108,7 @@ export async function indexImportedPage(db: PoolClient, scope: Scope, id: string
   return tags.map(({ id, name }) => ({ id, name }));
 }
 
+/** Check label authority before updating assignments for a page source. */
 export async function projectSource(
   db: PoolClient,
   scope: Scope,
@@ -136,7 +138,7 @@ export async function projectSource(
       [...scopeArgs(scope), id],
     );
     assignmentsChanged =
-      assigned.rows.length !== tags.length || tags.some((tag, i) => assigned.rows[i].tag_id !== tag.id);
+      assigned.rows.length !== tags.length || tags.some((tag, i) => assigned.rows[i]?.tag_id !== tag.id);
     if (assignmentsChanged) await allow(authority, "update");
   }
   if (!preserveEmpty && before.length && !names.length) source = renameSource(source, []);
@@ -154,6 +156,7 @@ export async function projectSource(
 function deadlineGuard(start: number) {
   if (performance.now() - start > QUERY_TIMEOUT_MS) throw conflict("wiki_tag_bulk_timeout");
 }
+/** Verify or repair label projections in bounded batches under the supplied deadline. */
 export async function checkIndex(db: PoolClient, scope: Scope, repair = false, started = performance.now()) {
   const args = scopeArgs(scope);
   // Check trash and unassigned pages in the same snapshot. Repairs hold the project lock.
@@ -190,8 +193,9 @@ export async function checkIndex(db: PoolClient, scope: Scope, repair = false, s
       await writeIndex(db, scope, row.id, row.content, await resolveNames(db, scope, names, async () => true));
     }
     deadlineGuard(started);
-    if (rows.length < 64) break;
-    after = rows[rows.length - 1].id;
+    const last = rows.at(-1);
+    if (!last || rows.length < 64) break;
+    after = last.id;
   }
 }
 // Use the same read-only snapshot for integrity checks and their result rows.

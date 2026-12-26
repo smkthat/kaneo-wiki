@@ -1,6 +1,8 @@
+/** Provide project label actions and read-only history notices in both Wiki languages. */
 import { defineLocale } from "../../../shared/i18n/locale.js";
 const en = {
   labels: "Labels",
+  labelMissingReadOnly: "This revision contains deleted labels or older labels without IDs.",
   labelMissing:
     "This revision contains deleted labels or older labels without IDs. Restore by name to match older labels or recreate missing ones. A deleted label cannot be replaced by a different label of the same name.",
   labelEdit: "Edit {{name}}",
@@ -47,6 +49,7 @@ const en = {
 } as const;
 const ru = defineLocale(en)({
   labels: "Метки",
+  labelMissingReadOnly: "В этой версии есть удалённые метки или старые метки без ID.",
   labelMissing:
     "В этой версии есть удалённые метки или старые метки без ID. При восстановлении по имени старые метки сопоставляются с текущими, а отсутствующие создаются заново. Удалённую метку с известным ID нельзя заменить другой одноимённой.",
   labelEdit: "Изменить {{name}}",

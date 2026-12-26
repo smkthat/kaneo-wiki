@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Verify trash permissions, restore requests, navigation and focus in the mounted workspace. */
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { wikiHref } from "../src/web/lib/navigation.js";
@@ -62,6 +63,7 @@ it("restores under an active parent and opens the returned page before its detai
       wiki.expectDocument("Deleted notes");
       expect(wiki.fixture.readPage).toHaveBeenCalledWith("p", "child");
     });
+    expect(document.activeElement).toBe(wiki.host.querySelector("#wiki-page-heading"));
     expect(wiki.post.mock.calls).toEqual([["/projects/p/pages/child/restore?expectedWorkspaceId=w", {}]]);
     expect(wiki.get).toHaveBeenCalledWith("/projects/p/pages?expectedWorkspaceId=w&limit=1000&offset=0");
     expect(wiki.get).toHaveBeenCalledWith("/projects/p/trash?limit=1000&offset=0");
@@ -86,6 +88,7 @@ it("offers a root restore for a missing parent and retries a server error with t
   wiki.post.mockImplementationOnce(async () => restore("orphan", null));
   await wiki.press(t("restoreToRoot"), panel);
   await wiki.until(() => wiki.expectDocument("Orphaned guide"));
+  expect(document.activeElement).toBe(wiki.host.querySelector("#wiki-page-heading"));
   const request = ["/projects/p/pages/orphan/restore?expectedWorkspaceId=w", { parentId: null }];
   expect(wiki.post.mock.calls).toEqual([request, request]);
   expect(panel.isConnected).toBe(false);
@@ -93,6 +96,55 @@ it("offers a root restore for a missing parent and retries a server error with t
   await wiki.press(t("trash"));
   await wiki.until(() => expect(wiki.button(t("restorePage"))).toBeDefined());
   expect(wiki.button(t("restoreToRoot"))).toBeUndefined();
+});
+
+/** Hold the restore until the original trash panel has gone away. */
+async function holdRestore() {
+  const { wiki, panel, restore } = await openTrash();
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  wiki.post.mockImplementationOnce(async () => {
+    await pending;
+    return restore("orphan", null);
+  });
+  await wiki.press(t("restoreToRoot"), panel);
+  await wiki.until(() => expect(wiki.button(t("restoreToRoot"), panel)?.disabled).toBe(true));
+  return { wiki, panel, release };
+}
+
+it("updates the tree without following a late restore after the user chose another page", async () => {
+  const { wiki, release } = await holdRestore();
+  const route = wiki.host.querySelector<HTMLAnchorElement>('a[href$="page=b"]');
+  if (!route) throw new Error("Missing Routing page link");
+  await wiki.click(route);
+  await wiki.until(() => wiki.expectDocument("Routing"));
+  const search = wiki.host.querySelector<HTMLInputElement>(`input[aria-label="${t("search")}"]`);
+  if (!search) throw new Error("Missing search field");
+  await act(async () => search.focus());
+  await act(async () => release());
+  await wiki.until(() => expect(wiki.host.querySelector('a[href$="page=orphan"]')).toBeTruthy());
+  expect(location.hash).toBe("#project=p&page=b");
+  wiki.expectDocument("Routing");
+  expect(document.activeElement).toBe(search);
+});
+
+it("keeps a reopened trash panel active when the previous restore completes on the same route", async () => {
+  const { wiki, panel, release } = await holdRestore();
+  await wiki.press(t("close"), panel);
+  await wiki.until(() => wiki.expectDocument("Overview"));
+  await wiki.press(t("trash"));
+  await wiki.until(() => expect(wiki.button(t("restorePage"))).toBeDefined());
+  const close = wiki.button(t("close"));
+  if (!close) throw new Error("Missing trash close button");
+  close.focus();
+  await act(async () => release());
+  await wiki.until(() => expect(wiki.host.querySelector('a[href$="page=orphan"]')).toBeTruthy());
+  expect(wiki.button(t("restoreToRoot"))).toBeUndefined();
+  expect(wiki.button(t("restorePage"))).toBeDefined();
+  expect(location.hash).toBe("#project=p&page=a");
+  expect(document.activeElement).toBe(close);
 });
 
 it("lists trash without write controls for a read-only user and returns focus on close", async () => {

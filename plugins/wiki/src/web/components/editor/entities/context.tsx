@@ -1,3 +1,4 @@
+/** Scope entity records, search and navigation to the current Wiki viewer. */
 import { useCurrentUser, useKaneoApi, useOpenTask, usePluginApi } from "@kaneo/plugin-sdk/web";
 import { useWikiT } from "../../../hooks/use-wiki-t.js";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -116,6 +117,7 @@ export function useEntityRecord(context: EntityContext, reference: EntityReferen
   };
 }
 
+/** Return fresh results only for requested entity kinds, filtering directory matches locally. */
 export function useEntitySearch(context: EntityContext, kinds: readonly EntityKind[], term: string) {
   const t = useWikiT();
   const { apis, scope } = context;
@@ -132,8 +134,9 @@ export function useEntitySearch(context: EntityContext, kinds: readonly EntityKi
   });
   return {
     items: queries.flatMap((query, index) => {
-      if (!query.isSuccess || !query.isFetchedAfterMount) return [];
-      return isDirectoryKind(kinds[index]) ? searchDirectory(query.data, term) : query.data;
+      const kind = kinds[index];
+      if (!kind || !query.isSuccess || !query.isFetchedAfterMount) return [];
+      return isDirectoryKind(kind) ? searchDirectory(query.data, term) : query.data;
     }),
     loading: queries.some((query) => !query.isError && (!query.isFetchedAfterMount || query.isPending)),
     error: queries.some((query) => query.isError),

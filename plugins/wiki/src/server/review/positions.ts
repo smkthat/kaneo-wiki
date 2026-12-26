@@ -1,3 +1,4 @@
+/** Locate unchanged ranges across document revisions. */
 import { type Change, ChangeSet } from "@tiptap/pm/changeset";
 import type { Node } from "@tiptap/pm/model";
 import { changedBlocks, tokens } from "../../domain/comparison.js";
@@ -26,8 +27,7 @@ export function uniqueBlock(doc: Node, block: Node) {
 
 export const contextRadius = 24;
 
-// If the full context changed, walk its maximal surviving windows. Adding a
-// character on the left can only shorten the matching right side.
+/** Find a consistent shift from the full context or its maximal surviving windows. */
 export function contextOffset(
   base: string | Node,
   head: string | Node,
@@ -43,7 +43,8 @@ export function contextOffset(
 
   const full = span(min);
   const complete = matches(head, full);
-  if (complete.length) return complete.length === 1 && uniqueMatch(base, full) === min ? complete[0] - min : null;
+  if (complete[0] !== undefined)
+    return complete.length === 1 && uniqueMatch(base, full) === min ? complete[0] - min : null;
 
   let offset: number | null = null;
   for (let left = from; left >= min; left--) {
@@ -51,7 +52,7 @@ export function contextOffset(
       const value = span(left);
       if (!value) break;
       const positions = matches(head, value);
-      if (positions.length) {
+      if (positions[0] !== undefined) {
         if (positions.length === 1 && uniqueMatch(base, value) === left) {
           const candidate = positions[0] - left;
           if (offset !== null && offset !== candidate) return null;
@@ -89,7 +90,8 @@ function matches(doc: Node | string, value: string) {
   return positions;
 }
 
+/** Return the only occurrence, including offset zero, or null for missing or ambiguous text. */
 export function uniqueMatch(doc: Node | string, value: string) {
   const positions = matches(doc, value);
-  return positions.length === 1 ? positions[0] : null;
+  return positions.length === 1 ? (positions[0] ?? null) : null;
 }

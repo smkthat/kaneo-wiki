@@ -1,3 +1,4 @@
+/** Keep project navigation accessible as a resizable sidebar or mobile drawer. */
 import { Drawer } from "@base-ui/react/drawer";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { ChevronsLeft, ChevronsRight, ListTree, X } from "lucide-react";
@@ -47,6 +48,7 @@ export function WikiReaderPagesButton() {
   );
 }
 
+/** Persist the sidebar width and visibility per workspace and user. */
 export function WikiLayout({
   sidebar,
   children,
@@ -219,9 +221,10 @@ export function WikiLayout({
                     Home: 216,
                     End: maximum,
                   };
-                  if (event.key in values) {
+                  const next = values[event.key];
+                  if (typeof next === "number") {
                     event.preventDefault();
-                    update(values[event.key]);
+                    update(next);
                   }
                 }}
                 onPointerDown={(event) => {

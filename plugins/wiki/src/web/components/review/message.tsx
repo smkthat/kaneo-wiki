@@ -1,3 +1,4 @@
+/** Render and compose review messages with keyboard-accessible member mentions. */
 import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { AtSign } from "lucide-react";
@@ -19,6 +20,7 @@ export function Message({ body, names }: { body: string; names: Map<string, stri
   );
 }
 
+/** Keep mention navigation within the available results and submit only on an explicit shortcut. */
 export function MessageField({
   label,
   value,
@@ -45,6 +47,7 @@ export function MessageField({
         .slice(0, 8)
     : [];
   const index = Math.min(hover, options.length - 1);
+  const active = options[index];
   function change(body: string, caret: number | null) {
     onChange(body);
     setCaret(caret);
@@ -73,11 +76,11 @@ export function MessageField({
         maxLength={4000}
         rows={3}
         aria-controls={options.length ? id : undefined}
-        aria-activedescendant={index >= 0 ? `${id}-${index}` : undefined}
+        aria-activedescendant={active ? `${id}-${index}` : undefined}
         onChange={(event) => change(event.currentTarget.value, event.currentTarget.selectionStart)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
-          if (options.length) {
+          if (active) {
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
@@ -91,7 +94,7 @@ export function MessageField({
             }
             if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
               event.preventDefault();
-              add(options[index]);
+              add(active);
               return;
             }
           }

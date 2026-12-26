@@ -1,3 +1,4 @@
+/** Show review proposals and keep decisions scoped to the current filtered list. */
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { Check, MessageSquare, Undo2, X } from "lucide-react";
@@ -9,6 +10,7 @@ import { Byline, Message } from "./message.js";
 import { suggestionsWithin } from "./proposal-marks.js";
 import { ProposalDiff } from "./proposal-diff.js";
 
+/** Select and compare proposals, allowing decisions only for pending suggestions. */
 export function Proposals({
   review,
   initialId,
@@ -50,6 +52,7 @@ export function Proposals({
   );
   const current = visible.find((row) => row.id === selected);
   const actionable = visible.filter((row) => row.status === "pending");
+  const firstActionable = actionable[0];
   const validSelection = !!current && picked.every((id) => actionable.some((row) => row.id === id));
   const ids = validSelection ? picked : [];
   useEffect(() => {
@@ -138,14 +141,14 @@ export function Proposals({
               {t("reviewInSelection")}
             </Button>
           )}
-          {actionable.length > 0 && (
+          {firstActionable && (
             <Button
               type="button"
               size="xs"
               variant="ghost"
               disabled={pending}
               onClick={() => {
-                if (!current) select(actionable[0].id);
+                if (!current) select(firstActionable.id);
                 pick(ids.length ? [] : actionable.slice(0, 100).map((row) => row.id));
               }}
             >
