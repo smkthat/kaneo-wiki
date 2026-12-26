@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.1.4"
-date: "2026-12-19"
-reason: "Provide offline label cutover before guarded startup without rewriting source or history."
+version: "1.1.5"
+date: "2026-12-26"
+reason: "Rehearse the host migration and restore the old image with its complete cold snapshot."
 tags: [technical, wiki, plugins]
 ---
 
@@ -71,10 +71,26 @@ copy first. Logical dumps need a running database.
    task links and recovery on a copy with the
    [browser checklist](../development/host-check.md#pilot-checks).
 
+### Rehearse a host change
+
+Use the [exact candidate and published pair](compatibility.md#development-candidate)
+on a disposable copy. The installer and `make pilot-update` do not upgrade Kaneo.
+
+1. Save a coordinated cold snapshot of both databases, the object store, runtime,
+   configuration and original images. Verify the old pair in a separate project.
+2. On another isolated copy, verify the new image's full revision and the local archive digest.
+   Stage the new runtime and [check the installed plugin](#check-the-installed-plugin) before
+   starting Kaneo. Require the exact version from `installation`, a successful Wiki entry and
+   zero failures. A matching version string or a healthy server alone is insufficient.
+3. On startup from `ed9a40fb`, core applies 0082 and 0083 before loading Wiki. These add
+   pending description notifications and a nullable task time zone. The candidate adds no
+   Wiki SQL. Check the core ledger, both databases, existing task dates, history, file
+   downloads and permissions. Rehearse [rollback](#rollback) on another clean copy.
+
 ### Rollback
 
 A snapshot rollback loses later edits. Pause writes and preserve any new work
-separately. Stop the host, reinstall the previous package and configuration,
+separately. Stop the host, restore the previous image, package, runtime and configuration,
 and restore both databases and matching objects from the same backup. Restart
 and repeat the health and content checks. Never run an old writer against an
 upgraded schema.

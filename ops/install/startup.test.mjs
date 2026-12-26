@@ -9,7 +9,7 @@ const env = {
 function report(id) {
   const plugins = [{ id: "goals", packageName: "goals", version: "1", status: "ok" }];
   if (id) plugins.push({ id, packageName: "kaneo-plugin-wiki", version: "0.3.0", status: "ok" });
-  return { plugins, kaneoVersion: "2.50.0", failed: 0 };
+  return { plugins, kaneoVersion: "2.53.0", kaneoVersionSource: "installation", failed: 0 };
 }
 test("every start checks the selected config, inventory and URL before the migrator", () => {
   for (const failure of ["settings", "baseline", "candidate", "migration", null]) {
@@ -34,6 +34,24 @@ test("every start checks the selected config, inventory and URL before the migra
     else run();
     assert.equal(calls.includes("migrate"), !failure || failure === "migration");
     if (!failure) assert.deepEqual(calls, ["/kaneo/custom.mjs", "/opt/wiki/kaneo.config.mjs", "migrate"]);
+  }
+});
+
+test("a successful installation report cannot override a conflicting server version before migration", () => {
+  for (const version of [undefined, "", " 2.53.0 ", "2.50.0"]) {
+    const settings = { ...env };
+    if (version !== undefined) settings.KANEO_VERSION = version;
+    let migrated = false;
+    const run = () =>
+      prepareStartup(settings, "0.3.0", {
+        check: (config) => report(config === env.KANEO_CONFIG ? undefined : "wiki"),
+        migrate() {
+          migrated = true;
+        },
+      });
+    if (version === "2.50.0") assert.throws(run, /KANEO_VERSION/);
+    else run();
+    assert.equal(migrated, version !== "2.50.0");
   }
 });
 

@@ -2,9 +2,9 @@
 title: "Installation and storage boundaries"
 description: "Explain the supported installation model and accepted limits of the first experimental package."
 status: ACTIVE
-version: "1.0.2"
-date: "2026-12-19"
-reason: "Make operating effort and plugin changes explicit for each storage option."
+version: "1.0.3"
+date: "2026-12-26"
+reason: "Keep the published and development installation targets separate."
 tags: [technical, wiki, plugins]
 ---
 
@@ -25,9 +25,11 @@ other plugins, settings and their dependency sources. The installer validates
 the active configuration and compares the complete plugin inventory before
 recording a prepared installation. It never upgrades Kaneo automatically.
 
-The first npm distribution uses the `experimental` channel. Plugin Host exists
-in the tested main snapshot, not stable Kaneo 2.53.0. Match the exact host source
-revision and artifact; the internal `2.50.0` version string is insufficient.
+The first npm distribution uses the `experimental` channel. Each archive requires
+the exact [host and package pair](../operations/compatibility.md#check-compatibility-first).
+The development snapshot reports `2.53.0` and includes Plugin Host.
+Stable Kaneo `v2.53.0` lacks Plugin Host. Published Wiki 0.4.0 and 0.4.1 use
+the earlier snapshot reporting `2.50.0`.
 The public registry's availability of Wiki and `@kaneo/config` must be checked
 before advertising a direct upstream CLI installation. Publishing Wiki alone
 does not establish that the upstream CLI dependency is available. The verified

@@ -5,9 +5,11 @@ attachments and real-time collaborative editing to Kaneo.
 
 ## Compatibility and installation
 
-This package is experimental. The tested host is
-`usekaneo/kaneo@ed9a40fb66dfc2a756e1023b294033dfd0b57017`.
-Matching the host version number alone does not establish compatibility.
+This experimental build targets Plugin API v1 on the main snapshot
+`usekaneo/kaneo@b93f839e648ecf644f1d4af6c4e1ce268ebb5b51`.
+The exact engine is `2.53.0`. The stable tag `v2.53.0` lacks Plugin Host.
+Use the archive digest to distinguish local builds from published packages.
+Published Wiki 0.4.0 and 0.4.1 require their original host and installer.
 
 Follow the [installer guide](https://github.com/smkthat/kaneo-wiki/blob/develop/docs/operations/installer.md)
 for new and existing Kaneo installations, database preparation, optional S3 storage

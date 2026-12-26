@@ -2,9 +2,9 @@
 title: "Install a verified Wiki package with Docker Compose"
 description: "Prepare a new local Kaneo or add Wiki to a compatible Compose service."
 status: ACTIVE
-version: "1.0.6"
-date: "2026-12-20"
-reason: "Use the 0.4.1 experimental candidate in executable package examples."
+version: "1.0.8"
+date: "2026-12-26"
+reason: "Explain why conflicting server version overrides block installation and startup."
 tags: [technical, wiki, plugins]
 ---
 
@@ -20,9 +20,10 @@ existing installation. For the one-command demo, see [local preview](installatio
 - Use Bash, Node.js 24.22.3, tar, a local Docker Engine and Compose 2.24+.
   Start in this checkout. Only building the package requires pnpm.
 - [Build the trusted host](../development/host-check.md#build-the-host) as
-  `kaneo-wiki-host:ed9a40fb`. The installer checks the full revision label,
-  internal version `2.50.0` and Plugin API v1. It never upgrades Kaneo.
-  See [compatibility](compatibility.md#check-compatibility-first).
+  `kaneo-wiki-host:b93f839e`. The installer checks the full revision label,
+  internal version `2.53.0` and Plugin API v1. It never upgrades Kaneo.
+  Stable `v2.53.0` lacks Plugin Host. For [published Wiki 0.4.0 or 0.4.1](compatibility.md#check-compatibility-first),
+  use the matching `wiki-vX.Y.Z` checkout and `ed9a40fb` instead.
 - Use a trusted self-contained package with the guarded `--install` migrator.
   Check its SHA-256 against a trusted record. Plugins run with host privileges.
   The CLI checks the complete SQL inventory and checksums against the
@@ -46,18 +47,19 @@ read -r digest file < output/wiki-release/SHA256SUMS
 source_args=(--archive "output/wiki-release/$file" --sha256 "$digest")
 ```
 
-For a trusted npm registry already serving the exact package, replace the
-array as follows. Set `REGISTRY` to its HTTPS origin and `digest` independently.
-The project has no public package or published combined image.
+Use the local archive for the [development candidate](compatibility.md#development-candidate).
+The public npm package at 0.4.1 has the same version but targets the previous host.
+For a release with a matching host, set `REGISTRY` to the trusted HTTPS origin,
+`VERSION` to the exact release and `digest` to its independently verified SHA-256.
 
 ```bash
-source_args=(--npm kaneo-plugin-wiki@0.4.1 --registry "${REGISTRY:?}" --sha256 "${digest:?}")
+source_args=(--npm "kaneo-plugin-wiki@${VERSION:?}" --registry "${REGISTRY:?}" --sha256 "${digest:?}")
 ```
 
 The registry path accepts an exact version, a same-origin tarball up to 32 MiB,
 no redirects and no authentication. The default origin is `https://registry.npmjs.org`.
 An HTTP fixture must use `127.0.0.1`. The CLI reports availability of
-`@kaneo/config@2.50.0` for `plugin add`. Both paths register the descriptor
+`@kaneo/config@2.53.0` for `plugin add`. Both paths register the descriptor
 directly, so that helper package is optional. If the registry fails, repeat
 the plan with a verified archive.
 
@@ -131,6 +133,11 @@ container=$("${base[@]}" ps -q "$service")
 args=(--project "$project" --existing "${container:?}" --output "$dest" "${source_args[@]}")
 node ops/install/wiki.mjs plan "${args[@]}"
 ```
+
+Leave `KANEO_VERSION` unset or set it to the pinned `2.53.0`. The server gives
+this variable priority over the installed version reported by the CLI.
+Both `plan` and `prepare` reject a conflicting override. The startup check
+repeats this validation before running the Wiki migrator.
 
 Both `plan` and `prepare` refuse a running target with `DISABLE_PLUGINS=true`
 before reading an archive or querying npm, including repeat preparation with a
@@ -217,7 +224,8 @@ partial label transitions or changed checksums require
 The wrapper allows 55 seconds for preparation, including 30 for migration.
 
 On failure, look for `Wiki preparation failed at` and the stage in the
-service logs. Check URLs and storage for `settings`, original plugins for
+service logs. For `KANEO_VERSION`, check the Compose environment against
+the [pinned host](#requirements). Check URLs and storage for `settings`, original plugins for
 `baseline`, registration for `candidate`, or database availability, ownership
 and schema for `migration`. For `permission denied`, verify the Wiki
 login's database and object grants. For query cancellations or timeouts,

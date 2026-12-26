@@ -1,3 +1,5 @@
+/** Operate only a named local pilot and preserve its offline recovery boundary. */
+import { engine, matchesHostVersion, revision } from "../install/policy.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
@@ -56,10 +58,14 @@ function packageVersion(manifest, legacy = false) {
   return manifest.version;
 }
 
-export function verifyCandidate(installed, archive) {
+/** Reject mixed host and package versions before staging or starting any service. */
+export function verifyCandidate(installed, archive, hostRevision) {
+  requirePilot(hostRevision === revision, "Unsupported pilot host revision. Use the matching checkout and archive.");
   const member = (name) => execFileSync("tar", ["-xOzf", resolve(archive), `package/${name}`], { stdio: "pipe" });
   const current = packageVersion(json(join(installed, "package.json")), true);
-  const version = packageVersion(JSON.parse(member("package.json")));
+  const pkg = JSON.parse(member("package.json"));
+  requirePilot(pkg.engines?.kaneo === engine, "The Wiki archive must declare the exact pilot engine.");
+  const version = packageVersion(pkg);
   requirePilot(version.localeCompare(current, "en", { numeric: true }) >= 0, "Refusing a Wiki downgrade.");
   const files = run("tar", ["-tzf", resolve(archive)]).split("\n");
   requirePilot(files.includes("package/dist/migrate.mjs"), "The packed Wiki migrator is missing.");
@@ -235,6 +241,37 @@ async function healthy(id) {
   throw new Refusal("Service did not become healthy.");
 }
 
+/** Prove that the staged plugin loads on this exact image without exposing live mounts or credentials. */
+function verifyStagedRuntime(image, next) {
+  try {
+    docker(
+      "run",
+      "--pull",
+      "never",
+      "--rm",
+      "--network",
+      "none",
+      "--read-only",
+      "--tmpfs",
+      "/tmp",
+      "--env",
+      "KANEO_CONFIG=/kaneo/kaneo.config.mjs",
+      "--env",
+      "WIKI_DATABASE_URL=postgresql://wiki@db/wiki",
+      "--mount",
+      `type=bind,src=${next},dst=/kaneo,readonly`,
+      "--mount",
+      `type=bind,src=${join(ops, "install/policy.mjs")},dst=/opt/wiki/policy.mjs,readonly`,
+      image,
+      "node",
+      "/opt/wiki/policy.mjs",
+    );
+  } catch {
+    throw new Refusal("The staged runtime failed the offline plugin check. Keep the original pilot stopped.");
+  }
+}
+
+/** Stage and verify the replacement before starting the stores or running the migrator. */
 async function update(pilot, archive, checksum) {
   const { identity, env } = pilot;
   const network = `${identity.project}_default`;
@@ -256,6 +293,7 @@ async function update(pilot, archive, checksum) {
     env: { ...process.env, WIKI_CHECK_HOST: "1", CHECK_RUNTIME: next },
   });
   const version = packageVersion(json(join(next, "node_modules/kaneo-plugin-wiki/package.json")));
+  verifyStagedRuntime(identity.kaneo.image, next);
   requirePilot(
     isDeepStrictEqual(identity, installation(identity.project, true).identity),
     "Pilot changed during staging.",
@@ -298,6 +336,7 @@ async function update(pilot, archive, checksum) {
   console.log(`Wiki ${version} installed. Host healthy. Verify history and downloads before allowing writes.`);
 }
 
+/** Keep status and cold backup available even when the checkout targets a newer host. */
 async function main(
   command,
   { PILOT_PROJECT: project, PILOT_BACKUP: backup, PILOT_ARCHIVE: archive, PILOT_SHA256: checksum },
@@ -332,7 +371,11 @@ async function main(
     requirePilot(existsSync(directory) && lstatSync(directory).isDirectory(), "Missing backup directory.");
   }
   const pilot = installation(project, true);
-  if (command === "update") verifyCandidate(installedWiki, archive);
+  if (command === "update") {
+    requirePilot(matchesHostVersion(pilot.env.KANEO_VERSION), "Conflicting KANEO_VERSION on the pilot host.");
+    const image = inspect(pilot.identity.kaneo.image);
+    verifyCandidate(installedWiki, archive, image.Config.Labels?.["org.opencontainers.image.revision"]);
+  }
   await snapshot(pilot, directory, command === "backup");
   if (command === "backup")
     console.log("Verified cold backup of PostgreSQL, MinIO and runtime. Pilot remains stopped.");

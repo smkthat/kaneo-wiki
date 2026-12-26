@@ -35,7 +35,11 @@ function task(id: string, title: string, projectId = scope.projectId): PluginTas
   };
 }
 
-const active = task("task-active", "Active task");
+const active = {
+  ...task("task-active", "Active task"),
+  dueDate: "2026-04-05T17:00:00Z",
+  dueDateTimeZone: "Asia/Bangkok",
+};
 const alternate = task("task-alternate", "Alternate task");
 const privateTask = task("task-private", "Private task");
 const foreign = task("task-foreign", "Task from another project", "project-2");
@@ -135,6 +139,13 @@ function fixture() {
 function key(target: Element, value: string) {
   target.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true }));
 }
+
+it("shows the selected due day on linked tasks in the reader panel", async () => {
+  const view = fixture();
+  view.setRows([{ taskId: active.id, count: 0, manual: true }]);
+  await view.render(false);
+  await until(() => expect(view.host.textContent).toContain("Due Apr 6, 2026"));
+});
 
 it("keeps the picker unavailable through task load, empty results and query failure, then recovers on reopening", async () => {
   const view = fixture();

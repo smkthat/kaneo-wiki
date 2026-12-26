@@ -92,11 +92,14 @@ own=$(docker ps --filter "label=$owner=$token" --filter "label=com.docker.compos
 if [[ -z $own ]] && (: > /dev/tcp/127.0.0.1/"$port") 2>/dev/null; then
   fail "Port $port is busy. For a first start, try WIKI_PORT=45882 ./wiki"
 fi
+sha=b93f839e648ecf644f1d4af6c4e1ce268ebb5b51
 existing=$(docker image ls --quiet "$image")
 if [[ -n $existing ]]; then
   label=$(docker image inspect "$image" --format "owner={{index .Config.Labels \"$owner\"}}")
   check_owner image "$label"
-elif [[ -f $state/ready ]]; then
+  revision=$(docker image inspect "$image" --format '{{index .Config.Labels "app.kaneo.host.revision"}}')
+  [[ "$revision" == "$sha" ]] || fail "Preview host revision mismatch. Use the original checkout or a new directory."
+elif [[ -f $state/ready || -n $volumes ]]; then
   fail "Missing preview image. Restore the original image."
 fi
 echo "Local image $image, volume ${project}_data, separate Kaneo and Wiki databases."
@@ -114,8 +117,7 @@ if [[ -z $token ]]; then
 fi
 compose config --quiet
 if [[ -z $existing ]]; then
-  sha=ed9a40fb66dfc2a756e1023b294033dfd0b57017
-  host=kaneo-wiki-host:ed9a40fb
+  host=kaneo-wiki-host:b93f839e
   cached=$(docker image ls --quiet "$host")
   if [[ -z $cached ]]; then
     docker build -f Dockerfile.kaneo --label "org.opencontainers.image.revision=$sha" \

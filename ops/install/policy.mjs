@@ -1,8 +1,12 @@
+/** Shared host and package checks for the installer and single-plugin Compose runtimes. */
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
 
-export const revision = "ed9a40fb66dfc2a756e1023b294033dfd0b57017";
+export const revision = "b93f839e648ecf644f1d4af6c4e1ce268ebb5b51";
 export const host = "kaneo-wiki-host:" + revision.slice(0, 8);
-export const engine = "2.50.0";
+export const engine = "2.53.0";
 export const packageName = "kaneo-plugin-wiki";
 export const defaultConfig = "/kaneo/kaneo.config.mjs";
 
@@ -10,6 +14,12 @@ export class PluginsDisabledError extends Error {
   constructor() {
     super("DISABLE_PLUGINS=true");
   }
+}
+
+/** The server prefers a nonempty override even when the CLI reports the installed version. */
+export function matchesHostVersion(value) {
+  const override = value?.trim();
+  return !override || override === engine;
 }
 
 export function target(project, image, container, prepared) {
@@ -21,6 +31,10 @@ export function target(project, image, container, prepared) {
   if (!managed) assert.equal(container.Image, image.Id);
   assert.ok(container.State.Running);
   const { Cmd, Labels, Env } = container.Config;
+  for (const entry of Env) {
+    if (entry.startsWith("KANEO_VERSION="))
+      assert.ok(matchesHostVersion(entry.slice("KANEO_VERSION=".length)), "Conflicting KANEO_VERSION");
+  }
   assert.deepEqual(Cmd, managed ? ["/bin/sh", "/opt/wiki/start.sh"] : ["/usr/local/bin/kaneo-entrypoint.sh"]);
   assert.equal(Labels["com.docker.compose.project"], project);
   const service = Labels["com.docker.compose.service"];
@@ -39,7 +53,9 @@ export function loaderEnv(env, config) {
   return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("WIKI_")));
 }
 
+/** Accept the CLI's installed version only and check every plugin, including built-ins. */
 export function inventory(report) {
+  assert.equal(report.kaneoVersionSource, "installation");
   assert.equal(report.kaneoVersion, engine);
   assert.equal(report.failed, 0);
   const entries = report.plugins.map(({ id, packageName, version, status }) => {
@@ -76,5 +92,41 @@ export function connection(env) {
       const url = new URL(env[key]);
       assert.ok(/^https?:$/.test(url.protocol) && !url.username && !url.password);
     }
+  }
+}
+
+/** Fail before Kaneo can migrate a persistent database with a mismatched runtime. */
+function checkRuntime(config) {
+  assert.ok(matchesHostVersion(process.env.KANEO_VERSION));
+  const project = dirname(config);
+  const pkg = JSON.parse(readFileSync(join(project, "node_modules", packageName, "package.json"), "utf8"));
+  assert.equal(pkg.name, packageName);
+  assert.equal(pkg.kaneo.id, "wiki");
+  assert.equal(pkg.engines.kaneo, engine);
+  const result = execFileSync("kaneo", ["plugin", "check", "--project", project, "--config", config], {
+    encoding: "utf8",
+    stdio: "pipe",
+    timeout: 30000,
+  });
+  const report = JSON.parse(result);
+  assert.equal(report.configPath, config);
+  inventory(report);
+  assert.equal(report.declared, 1);
+  const external = report.plugins.filter(({ official }) => official !== true);
+  assert.equal(external.length, 1);
+  const [wiki] = external;
+  assert.equal(wiki.official, false);
+  assert.equal(wiki.id, "wiki");
+  assert.equal(wiki.packageName, pkg.name);
+  assert.equal(wiki.version, pkg.version);
+  console.log("Wiki", pkg.version, "passed plugin check on Kaneo", engine);
+}
+
+if (import.meta.main) {
+  try {
+    checkRuntime(process.env.KANEO_CONFIG);
+  } catch {
+    console.error("Wiki runtime check failed. Verify the pinned host, package and configuration before starting.");
+    process.exitCode = 1;
   }
 }

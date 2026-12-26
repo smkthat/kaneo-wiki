@@ -4,7 +4,7 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "kaneo": "2.50.0"
+    "kaneo": "2.53.0"
   },
   "kaneo": {
     "id": "wiki",

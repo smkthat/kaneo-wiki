@@ -2,9 +2,9 @@
 title: "Compose pilot backups and updates"
 description: "Check the original pilot, take a cold backup, update Wiki and test recovery."
 status: ACTIVE
-version: "1.1.7"
-date: "2026-12-19"
-reason: "Update links and commands for operations grouped by purpose."
+version: "1.1.9"
+date: "2026-12-26"
+reason: "Pin the verified image ID during recovery and check staged plugins before starting storage."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,10 +19,22 @@ plugins, use the [manual procedure](maintenance.md#upgrade-an-existing-pilot).
 Use a local Docker Engine with Compose, Node.js 24.22.3, GNU Make, Bash, npm,
 tar, realpath and shasum. Run commands from the original checkout’s root.
 
-The [pilot image](../../ops/compose.yml) uses Kaneo core `ed9a40fb` from
-[`main`](https://github.com/usekaneo/kaneo/tree/main). Check the
-[verified package](compatibility.md#wiki-pilot) and
-[build the matching host](../development/host-check.md#build-the-host) before recreating it.
+This [pilot template](../../ops/compose.yml) targets the
+[development candidate](compatibility.md#development-candidate) on Kaneo `b93f839e`.
+Keep pilots on `ed9a40fb` with their original Compose files, host and package.
+For a new isolated rehearsal, [build the matching host](../development/host-check.md#build-the-host)
+and verify the full revision before creating or recreating services. Run the
+following in the same shell and stop on any error.
+
+```bash
+bash ops/host/check-engine.sh &&
+  PILOT_HOST_IMAGE=$(bash ops/host/check-image.sh --id) &&
+  export PILOT_HOST_IMAGE
+```
+
+Compose uses that immutable image ID. Without it, Compose can still inspect or stop
+containers and provision storage, but cannot create a new Kaneo container.
+The Compose startup check rejects a mismatched runtime before Kaneo can migrate its database.
 
 ## Pilot credentials
 
@@ -166,11 +178,19 @@ of starting the backup, during the same uninterrupted stop. The script compares
 the manifest, archives and live mount contents. After a restart, data change or
 expiry, take a fresh backup in a new directory. Older backups remain usable for recovery.
 
+An update checks the stopped host image's full revision and the package's exact
+engine before staging. An older host can still be inspected and backed up.
+Use a [separate rehearsal](maintenance.md#rehearse-a-host-change) for a host change.
+
 The candidate must match or exceed the installed stable version and include
 the packed migrator. It may only append SQL migrations. The script checks
 the archive digest, migration order and exact SQL bytes while the stores are
-offline. It then stages the package under `output/pilot-*/`, starts the stores
-and runs the migrator against the database ledger.
+offline. It stages the package under `output/pilot-*/` and checks plugin loading
+on the stopped container's exact image. The check runs without a network,
+with synthetic settings and read-only mounts of the candidate and policy.
+A refusal leaves the stores stopped and the original runtime in place. Only
+after a successful check does the script start the stores and run the migrator
+against the database ledger.
 
 The script moves the old runtime to `previous/` in the staging directory,
 switches runtimes, starts the original host and checks health and plugin loading.
@@ -186,7 +206,9 @@ Restore all three archives together. Leave the original volumes untouched.
 1. On a separate local Docker Engine with compatible architecture, prepare a
    clean checkout with the original Compose files, matching `ops/.env` and exact images.
    Choose a new project name with unused ports, no existing volumes and no runtime.
-   Verify all three archive hashes against the protected manifest.
+   Verify all three archive hashes against the protected manifest. Use this
+   checkout only for its matching candidate. For older pairs follow the
+   recovery procedure from the original release checkout.
 2. Set `PILOT_BACKUP` to the verified copy, `PILOT_PROJECT` to the original name,
    `COMPOSE_FILE` as above and `COMPOSE_PROJECT_NAME` to the **new recovery project**.
    These commands write raw data to the new volumes and runtime.
@@ -197,6 +219,11 @@ Restore all three archives together. Leave the original volumes untouched.
   : "${PILOT_BACKUP:?}" "${COMPOSE_FILE:?}"
   test "${COMPOSE_PROJECT_NAME:?}" != "${PILOT_PROJECT:?}"
   export COMPOSE_FILE COMPOSE_PROJECT_NAME
+  bash ops/host/check-engine.sh
+  PILOT_HOST_IMAGE=$(bash ops/host/check-image.sh --id)
+  saved_image=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).identity.kaneo.image' "$PILOT_BACKUP/manifest.json")
+  test "$PILOT_HOST_IMAGE" = "$saved_image"
+  export PILOT_HOST_IMAGE
   containers=$(docker compose ps -aq)
   volumes=$(docker volume ls -q --filter "name=^${COMPOSE_PROJECT_NAME}_pilot-")
   test -z "$containers$volumes"
@@ -227,8 +254,10 @@ bash ops/checks/host/pilot-control-check.sh "${PILOT_ARCHIVE:?Choose a trusted p
 The script creates two disposable projects without published ports, tests
 refusals, restores the data, verifies a history-only attachment, updates the
 package and checks host health. An optional second argument selects a trusted
-baseline archive with a packed migrator and material history. Cleanup removes
-the generated projects, volumes and temporary files.
+baseline archive for the same host with a packed migrator and material history.
+The baseline must pass the loader check before migration. The rehearsal also
+compares PostgreSQL and runtime snapshots after a broken candidate is refused.
+Cleanup removes the generated projects, volumes and temporary files.
 
 ## Related documents
 

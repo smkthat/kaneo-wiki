@@ -2,9 +2,9 @@
 title: "Develop Wiki locally"
 description: "Build and test the plugin, then run Kaneo with persistent or disposable data."
 status: ACTIVE
-version: "1.1.9"
-date: "2026-12-19"
-reason: "Identify the installer and its verification scope."
+version: "1.1.10"
+date: "2026-12-26"
+reason: "Specify the exact development host and isolate earlier persistent environments."
 tags: [technical, wiki, plugins]
 ---
 
@@ -15,11 +15,12 @@ data in both. To try Wiki, use the [Docker preview](../operations/installation.m
 
 ## Compatibility
 
-The preview, development host, pilot and standard checks use [`ed9a40fb`][host] from
+The development candidate, preview, pilot template and standard checks use [`b93f839e`][host] from
 [Kaneo core `main`](https://github.com/usekaneo/kaneo/tree/main) with Plugin API v1.
 Verify the [image revision](host-check.md#build-the-host). The [manifest](../../plugins/wiki/package.json)
-sets `engines.kaneo` to the host's internal version, `2.50.0`. For other builds, check
-[compatibility](../operations/compatibility.md#check-compatibility-first).
+sets `engines.kaneo` to the host's internal version, `2.53.0`. Stable `v2.53.0` lacks Plugin Host.
+Keep [published packages](../operations/compatibility.md#check-compatibility-first)
+with their original host and checkout.
 
 ## Repository map
 
@@ -75,7 +76,10 @@ path and SHA-256. Test that exact archive. The plugin manifest determines its ve
 
 [Build the pinned host image](host-check.md#build-the-host) with local Docker
 and Compose v2 in a separate Kaneo checkout. Return to the plugin repository
-to check tools and ports, then start the services.
+to check tools and ports, then start the services. Use a fresh checkout for a
+different host revision. Startup refuses an older or missing revision in an
+existing `output/dev/.env` before changing services. Keep the saved settings
+and volumes with the original checkout for recovery.
 
 ```bash
 make doctor
@@ -140,4 +144,4 @@ test count before reporting coverage.
 [Host integration](../decisions/host-integration.md) · [Contributing](../../CONTRIBUTING.md) ·
 [Releases](../operations/releases.md)
 
-[host]: https://github.com/usekaneo/kaneo/tree/ed9a40fb66dfc2a756e1023b294033dfd0b57017
+[host]: https://github.com/usekaneo/kaneo/tree/b93f839e648ecf644f1d4af6c4e1ce268ebb5b51

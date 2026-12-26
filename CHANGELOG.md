@@ -40,6 +40,16 @@ Releases. The document version in the header tracks edits to this log.
   Pages drawer. Keep focus in search after selecting or removing filters.
 - Keep the change counter and highlights aligned when a suggestion refreshes.
   If the selected position disappears, show the last remaining change.
+- Task cards and linked rows show the calendar day chosen in Kaneo across time zones
+  and daylight saving changes. Older timestamps without a zone still use local time.
+
+### Breaking changes
+
+- The development build targets [Kaneo main at `b93f839e`](docs/operations/compatibility.md#development-candidate)
+  with engine `2.53.0`. Stable `v2.53.0` lacks Plugin Host. Keep published Wiki 0.4.0 and 0.4.1
+  on `ed9a40fb` with their original installer. Test the new pair in a separate checkout.
+  [Rehearse migration and rollback](docs/operations/maintenance.md#rehearse-a-host-change)
+  before a host change. Kaneo applies two core migrations. Wiki adds no SQL.
 
 ## 0.4.1 - 2026-12-20
 

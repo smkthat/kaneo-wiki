@@ -131,7 +131,13 @@ test("the prepare containers use the same config paths as the real entrypoint", 
     const plugins = [{ id: "goals", packageName: "goals", version: "1", status: "ok" }];
     if (selected !== config)
       plugins.push({ id: "wiki", packageName: "kaneo-plugin-wiki", version: "0.3.0", status: "ok" });
-    return JSON.stringify({ configPath: selected, kaneoVersion: "2.50.0", failed: 0, plugins });
+    return JSON.stringify({
+      configPath: selected,
+      kaneoVersion: "2.53.0",
+      kaneoVersionSource: "installation",
+      failed: 0,
+      plugins,
+    });
   };
   verifyLoader("fixture", { config }, "/fixture", "0.3.0", run);
   assert.deepEqual(environments, [
@@ -162,7 +168,7 @@ test("plan and prepare refuse disabled hosts before package access or mutations,
     import { appendFileSync } from "node:fs";
     const args = process.argv.slice(2);
     appendFileSync(${JSON.stringify(commands)}, JSON.stringify(args) + String.fromCharCode(10));
-    const labels = { "org.opencontainers.image.revision": "ed9a40fb66dfc2a756e1023b294033dfd0b57017" };
+    const labels = { "org.opencontainers.image.revision": "b93f839e648ecf644f1d4af6c4e1ce268ebb5b51" };
     if (args[0] === "context") console.log("unix:///fixture.sock");
     else if (args[0] === "image") console.log(JSON.stringify([{ Id: args[2] === "prepared" ? "prepared" : "base", Config: { Labels: labels } }]));
     else if (args[0] === "container" && args[1] === "inspect") console.log(JSON.stringify([{

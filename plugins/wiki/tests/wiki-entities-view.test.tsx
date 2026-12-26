@@ -31,7 +31,8 @@ const task = {
   number: 12,
   status: "in-progress",
   priority: "high",
-  dueDate: "2026-12-13T04:00:00Z",
+  dueDate: "2026-04-05T17:00:00Z",
+  dueDateTimeZone: "Asia/Bangkok",
   assigneeName: "Pilot operator",
 };
 const project = {
@@ -231,6 +232,7 @@ it("resolves live details in reader mode and uses guarded native task navigation
   const details = taskAction?.nextElementSibling;
   expect(details?.textContent).toContain("In progress");
   expect(details?.textContent).toContain("High priority");
+  expect(details?.textContent).toContain("Due Apr 6, 2026");
   await act(async () => taskAction?.click());
   expect(confirmNavigate).toHaveBeenCalledOnce();
   expect(openTask).toHaveBeenCalledExactlyOnceWith(task.id);
@@ -281,7 +283,7 @@ it("updates node views, marks and the picker without changing author content on 
       day: "numeric",
       year: "numeric",
       timeZone: "UTC",
-    }).format(new Date(task.dueDate)),
+    }).format(new Date("2026-04-06")),
   );
   expect(host.textContent).toContain(ru("entityAssigned", { name: task.assigneeName }));
   expect(host.textContent).toContain(ru("entityUnavailableTask"));
