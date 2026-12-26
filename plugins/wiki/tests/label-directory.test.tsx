@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Verify directory access, keyboard filters and label editing without a live project. */
 import { stubDomMethods } from "./stub-dom-methods.js";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -164,14 +165,32 @@ it("allows 110 UUID filters, explains the limit and still allows removal", async
   expect(host.querySelector(".wiki-label-options")).toBeNull();
   expect(document.activeElement).toBe(host.querySelector("input"));
   await act(async () => host.querySelector("input")?.click());
+  await act(async () => button("Tag 109").focus());
   await click("Tag 109");
   expect(onIds.mock.lastCall?.[0]).toHaveLength(110);
   await show(110);
+  expect(document.activeElement).toBe(host.querySelector("input"));
   await click("Tag 110");
   expect(onIds).toHaveBeenCalledTimes(1);
   expect(host.querySelector('[role="status"]')?.textContent).toContain("110");
   await click("Remove Tag 0");
   expect(onIds.mock.lastCall?.[0]).toHaveLength(109);
+});
+
+it.each(["Remove Old", "Reset filters"])("returns focus to search after %s disappears", async (label) => {
+  const onIds = vi.fn();
+  const show = (ids: string[]) =>
+    render(
+      <LabelSearch scope={scope} query="" onQuery={vi.fn()} ids={ids} onIds={onIds} mode="any" onMode={vi.fn()} />,
+    );
+  await show([first.id]);
+  await settle(() => expect(button("Remove Old")).toBeTruthy());
+  await act(async () => button(label).focus());
+  await click(label);
+  expect(onIds).toHaveBeenCalledWith([]);
+  await show([]);
+  expect(document.activeElement).toBe(host.querySelector("input"));
+  expect(host.querySelector(".wiki-label-options")).toBeNull();
 });
 
 it("waits for a visible label choice before reading the directory on an unlabelled article", async () => {

@@ -1,11 +1,13 @@
+/** Filter the page tree by search text and project labels. */
 import { useLabels } from "../../hooks/queries/use-labels.js";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WikiScope } from "../../lib/wiki-data.js";
 import { tagKey } from "../../../domain/tags.js";
 import { dismissLabelPicker, LabelChip } from "./labels.js";
 
+/** Keep focus in the search field on selection and let Tab leave the suggestions naturally. */
 export function LabelSearch({
   scope,
   query,
@@ -25,6 +27,7 @@ export function LabelSearch({
 }) {
   const t = useWikiT();
   const [open, show] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
   const labels = useLabels(scope, open || ids.length > 0);
   const { data, isFetchedAfterMount, isSuccess, fetchStatus } = labels;
   useEffect(() => {
@@ -36,8 +39,16 @@ export function LabelSearch({
   const choices = data ?? [];
   // UUIDs and comma separators share the 4096-character tags parameter.
   const limit = Math.floor((4096 + 1) / 37);
+  /** Leave a stable Tab target when a filter button disappears. */
+  function removeFilters(remaining: string[]) {
+    search.current?.focus({ preventScroll: true });
+    show(false);
+    onIds(remaining);
+  }
+  /** Return focus before the selected suggestion is removed from the list. */
   function choose(id: string) {
     if (ids.length >= limit) return;
+    search.current?.focus({ preventScroll: true });
     onIds([...ids, id]);
     if (choices.some((tag) => tag.id === id && tagKey(tag.name) === tagKey(query))) onQuery("");
   }
@@ -59,12 +70,13 @@ export function LabelSearch({
               type="button"
               key={tag.id}
               aria-label={t("labelDetach", { name: tag.name })}
-              onClick={() => onIds(ids.filter((id) => id !== tag.id))}
+              onClick={() => removeFilters(ids.filter((id) => id !== tag.id))}
             >
               <LabelChip {...tag} /> ×
             </button>
           ))}
         <input
+          ref={search}
           name="wiki-search"
           type="search"
           autoComplete="off"
@@ -116,7 +128,7 @@ export function LabelSearch({
             className="wiki-label-reset"
             type="button"
             onClick={() => {
-              onIds([]);
+              removeFilters([]);
               onMode("any");
               onQuery("");
             }}

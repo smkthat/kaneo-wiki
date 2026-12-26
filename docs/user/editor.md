@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.5"
+version: "0.7.6"
 date: "2026-12-26"
-reason: "Describe focus after recovery, pending link operations and read-only labels."
+reason: "Describe keyboard navigation through label suggestions in the Pages drawer."
 tags: [guide, wiki, plugins]
 ---
 
@@ -64,6 +64,11 @@ Names ignore case and outer spaces.
 If someone renames or deletes a label you just selected, open the picker,
 deselect the old label and choose the current entry before saving. This
 prevents a different label with the old name from taking its place.
+
+In **Pages**, press Tab from **Search pages** to browse the suggested labels.
+Press Enter to select one or Escape to dismiss the list. Choosing or removing
+a label returns focus to search. Tab past the filters to reach the page tree
+and **Trash**.
 
 Choose labels in **Search pages** to filter by them. Add text to narrow the
 results further. Choosing a label preserves the search text unless it matches that label
