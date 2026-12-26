@@ -1,9 +1,103 @@
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readdirSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+  writeFileSync,
+  readFileSync,
+  mkdirSync,
+  statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createArchive, offlineInstaller } from "./fixtures/offline-cli.mjs";
+
+/** Compare the names, bytes and last write times of every prepared file without printing credentials. */
+function preparedFiles(output) {
+  return Object.fromEntries(
+    readdirSync(output).map((name) => {
+      const file = join(output, name);
+      return [
+        name,
+        {
+          digest: createHash("sha256").update(readFileSync(file)).digest("hex"),
+          modified: statSync(file, { bigint: true }).mtimeNs,
+        },
+      ];
+    }),
+  );
+}
+
+test("offline prepare validates the receipt on repeat and preserves files on refusal", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "wiki-offline-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const source = createArchive(cwd);
+  const run = offlineInstaller(cwd, source);
+  const output = join(cwd, "prepared");
+  const plan = run("plan");
+  assert.equal(plan.status, 0, plan.log);
+  assert.ok(plan.log.includes(source.digest));
+  assert.deepEqual(plan.writes, []);
+  assert.equal(existsSync(output), false);
+
+  const prepare = run("prepare");
+  assert.equal(prepare.status, 0);
+  assert.deepEqual(
+    prepare.writes.map(([kind, command]) => (kind === "image" ? command : kind)),
+    ["build", "run", "run", "tag"],
+  );
+  const original = preparedFiles(output);
+  assert.deepEqual(Object.keys(original).sort(), [".gitignore", "compose.yaml", "init.sql", "receipt.json"]);
+  const receiptFile = join(output, "receipt.json");
+  const savedReceipt = readFileSync(receiptFile, "utf8");
+  const receipt = JSON.parse(savedReceipt);
+  const { services } = JSON.parse(readFileSync(join(output, "compose.yaml"), "utf8"));
+  assert.equal(receipt.image, services.kaneo.image);
+  assert.equal(receipt.id, prepare.writes.at(-1)[2]);
+  assert.deepEqual(receipt.files, {
+    "compose.yaml": original["compose.yaml"].digest,
+    "init.sql": original["init.sql"].digest,
+  });
+  const secrets = [services.kaneo.environment.AUTH_SECRET, ...Object.values(services.postgres.environment)];
+  /** Check emitted diagnostics without echoing any generated credential on assertion failure. */
+  function assertCredentialsHidden(log) {
+    for (const secret of secrets) assert.ok(secret && !log.includes(secret), "CLI disclosed a generated credential");
+  }
+  assertCredentialsHidden(prepare.log);
+  const repeat = run("prepare");
+  assertCredentialsHidden(repeat.log);
+  assert.equal(repeat.status, 0, repeat.log);
+  assert.match(repeat.log, /Already prepared/);
+  assert.deepEqual(repeat.writes, []);
+  assert.deepEqual(preparedFiles(output), original);
+
+  /** A rejected prepare may read the project and receipt but must preserve all existing bytes. */
+  function refused(options, stage) {
+    const before = preparedFiles(output);
+    const result = run("prepare", options);
+    assertCredentialsHidden(result.log);
+    assert.equal(result.status, 1, result.log);
+    assert.match(result.log, stage);
+    assert.deepEqual(result.writes, []);
+    assert.deepEqual(preparedFiles(output), before);
+  }
+  refused({ sha256: "0".repeat(64) }, /stopped at archive, checksum/);
+  refused({ flags: ["--external-db"] }, /stopped at destination or changed installation/);
+  writeFileSync(receiptFile, JSON.stringify({ ...receipt, id: "different-image" }));
+  refused({}, /stopped at host revision/);
+  writeFileSync(receiptFile, savedReceipt);
+  for (const name of ["compose.yaml", "init.sql"]) {
+    const file = join(output, name);
+    const saved = readFileSync(file);
+    writeFileSync(file, "operator change\n");
+    refused({}, /stopped at destination or changed installation/);
+    writeFileSync(file, saved);
+  }
+});
 
 test("refuse ambiguous inputs before Docker, writing files or logging an argument", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "wiki-invalid-"));
@@ -17,7 +111,7 @@ test("refuse ambiguous inputs before Docker, writing files or logging an argumen
     const r = spawnSync(process.execPath, [join(import.meta.dirname, "wiki.mjs"), ...args], {
       cwd,
       encoding: "utf8",
-      env: { PATH: "" },
+      env: { PATH: "", NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE },
     });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /options/);

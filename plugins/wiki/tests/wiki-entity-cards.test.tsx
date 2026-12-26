@@ -213,11 +213,15 @@ it("retries a failed task read without submitting the draft or revealing unavail
   expect(host.textContent).not.toContain("Private network error");
   const retry = host.querySelector<HTMLButtonElement>(".wiki-related-list button");
   expect(retry?.textContent).toBe("Try again");
+  expect(get).toHaveBeenCalledWith("/projects/project/pages/p/related-tasks?offset=0&expectedWorkspaceId=workspace");
+  expect(get.mock.calls.filter(([url]) => url === "/task/t?view=board")).toHaveLength(1);
   offline = false;
   await act(async () => retry?.click());
   await until(() => expect(host.querySelector(".wiki-related-title")?.textContent).toBe("Card"));
   expect(host.querySelectorAll(".wiki-related-list li")).toHaveLength(1);
   expect(host.querySelector("[role=alert]")).toBeNull();
+  expect(get.mock.calls.filter(([url]) => url === "/task/t?view=board")).toHaveLength(2);
+  expect(get.mock.calls.filter(([url]) => url.includes("/related-tasks?"))).toHaveLength(1);
   expect(submit).not.toHaveBeenCalled();
 });
 

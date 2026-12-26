@@ -3,6 +3,7 @@ import { act, type ButtonHTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { WikiPage } from "../../../contracts.js";
+import type { ReviewProps } from "../../hooks/queries/review/use-review.js";
 import { ReviewTools } from "./review-tools.js";
 import { wikiKey } from "../../lib/wiki-data.js";
 import { translate } from "../../../../tests/translate.js";
@@ -109,11 +110,12 @@ beforeEach(async () => {
   api.post.mockResolvedValue({ ...page, revision: 5 });
   await renderReview();
 });
-async function renderReview(current = page) {
+/** Render the review controls with the current page and optional host callbacks. */
+async function renderReview(current = page, props: Omit<ReviewProps, "scope" | "page"> = {}) {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <ReviewTools scope={scope} page={current} />
+        <ReviewTools scope={scope} page={current} {...props} />
       </QueryClientProvider>,
     ),
   );
@@ -134,16 +136,35 @@ async function settle() {
     await new Promise((r) => setTimeout(r, 15));
   });
 }
-function button(name: string) {
-  return [...document.querySelectorAll("button")].find(
+function button(name: string, container: ParentNode = document) {
+  return [...container.querySelectorAll("button")].find(
     (b) => (b.getAttribute("aria-label") || b.textContent.trim()) === name,
   );
 }
-async function click(name: string) {
-  const b = button(name);
+async function click(name: string, container: ParentNode = document) {
+  const b = button(name, container);
   if (!b) throw Error(`Missing ${name} on ${document.body.textContent}`);
   await act(async () => b.click());
   await settle();
+}
+
+/** Dispatch a cancelable keystroke through the focused review control or dialog. */
+async function pressKey(target: EventTarget, key: string, modifiers: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers });
+  await act(async () => target.dispatchEvent(event));
+  await settle();
+  return event;
+}
+
+/** Hold a synthetic save or write until a test reaches the intended UI state. */
+function deferred<Value>() {
+  let resolve!: (value: Value) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<Value>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }
 
 async function chooseFilter(label: string, value: string) {
@@ -204,11 +225,12 @@ async function pollFailure(status: number) {
   });
   await settle();
 }
-async function enter(label: string, body: string) {
+async function enter(label: string, body: string, caret = body.length) {
   const field = document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`);
   if (!field) throw new Error(`Missing ${label}`);
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(field, body);
+    field.setSelectionRange(caret, caret);
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
   return field;
@@ -233,6 +255,8 @@ export {
   button,
   click,
   chooseFilter,
+  pressKey,
+  deferred,
   refresh,
   pollFailure,
   enter,

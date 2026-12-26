@@ -1,9 +1,10 @@
+/** Render the project workspace and manage focus across reader, editor and settings panels. */
 import { LabelSearch } from "../tags/search.js";
 import { LabelDirectory } from "../tags/directory.js";
 import { usePluginApi } from "@kaneo/plugin-sdk/web";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CardKind } from "../../../card-preferences.js";
 import { type ProjectRef, pagePath, type WikiPage } from "../../../contracts.js";
 import { CardProvider } from "../cards/preferences.js";
@@ -12,20 +13,18 @@ import { LoadState, WikiButton, WikiEmptyState, WikiIcon } from "../primitives.j
 import { WikiEntityProvider } from "../editor/entities/index.js";
 import { isolateWikiSurface } from "../../hooks/use-page-fullscreen.js";
 import { LivePageForm } from "../live/live-page-form.js";
-import { hasPendingSession } from "../../lib/live/session.js";
-import { cardSettingsHref, useWikiNavigation, wikiHref } from "../../lib/navigation.js";
-import { hasDraft, PageForm } from "../editor/page-form.js";
-import { pageForest } from "../../lib/page-tree.js";
+import { cardSettingsHref, type useWikiNavigation, wikiHref } from "../../lib/navigation.js";
+import { PageForm } from "../editor/page-form.js";
 import { projectRead, workspacePath, type WikiScope, wikiFreshness, wikiKey } from "../../lib/wiki-data.js";
 import { useProjectAccess } from "../../hooks/queries/use-project-access.js";
 import { fetchProjectPages } from "../../fetchers/pages.js";
 import { WikiDocument } from "../reader/wiki-document.js";
+import { useProjectSelection } from "./project-selection.js";
 import { WikiLayout } from "./wiki-layout.js";
 import { WikiSidebar } from "./wiki-sidebar.js";
 import { WikiTrash } from "./wiki-trash.js";
 
-type ViewMode = { kind: "trash" } | { kind: "edit"; id: string } | { kind: "new"; parentId: string | null };
-
+/** Mount once per project so filters, page selection and focus stay within the active scope. */
 export function ProjectView({
   navigation,
   project,
@@ -43,15 +42,10 @@ export function ProjectView({
   const key = wikiKey(scope);
 
   const requestedPageId = navigation.selection.pageId;
-  const [view, setView] = useState<{
-    pageId: string | null;
-    mode: ViewMode;
-  } | null>(null);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [match, setMatch] = useState<"any" | "all">("any");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const mode = view?.pageId === requestedPageId ? view.mode : undefined;
   const access = useProjectAccess(scope);
   const allowed = access.isFetchedAfterMount && !!access.data;
   const settings = allowed ? navigation.cardKind : null;
@@ -86,14 +80,13 @@ export function ProjectView({
         scope,
       ),
   });
-  const tree = useMemo(() => pageForest(pages.data ?? []), [pages.data]);
-  // Keep the implicit selection stable if the tree is reordered during a review.
-  const [implicitId, setImplicitId] = useState<string>();
-  const implicit = pages.data?.some(({ id }) => id === implicitId) ? implicitId : tree[0]?.page.id;
-  useEffect(() => {
-    setImplicitId(requestedPageId ? undefined : implicit);
-  }, [requestedPageId, implicit]);
-  const pageId = mode?.kind === "edit" ? mode.id : (requestedPageId ?? implicit ?? null);
+  const { tree, pageId, mode, editing, formKey, show, close } = useProjectSelection({
+    scope,
+    pages: pages.data,
+    navigation,
+    canWrite,
+    settingsOpen: !!settings,
+  });
   const selected = useQuery({
     ...wikiFreshness,
     queryKey: [...key, "page", pageId],
@@ -107,23 +100,10 @@ export function ProjectView({
       ),
   });
   const document = selected.data;
-  const formKey = JSON.stringify([scope.workspaceId, scope.projectId, pageId]);
-  const [suppressedDraft, setSuppressedDraft] = useState<string>();
   const focusLabelPage = useRef<string | null>(null);
   const main = useRef<HTMLElement>(null);
   const trashTrigger = useRef<HTMLButtonElement>(null);
   const restoreDocumentFocus = useRef(false);
-  const editing =
-    canWrite &&
-    (mode?.kind === "edit" ||
-      (!mode &&
-        !settings &&
-        suppressedDraft !== formKey &&
-        (hasDraft(scope.userId, formKey) || hasPendingSession(JSON.stringify([scope.userId, formKey])))));
-  // Keep the recovered editor mounted after the pending entry is consumed.
-  useLayoutEffect(() => {
-    if (editing && !mode && pageId) setView({ pageId: requestedPageId, mode: { kind: "edit", id: pageId } });
-  }, [editing, mode, pageId, requestedPageId]);
 
   const searchTerm = search.trim();
   const searching = Boolean(searchTerm) || tagIds.length > 0;
@@ -187,15 +167,6 @@ export function ProjectView({
     else window.location.replace(wikiHref(scope.workspaceId, project.id, requestedPageId));
   }
 
-  function show(next: ViewMode) {
-    navigation.confirmLeave(() => setView({ pageId: requestedPageId, mode: next }));
-  }
-
-  function close() {
-    setView(null);
-    setSuppressedDraft(formKey);
-  }
-
   function closeForm() {
     restoreDocumentFocus.current = true;
     close();
@@ -211,6 +182,49 @@ export function ProjectView({
     }
   }
 
+  /** Keep a missing page distinct from an initial load or a failed refresh with cached content. */
+  function renderSelectedPage(id: string) {
+    if (document === null) {
+      return (
+        <p className="wiki-feedback" role="alert">
+          {t("unavailable")}
+        </p>
+      );
+    }
+    if (selected.isError && !document) return <LoadState error retry={() => void selected.refetch()} />;
+    if (selected.isPending || !document) return <LoadState skeleton="document" />;
+
+    return editing ? (
+      <LivePageForm
+        formKey={formKey}
+        guard={navigation.guard}
+        key={id}
+        onCancel={closeForm}
+        onLeave={close}
+        onSave={close}
+        page={document}
+        parentId={document.parentId}
+        scope={scope}
+      />
+    ) : (
+      <WikiDocument
+        onSettings={(kind) => openSettings(kind, true)}
+        guard={navigation.guard}
+        canRestore={allowed && !!access.data?.canRestore}
+        canWrite={canWrite}
+        key={id}
+        onEdit={() => show({ kind: "edit", id })}
+        onNewChild={() => show({ kind: "new", parentId: id })}
+        onTrash={() => navigation.navigate(project.id)}
+        page={document}
+        pages={pages.data ?? []}
+        projectName={project.name}
+        scope={scope}
+      />
+    );
+  }
+
+  const trashOpen = mode?.kind === "trash";
   return (
     <CardProvider scope={scope} allowed={allowed} settings={!!settings}>
       {settings && (
@@ -248,7 +262,7 @@ export function ProjectView({
                 allowed
                   ? {
                       nodes: tree,
-                      currentId: mode?.kind === "trash" ? null : pageId,
+                      currentId: trashOpen ? null : pageId,
                       search,
                       onSearch: setSearch,
                       hasFilters: tagIds.length > 0,
@@ -268,9 +282,9 @@ export function ProjectView({
                       error: (!searching || searchTerm === query) && (subtree.isError || subtree.data === null),
                       retry: () => void subtree.refetch(),
                       onNew: canWrite ? () => show({ kind: "new", parentId: null }) : undefined,
-                      trashOpen: mode?.kind === "trash",
+                      trashOpen,
                       trashTrigger,
-                      onTrash: () => (mode?.kind === "trash" ? closeTrash() : show({ kind: "trash" })),
+                      onTrash: () => (trashOpen ? closeTrash() : show({ kind: "trash" })),
                       onPage: () => navigation.confirmLeave(close),
                     }
                   : undefined
@@ -294,7 +308,7 @@ export function ProjectView({
                 ) : (
                   <LoadState error={access.isError} retry={() => void access.refetch()} skeleton="document" />
                 )
-              ) : mode?.kind === "trash" ? (
+              ) : trashOpen ? (
                 <WikiTrash
                   canWrite={canWrite}
                   onClose={closeTrash}
@@ -334,41 +348,8 @@ export function ProjectView({
                     </WikiButton>
                   ) : null}
                 </WikiEmptyState>
-              ) : document === null ? (
-                <p className="wiki-feedback" role="alert">
-                  {t("unavailable")}
-                </p>
-              ) : selected.isError && !document ? (
-                <LoadState error retry={() => void selected.refetch()} />
-              ) : selected.isPending || !document ? (
-                <LoadState skeleton="document" />
-              ) : editing ? (
-                <LivePageForm
-                  formKey={formKey}
-                  guard={navigation.guard}
-                  key={pageId}
-                  onCancel={closeForm}
-                  onLeave={close}
-                  onSave={close}
-                  page={document}
-                  parentId={document.parentId}
-                  scope={scope}
-                />
               ) : (
-                <WikiDocument
-                  onSettings={(kind) => openSettings(kind, true)}
-                  guard={navigation.guard}
-                  canRestore={allowed && !!access.data?.canRestore}
-                  canWrite={canWrite}
-                  key={pageId}
-                  onEdit={() => show({ kind: "edit", id: pageId })}
-                  onNewChild={() => show({ kind: "new", parentId: pageId })}
-                  onTrash={() => navigation.navigate(project.id)}
-                  page={document}
-                  pages={pages.data ?? []}
-                  projectName={project.name}
-                  scope={scope}
-                />
+                renderSelectedPage(pageId)
               )}
             </div>
           </section>

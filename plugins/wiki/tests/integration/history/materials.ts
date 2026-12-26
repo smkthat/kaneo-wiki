@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
+import type { Revision } from "../../../src/contracts.js";
 import { assetPath } from "../../../src/domain/assets.js";
 import { cleanTaskLinks } from "../../../src/server/store/tasks.js";
+import type { SyncOpen } from "../../../src/sync.js";
 import type { DatabaseFixture } from "../database.js";
 
 export function registerMaterialHistoryTests({ call, taskProjects, root, make, pool, options }: DatabaseFixture) {
@@ -20,11 +22,13 @@ export function registerMaterialHistoryTests({ call, taskProjects, root, make, p
       const path = `${page}/assets/${asset.id}`;
       const download = `${path}/download`;
       const link = assetPath("p1", id, asset.id);
+      const taskCard = ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t2"}}';
+      const content = `[File](${link})\n\n${taskCard}`;
       expect(
         (
           await call(page, "PATCH", {
             title: "Retention",
-            content: `[File](${link})`,
+            content,
             expectedRevision: 2,
           })
         ).status,
@@ -65,6 +69,16 @@ export function registerMaterialHistoryTests({ call, taskProjects, root, make, p
       ).json();
       const task = `/projects/p1/tasks/t2/pages/${id}`;
       expect((await call(task, "PUT")).status).toBe(204);
+      const revisions = async (): Promise<Revision[]> => (await call(`${page}/revisions`)).json();
+      const relations = async () => (await (await call(`${page}/related-tasks?expectedWorkspaceId=w1`)).json()).items;
+      const open = async (): Promise<SyncOpen> => {
+        const response = await call(`${page}/sync/open`, "POST", {});
+        expect(response.status).toBe(200);
+        return response.json();
+      };
+      const before = await revisions();
+      const session = await open();
+      expect(session.page).toMatchObject({ revision: 6, content });
       const restore = () => call(`${page}/revisions/2/restore`, "POST", { expectedRevision: 6 });
       // Fail the last write after all three membership sets and text have changed.
       await pool.query(
@@ -72,10 +86,10 @@ export function registerMaterialHistoryTests({ call, taskProjects, root, make, p
       );
       try {
         expect((await restore()).status).toBe(500);
-        expect(await (await call(page)).json()).toMatchObject({
-          revision: 6,
-          content: `[File](${link})`,
-        });
+        expect(await (await call(page)).json()).toEqual(session.page);
+        expect(await revisions()).toEqual(before);
+        expect(await relations()).toEqual([{ taskId: "t2", manual: true, count: 1 }]);
+        expect(await open()).toEqual(session);
         expect(await (await call(`${page}/documents`)).json()).toEqual([current]);
         expect(await (await call(`${page}/tasks`)).json()).toEqual([{ taskId: "t2" }]);
         expect((await call(download)).status).toBe(404);
@@ -83,6 +97,18 @@ export function registerMaterialHistoryTests({ call, taskProjects, root, make, p
         await pool.query("ALTER TABLE wiki_revision_material DROP CONSTRAINT force_failure");
       }
       expect((await restore()).status).toBe(200);
+      const [restored, ...previous] = await revisions();
+      expect(previous).toEqual(before);
+      expect(restored).toMatchObject({
+        revision: 7,
+        restoredFrom: 2,
+        content: "document Retention",
+        materials: { assets: [asset], documents: [], taskIds: [], unavailableTasks: 0 },
+      });
+      expect(await relations()).toEqual([]);
+      const reopened = await open();
+      expect(reopened.generation).not.toBe(session.generation);
+      expect(reopened.page).toMatchObject({ revision: 7, content: restored.content });
       expect(await (await call(`${page}/documents`)).json()).toEqual([]);
       expect(await (await call(`${page}/tasks`)).json()).toEqual([]);
       expect(await (await call(`${page}/assets`)).json()).toEqual([asset]);
