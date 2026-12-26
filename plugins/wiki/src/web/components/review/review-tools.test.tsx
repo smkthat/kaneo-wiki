@@ -12,9 +12,12 @@ import {
   page,
   pollFailure,
   pressKey,
+  refresh,
   renderReview,
   root,
   settle,
+  suggestion,
+  thread,
 } from "./review-fixture.js";
 
 /** Find the active discard confirmation so its Cancel action is unambiguous. */
@@ -66,6 +69,9 @@ it("switches from a dirty discussion to Suggestions only after discarding its re
   await click("Comments");
   await click("Reply");
   const field = await enter("Reply", "Unsaved reply");
+  await click("Comments");
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(field.value).toBe("Unsaved reply");
   await click("Suggestions");
   await click("Cancel", discardPrompt());
   expect(button("Comments")?.getAttribute("aria-pressed")).toBe("true");
@@ -79,6 +85,38 @@ it("switches from a dirty discussion to Suggestions only after discarding its re
   expect(button("Reply")).toBeDefined();
   expect(document.querySelector('textarea[aria-label="Reply"]')).toBeNull();
   expect(api.post).not.toHaveBeenCalled();
+});
+
+it("opens the linked suggestion and attaches a comment to that suggestion", async () => {
+  await click("Review");
+  await refresh([suggestion, { ...suggestion, id: "b", note: "Second" }], [{ ...thread, suggestionId: "b" }]);
+  await click("Comments");
+  await click("View suggestion");
+  await click("Discuss 1");
+  await enter("Add comment", "About the second suggestion");
+  await click("Post comment");
+  expect(api.post).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/review\/threads\?/), {
+    body: "About the second suggestion",
+    suggestionId: "b",
+    anchor: undefined,
+  });
+});
+
+it("sends an alternative based on the original revision and returns to Suggestions without a discard prompt", async () => {
+  await click("Review");
+  await refresh([{ ...suggestion, baseRevision: 3 }]);
+  await click("Suggest an alternative");
+  expect(document.body.textContent).toContain("Suggesting on revision 3.");
+  await enter("Note for reviewers (optional)", "Alternative");
+  api.post.mockResolvedValueOnce({ id: "a" });
+  await click("Send suggestions");
+  expect(api.post).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/review\/suggestions\?/),
+    expect.objectContaining({ baseRevision: 3, content: "One\n\nLast", note: "Alternative" }),
+  );
+  expect(button("Suggestions")?.getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(blocksUnload()).toBe(false);
 });
 
 it("blocks closing, tab changes and duplicate submissions while a comment is being posted", async () => {

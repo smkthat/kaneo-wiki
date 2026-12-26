@@ -21,8 +21,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { ReviewTools } from "./review-tools.js";
 import type { WikiPage } from "../../../contracts.js";
 
-/** Mount a real editor with a selected word and expose the review shortcut. */
-async function selectedEditor(flush: () => Promise<WikiPage>) {
+/** Mount a real editor with selected text and expose the review shortcut. */
+async function selectedEditor(flush: () => Promise<WikiPage>, text = "First") {
   const { Editor } = await import("@tiptap/core");
   const { createWikiExtensions } = await import("../../../shared/document/markdown.js");
   const { openComment } = await import("./highlights.js");
@@ -33,11 +33,11 @@ async function selectedEditor(flush: () => Promise<WikiPage>) {
     extensions: createWikiExtensions(),
     content: {
       type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "First" }] }],
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
     },
   });
   await renderReview(page, { editor, flush });
-  editor.commands.setTextSelection({ from: 1, to: 6 });
+  editor.commands.setTextSelection({ from: 1, to: text.length + 1 });
   return {
     open: async () => {
       await act(async () => openComment(editor));
@@ -80,6 +80,38 @@ it("waits for autosave and sends the selected text and revision", async () => {
     await close();
   }
 });
+it("clips a long quote without splitting a surrogate pair or shortening the selected range", async () => {
+  const prefix = "A".repeat(511);
+  const text = prefix + "🌿";
+  const { open, close } = await selectedEditor(async () => ({ ...page, content: text, revision: 8 }), text);
+  try {
+    await open();
+    await enter("Add comment", "Long quote");
+    await click("Post comment");
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/review\/threads\?/),
+      expect.objectContaining({ anchor: { format: "body-v1", revision: 8, from: 1, to: 514, quote: prefix } }),
+    );
+  } finally {
+    await close();
+  }
+});
+
+it("filters suggestions by the current selection without saving a draft", async () => {
+  const flush = vi.fn(async () => page);
+  const { close } = await selectedEditor(flush);
+  try {
+    await click("Review");
+    expect(document.querySelector('input[aria-label="Select suggestion 2"]')).not.toBeNull();
+    await click("In selection");
+    expect(document.querySelector('input[aria-label="Select suggestion 1"]')).not.toBeNull();
+    expect(document.querySelector('input[aria-label="Select suggestion 2"]')).toBeNull();
+    expect(flush).not.toHaveBeenCalled();
+  } finally {
+    await close();
+  }
+});
+
 it("offers an explicit page comment after an anchor conflict without dropping the draft", async () => {
   const { open, close } = await selectedEditor(async () => ({ ...page, revision: 7 }));
   try {
