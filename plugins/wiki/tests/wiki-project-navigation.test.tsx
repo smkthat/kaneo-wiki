@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Exercise page selection through the mounted project, reader and editor. */
 import { act } from "react";
 import { expect, it } from "vitest";
 import type { WikiPage } from "../src/contracts.js";
@@ -47,6 +48,34 @@ it("keeps an implicit page open while the tree reorders during a review, and res
   await wiki.poll("p", "pages");
   await wiki.until(() => wiki.expectDocument("Overview"));
   expect(location.hash).toBe("#project=p");
+});
+
+it("pins the implicit editor to its page until cancel when that page leaves the tree", async () => {
+  const wiki = setupWikiNavigation("p");
+  await wiki.render();
+  await wiki.until(() => wiki.expectDocument("Overview"));
+  await wiki.press(t("editPage"));
+  /** Read the title in the open Markdown editor. */
+  const editorTitle = () => wiki.host.querySelector<HTMLInputElement>("form input[aria-required]")?.value;
+  await wiki.until(() => expect(editorTitle()).toBe("Overview"));
+
+  const routing = wiki.pages.get("p")?.find(({ id }) => id === "b");
+  if (!routing) throw new Error("Missing Routing page");
+  wiki.pages.set("p", [routing]);
+  await wiki.poll("p", "pages");
+  await wiki.until(() => {
+    expect([...wiki.host.querySelectorAll("nav .wiki-tree-link")].map((link) => link.textContent)).toEqual(["Routing"]);
+    expect(editorTitle()).toBe("Overview");
+    expect(wiki.host.querySelector('a[aria-current="page"]')).toBeNull();
+  });
+  expect(wiki.post).toHaveBeenCalledExactlyOnceWith("/projects/p/pages/a/sync/open?expectedWorkspaceId=w", {});
+  expect(location.hash).toBe("#project=p");
+
+  await wiki.press(t("cancel"));
+  await wiki.until(() => wiki.expectDocument("Routing"));
+  expect(wiki.host.querySelector(".wiki-main")?.contains(document.activeElement)).toBe(true);
+  expect(location.hash).toBe("#project=p");
+  expect(wiki.patch).not.toHaveBeenCalled();
 });
 
 it("keeps a removed explicit link distinct from the first available article after refresh", async () => {
