@@ -2,9 +2,9 @@
 title: "Wiki documentation"
 description: "Find the user guide, development setup, technical decisions and operator procedures."
 status: ACTIVE
-version: "1.4.13"
+version: "1.4.14"
 date: "2026-12-26"
-reason: "Link the engineering guide for Wiki changes and reviews."
+reason: "Link the stable Kaneo release monitor and isolated VM procedure."
 tags: [wiki, plugins, reference]
 ---
 
@@ -51,6 +51,7 @@ tags: [wiki, plugins, reference]
 - [Find environment variables and templates](reference/environment.md).
 
 - [Install a verified Wiki package](operations/installer.md) on a new or existing Compose host.
+- [Monitor stable Kaneo releases](operations/compatibility-monitor.md) and review proposed compatibility entries.
 - [Check compatibility](operations/compatibility.md) and
   [verify the installed plugin](operations/maintenance.md#check-the-installed-plugin).
 - [Back up the local preview](operations/maintenance.md#back-up-the-local-preview).

@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.8"
+version: "1.7.9"
 date: "2026-12-26"
-reason: "Record how suggestion navigation handles a shorter comparison."
+reason: "Record Wiki compatibility checks for Kaneo builds."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,12 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Added
+
+- [Check stable Kaneo releases](docs/operations/compatibility-monitor.md) daily or on demand.
+  Review the source report and optionally qualify the exact published Wiki 0.4.1 archive
+  in an isolated disposable VM.
 
 ### Fixed
 
