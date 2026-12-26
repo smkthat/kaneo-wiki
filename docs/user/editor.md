@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.6"
+version: "0.7.7"
 date: "2026-12-26"
-reason: "Describe keyboard navigation through label suggestions in the Pages drawer."
+reason: "Explain selection and focus when a suggestion comparison refreshes."
 tags: [guide, wiki, plugins]
 ---
 
@@ -360,7 +360,11 @@ or pending suggestions. Hover for the count.
    text blocks. Large changes and changes to the block count stay together.
 3. In **Review → Suggestions**, filter by author or status, inspect changes
    and discuss a proposal. Select text before opening review to narrow the
-   list with **In selection**. Accept or reject one suggestion or select a
+   list with **In selection**. When the comparison refreshes, Wiki keeps your
+   position or selects the last remaining change. If no changes remain, the
+   next comparison starts at the first change. If a focused navigation arrow
+   disappears, focus moves to the change summary.
+   Accept or reject one suggestion or select a
    group for a decision. A batch can include up to 100 proposals.
 4. If the page changed, use **Check published changes** and review the new
    revision before deciding. Wiki uses surrounding text to locate an edit to a

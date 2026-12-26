@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.7"
+version: "1.7.8"
 date: "2026-12-26"
-reason: "Record the keyboard navigation fix in the Pages drawer."
+reason: "Record how suggestion navigation handles a shorter comparison."
 tags: [technical, wiki, plugins]
 ---
 
@@ -32,6 +32,8 @@ Releases. The document version in the header tracks edits to this log.
   [PR #61](https://github.com/smkthat/kaneo-wiki/pull/61)
 - Let Tab move from label suggestions to the page tree and Trash in the
   Pages drawer. Keep focus in search after selecting or removing filters.
+- Keep the change counter and highlights aligned when a suggestion refreshes.
+  If the selected position disappears, show the last remaining change.
 
 ## 0.4.1 - 2026-12-20
 
