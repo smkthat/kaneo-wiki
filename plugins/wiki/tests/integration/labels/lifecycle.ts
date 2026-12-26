@@ -130,18 +130,20 @@ export function registerLabelLifecycleTests({ call, root, pool }: DatabaseFixtur
     expect((await call(target + "/remove", "POST", { confirmation: await token() })).status).toBe(204);
     const reused = await (await call(path, "POST", { name: "История", color: "#010203" })).json();
     expect(reused.id).not.toBe(tag.id);
+    const history = async () => (await call(page + "/revisions")).json();
+    const before = await history();
     const stale = await call(restore, "POST", {
       expectedRevision: 3,
       deletedTags: "recreate",
     });
     expect(stale.status).toBe(409);
     expect(await stale.text()).toContain("Wiki revision conflict");
-    const occupied = await call(restore, "POST", {
-      expectedRevision: 4,
-      deletedTags: "recreate",
-    });
+    const recreate = { expectedRevision: 4, deletedTags: "recreate" };
+    expect((await call(restore, "POST", recreate, "writer", "admin")).status).toBe(403);
+    const occupied = await call(restore, "POST", recreate);
     expect(occupied.status).toBe(409);
     expect(await occupied.text()).toContain("wiki_tag_name_taken");
+    expect(await history()).toEqual(before);
     expect(
       (
         await call(restore, "POST", {
@@ -152,6 +154,9 @@ export function registerLabelLifecycleTests({ call, root, pool }: DatabaseFixtur
     ).toBe(200);
     expect((await (await call(page)).json()).content).toBe(base.replace("[История, Side]", '["Side"]'));
     expect((await lookup("История")).count).toBe(0);
+    const [restored, ...previous] = await history();
+    expect(restored).toMatchObject({ revision: 5, restoredFrom: 1 });
+    expect(previous).toEqual(before);
   });
   it("reconciles multiple batches and filters before pagination in a large label directory", async () => {
     const project = "p2",
