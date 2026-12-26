@@ -8,8 +8,8 @@ import { apiError, setupWikiNavigation, t, typeInto } from "./wiki-navigation-fi
 const key = JSON.stringify(["u", JSON.stringify(["w", "p", "a"])]);
 const path = "/projects/p/pages/a?expectedWorkspaceId=w";
 
-/** Reopen the same page while the original editor's request is still in flight. */
-async function reopenDuringSave() {
+/** Hold the first save until the test releases it. */
+async function startSave() {
   const wiki = setupWikiNavigation("p", "a");
   const patch = wiki.patch.getMockImplementation();
   if (!patch) throw new Error("Missing page save fixture");
@@ -40,10 +40,33 @@ async function reopenDuringSave() {
     path,
     expect.objectContaining({ title: "First edit", expectedRevision: 1 }),
   );
-  await wiki.refresh();
-  await wiki.until(() => expect(title().value).toBe("First edit"));
   return { wiki, title, release };
 }
+
+/** Reopen the page while the original editor's request is still in flight. */
+async function reopenDuringSave() {
+  const pending = await startSave();
+  await pending.wiki.refresh();
+  await pending.wiki.until(() => expect(pending.title().value).toBe("First edit"));
+  return pending;
+}
+
+it("accepts a pending save after a material update advances only the revision", async () => {
+  const { wiki, release } = await startSave();
+  const pages = wiki.pages.get("p");
+  if (!pages) throw new Error("Missing project pages");
+  wiki.pages.set(
+    "p",
+    pages.map((page) => (page.id === "a" ? { ...page, revision: 2 } : page)),
+  );
+  await wiki.poll("p", "page", "a");
+  await wiki.until(() => expect(readDraft(key)?.value.expectedRevision).toBe(2));
+  await act(async () => release());
+  await wiki.until(() => wiki.expectDocument("First edit"));
+  expect(wiki.pages.get("p")?.[0]?.revision).toBe(3);
+  expect(readDraft(key)).toBeUndefined();
+  expect(wiki.patch).toHaveBeenCalledTimes(1);
+});
 
 it("keeps a newer edit guarded and recoverable until reviewed and saved against the new revision", async () => {
   const { wiki, title, release } = await reopenDuringSave();
@@ -97,6 +120,16 @@ it("clears the submitted draft if reopening it did not change it", async () => {
   expect(readDraft(key)?.value.title).toBe("First edit");
   await act(async () => release());
   expect(readDraft(key)).toBeUndefined();
+  await wiki.render();
+  expect(readDraft(key)).toBeUndefined();
+  await wiki.until(() => wiki.expectDocument("First edit"));
+  const route = wiki.host.querySelector<HTMLAnchorElement>('a[href$="page=b"]');
+  if (!route) throw new Error("Missing link to the other page");
+  await wiki.click(route);
+  await wiki.until(() => wiki.expectDocument("Routing"));
+  const back = wiki.host.querySelector<HTMLAnchorElement>('a[href$="page=a"]');
+  if (!back) throw new Error("Missing link to the saved page");
+  await wiki.click(back);
   await wiki.refresh();
   await wiki.until(() => wiki.expectDocument("First edit"));
   expect(wiki.patch).toHaveBeenCalledTimes(1);

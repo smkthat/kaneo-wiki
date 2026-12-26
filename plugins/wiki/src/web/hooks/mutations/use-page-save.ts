@@ -23,7 +23,22 @@ export function usePageSave(options: PageSaveOptions) {
   const [reloadError, setReloadError] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [boundaryConflict, setBoundaryConflict] = useState(false);
-  const { base, draft, dirty, replaceDraft, clearDraft, saved } = usePageDraft(options, Boolean(conflict));
+  const { base, draft, dirty, replaceDraft, clearDraft, acknowledge } = usePageDraft(
+    { ...options, onSave: finishSave },
+    Boolean(conflict),
+  );
+
+  /** Update the server snapshot even when the editor has since closed or changed. */
+  function cachePage(saved: WikiPage) {
+    queryClient.setQueryData([...wikiKey(scope), "page", saved.id], saved);
+    void queryClient.invalidateQueries({ queryKey: wikiKey(scope) });
+  }
+
+  /** Refresh the accepting editor's query cache, which may have changed on remount. */
+  function finishSave(saved: WikiPage) {
+    options.onSave(saved);
+    cachePage(saved);
+  }
 
   const save = useMutation({
     mutationFn: ({ title, submitted }: { title: string; submitted: Draft }) => {
@@ -39,9 +54,8 @@ export function usePageSave(options: PageSaveOptions) {
         : api.post<WikiPage>(path, { ...doc, parentId });
     },
     onSuccess: (page, { submitted }) => {
-      saved(page, submitted);
-      queryClient.setQueryData([...wikiKey(scope), "page", page.id], page);
-      void queryClient.invalidateQueries({ queryKey: wikiKey(scope) });
+      const accept = acknowledge(submitted) ?? cachePage;
+      accept(page);
     },
     onError: async (error) => {
       if (!isPluginApiError(error)) return;
