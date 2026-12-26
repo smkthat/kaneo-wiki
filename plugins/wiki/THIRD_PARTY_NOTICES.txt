@@ -1752,7 +1752,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------
 
-hono@4.13.24 (MIT) [server, label-reconcile]
+hono@4.13.26 (MIT) [server, label-reconcile]
 
 MIT License
 
