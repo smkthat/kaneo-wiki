@@ -93,11 +93,6 @@
   border-bottom: 1px solid var(--border);
 }
 
-/* LabelSearch closes on blur. Hiding suggestions during Tab makes the drawer restore focus to its start. */
-.wiki-label-editor:not(:focus-within) .wiki-label-options {
-  display: none;
-}
-
 .wiki-label-editor,
 .wiki-label-search {
   min-inline-size: 0;

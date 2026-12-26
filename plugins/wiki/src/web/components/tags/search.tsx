@@ -58,6 +58,7 @@ export function LabelSearch({
       aria-label={t("search")}
       onKeyDown={(e) => dismissLabelPicker(e, open, () => show(false))}
       onBlur={(e) => {
+        // Hiding options with :focus-within during Tab sends focus back to the start of the drawer.
         if (!e.currentTarget.contains(e.relatedTarget)) show(false);
       }}
     >

@@ -7,28 +7,51 @@ async function checkDrawerTabOrder(page) {
   await page.setViewportSize({ width: 320, height: 820 });
   const pages = page.getByRole("button", { name: "Pages", exact: true });
   const drawer = page.getByRole("dialog", { name: "Pages", exact: true });
+  const expectFocus = (target) => target.and(page.locator(":focus")).waitFor({ state: "attached", timeout: 2000 });
   try {
     await pages.press("Enter");
     const search = drawer.getByRole("searchbox");
     await search.focus();
     const options = drawer.locator(".wiki-label-options button:enabled");
+    const tree = drawer.locator(".wiki-tree");
+    const reset = drawer.getByRole("button", { name: "Reset filters", exact: true });
+    for (const key of ["Escape", "Enter"]) {
+      await options.first().waitFor();
+      await page.keyboard.press("Tab");
+      await expectFocus(options.first());
+      await page.keyboard.press(key);
+      await expectFocus(search);
+      if (key === "Enter") {
+        await reset.waitFor();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Tab");
+        await expectFocus(reset);
+        await page.keyboard.press("Enter");
+        await reset.waitFor({ state: "hidden" });
+        await expectFocus(search);
+      }
+      await options.first().waitFor({ state: "hidden" });
+      await page.keyboard.press("Tab");
+      await tree.locator(":focus").waitFor({ state: "attached", timeout: 2000 });
+      await page.keyboard.press("Shift+Tab");
+      await expectFocus(search);
+    }
     await options.first().waitFor();
     for (const option of await options.all()) {
       await page.keyboard.press("Tab");
-      assert.ok(await option.evaluate((el) => el === document.activeElement));
+      await expectFocus(option);
     }
     await page.keyboard.press("Tab");
-    await drawer.locator(".wiki-tree :focus").waitFor({ state: "attached", timeout: 2000 });
+    await tree.locator(":focus").waitFor({ state: "attached", timeout: 2000 });
     await drawer.locator(".wiki-label-options").waitFor({ state: "hidden" });
-    const tree = drawer.locator(".wiki-tree");
     const limit = await tree.locator("a, button").count();
     for (let i = 0; i < limit && (await tree.locator(":focus").count()); i++) await page.keyboard.press("Tab");
-    assert.ok(await drawer.locator(".wiki-sidebar-trash").evaluate((el) => el === document.activeElement));
+    await expectFocus(drawer.locator(".wiki-sidebar-trash"));
     await page.keyboard.press("Tab");
     await drawer.and(page.locator(":focus-within")).waitFor({ state: "attached", timeout: 2000 });
     await page.keyboard.press("Escape");
     await drawer.waitFor({ state: "hidden" });
-    await pages.and(page.locator(":focus")).waitFor({ state: "attached" });
+    await expectFocus(pages);
   } finally {
     if (viewport) await page.setViewportSize(viewport);
   }
