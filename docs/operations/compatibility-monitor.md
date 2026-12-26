@@ -2,9 +2,9 @@
 title: "Monitor stable Kaneo releases"
 description: "Read a source report, enable a durable journal and qualify an exact pair in a disposable guest."
 status: ACTIVE
-version: "1.0.1"
+version: "1.0.2"
 date: "2026-12-26"
-reason: "Describe persistent release identity holds and recovery of interrupted manual retries."
+reason: "Explain attempt-bound dispatch and continued discovery after a release is withdrawn."
 tags: [technical, wiki, plugins]
 ---
 
@@ -53,7 +53,9 @@ and set the repository variable `WIKI_COMPATIBILITY_LEDGER` to `true`. Only the 
 `contents: write`. The first complete scan creates an orphan branch containing only `results.json`.
 Treat its contents as public. Keep credentials, raw responses and guest logs out of the journal.
 
-The seed stores stable release IDs published before v2.53.0. The control itself is checked.
+The first scan needs v2.53.0 to seed earlier stable release IDs and checks the control itself.
+Later scans keep that seed and continue processing other tags if the control disappears.
+A manual request for a withdrawn known tag saves its hold and the other scan results before failing.
 The journal retains the first release ID and resolved commit per tag across profiles.
 A withdrawn release, replacement ID or moved SHA puts the tag on hold. The workflow saves a hold
 even when the change is first detected during a claim or result submission. Restoring the previous
@@ -103,8 +105,9 @@ WIKI_DISPOSABLE_VM=enabled node ops/checks/compatibility/dispatch.mjs
 
 Each invocation selects one waiting pair or prints `idle`. A failed readiness probe prints `waiting`
 without claiming work. The dispatcher requests a two-hour lease through the trusted workflow and
-waits for a matching nonce in the journal. Both claim and result recheck the published release ID,
-tag SHA and approved Wiki checkout. Unacknowledged results stay unverified. A later scan recovers
+waits for a matching attempt number and nonce in the journal. Both claim and result recheck the
+attempt, published release ID, tag SHA and approved Wiki checkout. Messages from a previous
+attempt cannot qualify a retry. Unacknowledged results stay unverified. A later scan recovers
 an expired lease. Check the latest run and journal before retrying after interrupted dispatch.
 
 The [guest entry](../../ops/checks/compatibility/guest.sh) verifies the archive digest, fetches the

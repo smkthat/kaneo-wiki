@@ -26,6 +26,7 @@ function server(tag = "v2.53.0", sha = upstream) {
     writes: 0,
     trees: 0,
     fail: false,
+    additional: [],
     async fetch(url, options) {
       const { pathname, search } = new URL(url);
       const own = "/repos/smkthat/kaneo-wiki/";
@@ -36,8 +37,12 @@ function server(tag = "v2.53.0", sha = upstream) {
         if (pathname.endsWith("/releases")) {
           if (api.fail) return Response.json({}, { status: 429 });
           return Response.json([
+            ...api.additional,
             { id: 1, tag_name: tag, published_at: "2026-12-13T21:24:26Z", draft: false, prerelease: false },
           ]);
+        }
+        if (pathname.endsWith("/git/ref/tags/v2.55.0") && api.additional.length) {
+          return Response.json({ ref: "refs/tags/v2.55.0", object: { type: "commit", sha: "a".repeat(40) } });
         }
         if (pathname.endsWith("/git/ref/tags/" + tag)) {
           if (api.refFailure) return Response.json({}, { status: 503 });
@@ -156,9 +161,9 @@ for (const action of ["claim", "verified"]) {
       refs: { [candidate]: sha },
       holds: {},
       errors: [],
-      pairs: { [key]: { status: "waiting", tag: candidate, sha, id: 1 } },
+      pairs: { [key]: { status: "waiting", tag: candidate, sha, id: 1, attempt: 1 } },
     });
-    const worker = { tag: candidate, sha, wiki: env.GITHUB_SHA, nonce: "b".repeat(32) };
+    const worker = { tag: candidate, sha, wiki: env.GITHUB_SHA, attempt: 1, nonce: "b".repeat(32) };
     const dispatch = (payload) =>
       run(
         {
@@ -201,4 +206,34 @@ test("a forced retry survives repeated tag lookup failures and is consumed by ex
   assert.deepEqual(JSON.parse(api.content).errors, []);
   await run(env, api.fetch);
   assert.equal(api.trees, 2);
+});
+
+test("a manual request for a withdrawn release saves the hold and processes other tags before refusal", async () => {
+  const api = server();
+  const candidate = "v2.55.0",
+    sha = "a".repeat(40),
+    key = pairKey(sha);
+  api.ref = "1".repeat(40);
+  api.content = JSON.stringify({
+    schema: 1,
+    seed: [],
+    ids: { [candidate]: 2 },
+    refs: { [candidate]: sha },
+    holds: {},
+    errors: [],
+    pairs: { [key]: { status: "waiting", tag: candidate, sha, id: 2, attempt: 1 } },
+  });
+  const manual = { ...env, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_ACTOR: "smkthat" };
+  await assert.rejects(run({ ...manual, WIKI_TAG: candidate, WIKI_FORCE: "true" }, api.fetch));
+  const held = JSON.parse(api.content);
+  assert.ok(held.holds[candidate]);
+  assert.equal(held.pairs[key].status, "hold");
+  assert.equal(held.pairs[pairKey(upstream)].status, "incompatible");
+  api.additional = [
+    { id: 2, tag_name: candidate, published_at: "2026-12-14T21:24:26Z", draft: false, prerelease: false },
+  ];
+  await run(env, api.fetch);
+  const claim = { tag: candidate, sha, wiki: env.GITHUB_SHA, attempt: 1, nonce: "b".repeat(32), action: "claim" };
+  await assert.rejects(run({ ...manual, WIKI_WORKER: JSON.stringify(claim) }, api.fetch));
+  assert.equal(JSON.parse(api.content).pairs[key].status, "hold");
 });

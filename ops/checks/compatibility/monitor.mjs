@@ -46,30 +46,36 @@ function hold(state, tag, reason, observed) {
   }
 }
 
-/** A rejected worker transition with verified identity evidence that the trusted writer must save. */
+/** A refused request with verified identity evidence that the trusted writer must save. */
 export class ReleaseHold extends Error {
-  /** The state contains only the hold, never an accepted worker result. */
+  /** Keep completed scan work and the hold without accepting the rejected request. */
   constructor(state, tag) {
     super("Release identity changed for " + tag + ". Review the journal before resuming.");
     this.state = state;
   }
 }
 
-/** Validate a full listing before seeding history. Compare each selected tag to its first SHA, even for retries. */
-export async function scan(get, previous, options) {
-  const { tag, force } = options;
-  assert.ok((!tag || validTag(tag)) && (!force || tag), "Retry requires a stable release tag");
-  const all = await releases(get);
+/** Require the historical control only when creating the journal from a complete listing. */
+function initialJournal(all) {
   const cutoff = all.get("v2.53.0");
-  assert.ok(cutoff && (!tag || all.has(tag)), "Missing requested release or historical control");
+  assert.ok(cutoff, "Missing historical control");
   const seed = [...all.values()]
     .filter((r) => r.published < cutoff.published)
     .map((r) => r.id)
     .sort((a, b) => a - b);
-  const state = structuredClone(previous ?? { schema: 1, seed, refs: {}, pairs: {}, holds: {} });
+  return { schema: 1, seed, refs: {}, pairs: {}, holds: {} };
+}
+
+/** Keep the original seed and compare each tag to its first ID and SHA, even for retries. */
+export async function scan(get, previous, options) {
+  const { tag, force } = options;
+  assert.ok((!tag || validTag(tag)) && (!force || tag), "Retry requires a stable release tag");
+  const all = await releases(get);
+  const state = previous ? structuredClone(previous) : initialJournal(all);
   // Older journals stored the release ID on the pair. Keep the first known ID for every tag.
   state.ids ??= {};
   for (const record of Object.values(state.pairs)) state.ids[record.tag] ??= record.id;
+  assert.ok(!tag || all.has(tag) || state.ids[tag], "Unknown requested release");
   for (const release of all.values()) state.ids[release.tag] ??= release.id;
   for (const [name, id] of Object.entries(state.ids)) {
     const current = all.get(name)?.id;
@@ -104,6 +110,7 @@ export async function scan(get, previous, options) {
     }
     await examine(get, state, release, sha, options);
   }
+  if (tag && !all.has(tag)) throw new ReleaseHold(state, tag);
   return state;
 }
 
@@ -165,7 +172,7 @@ export function summary(state, enabled) {
 
 /** Bind each VM result to the current release identity, trusted checkout and unexpired unique lease. */
 export async function transition(get, previous, { now, wiki, report }, message) {
-  const { tag, sha, nonce, action, arch, image } = message;
+  const { tag, sha, attempt, nonce, action, arch, image } = message;
   assert.ok(
     validTag(tag) && message.wiki === wiki && typeof nonce === "string" && /^[0-9a-f]{32}$/.test(nonce),
     "Invalid worker request",
@@ -173,6 +180,7 @@ export async function transition(get, previous, { now, wiki, report }, message) 
   const state = structuredClone(previous);
   const pair = state.pairs[pairKey(sha)];
   assert.ok(pair?.tag === tag && !state.holds[tag] && state.refs[tag] === sha, "Unrecognized release");
+  assert.ok(Number.isSafeInteger(attempt) && attempt > 0 && attempt === pair.attempt, "Invalid or stale attempt");
   const all = await releases(get);
   const id = all.get(tag)?.id;
   state.ids ??= {};

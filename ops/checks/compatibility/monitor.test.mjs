@@ -199,7 +199,14 @@ test("retries, digest and profile changes create new attempts, moved tags block 
 test("only one active lease may return a result for a pinned, still published release", async () => {
   const { get, refs } = upstream();
   const state = await scan(get, null, base);
-  const claim = { tag: recent.tag_name, sha: first, nonce: "1".repeat(32), action: "claim", wiki: base.wiki };
+  const claim = {
+    tag: recent.tag_name,
+    sha: first,
+    attempt: 1,
+    nonce: "1".repeat(32),
+    action: "claim",
+    wiki: base.wiki,
+  };
   const key = pairKey(first);
   const active = await transition(get, state, base, claim);
   assert.equal(active.pairs[key].status, "running");
@@ -234,13 +241,16 @@ test("discovery to dispatch leaves work waiting without a VM and accepts only a 
   const key = pairKey(first);
   const options = { ...base, now: Date.now() };
   let state = await scan(get, null, options);
+  let staleAcknowledgement;
   const request = async (path, method, body) => {
     if (path === "git/ref/heads/develop") return { data: { object: { sha: base.wiki } } };
     if (path === "git/ref/heads/wiki-compatibility") return { data: { object: { sha: "9".repeat(40) } } };
     if (path === "contents/results.json?ref=" + "9".repeat(40))
       return { data: { encoding: "base64", content: Buffer.from(JSON.stringify(state)).toString("base64") } };
     if (path === "actions/workflows/compatibility.yml/dispatches" && method === "POST" && body.ref === "develop") {
-      state = await transition(get, state, options, JSON.parse(body.inputs.worker));
+      const message = JSON.parse(body.inputs.worker);
+      state = await transition(get, state, options, message);
+      if (staleAcknowledgement === message.action) state.pairs[key].attempt++;
       return {};
     }
     throw new Error("Untrusted operation");
@@ -256,6 +266,12 @@ test("discovery to dispatch leaves work waiting without a VM and accepts only a 
     assert.equal(state.pairs[key].status, "running");
     return "linux/arm64 " + image + "\n";
   };
+  const queued = state;
+  for (staleAcknowledgement of ["claim", "verified"]) {
+    await assert.rejects(dispatch({ ...runner, guest }), /attempt/i);
+    state = queued;
+  }
+  staleAcknowledgement = undefined;
   assert.equal(await dispatch({ ...runner, guest }), "verified");
   assert.equal(state.pairs[key].image, image);
   assert.equal(state.pairs[key].status, "verified");
@@ -316,4 +332,51 @@ test("a tag keeps the first release ID even when its initial SHA lookup fails", 
   const next = await scan(get, failed, base);
   assert.equal(next.pairs[pairKey(second)], undefined);
   assert.ok(next.holds[patch.tag_name]);
+});
+
+test("replayed claim and receipt cannot qualify a later attempt for the same SHA", async () => {
+  const { get } = upstream();
+  const key = pairKey(first);
+  const claim = {
+    tag: recent.tag_name,
+    sha: first,
+    nonce: "1".repeat(32),
+    action: "claim",
+    wiki: base.wiki,
+    attempt: 1,
+  };
+  const result = { ...claim, action: "verified", arch: "linux/arm64", image: "sha256:" + "a".repeat(64) };
+  const initial = await scan(get, null, base);
+  const running = await transition(get, initial, base, claim);
+  const verified = await transition(get, running, base, result);
+  assert.equal(verified.pairs[key].status, "verified");
+  const repeat = await scan(get, verified, { ...base, tag: claim.tag, force: true });
+  assert.equal(repeat.pairs[key].attempt, 2);
+  for (const message of [claim, result, { ...claim, attempt: undefined }, { ...claim, attempt: "2" }]) {
+    await assert.rejects(transition(get, repeat, base, message), /attempt/i);
+    assert.equal(repeat.pairs[key].status, "waiting");
+  }
+  const next = await transition(get, repeat, base, { ...claim, attempt: 2 });
+  await assert.rejects(transition(get, next, base, result), /attempt/i);
+  await assert.rejects(transition(get, next, base, { ...claim, action: "infra" }), /attempt/i);
+  assert.equal((await transition(get, next, base, { ...result, attempt: 2 })).pairs[key].status, "verified");
+});
+
+test("the historical cutoff is needed only for initialization and its withdrawal cannot block new releases", async () => {
+  const { pages, get, refs } = upstream();
+  const state = await scan(get, null, base);
+  const delayed = release(73, "v2.49.1", "2026-12-01T10:00:00Z");
+  const sha = "e".repeat(40);
+  refs[delayed.tag_name] = sha;
+  pages[1] = [patch, history, delayed];
+  await assert.rejects(scan(get, null, base));
+  const next = await scan(get, state, base);
+  assert.deepEqual(next.seed, [52]);
+  assert.ok(next.holds[control.tag_name]);
+  assert.equal(next.pairs[pairKey(stable)].status, "hold");
+  assert.equal(next.pairs[pairKey(sha)].status, "waiting");
+  pages[1].push(control);
+  const restored = await scan(get, next, { ...base, tag: control.tag_name, force: true });
+  assert.equal(restored.pairs[pairKey(stable)].status, "hold");
+  assert.equal(restored.pairs[pairKey(stable)].attempt, 1);
 });

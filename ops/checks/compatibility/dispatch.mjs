@@ -60,7 +60,8 @@ async function submit(request, wait, message) {
     const { state } = await readJournal(request);
     assert.ok(!state.holds[message.tag], "Release held for provenance review");
     const pair = state.pairs[pairKey(message.sha)];
-    if (pair?.nonce !== message.nonce) continue;
+    assert.equal(pair?.attempt, message.attempt, "Journal attempt changed");
+    if (pair.nonce !== message.nonce) continue;
     if (message.action === "claim") {
       assert.ok(pair.status === "running" && pair.until > Date.now() + 90 * 60000 && pair.wiki === message.wiki);
       return;
@@ -87,8 +88,9 @@ export async function dispatch({ wiki, request, guest = ssh, wait = sleep }) {
   );
   if (!entry) return "idle";
   if (guest("probe " + wiki + "\n") !== "ready\n") return "waiting";
-  const { tag, sha } = entry[1];
-  const job = { tag, sha, wiki, nonce: randomBytes(16).toString("hex") };
+  const { tag, sha, attempt } = entry[1];
+  assert.ok(Number.isSafeInteger(attempt) && attempt > 0, "Invalid queued attempt");
+  const job = { tag, sha, attempt, wiki, nonce: randomBytes(16).toString("hex") };
   await submit(request, wait, { ...job, action: "claim" });
   const output = guest([tag, sha, wiki].join(" ") + "\n");
   const receipt = output?.match(/^(linux\/(?:arm64|amd64)) (sha256:[0-9a-f]{64})\n$/);
