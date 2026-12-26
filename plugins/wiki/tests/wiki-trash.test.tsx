@@ -6,8 +6,12 @@ import { wikiHref } from "../src/web/lib/navigation.js";
 import { apiError, fixturePage, setupWikiNavigation, t } from "./wiki-navigation-fixture.js";
 
 /** Start at the reader and open trash with two recoverable documents. */
-async function openTrash(canWrite = true) {
+async function openTrash(canWrite = true, previousPage?: string) {
   const wiki = setupWikiNavigation("p", "a");
+  if (previousPage) {
+    history.replaceState(null, "", wikiHref("w", "p", previousPage));
+    history.pushState(null, "", wikiHref("w", "p", "a"));
+  }
   const deletedAt = "2026-12-02T10:00:00Z";
   let deleted = [
     { ...fixturePage("child", "Deleted notes", 0, "a"), deletedAt },
@@ -99,8 +103,8 @@ it("offers a root restore for a missing parent and retries a server error with t
 });
 
 /** Hold the restore until the original trash panel has gone away. */
-async function holdRestore() {
-  const { wiki, panel, restore } = await openTrash();
+async function holdRestore(previousPage?: string) {
+  const { wiki, panel, restore } = await openTrash(true, previousPage);
   let release = () => {};
   const pending = new Promise<void>((resolve) => {
     release = resolve;
@@ -144,6 +148,24 @@ it("keeps a reopened trash panel active when the previous restore completes on t
   expect(wiki.button(t("restoreToRoot"))).toBeUndefined();
   expect(wiki.button(t("restorePage"))).toBeDefined();
   expect(location.hash).toBe("#project=p&page=a");
+  expect(document.activeElement).toBe(close);
+});
+
+it("ignores an old restore after Back and Forward revisit the original trash route", async () => {
+  const { wiki, panel, release } = await holdRestore("b");
+  await act(async () => history.back());
+  await wiki.until(() => wiki.expectDocument("Routing"));
+  expect(panel.isConnected).toBe(false);
+  await act(async () => history.forward());
+  await wiki.until(() => expect(wiki.button(t("restorePage"))).toBeDefined());
+  const close = wiki.button(t("close"));
+  if (!close) throw new Error("Missing revisited trash close button");
+  close.focus();
+  await act(async () => release());
+  await wiki.until(() => expect(wiki.host.querySelector('a[href$="page=orphan"]')).toBeTruthy());
+  expect(location.hash).toBe("#project=p&page=a");
+  expect(wiki.button(t("restorePage"))).toBeDefined();
+  expect(wiki.button(t("restoreToRoot"))).toBeUndefined();
   expect(document.activeElement).toBe(close);
 });
 

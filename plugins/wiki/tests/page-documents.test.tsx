@@ -39,11 +39,11 @@ function fixture(links: DocumentLink[] = []) {
     host.remove();
     vi.unstubAllGlobals();
   });
-  const render = (canWrite = true) =>
+  const render = (canWrite = true, pageId = "page-1") =>
     act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <PageDocuments scope={scope} pageId="page-1" canWrite={canWrite} />
+          <PageDocuments key={pageId} scope={scope} pageId={pageId} canWrite={canWrite} />
         </QueryClientProvider>,
       ),
     );
@@ -159,6 +159,29 @@ it("links a valid document once while pending, reloads the list and restores foc
   expect(view.invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: wikiKey(scope) });
 });
 
+it("keeps focus in another input while the saved document list refreshes", async () => {
+  const view = fixture();
+  const refresh = deferred<DocumentLink[]>();
+  await view.render();
+  const add = view.button("Link a document");
+  await until(() => expect(add.disabled).toBe(false));
+  await act(async () => add.click());
+  await act(async () => {
+    fill(view.title(), guide.title);
+    fill(view.url(), guide.url);
+  });
+  view.get.mockReturnValueOnce(refresh.promise);
+  await act(async () => view.button("Link").click());
+  await until(() => expect(view.host.querySelector("form")).toBeNull());
+  expect(add.disabled).toBe(true);
+  const search = document.createElement("input");
+  view.host.append(search);
+  search.focus();
+  await act(async () => refresh.resolve([guide]));
+  await until(() => expect(add.disabled).toBe(false));
+  expect(document.activeElement).toBe(search);
+});
+
 it("keeps a rejected duplicate draft editable and hides write controls when access changes", async () => {
   const view = fixture([guide]);
   view.post.mockRejectedValueOnce(Object.assign(new Error("Fixture conflict"), { status: 409 }));
@@ -186,6 +209,41 @@ it("keeps a rejected duplicate draft editable and hides write controls when acce
   expect(view.host.querySelector('button[aria-label="Unlink Operations guide"]')).toBeNull();
   expect(view.host.querySelector("a")?.getAttribute("href")).toBe(guide.url);
   expect(view.remove).not.toHaveBeenCalled();
+});
+
+it("keeps the original page locked across remount until its unlink and refresh settle", async () => {
+  const view = fixture([guide]);
+  const unlink = deferred<void>();
+  const refresh = deferred<DocumentLink[]>();
+  view.remove.mockReturnValue(unlink.promise);
+  await view.render();
+  await until(() => expect(view.button("Unlink Operations guide")).not.toBeNull());
+  await act(async () => view.button("Unlink Operations guide").click());
+  expect(view.remove).toHaveBeenCalledExactlyOnceWith(unlinkPath);
+
+  await view.render(true, "page-2");
+  await until(() => expect(view.button("Link a document").disabled).toBe(false));
+  await view.render();
+  await until(() => expect(view.button("Unlink Operations guide")).not.toBeNull());
+  expect(view.get.mock.calls).toEqual([[path], [path.replace("page-1", "page-2")], [path]]);
+  const add = view.button("Link a document");
+  await act(async () => {
+    view.button("Unlink Operations guide").click();
+    add.click();
+  });
+  expect(view.remove).toHaveBeenCalledExactlyOnceWith(unlinkPath);
+  expect(view.host.querySelector("form")).toBeNull();
+  expect(add.disabled).toBe(true);
+
+  view.get.mockReturnValueOnce(refresh.promise);
+  await act(async () => unlink.resolve());
+  await until(() => expect(view.get).toHaveBeenCalledTimes(4));
+  expect(add.disabled).toBe(true);
+  await act(async () => refresh.resolve([]));
+  await until(() => expect(add.disabled).toBe(false));
+  expect(view.host.querySelector("a")).toBeNull();
+  await act(async () => add.click());
+  expect(document.activeElement).toBe(view.title());
 });
 
 it("keeps the row after a failed removal, then reloads it away after one pending retry", async () => {

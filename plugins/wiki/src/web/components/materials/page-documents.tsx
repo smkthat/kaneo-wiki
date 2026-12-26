@@ -49,7 +49,7 @@ export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; p
     setInvalid(false);
     restoreFocus.current = true;
   }
-  const mutation = usePageLinkMutation(scope, {
+  const mutation = usePageLinkMutation(scope, pageId, "documents", {
     mutationFn: async (value: { kind: "add"; title: string; url: string } | { kind: "remove"; id: string }) =>
       value.kind === "add"
         ? api.post(path, { title: value.title, url: value.url })
@@ -67,7 +67,9 @@ export function PageDocuments({ scope, pageId, canWrite }: { scope: WikiScope; p
     }
     if (!adding && restoreFocus.current) {
       restoreFocus.current = false;
-      (trigger.current?.disabled ? document.getElementById(headingId) : trigger.current)?.focus();
+      const heading = document.getElementById(headingId);
+      if (document.activeElement === document.body || document.activeElement === heading)
+        (trigger.current?.disabled ? heading : trigger.current)?.focus();
     }
   }, [adding, mutation.isPending, mutation.isError, headingId]);
 

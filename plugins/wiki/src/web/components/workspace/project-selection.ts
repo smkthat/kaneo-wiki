@@ -35,7 +35,8 @@ export function useProjectSelection({ scope, pages, navigation, canWrite, settin
   const requestedPageId = navigation.selection.pageId;
   const [view, setView] = useState<{ requestedPageId: string | null; mode: ViewMode } | null>(null);
   const mode = view?.requestedPageId === requestedPageId ? view.mode : undefined;
-  const activePanel = useRef<ViewMode>(undefined);
+  const { location } = navigation;
+  const activePanel = useRef<{ mode: ViewMode; location: typeof location } | null>(null);
   const { tree, pageId } = usePageTreeSelection(pages, requestedPageId, mode);
   const formKey = JSON.stringify([scope.workspaceId, scope.projectId, pageId]);
   const [suppressedDraft, setSuppressedDraft] = useState<string>();
@@ -52,13 +53,13 @@ export function useProjectSelection({ scope, pages, navigation, canWrite, settin
     if (editing && !mode && pageId) setView({ requestedPageId, mode: { kind: "edit", id: pageId } });
   }, [editing, mode, pageId, requestedPageId]);
 
-  // A mutation can finish after its panel closed or the entire project unmounted.
+  // Back and Forward can revisit the same panel and URL in a new navigation.
   useLayoutEffect(() => {
-    if (canWrite && !settingsOpen) activePanel.current = mode;
+    if (mode && canWrite && !settingsOpen) activePanel.current = { mode, location };
     return () => {
-      activePanel.current = undefined;
+      activePanel.current = null;
     };
-  }, [canWrite, mode, settingsOpen]);
+  }, [canWrite, location, mode, settingsOpen]);
 
   /** Respect unsaved changes before opening a different panel. */
   function show(next: ViewMode) {
@@ -73,7 +74,9 @@ export function useProjectSelection({ scope, pages, navigation, canWrite, settin
 
   /** Only the active editor or trash panel may change navigation after a successful write. */
   function closeIfCurrent() {
-    if (!mode || mode !== activePanel.current || navigation.location.hash !== window.location.hash) return false;
+    const active = activePanel.current;
+    if (!active || active.mode !== mode || active.location !== location || location.hash !== window.location.hash)
+      return false;
     close();
     return true;
   }

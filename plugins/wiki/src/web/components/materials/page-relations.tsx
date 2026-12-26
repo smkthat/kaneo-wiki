@@ -23,6 +23,9 @@ import { WikiSelect } from "../panel-controls.js";
 
 type Batch = { items: RelatedTask[]; nextOffset: number | null };
 
+// Reader and editor remounts share a location. An intentional repeat visit creates a new one.
+const handledTaskLinks = new WeakSet<{ hash: string }>();
+
 function TaskPicker({
   scope,
   pageId,
@@ -139,7 +142,7 @@ export function PageRelations({
       return [...rows.values()];
     },
   });
-  const mutation = usePageLinkMutation(scope, {
+  const mutation = usePageLinkMutation(scope, pageId, "tasks", {
     mutationFn: ({ id, pin }: { id: string; pin: boolean }) => {
       const dest = projectTaskPagesPath(scope.projectId, id) + "/" + encodeURIComponent(pageId);
       return pin ? api.put(dest) : api.delete(dest);
@@ -154,9 +157,11 @@ export function PageRelations({
   useEffect(() => {
     if (!adding && !mutation.isPending && restoreFocus.current) {
       restoreFocus.current = false;
-      add.current?.focus();
+      // MaterialsSection may have focused the heading when the picker disappeared.
+      if (document.activeElement === document.body || document.activeElement === document.getElementById(heading))
+        add.current?.focus();
     }
-  }, [adding, mutation.isPending]);
+  }, [adding, mutation.isPending, heading]);
   const { refetch } = links;
   const check = useCallback(
     async (id: string) => {
@@ -165,12 +170,14 @@ export function PageRelations({
     },
     [refetch],
   );
+  /** Consume a task link only once its access check completes in the current panel. */
   const find = useCallback(
-    async (id: string, button: HTMLElement | null) => {
+    async (id: string, button: HTMLElement | null, link?: { hash: string }) => {
       select(null);
       const token = ++generation.current;
       const allowed = await check(id);
       if (token !== generation.current) return;
+      if (allowed && link) handledTaskLinks.add(link);
       returnTo.current = button;
       if (allowed) onLocate?.();
       select(allowed ? id : null);
@@ -195,7 +202,8 @@ export function PageRelations({
   useEffect(() => {
     const q = new URLSearchParams(location?.hash.slice(1));
     const target = readEntity({ kind: "task", id: q.get("task") });
-    if (q.get("project") === scope.projectId && q.get("page") === pageId && target) void find(target.id, null);
+    const samePage = q.get("project") === scope.projectId && q.get("page") === pageId;
+    if (location && samePage && target && !handledTaskLinks.has(location)) void find(target.id, null, location);
     else select(null);
     // Invalidate every outstanding lookup, including requests started after mount.
     return invalidateLookup;

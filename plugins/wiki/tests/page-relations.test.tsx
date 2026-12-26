@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 import type { RelatedTask } from "../src/domain/task-occurrences.js";
 import { WikiEntityProvider } from "../src/web/components/editor/entities/context.js";
+import { PageDocuments } from "../src/web/components/materials/page-documents.js";
 import { PageRelations } from "../src/web/components/materials/page-relations.js";
 import { wikiKey } from "../src/web/lib/wiki-data.js";
 import { deferred, until } from "./page-materials-fixture.js";
@@ -50,6 +51,7 @@ function fixture() {
   let rows: RelatedTask[] = [];
   const get = vi.fn(async (path: string) => {
     if (path === relatedPath) return { items: rows, nextOffset: null };
+    if (path === "/projects/project-1/pages/page-1/documents?expectedWorkspaceId=workspace-1") return [];
     if (path === "/task/task-active?view=board") return active;
     if (path === "/column/project") return [];
     throw new Error(`Unexpected GET ${path}`);
@@ -77,12 +79,16 @@ function fixture() {
   });
 
   const refresh = () => act(async () => client.invalidateQueries({ queryKey: wikiKey(scope) }));
-  const render = (canWrite = true) =>
+  const render = (canWrite = true, panel: "tasks" | "documents" = "tasks") =>
     act(async () =>
       root.render(
         <QueryClientProvider client={client}>
           <WikiEntityProvider scope={scope}>
-            <PageRelations scope={scope} pageId="page-1" editor={null} canWrite={canWrite} />
+            {panel === "tasks" ? (
+              <PageRelations scope={scope} pageId="page-1" editor={null} canWrite={canWrite} />
+            ) : (
+              <PageDocuments scope={scope} pageId="page-1" canWrite={canWrite} />
+            )}
           </WikiEntityProvider>
         </QueryClientProvider>,
       ),
@@ -276,6 +282,22 @@ it("sends one scoped link for a double click before pending renders and restores
   expect(view.post).toHaveBeenCalledTimes(preReopenCalls);
 });
 
+it("keeps focus in another input while the saved task list refreshes", async () => {
+  const view = fixture();
+  const refresh = deferred<{ items: RelatedTask[]; nextOffset: null }>();
+  await chooseTask(view);
+  view.get.mockReturnValueOnce(refresh.promise);
+  await act(async () => view.link().click());
+  await until(() => expect(view.picker()).toBeNull());
+  expect(view.add().disabled).toBe(true);
+  const search = document.createElement("input");
+  view.host.append(search);
+  search.focus();
+  await act(async () => refresh.resolve({ items: [{ taskId: active.id, manual: true, count: 0 }], nextOffset: null }));
+  await until(() => expect(view.add().disabled).toBe(false));
+  expect(document.activeElement).toBe(search);
+});
+
 it("keeps the failed task choice until one explicit retry succeeds", async () => {
   const view = fixture();
   view.put.mockRejectedValueOnce(new Error("Fixture link failed"));
@@ -292,6 +314,34 @@ it("keeps the failed task choice until one explicit retry succeeds", async () =>
     [pinPath, undefined],
     [pinPath, undefined],
   ]);
+  expect(view.invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: wikiKey(scope) });
+});
+
+it("retains a pending task link across remount without blocking documents and allows retry after failure", async () => {
+  const view = fixture();
+  const pin = deferred<void>();
+  view.put.mockReturnValueOnce(pin.promise);
+  await chooseTask(view);
+  await act(async () => view.link().click());
+  expect(view.put).toHaveBeenCalledExactlyOnceWith(pinPath, undefined);
+  await view.render(true, "documents");
+  await until(() =>
+    expect(view.host.querySelector<HTMLButtonElement>('button[aria-label="Link a document"]')?.disabled).toBe(false),
+  );
+  await view.render();
+  await until(() => expect(view.host.textContent).toContain("No linked tasks."));
+  await act(async () => view.add().click());
+  expect(view.picker()).toBeNull();
+  expect(view.add().disabled).toBe(true);
+
+  await act(async () => pin.reject(new Error("Fixture link failed")));
+  await until(() => expect(view.add().disabled).toBe(false));
+  expect(view.invalidate).not.toHaveBeenCalled();
+  await chooseTask(view);
+  view.setRows([{ taskId: active.id, count: 0, manual: true }]);
+  await act(async () => view.link().click());
+  await until(() => expect(view.host.querySelector('button[aria-label="Unlink Active task"]')).not.toBeNull());
+  expect(view.put).toHaveBeenCalledTimes(2);
   expect(view.invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: wikiKey(scope) });
 });
 

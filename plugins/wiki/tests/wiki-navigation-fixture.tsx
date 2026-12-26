@@ -4,6 +4,7 @@ import { act, type ButtonHTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, vi } from "vitest";
 import type { WikiPage } from "../src/contracts.js";
+import type { RelatedTask } from "../src/domain/task-occurrences.js";
 import { WikiWorkspacePage } from "../src/web/components/workspace/wiki-page.js";
 import { wikiHref } from "../src/web/lib/navigation.js";
 import { forgetDraft } from "../src/web/lib/page-draft.js";
@@ -59,6 +60,7 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
     canRead: true,
     failSearch: false,
     readTrash: async (_project: string): Promise<WikiPage[]> => [],
+    readRelatedTasks: async (): Promise<RelatedTask[]> => [],
     readPage: async (project: string, id: string): Promise<WikiPage> => {
       const current = pages.get(project)?.find((item) => item.id === id);
       if (!current) throw apiError(404);
@@ -68,6 +70,7 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
   const get = vi.fn(async (path: string) => {
     const url = new URL(path, location.origin);
     if (url.pathname === "/project") return projects;
+    if (url.pathname === "/task/t") return { id: "t", title: "Check routes", projectId: "p", status: "doing" };
     const [, resource, project, section, id, feature, detail] = url.pathname.split("/");
     if (resource !== "projects") return [];
     if (!project) throw new Error(`Missing fixture project: ${path}`);
@@ -79,7 +82,7 @@ export function setupWikiNavigation(projectId: string, pageId: string | null = n
     if (section !== "pages") throw new Error(`Unexpected fixture endpoint: ${path}`);
     if (feature === "review" && detail === "summary") return { revision: 1, pending: 0, anchors: [] };
     if (feature === "review" && detail === "changes") return { revision: 1, threads: "1", suggestions: "1" };
-    if (feature === "related-tasks") return { items: [], nextOffset: null };
+    if (feature === "related-tasks") return { items: await fixture.readRelatedTasks(), nextOffset: null };
     if (feature) return [];
     if (id) return fixture.readPage(project, id);
     const query = url.searchParams.get("q")?.toLowerCase() ?? "";
