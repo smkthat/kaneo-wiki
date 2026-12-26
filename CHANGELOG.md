@@ -19,6 +19,12 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
+### Added
+
+- [Check stable Kaneo releases](docs/operations/compatibility-monitor.md) daily or on demand.
+  Review the source report and optionally qualify the exact published Wiki 0.4.1 archive
+  in an isolated disposable VM.
+
 ### Fixed
 
 - Keep newer edits and the warning about unsaved changes when an earlier
