@@ -284,3 +284,36 @@ test("withdrawn releases cannot block the queue and lookup errors retry historic
   const recovered = await scan(get, failed, base);
   assert.equal(recovered.pairs[pairKey(prev)].status, "incompatible");
 });
+
+test("replacing a release ID holds its tag across force, a new profile and an ID rollback", async () => {
+  const { get, pages } = upstream();
+  const state = await scan(get, null, base);
+  const tag = patch.tag_name;
+  const key = pairKey(second);
+  const replacement = { ...patch, id: 900 };
+  const index = pages[1].indexOf(patch);
+  pages[1][index] = replacement;
+  const held = await scan(get, state, base);
+  const changed = { ...profile, revision: profile.revision + 1 };
+  const bumped = await scan(get, held, { ...base, profile: changed });
+  assert.equal(bumped.pairs[pairKey(second, changed)], undefined);
+  assert.ok(held.holds[tag]);
+  assert.equal(held.ids[tag], patch.id);
+  for (const entry of [replacement, patch]) {
+    pages[1][index] = entry;
+    const forced = await scan(get, held, { ...base, tag, force: true });
+    assert.equal(forced.pairs[key].status, "hold");
+    assert.equal(forced.pairs[key].attempt, 1);
+  }
+});
+
+test("a tag keeps the first release ID even when its initial SHA lookup fails", async () => {
+  const { get, pages, refs } = upstream();
+  delete refs[patch.tag_name];
+  const failed = await scan(get, null, base);
+  refs[patch.tag_name] = second;
+  pages[1][pages[1].indexOf(patch)] = { ...patch, id: 901 };
+  const next = await scan(get, failed, base);
+  assert.equal(next.pairs[pairKey(second)], undefined);
+  assert.ok(next.holds[patch.tag_name]);
+});

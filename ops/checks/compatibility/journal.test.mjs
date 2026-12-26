@@ -1,4 +1,5 @@
 /** Exercise the real workflow entry and journal against an in-memory GitHub API. */
+import { pairKey } from "./monitor.mjs";
 import { run } from "./workflow.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,11 +19,12 @@ const tag = "v2.53.0";
 const upstream = "784f16fa3cf7535efecbfe4ed31d44e2f1a327f3";
 
 /** Simulate Git Data REST's ref and tree side effects. No outbound traffic. */
-function server() {
+function server(tag = "v2.53.0", sha = upstream) {
   const api = {
     ref: null,
+    sha,
     writes: 0,
-    listing: 0,
+    trees: 0,
     fail: false,
     async fetch(url, options) {
       const { pathname, search } = new URL(url);
@@ -32,16 +34,19 @@ function server() {
       if (options.method !== "GET") api.writes++;
       if (pathname.startsWith("/repos/usekaneo/kaneo/")) {
         if (pathname.endsWith("/releases")) {
-          api.listing++;
           if (api.fail) return Response.json({}, { status: 429 });
           return Response.json([
             { id: 1, tag_name: tag, published_at: "2026-12-13T21:24:26Z", draft: false, prerelease: false },
           ]);
         }
-        if (pathname.endsWith("/git/ref/tags/" + tag))
-          return Response.json({ ref: "refs/tags/" + tag, object: { type: "commit", sha: upstream } });
-        if (pathname.endsWith("/git/trees/" + upstream))
+        if (pathname.endsWith("/git/ref/tags/" + tag)) {
+          if (api.refFailure) return Response.json({}, { status: 503 });
+          return Response.json({ ref: "refs/tags/" + tag, object: { type: "commit", sha: api.sha } });
+        }
+        if (pathname.endsWith("/git/trees/" + upstream)) {
+          api.trees++;
           return Response.json({ truncated: false, tree: [{ type: "blob", path: "package.json" }] });
+        }
       }
       if (!pathname.startsWith(own)) throw new Error("Wrong repository");
       if (path === "git/ref/heads/develop") return Response.json({ object: { sha: env.GITHUB_SHA } });
@@ -136,4 +141,64 @@ test("only short scheduled or manual trusted jobs can inspect releases", () => {
     for (const step of job.steps.filter((s) => s.uses))
       assert.match(step.uses, /^actions\/(checkout|setup-node)@[0-9a-f]{40}$/);
   }
+});
+
+for (const action of ["claim", "verified"]) {
+  test("a moved SHA during " + action + " persists the hold even after the original SHA returns", async () => {
+    const candidate = "v2.55.0";
+    const sha = "a".repeat(40);
+    const api = server(candidate, sha);
+    const key = pairKey(sha);
+    api.ref = "1".repeat(40);
+    api.content = JSON.stringify({
+      schema: 1,
+      seed: [],
+      refs: { [candidate]: sha },
+      holds: {},
+      errors: [],
+      pairs: { [key]: { status: "waiting", tag: candidate, sha, id: 1 } },
+    });
+    const worker = { tag: candidate, sha, wiki: env.GITHUB_SHA, nonce: "b".repeat(32) };
+    const dispatch = (payload) =>
+      run(
+        {
+          ...env,
+          GITHUB_EVENT_NAME: "workflow_dispatch",
+          GITHUB_ACTOR: "smkthat",
+          WIKI_WORKER: JSON.stringify({ ...worker, ...payload }),
+        },
+        api.fetch,
+      );
+    if (action === "verified") await dispatch({ action: "claim" });
+    api.sha = "c".repeat(40);
+    const payload = { action, arch: "linux/arm64", image: "sha256:" + "d".repeat(64) };
+    await assert.rejects(dispatch(payload));
+    const held = JSON.parse(api.content);
+    assert.equal(held.pairs[key].status, "hold");
+    assert.ok(held.holds[candidate]);
+    api.sha = sha;
+    await assert.rejects(dispatch(payload));
+    await assert.rejects(dispatch({ action: "claim" }));
+    assert.deepEqual(JSON.parse(api.content), held);
+  });
+}
+
+test("a forced retry survives repeated tag lookup failures and is consumed by exactly one new attempt", async () => {
+  const api = server();
+  await run(env, api.fetch);
+  api.refFailure = true;
+  await run(
+    { ...env, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_ACTOR: "smkthat", WIKI_FORCE: "true", WIKI_TAG: tag },
+    api.fetch,
+  );
+  await run(env, api.fetch);
+  assert.equal(api.trees, 1);
+  assert.deepEqual(JSON.parse(api.content).errors, [tag]);
+  api.refFailure = false;
+  await run(env, api.fetch);
+  assert.equal(api.trees, 2);
+  assert.equal(JSON.parse(api.content).pairs[pairKey(upstream)].attempt, 2);
+  assert.deepEqual(JSON.parse(api.content).errors, []);
+  await run(env, api.fetch);
+  assert.equal(api.trees, 2);
 });

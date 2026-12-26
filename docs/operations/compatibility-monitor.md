@@ -2,9 +2,9 @@
 title: "Monitor stable Kaneo releases"
 description: "Read a source report, enable a durable journal and qualify an exact pair in a disposable guest."
 status: ACTIVE
-version: "1.0.0"
+version: "1.0.1"
 date: "2026-12-26"
-reason: "Document release discovery, guarded retries and separate qualification on an isolated local VM."
+reason: "Describe persistent release identity holds and recovery of interrupted manual retries."
 tags: [technical, wiki, plugins]
 ---
 
@@ -20,7 +20,9 @@ package, changes a pin or submits a PR.
 On the default branch `develop`, GitHub Actions checks [Kaneo releases](https://github.com/usekaneo/kaneo/releases)
 at 03:17 UTC. The owner can run **Check Kaneo release compatibility** on `develop` with an optional
 published `vX.Y.Z` tag. Use **force** with a tag to start a new attempt after review. Active leases
-and moved tags cannot be overridden. Leave **worker** empty.
+and identity holds cannot be overridden. Leave **worker** empty. With the journal enabled, a manual
+retry survives a temporary tag lookup failure until the next attempt starts. The report lists
+pending requests.
 
 The eight-minute job reads every page, skips drafts, prereleases and unrelated tags, resolves annotated
 and lightweight tags to commits, and inspects source as data. It checks Plugin Host startup, route
@@ -52,6 +54,10 @@ and set the repository variable `WIKI_COMPATIBILITY_LEDGER` to `true`. Only the 
 Treat its contents as public. Keep credentials, raw responses and guest logs out of the journal.
 
 The seed stores stable release IDs published before v2.53.0. The control itself is checked.
+The journal retains the first release ID and resolved commit per tag across profiles.
+A withdrawn release, replacement ID or moved SHA puts the tag on hold. The workflow saves a hold
+even when the change is first detected during a claim or result submission. Restoring the previous
+SHA or ID alone cannot clear it.
 Subsequent scans include every missing ID, even a late patch in an older series. Manual selection
 can include older tags. Incomplete listings, rate limits and conflicting IDs stop a scan without
 replacing the seed. Per-source failures retry on a subsequent scan after six hours. Runs serialize,

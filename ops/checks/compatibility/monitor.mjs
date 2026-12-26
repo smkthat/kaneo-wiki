@@ -20,11 +20,13 @@ export function pairKey(sha, p = profile) {
 
 /** Save a single attempt. Failed reads must not turn a candidate into a known incompatibility. */
 async function examine(get, state, release, sha, options) {
-  const { now, wiki, report, force, profile: p = profile } = options;
+  const { now, wiki, report, profile: p = profile } = options;
+  const force = state.retries[release.tag];
   const key = pairKey(sha, p);
   const old = state.pairs[key];
   if (old?.status === "running" && old.until > now) return;
   if (old && !force && old.status !== "running" && !(old.status === "infra" && now >= old.retryAt)) return;
+  delete state.retries[release.tag];
   let outcome;
   try {
     outcome = await inspect(get, sha, p.engine);
@@ -32,6 +34,25 @@ async function examine(get, state, release, sha, options) {
     outcome = { status: "infra", reason: "source-read-failed", retryAt: now + 6 * 3600_000 };
   }
   state.pairs[key] = { ...release, sha, ...p, wiki, report, at: now, attempt: (old?.attempt ?? 0) + 1, ...outcome };
+}
+
+/** Block every attempted profile of the tag, retaining the first observed discrepancy. */
+function hold(state, tag, reason, observed) {
+  state.holds[tag] ??= { reason, observed };
+  for (const record of Object.values(state.pairs)) {
+    if (record.tag !== tag) continue;
+    record.status = "hold";
+    record.reason = reason;
+  }
+}
+
+/** A rejected worker transition with verified identity evidence that the trusted writer must save. */
+export class ReleaseHold extends Error {
+  /** The state contains only the hold, never an accepted worker result. */
+  constructor(state, tag) {
+    super("Release identity changed for " + tag + ". Review the journal before resuming.");
+    this.state = state;
+  }
 }
 
 /** Validate a full listing before seeding history. Compare each selected tag to its first SHA, even for retries. */
@@ -46,18 +67,28 @@ export async function scan(get, previous, options) {
     .map((r) => r.id)
     .sort((a, b) => a - b);
   const state = structuredClone(previous ?? { schema: 1, seed, refs: {}, pairs: {}, holds: {} });
+  // Older journals stored the release ID on the pair. Keep the first known ID for every tag.
+  state.ids ??= {};
+  for (const record of Object.values(state.pairs)) state.ids[record.tag] ??= record.id;
+  for (const release of all.values()) state.ids[release.tag] ??= release.id;
+  for (const [name, id] of Object.entries(state.ids)) {
+    const current = all.get(name)?.id;
+    if (!state.holds[name] && current !== id) hold(state, name, "release-withdrawn-or-replaced", current ?? null);
+  }
+  state.retries ??= {};
+  if (force && !state.holds[tag]) state.retries[tag] = true;
   const selected = [...all.values()].filter(
-    (r) => !state.seed.includes(r.id) || r.tag === tag || state.refs[r.tag] || state.errors?.includes(r.tag),
+    (r) =>
+      !state.seed.includes(r.id) ||
+      r.tag === tag ||
+      state.refs[r.tag] ||
+      state.retries[r.tag] ||
+      state.errors?.includes(r.tag),
   );
   state.errors = [];
-  for (const record of Object.values(state.pairs)) {
-    if (all.get(record.tag)?.id !== record.id) {
-      record.status = "hold";
-      record.reason = "release-withdrawn-or-replaced";
-    }
-  }
   for (const release of selected) {
     const name = release.tag;
+    if (state.holds[name]) continue;
     let sha;
     try {
       sha = await resolveTag(get, name);
@@ -67,16 +98,11 @@ export async function scan(get, previous, options) {
     }
     const pinned = state.refs[name] ?? controls[name] ?? sha;
     state.refs[name] = pinned;
-    if (sha !== pinned || state.holds[name]) {
-      state.holds[name] = sha;
-      for (const record of Object.values(state.pairs))
-        if (record.tag === name) {
-          record.status = "hold";
-          record.reason = "tag-moved";
-        }
+    if (sha !== pinned) {
+      hold(state, name, "tag-moved", sha);
       continue;
     }
-    await examine(get, state, release, sha, { ...options, force: force && tag === name });
+    await examine(get, state, release, sha, options);
   }
   return state;
 }
@@ -126,8 +152,12 @@ export function summary(state, enabled) {
         ") |",
     );
   }
-  for (const [tag, sha] of Object.entries(state.holds))
-    rows.push("", "Hold " + tag + " (changed SHA " + sha + "). Review provenance.");
+  for (const [tag, evidence] of Object.entries(state.holds)) {
+    const reason =
+      typeof evidence === "string" ? "tag-moved " + evidence : evidence.reason + " " + (evidence.observed ?? "");
+    rows.push("", "Hold " + tag + " (" + reason + "). Review provenance.");
+  }
+  for (const tag of Object.keys(state.retries ?? {})) rows.push("", "Requested retry pending for " + tag + ".");
   for (const tag of state.errors)
     rows.push("", "Infrastructure failure resolving " + tag + ". Retry at the next scan.");
   return rows.join("\n") + "\n";
@@ -144,7 +174,18 @@ export async function transition(get, previous, { now, wiki, report }, message) 
   const pair = state.pairs[pairKey(sha)];
   assert.ok(pair?.tag === tag && !state.holds[tag] && state.refs[tag] === sha, "Unrecognized release");
   const all = await releases(get);
-  assert.ok(all.get(tag)?.id === pair.id && (await resolveTag(get, tag)) === sha, "Release identity changed");
+  const id = all.get(tag)?.id;
+  state.ids ??= {};
+  state.ids[tag] ??= pair.id;
+  if (id !== state.ids[tag] || id !== pair.id) {
+    hold(state, tag, "release-withdrawn-or-replaced", id ?? null);
+    throw new ReleaseHold(state, tag);
+  }
+  const current = await resolveTag(get, tag);
+  if (current !== sha) {
+    hold(state, tag, "tag-moved", current);
+    throw new ReleaseHold(state, tag);
+  }
   if (action === "claim") {
     assert.equal(pair.status, "waiting");
     Object.assign(pair, {

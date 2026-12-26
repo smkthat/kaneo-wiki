@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { api, readJournal, repository, saveJournal } from "./journal.mjs";
-import { scan, summary, transition } from "./monitor.mjs";
+import { ReleaseHold, scan, summary, transition } from "./monitor.mjs";
 import { commit } from "./upstream.mjs";
 
 /** Recheck workflow provenance and pin the approved Wiki checkout before touching the journal. */
@@ -27,9 +27,15 @@ export async function run(env, transport) {
   assert.ok(manual || !(worker || options.tag || options.force));
   assert.ok(!worker || (enabled && !options.tag && !options.force && worker.length <= 1024));
   const prior = enabled ? await readJournal(request) : { state: null };
-  const state = worker
-    ? await transition(upstream, prior.state, options, JSON.parse(worker))
-    : await scan(upstream, prior.state, options);
+  let state;
+  try {
+    state = worker
+      ? await transition(upstream, prior.state, options, JSON.parse(worker))
+      : await scan(upstream, prior.state, options);
+  } catch (error) {
+    if (enabled && error instanceof ReleaseHold) await saveJournal(request, prior, error.state);
+    throw error;
+  }
   if (enabled) await saveJournal(request, prior, state);
   return summary(state, enabled);
 }
@@ -39,7 +45,7 @@ if (import.meta.main) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, await run(process.env));
   } catch (error) {
     const reason =
-      error instanceof Error && /^GitHub API returned \d+;/.test(error.message)
+      error instanceof ReleaseHold || (error instanceof Error && /^GitHub API returned \d+;/.test(error.message))
         ? error.message
         : "Check workflow inputs, release metadata and journal integrity.";
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, "Compatibility check incomplete. " + reason + "\n");

@@ -58,6 +58,7 @@ async function submit(request, wait, message) {
   for (let retry = 0; retry < 60; retry++) {
     await wait(10000);
     const { state } = await readJournal(request);
+    assert.ok(!state.holds[message.tag], "Release held for provenance review");
     const pair = state.pairs[pairKey(message.sha)];
     if (pair?.nonce !== message.nonce) continue;
     if (message.action === "claim") {
