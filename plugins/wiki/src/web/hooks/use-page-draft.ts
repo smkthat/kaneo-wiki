@@ -61,7 +61,7 @@ export function usePageDraft({ scope, guard, formKey, page, onLeave, onSave }: P
     });
   }, [base, dirty, draft, guard, key, onLeave]);
 
-  /** A late save can forget its own draft but must leave the next editor's guard alone. */
+  /** Clear the stored draft by key without checking its version. Only a mounted editor clears its guard. */
   function clearDraft() {
     forgetDraft(key);
     if (mounted.current) clearLeaveGuard(guard);

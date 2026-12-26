@@ -45,7 +45,7 @@ test("offline prepare validates the receipt on repeat and preserves files on ref
   assert.equal(existsSync(output), false);
 
   const prepare = run("prepare");
-  assert.equal(prepare.status, 0, prepare.log);
+  assert.equal(prepare.status, 0);
   assert.deepEqual(
     prepare.writes.map(([kind, command]) => (kind === "image" ? command : kind)),
     ["build", "run", "run", "tag"],
