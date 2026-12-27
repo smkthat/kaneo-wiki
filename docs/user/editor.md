@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.9.1"
+version: "0.9.2"
 date: "2026-12-27"
-reason: "Describe automatic legacy conversion, visual history and exact original downloads."
+reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
 tags: [guide, wiki, plugins]
 ---
 
@@ -338,7 +338,7 @@ would combine. Keep generated `[asset](<…>)` destinations inside directives
 intact so exports can rewrite them. Use a fenced code block to show literal
 directives. Wiki checks the schema, attributes and URLs before rendering.
 Raw HTML, reference-style link definitions and unsupported directives may
-leave a page in source mode. Bold, italic or strikethrough wrappers around compact
+leave a page in source mode. Bold, italic, strikethrough or highlight wrappers around compact
 Inline/Mention tokens also stay in source mode to preserve their formatting.
 Use Download Markdown source to retain unsupported content before manual repair.
 

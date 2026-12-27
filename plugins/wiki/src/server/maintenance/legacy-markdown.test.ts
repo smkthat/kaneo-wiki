@@ -152,3 +152,32 @@ it("does not write a canonical projection above the current source size limit", 
   expect(result.status).toBe("unsupported");
   expect(result.content).toBe(source);
 });
+
+it("does not lex unrelated deep native source and diagnoses a failing legacy document locally", () => {
+  const native = "> ".repeat(10000) + "Example";
+  expect(convertLegacyMarkdown(native)).toEqual({ status: "unchanged", content: native });
+  const legacy = native + '\n\n:::wiki {"type":"paragraph"}';
+  expect(convertLegacyMarkdown(legacy)).toMatchObject({
+    status: "unsupported",
+    content: legacy,
+    code: "invalid_legacy",
+  });
+});
+it.each([":::wiki syntax 9", ":::wiki []", ":::wiki nope"])(
+  "diagnoses unknown standalone declarations without touching their original %s",
+  (source) => {
+    expect(convertLegacyMarkdown(source)).toMatchObject({
+      status: "unsupported",
+      content: source,
+      code: "unknown_directive",
+    });
+    const protectedSource = "~~~md\n" + source + "\n~~~";
+    expect(convertLegacyMarkdown(protectedSource)).toEqual({ status: "unchanged", content: protectedSource });
+  },
+);
+
+it("recognizes old directives immediately after a plain BOM", () => {
+  const source = '\uFEFF:::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t1"}}';
+  const result = convertLegacyMarkdown(source);
+  expect(result).toEqual({ status: "converted", content: "\uFEFF![[task:t1]]" });
+});

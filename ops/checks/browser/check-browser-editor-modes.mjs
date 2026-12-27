@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
+/** Wait for responsive media/font updates before measuring a new viewport. */
+async function settleLayout(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
 /** Require one icon-only mode group before the save action, on the same row. */
 async function checkHeader(form, saveName) {
   const header = form.locator(":scope > .wiki-document-toolbar");
@@ -14,11 +22,25 @@ async function checkHeader(form, saveName) {
     assert.equal((await button.textContent()).trim(), "");
     assert.ok(await button.getAttribute("aria-label"));
   }
-  const modeBox = await modes.boundingBox();
-  const saveBox = await header.getByRole("button", { name: saveName, exact: true }).boundingBox();
-  assert.ok(modeBox && saveBox);
-  assert.ok(Math.abs(modeBox.y + modeBox.height / 2 - saveBox.y - saveBox.height / 2) < 1);
-  assert.ok(modeBox.x + modeBox.width < saveBox.x);
+  const boxes = await header.evaluate((element, label) => {
+    const group = element.querySelector(".wiki-editor-modes");
+    const save = [...element.querySelectorAll("button")].find(
+      (button) => (button.getAttribute("aria-label") ?? button.textContent.trim()) === label,
+    );
+    if (!group || !save) return null;
+    const mode = group.getBoundingClientRect(),
+      action = save.getBoundingClientRect();
+    return {
+      mode: { x: mode.x, y: mode.y, width: mode.width, height: mode.height },
+      save: { x: action.x, y: action.y, width: action.width, height: action.height },
+      viewport: innerWidth,
+    };
+  }, saveName);
+  assert.ok(boxes);
+  const { mode: modeBox, save: saveBox } = boxes;
+  assert.ok(modeBox.width && saveBox.width);
+  assert.ok(Math.abs(modeBox.y + modeBox.height / 2 - saveBox.y - saveBox.height / 2) < 1, JSON.stringify(boxes));
+  assert.ok(modeBox.x + modeBox.width < saveBox.x, JSON.stringify(boxes));
   assert.equal(await form.locator(".wiki-panel-editor-field .wiki-editor-modes").count(), 0);
 }
 
@@ -56,6 +78,7 @@ export async function checkBrowserEditorModes({ login, api, url, options, fixtur
           document.documentElement.classList.toggle("light", theme === "light");
         }, theme);
         await owner.setViewportSize({ width, height: 900 });
+        await settleLayout(owner);
         await checkHeader(form, "Save");
         const cancel = await form.getByRole("button", { name: "Cancel", exact: true }).boundingBox();
         const modes = await form.locator(".wiki-editor-modes").boundingBox();
@@ -89,6 +112,7 @@ export async function checkBrowserEditorModes({ login, api, url, options, fixtur
           document.documentElement.classList.toggle("light", theme === "light");
         }, theme);
         await owner.setViewportSize({ width, height: 900 });
+        await settleLayout(owner);
         await checkHeader(live, "Done");
         await checkSpacing(live, true);
         const visualIcon = await live

@@ -2,6 +2,7 @@
 import type { MarkdownToken, MarkdownTokenizer } from "@tiptap/core";
 import { requireValid } from "../wiki-directive.js";
 import { readEntity } from "./schema.js";
+import { commonMarkLink } from "./native-link.js";
 
 const kind = "(user|task|page|project)";
 const id = "([A-Za-z0-9_-]{1,256})";
@@ -30,7 +31,7 @@ export const inlineTokenizer: MarkdownTokenizer = {
       requireValid(!/^(?:@\[|\[\[)(?:user|task|page|project):/.test(source));
       return;
     }
-    if (/^[([]/.test(source.slice(match[0].length))) return;
+    if (match[1] && commonMarkLink(source.slice(1))) return;
     const entityKind = match[1] ?? match[3];
     requireValid(!match[1] || entityKind === "user");
     return {

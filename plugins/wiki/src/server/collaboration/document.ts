@@ -69,11 +69,11 @@ export function seedDocument(source: string) {
 
 // Reject non-editor data before integration, including nested documents and
 // formatting keys that would otherwise be discarded by the schema.
-function validateUpdate(update: Uint8Array, schema: Schema) {
+function validateUpdate(update: Uint8Array, schema: Schema, stored = false) {
   const { structs } = Y.decodeUpdate(update);
-  requireValid(structs.length <= 50_000);
+  requireValid(stored || structs.length <= 50_000);
   for (const item of structs) {
-    requireValid(item.length > 0 && item.length <= MAX_CONTENT_LENGTH * 2);
+    requireValid(item.length > 0 && (stored || item.length <= MAX_CONTENT_LENGTH * 2));
     if (!(item instanceof Y.Item)) continue;
     const { content, parentSub } = item;
     // In the V1 wire format a string parent identifies a top-level
@@ -115,6 +115,49 @@ function checkTree(fragment: Y.XmlFragment, schema: Schema, depth = 0) {
   }
 }
 
+/** Inspect a complete saved model without allowing the binding to repair or discard its content. */
+function projectDocument(doc: Y.Doc, schema: Schema) {
+  const fragment = doc.getXmlFragment("default");
+  requireValid(!doc.store.pendingStructs && !doc.store.pendingDs && doc.share.size === 1);
+  checkTree(fragment, schema);
+  let repaired = false;
+  const observe = () => {
+    repaired = true;
+  };
+  doc.on("update", observe);
+  try {
+    const projected = yXmlFragmentToProseMirrorRootNode(fragment, schema);
+    requireValid(!repaired);
+    return projected;
+  } finally {
+    doc.off("update", observe);
+  }
+}
+
+/** Compare an unverified saved generation with the sole current C model before reuse. */
+export function inspectStoredDocument(source: string, state: Buffer): "match" | "mismatch" | "unsupported" {
+  return withEditor((editor) => {
+    let original;
+    try {
+      original = parseWikiMarkdown(editor, source);
+    } catch {
+      return "unsupported";
+    }
+    const doc = new Y.Doc();
+    try {
+      // A valid stored snapshot can compact many bounded edits into one large deleted range.
+      requireValid(state.length <= 4_000_000);
+      validateUpdate(state, editor.schema, true);
+      Y.applyUpdate(doc, state);
+      return original.eq(projectDocument(doc, editor.schema)) ? "match" : "mismatch";
+    } catch {
+      return "mismatch";
+    } finally {
+      doc.destroy();
+    }
+  });
+}
+
 // Always merge into an isolated copy. No failed update can leak into the next
 // request, even if the SQL transaction later rolls back.
 export function mergeDocument(source: string, state: Buffer, update: string) {
@@ -122,21 +165,12 @@ export function mergeDocument(source: string, state: Buffer, update: string) {
     const doc = new Y.Doc();
     try {
       const original = parseWikiMarkdown(editor, source);
-      const fragment = doc.getXmlFragment("default");
       Y.applyUpdate(doc, state);
+      requireValid(original.eq(projectDocument(doc, editor.schema)));
       const message = decode(update);
       validateUpdate(message, editor.schema);
       Y.applyUpdate(doc, message);
-      requireValid(!doc.store.pendingStructs && !doc.store.pendingDs && doc.share.size === 1);
-      checkTree(fragment, editor.schema);
-      // The binding repairs invalid elements by deleting them. Reject those
-      // transactions instead of accepting a projection with missing content.
-      let repaired = false;
-      doc.on("update", () => {
-        repaired = true;
-      });
-      const projected = yXmlFragmentToProseMirrorRootNode(fragment, editor.schema);
-      requireValid(!repaired);
+      const projected = projectDocument(doc, editor.schema);
       const content = original.eq(projected) ? source : serializeWikiMarkdown(editor, projected);
       requireValid(!content.includes("\0"));
       return { ...encode(doc), content };

@@ -10,7 +10,11 @@ import { checkWikiDocument, checkWikiShape, requireValid } from "../../shared/do
 
 export type LegacyConversion =
   | { status: "unchanged" | "converted"; content: string }
-  | { status: "unsupported"; content: string; code: "ambiguous_source" | "mixed_format" | "invalid_legacy" };
+  | {
+      status: "unsupported";
+      content: string;
+      code: "ambiguous_source" | "mixed_format" | "invalid_legacy" | "unknown_directive";
+    };
 const lexer = new Marked({ breaks: true, gfm: true });
 let codec: Editor | undefined;
 
@@ -79,18 +83,27 @@ function legacyDocument(instance: Editor, body: string) {
 
 /** Convert a recognized old document atomically in memory; failures return the exact untouched input and a safe code. */
 export function convertLegacyMarkdown(source: string): LegacyConversion {
-  const boundary = splitWikiSource(source);
-  if (boundary.kind === "ambiguous")
-    return /^:::wiki[ \t]+\{/m.test(source)
-      ? { status: "unsupported", content: source, code: "ambiguous_source" }
-      : { status: "unchanged", content: source };
-  const directives = lexer
-    .lexer(boundary.body)
-    .filter((token) => token.type === "paragraph" && /^:::wiki(?:\s|$)/.test(token.raw));
-  if (!directives.some((token) => /^:::wiki[ \t]+\{/.test(token.raw))) return { status: "unchanged", content: source };
-  if (directives.some((token) => /^:::wiki (?:rich|syntax)(?:\s|$)/.test(token.raw)))
-    return { status: "unsupported", content: source, code: "mixed_format" };
+  // Ordinary Markdown needs no old grammar; avoid its recursive lexer entirely.
+  if (!/^(?:\uFEFF)?:::wiki(?:[ \t]|$)/m.test(source)) return { status: "unchanged", content: source };
   try {
+    const boundary = splitWikiSource(source);
+    if (boundary.kind === "ambiguous") return { status: "unsupported", content: source, code: "ambiguous_source" };
+    const directives = lexer
+      .lexer(boundary.body)
+      .filter((token) => token.type === "paragraph" && /^:::wiki(?:\s|$)/.test(token.raw));
+    const legacy = directives.some((token) => /^:::wiki[ \t]+\{/.test(token.raw));
+    if (!legacy) {
+      const known = directives.every(
+        (token) =>
+          /^:::wiki (?:syntax 2|break)$/.test(token.raw.trimEnd()) ||
+          /^:::wiki rich[ \t]+\{[^\n]*$/.test(token.raw.trimEnd()),
+      );
+      if (!known) return { status: "unsupported", content: source, code: "unknown_directive" };
+      if (directives.length) inspectWikiSource(editor(), boundary.body);
+      return { status: "unchanged", content: source };
+    }
+    if (directives.some((token) => /^:::wiki (?:rich|syntax)(?:\s|$)/.test(token.raw)))
+      return { status: "unsupported", content: source, code: "mixed_format" };
     const instance = editor();
     const expected = legacyDocument(instance, boundary.body);
     const content = joinWikiSource(boundary.prefix, serializeWikiMarkdown(instance, expected));

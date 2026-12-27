@@ -60,7 +60,7 @@ unset POSTGRES_PASSWORD
     fi
     grep -Fq "$1" "$scratch/rejection"
   }
-  last=012_markdown_conversion.sql
+  last=013_collaboration_source.sql
   mv "$scratch/package/migrations/$last" "$scratch/$last"
   expect_refusal 'Incomplete installation migrations'
   [[ $(install_sql "SELECT to_regclass('wiki_migration') IS NULL") = t ]]

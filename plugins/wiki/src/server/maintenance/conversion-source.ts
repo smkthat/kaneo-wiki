@@ -35,7 +35,7 @@ export async function cacheConvertedSource(
     original_content: string;
     content: string | null;
     status: "converted" | "unsupported";
-    diagnostic: "ambiguous_source" | "mixed_format" | "invalid_legacy";
+    diagnostic: "ambiguous_source" | "mixed_format" | "invalid_legacy" | "unknown_directive";
   }>(
     "SELECT original_content,content,status,diagnostic FROM wiki_markdown_conversion WHERE workspace_id=$1 AND project_id=$2 AND page_id=$3 AND source_hash=$4 AND converter_version=$5",
     args,

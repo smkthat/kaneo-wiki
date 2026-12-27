@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.4.1"
+version: "1.4.2"
 date: "2026-12-27"
-reason: "Record maintenance-only decoding, canonical read views and stale-client recovery boundaries."
+reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
 tags: [technical, wiki, plugins]
 ---
 
@@ -221,7 +221,7 @@ The optional current syntax header is metadata, not a document node or a legacy
 reader selector. Clipboard validates raw fields before normalization and rejects
 non-user Mention. Existing `body-v1` review anchors keep their positions.
 
-The pinned Markdown manager applies `strong`, `em` and `del` only to text.
+The pinned Markdown manager applies `strong`, `em`, `del` and `highlight` only to text.
 Wiki rejects C Inline/Mention tokens nested under those wrappers before parsing,
 so they stay source-only instead of silently losing marks on a later edit.
 Marked atoms in explicit rich fallback remain lossless, as do authored text-link
@@ -237,7 +237,16 @@ and suggestions remain immutable. Exact originals are separate authorized API fi
 The decoder is absent from browser assets and request parsing. Stale manual bases
 before cutover and old Yjs generations are rejected; dirty draft recovery remains.
 
-Task parser version4 rebuilds derived rows under the existing locks after conversion.
+SQL013 retains incompatible collaboration generations separately. Before reuse, an
+unverified state is compared with the current C model. A matching state gains a
+revision certificate; ordinary polling then needs no Y.Doc allocation. A mismatch
+is retained before retirement and old clients receive the generation conflict.
+Unsupported current source follows the existing Markdown route. A C head whose
+state is retired keeps its source, revision and author. Updates independently verify
+the stored model before applying incoming data. Future parser/schema changes must
+invalidate existing revision certificates in their maintenance migration.
+
+Task parser version5 rebuilds derived rows under the existing locks after conversion.
 Unsupported source hides automatic matches while retaining manual pins. Maintenance
 and import share the same converter; import replay requires exact journal snapshots.
 See [maintenance and recovery](../operations/maintenance.md#compact-source-recovery).

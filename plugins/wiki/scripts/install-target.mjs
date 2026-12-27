@@ -58,7 +58,9 @@ export const requiredColumns = {
     "workspace_id,project_id,page_id,id,author_id,created_at,base_revision,content,note,group_id,status,decided_by,decided_at,decision_revision,original_content",
   wiki_asset: "workspace_id,project_id,page_id,id,filename,mime_type,size,object_key,status,created_at,linked",
   wiki_card_default: "workspace_id,project_id,kind,version,preferences",
-  wiki_collaboration: "workspace_id,project_id,page_id,generation,state,vector,body_only",
+  wiki_collaboration: "workspace_id,project_id,page_id,generation,state,vector,body_only,verified_revision",
+  wiki_collaboration_retained:
+    "workspace_id,project_id,page_id,generation,source_revision,source_content,state,vector,body_only,reason,retained_at",
   wiki_comment: "workspace_id,project_id,page_id,thread_id,id,author_id,body,created_at,updated_at",
   wiki_document_link: "workspace_id,project_id,page_id,id,title,url,created_at,target_project_id,target_page_id",
   wiki_material_head: "workspace_id,project_id,page_id,revision,asset_ids,task_ids,documents",
@@ -89,6 +91,7 @@ export const requiredKeys = {
   wiki_asset: ["p:workspace_id,project_id,page_id,id", "u:object_key"],
   wiki_card_default: ["p:workspace_id,project_id,kind"],
   wiki_collaboration: ["p:workspace_id,project_id,page_id", "u:generation"],
+  wiki_collaboration_retained: ["p:workspace_id,project_id,page_id,generation"],
   wiki_comment: ["p:workspace_id,project_id,page_id,thread_id,id"],
   wiki_document_link: ["p:workspace_id,project_id,page_id,id"],
   wiki_object_cleanup: ["p:object_key"],

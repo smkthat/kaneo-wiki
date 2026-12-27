@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.3.1"
+version: "1.3.2"
 date: "2026-12-27"
-reason: "Document explicit automatic Markdown maintenance, diagnostics, resume and retained originals."
+reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
 tags: [technical, wiki, plugins]
 ---
 
@@ -210,6 +210,7 @@ history. Keep unknown headers and history intact while diagnosing a refusal.
 | 010                                        | Saved task occurrences and index coverage. See [task index recovery](#task-links-after-a-database-outage).                                                   |
 | 011                                        | Optional project/page references for related Wiki documents                                                                                                  |
 | 012                                        | Retained originals, canonical history/proposal projections, head-cutover provenance and maintenance readiness                                                |
+| 013                                        | Retained incompatible collaboration generations and current-revision model certificates                                                                      |
 
 Existing links keep their title and URL. To persist verified target references
 for a project after migration 011, set `WIKI_DATABASE_URL` to the dedicated Wiki
@@ -289,7 +290,7 @@ The external database and bucket have separate lifecycles.
 ## Compact source recovery
 
 The preview has one C runtime codec. The normal explicit upgrade command above
-also performs automatic legacy conversion after SQL012 and before rebuilding task
+also performs automatic legacy conversion after SQL012/013 and before rebuilding task
 projections. Writers must remain stopped. No per-page action or second conversion
 command is required. The index-only `--rebuild-task-links` flag does not convert source.
 Ordinary startup does not upgrade existing source or schema.
@@ -304,6 +305,8 @@ node node_modules/kaneo-plugin-wiki/dist/migrate.mjs --dry-run-markdown
 
 Expect a JSON count summary and exit0. Dry-run source counts include repeated
 historical values; the apply summary counts newly persisted unique conversions.
+A deeply nested or otherwise failing individual document is diagnosed locally;
+unrelated valid pages still convert. Code examples are not treated as directives.
 It does not replace the backup/upgrade/restore rehearsal. The normal upgrade emits
 `markdown-maintenance` counts: visited pages, converted heads/sources and retained
 unsupported sources. It never prints source text or credentials.
@@ -313,13 +316,18 @@ suggestions, material snapshots and previous Yjs bytes remain retained. Canonica
 projections serve history, comparisons, review and restore; **Download original
 Markdown** retrieves the exact stored original, including BOM/YAML/CRLF. Non-user
 Mention becomes Inline reference; user Mention remains unchanged. Already canonical
-heads retain their bytes, revision and generation.
+heads retain their source bytes and revision. Matching C generations remain byte-unchanged.
+Unverified old states are compared with the current C model; incompatible generations
+are retained in `wiki_collaboration_retained` before retirement, including the exact
+source, revision, state/vector bytes and a bounded reason. The same guard protects
+opening and updates, including source that contains no old directive. A revision
+certificate keeps ordinary matching polls free of Y.Doc allocation.
 
 Conversion commits per page under the normal locks. Failure rolls back that page;
 completed pages resume without duplicate cutovers. A failed data phase leaves
 `wiki_markdown_state` incomplete. Guarded startup refuses with an instruction to
 complete Markdown maintenance; rerun the normal upgrade command, then verify startup.
-Malformed/ambiguous documents are retained with bounded diagnostics and count as a
+Malformed, unknown or ambiguous standalone directives are retained with bounded diagnostics and count as a
 completed diagnosed result. They keep **Download Markdown source** for manual repair.
 
 Converted heads invalidate old live generations. Existing tabs must reload after
@@ -329,7 +337,7 @@ indexes canonical heads; unsupported bodies hide automatic counts and retain man
 
 Use the [preview rollback boundary](compatibility.md#markdown-client-compatibility)
 and a complete matching pre-upgrade backup before changing packages. Restore the
-whole database and retained objects for an old package; SQL012 is additive, but its
+whole database and retained objects for an old package; SQL012/013 are additive, but its
 canonical heads are unreadable to older codecs. Never remove history or rewrite old
 revisions to simulate a downgrade. Project transfer carries conversion/provenance rows.
 

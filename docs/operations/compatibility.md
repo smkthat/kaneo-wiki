@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.3.1"
+version: "1.3.2"
 date: "2026-12-27"
-reason: "Define automatic maintenance conversion and full-backup rollback for the single-codec preview."
+reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
 tags: [reference, wiki, plugins]
 ---
 
@@ -28,7 +28,9 @@ tabs after an update; mixed preview versions are unsupported.
 
 Recognized old entity documents are converted during explicit
 [upgrade maintenance](maintenance.md#compact-source-recovery), with original
-revisions and files retained. The runtime has no legacy parsing path. Visual
+revisions and files retained. The runtime has no legacy parsing path. Stored Yjs models are checked against C
+before reuse; incompatible generations are retained and retired, while matching
+generations remain unchanged. Unsupported source uses the Markdown editor. Visual
 history/restore use validated C projections; the original download stays separate.
 Malformed or ambiguous records remain source-only with exact recovery. The explicit
 current rich fallback is `:::wiki rich <JSON>`.

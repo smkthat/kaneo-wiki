@@ -17,6 +17,7 @@ export const transferTables = [
   "wiki_document_link",
   "wiki_revision_material",
   "wiki_collaboration",
+  "wiki_collaboration_retained",
   "wiki_suggestion",
   "wiki_thread",
   "wiki_comment",

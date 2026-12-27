@@ -105,7 +105,7 @@ function baselineQuery(db, { rebuilding = false, backfill = false } = {}) {
         WHEN ${rebuilding} AND table_name IN ('wiki_revision','wiki_revision_material') THEN ' WHERE page_id<>''legacy-entities'' OR revision=1'
         ELSE '' END)
     FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('wiki_migration','wiki_material_head')
-    AND (NOT ${rebuilding} OR table_name NOT IN ('wiki_task_projection','wiki_task_occurrence'))
+    AND (NOT ${rebuilding} OR table_name NOT IN ('wiki_task_projection','wiki_task_occurrence','wiki_collaboration'))
     GROUP BY table_name ORDER BY table_name
   `,
   );
@@ -189,6 +189,10 @@ try {
       const before = restoreSnapshot(db);
       const query = baselineQuery(db);
       const original = contents(db, query);
+      const legacySession = sql(
+        db,
+        "SELECT generation,state,vector,coalesce((to_jsonb(c)->>'body_only')::boolean,false) FROM wiki_collaboration c WHERE page_id='page'",
+      );
       const legacyHead = sql(db, "SELECT to_jsonb(p)-'body_offset' FROM wiki_page p WHERE id='legacy-entities'");
       const upgradeQuery = baselineQuery(db, { rebuilding: true });
       const userData = contents(db, upgradeQuery);
@@ -209,6 +213,11 @@ try {
           "SELECT original_content=before_page->>'content' FROM wiki_markdown_conversion c JOIN wiki_markdown_cutover j USING(workspace_id,project_id,page_id,source_hash,converter_version) WHERE c.page_id='legacy-entities'",
         ),
         "t",
+      );
+      assert.equal(
+        sql(db, "SELECT generation,state,vector,body_only FROM wiki_collaboration_retained WHERE page_id='page'"),
+        legacySession,
+        "Retired legacy bytes must survive the upgrade exactly",
       );
       assert.equal(
         sql(db, "SELECT count(*) FROM wiki_collaboration WHERE body_only"),

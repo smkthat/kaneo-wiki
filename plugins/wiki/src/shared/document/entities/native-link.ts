@@ -18,8 +18,8 @@ function codeEnd(source: string, start: number) {
 }
 
 /** Find a balanced link resource without decoding text or interpreting any entity syntax. */
-export function commonMarkLink(source: string, lexer: Lexer): Tokens.Link | Tokens.Image | undefined {
-  if (!/^!?\[(?!\[)/.test(source) || !source.includes("](")) return;
+export function commonMarkLink(source: string, lexer?: Lexer): Tokens.Link | Tokens.Image | undefined {
+  if (!/^!?\[/.test(source) || !source.includes("](")) return;
   const start = source.startsWith("!") ? 1 : 0;
   let depth = 1;
   let closing = -1;
@@ -74,7 +74,14 @@ export function commonMarkLink(source: string, lexer: Lexer): Tokens.Link | Toke
     if (!node || (node.type !== "link" && node.type !== "image") || node.position?.end.offset !== raw.length) return;
     const text = source.slice(start + 1, closing);
     return node.type === "link"
-      ? { type: "link", raw, text, href: node.url, title: node.title ?? null, tokens: lexer.inlineTokens(text) }
-      : { type: "image", raw, text, href: node.url, title: node.title ?? null, tokens: lexer.inlineTokens(text) };
+      ? { type: "link", raw, text, href: node.url, title: node.title ?? null, tokens: lexer?.inlineTokens(text) ?? [] }
+      : {
+          type: "image",
+          raw,
+          text,
+          href: node.url,
+          title: node.title ?? null,
+          tokens: lexer?.inlineTokens(text) ?? [],
+        };
   }
 }

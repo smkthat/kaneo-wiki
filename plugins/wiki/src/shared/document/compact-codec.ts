@@ -115,7 +115,7 @@ export function inspectCompactTokens(editor: Editor, source: string) {
     if (token.type === "link" || token.type === "image") requireValid(isSafeWikiHref(token.href));
     if (token.type.startsWith("wikiEntity")) tokenEntity(token as MarkdownToken);
     // The pinned manager applies these marks only to text; keep marked atoms source-only rather than dropping marks.
-    if (token.type === "strong" || token.type === "em" || token.type === "del")
+    if (token.type === "strong" || token.type === "em" || token.type === "del" || token.type === "highlight")
       manager.instance.walkTokens(token.tokens ?? [], (child) => {
         requireValid(child.type !== "wikiEntityInline" && child.type !== "wikiEntityMention");
       });

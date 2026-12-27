@@ -66,7 +66,7 @@ try {
     ]);
   // The lock prevents concurrent UI and API writes during import.
   await client.query(
-    "LOCK TABLE wiki_page, wiki_revision, wiki_page_task, wiki_asset, wiki_document_link, wiki_revision_material, wiki_tag, wiki_page_tag, wiki_task_projection, wiki_task_occurrence, wiki_markdown_conversion, wiki_markdown_cutover, wiki_collaboration IN SHARE ROW EXCLUSIVE MODE",
+    "LOCK TABLE wiki_page, wiki_revision, wiki_page_task, wiki_asset, wiki_document_link, wiki_revision_material, wiki_tag, wiki_page_tag, wiki_task_projection, wiki_task_occurrence, wiki_markdown_conversion, wiki_markdown_cutover, wiki_collaboration, wiki_collaboration_retained IN SHARE ROW EXCLUSIVE MODE",
   );
   for (const { name, keys, rows } of tables) {
     if (!rows.length) continue;

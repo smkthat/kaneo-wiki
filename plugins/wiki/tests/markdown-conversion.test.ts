@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createDatabaseFixture } from "./integration/database.js";
 import { inspectWikiBody } from "../src/shared/document/markdown.js";
 import { splitWikiSource } from "../src/domain/source-body.js";
+import { rebuildTaskProjection } from "../src/server/store/task-projection.js";
 import { runMarkdownMaintenance, previewMarkdownMaintenance } from "../src/server/maintenance/markdown-maintenance.js";
 
 const dsn = process.env.WIKI_TEST_DATABASE_URL;
@@ -227,6 +228,40 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
     expect((await db.pool.query("SELECT revision,content FROM wiki_page WHERE id=$1", [page.id])).rows).toEqual(
       converted,
     );
+  });
+  it("completes dry-run and apply around a deeply nested revision and unknown declarations", async () => {
+    const page = await create("Ordinary current content");
+    const bad = "> ".repeat(10000) + 'Example\n\n:::wiki {"type":"paragraph"}';
+    await db.pool.query("UPDATE wiki_revision SET content=$2 WHERE page_id=$1", [page.id, bad]);
+    const valid = await create();
+    const unknown = await create(":::wiki syntax 9");
+    expect((await previewMarkdownMaintenance(db.pool)).unsupportedSources).toBeGreaterThan(0);
+    expect((await runMarkdownMaintenance(db.pool)).convertedPages).toBe(1);
+    expect((await db.pool.query("SELECT content FROM wiki_revision WHERE page_id=$1", [page.id])).rows[0].content).toBe(
+      bad,
+    );
+    expect((await db.pool.query("SELECT content FROM wiki_page WHERE id=$1", [valid.id])).rows[0].content).toContain(
+      "[[task:t1]]",
+    );
+    expect((await db.pool.query("SELECT content FROM wiki_page WHERE id=$1", [unknown.id])).rows[0].content).toBe(
+      ":::wiki syntax 9",
+    );
+    expect(
+      (await db.pool.query("SELECT diagnostic FROM wiki_markdown_conversion WHERE page_id=$1", [unknown.id])).rows[0]
+        .diagnostic,
+    ).toBe("unknown_directive");
+    expect((await db.pool.query("SELECT completed_at FROM wiki_markdown_state")).rows[0].completed_at).not.toBeNull();
+    expect((await runMarkdownMaintenance(db.pool)).convertedPages).toBe(0);
+  });
+  it("rebuilds prior parser4 native-label false matches even when the head is unchanged", async () => {
+    const page = await create("[[[task:t1]]](https://example.test/a)");
+    await db.pool.query("UPDATE wiki_task_projection SET parser_version=4,current=true WHERE page_id=$1", [page.id]);
+    await db.pool.query(
+      "INSERT INTO wiki_task_occurrence(workspace_id,project_id,page_id,task_id,occurrences,ordinal) VALUES('w1','p1',$1,'t1',1,0)",
+      [page.id],
+    );
+    await rebuildTaskProjection(db.pool);
+    expect((await db.pool.query("SELECT 1 FROM wiki_task_occurrence WHERE page_id=$1", [page.id])).rowCount).toBe(0);
   });
   it("retains trash state and leaves canonical heads and generations byte-unchanged", async () => {
     const trash = await create();

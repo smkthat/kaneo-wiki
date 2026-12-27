@@ -2,9 +2,9 @@
 title: "Installation and storage boundaries"
 description: "Explain the supported installation model and accepted limits of the first experimental package."
 status: ACTIVE
-version: "1.0.4"
+version: "1.0.5"
 date: "2026-12-27"
-reason: "Require completed data maintenance while preserving explicit existing-database upgrade authority."
+reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
 tags: [technical, wiki, plugins]
 ---
 
@@ -87,7 +87,8 @@ The owner accepted this limit for the test release; automatic upgrade with
 verified prerequisites is separate future work. The explicit migrator now also
 performs bounded automatic Markdown conversion, followed by task projection. It
 retains original history and a per-page checkpoint; infrastructure failure leaves
-data readiness incomplete and guarded startup refuses. Fresh initialization
+data readiness incomplete and guarded startup refuses. SQL013 also retains old
+collaboration states that do not match C before their generations are retired. Fresh initialization
 completes empty maintenance. See the [maintenance contract](../operations/maintenance.md#compact-source-recovery).
 
 A loaded plugin can recover when its database becomes available again. A plugin

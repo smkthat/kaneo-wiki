@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { scopeArgs, type Scope } from "../store/db.js";
 import { snapshot } from "../store/materials.js";
 import { refreshTaskProjection } from "../store/task-projection.js";
+import { reconcileStoredSession } from "../store/session-source.js";
 import {
   cacheConvertedSource,
   emptyConversionReport,
@@ -85,6 +86,8 @@ export async function migrateMarkdownPage(db: PoolClient, scope: Scope, pageId: 
   if (head.status === "converted") {
     await cutover(db, scope, pageId, page, head.content);
     report.convertedPages = 1;
+  } else {
+    await reconcileStoredSession(db, scope, { id: pageId, content: page.content, revision: page.revision });
   }
   return report;
 }

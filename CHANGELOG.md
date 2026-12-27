@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.9.1"
+version: "1.9.2"
 date: "2026-12-27"
-reason: "Record automatic legacy conversion, retained originals and guarded resumable maintenance."
+reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
 tags: [technical, wiki, plugins]
 ---
 
@@ -35,7 +35,15 @@ Releases. The document version in the header tracks edits to this log.
 - Offer exact original Markdown downloads independently of the converted view.
   Retain previous collaboration state and dirty drafts; reject stale pre-cutover
   writes. Interrupted maintenance resumes safely and incomplete startup is refused.
-  Malformed or ambiguous records retain source recovery and diagnostics.
+  Malformed, unknown or ambiguous records retain source recovery and diagnostics;
+  one deeply nested record cannot block unrelated conversion.
+- Retain incompatible pre-C collaboration states before retiring their generations.
+  Verify source/model correspondence before opening or applying updates, preserve
+  matching sessions and keep ordinary polling free of Y.Doc allocation.
+- Preserve full nested native link/image labels without false entity matches,
+  adjacent atoms and their task occurrences. Rebuild parser5 projections to repair
+  earlier cached matches. Keep highlighted atoms in source mode
+  when the pinned manager cannot preserve their marks; rich fallback stays lossless.
 
 ### Added
 
