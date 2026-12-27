@@ -5,12 +5,7 @@ import { Marked } from "marked";
 import { joinWikiSource, splitWikiSource } from "../../domain/source-body.js";
 import { createWikiExtensions, isSafeWikiHref } from "../../shared/document/markdown.js";
 import { inspectWikiSource, serializeWikiMarkdown } from "../../shared/document/markdown-codec.js";
-import {
-  checkWikiDocument,
-  checkWikiShape,
-  readDirective,
-  requireValid,
-} from "../../shared/document/wiki-directive.js";
+import { checkWikiDocument, checkWikiShape, requireValid } from "../../shared/document/wiki-directive.js";
 
 export type LegacyConversion =
   | { status: "unchanged" | "converted"; content: string }
@@ -70,7 +65,8 @@ function legacyDocument(instance: Editor, body: string) {
     requireValid(/^:::wiki[ \t]+\{/.test(line));
     const value: unknown = JSON.parse(line.slice(":::wiki".length));
     checkWikiShape(instance.schema, value);
-    const node = readDirective(instance.schema, JSON.stringify(normalized(value)));
+    const node = instance.schema.nodeFromJSON(normalized(value));
+    requireValid(node.isBlock && node.type !== instance.schema.topNodeType);
     blocks.push(node);
   }
   blocks.push(...nativeBlocks(instance, native.replace(/^\n\n/, "")));
