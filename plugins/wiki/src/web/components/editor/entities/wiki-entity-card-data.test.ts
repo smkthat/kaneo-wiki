@@ -80,6 +80,24 @@ describe("Kaneo task days", () => {
 });
 
 describe("Wiki entity card projections", () => {
+  it("keeps rich-node literal text opaque while hiding actual entity nodes and attributes", () => {
+    const literal = "Keep [[task:literal]] @[user:literal] ![[page:literal]] **plain** `code`";
+    const rich =
+      ":::wiki rich " +
+      JSON.stringify({
+        type: "paragraph",
+        content: [
+          { type: "text", text: literal, marks: [{ type: "wikiEntityLink", attrs: { id: "hidden-mark" } }] },
+          { type: "wikiEntityInline", attrs: { kind: "task", id: "hidden-node" } },
+        ],
+      });
+    expect(cardExcerpt("Before [[task:hidden]]\n\n" + rich + "\n\nAfter @[user:hidden]")).toBe(
+      "Before " + literal + " After",
+    );
+    expect(cardExcerpt("```md\n" + rich + "\n```\n\nAfter")).toBe("After");
+    expect(cardExcerpt(rich.slice(0, -3))).toBe("");
+  });
+
   it("omits compact entity metadata from excerpts while preserving protected code examples", () => {
     expect(cardExcerpt("Before [[task:secret]] and @[user:private]\n\n![[page:hidden]]{#anchor}\n\nAfter")).toBe(
       "Before and After",

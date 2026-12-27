@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.9.5"
+version: "1.9.6"
 date: "2026-12-27"
-reason: "Keep unknown-origin discussion quotes while disabling ambiguous targets and certifying new C ranges."
+reason: "Bound malformed-card recognition and keep rich-node text literal in excerpts after the latest review."
 tags: [technical, wiki, plugins]
 ---
 
@@ -55,6 +55,11 @@ Releases. The document version in the header tracks edits to this log.
   in an isolated disposable VM.
 
 ### Fixed
+
+- Keep malformed-card recognition bounded without changing standalone boundaries.
+  Preserve literal rich-node text in card excerpts while omitting entity metadata
+  and fenced examples.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
 
 - Revalidate old collaboration certificates after the stricter card grammar;
   retain unsupported generations before opening the Markdown recovery route.

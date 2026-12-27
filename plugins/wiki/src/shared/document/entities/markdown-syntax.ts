@@ -9,7 +9,9 @@ const id = "([A-Za-z0-9_-]{1,256})";
 const inline = new RegExp(`^(?:@\\[${kind}:${id}\\]|\\[\\[${kind}:${id}\\]\\])`);
 const card = new RegExp(`^ {0,3}!\\[\\[${kind}:${id}\\]\\](?:\\{#${id}\\})?[\\t ]*(?:\\n(?=\\n|$)|$)`);
 const literalCard = new RegExp(`^!\\[\\[${kind}:${id}\\]\\](?:\\{#[^}]*\\})?`);
-const reservedCard = new RegExp(`^ {0,3}!\\[\\[${kind}:${id}\\]\\](?:\\{#[^}\\n]*\\}?)?[\\t ]*(?:\\n(?=\\n|$)|$)`);
+const reservedCard = new RegExp(
+  `^ {0,3}!\\[\\[${kind}:${id}\\]\\](?:\\{#[^}\\n]*(?:\\}[\\t ]*)?|[\\t ]*)(?:\\n(?=\\n|$)|$)`,
+);
 const target = new RegExp(`^wiki:${kind}/${id}$`);
 
 /** Validate a token's target before it can become an editor reference. */
