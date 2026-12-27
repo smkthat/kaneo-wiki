@@ -26,7 +26,7 @@ function roundTrip(...content: JSONContent[]) {
   return source;
 }
 
-it.each(["", "  \n", "Title\r\n=====\r\n\r\nFirst\r\n", "~~~\n:::wiki {}\n~~~"])(
+it.each(["", "  \n", "Title\r\n=====\r\n\r\nFirst\r\n", "~~~\n:::wiki rich {}\n~~~"])(
   "keeps unchanged Markdown bytes (%j)",
   (source) => {
     open();
@@ -168,7 +168,7 @@ it("preserves literal syntax, neighboring lists, empty blocks and rich tables", 
     list,
     list,
     { type: "paragraph" },
-    { type: "paragraph", content: [{ type: "text", text: ":::wiki {}" }] },
+    { type: "paragraph", content: [{ type: "text", text: ":::wiki rich {}" }] },
     {
       type: "paragraph",
       content: [
@@ -199,21 +199,21 @@ it("preserves literal syntax, neighboring lists, empty blocks and rich tables", 
 });
 
 it.each([
-  ":::wiki {",
+  ":::wiki rich {",
   ":::wiki null",
-  '[title][r]\n\n[r]: /reference\n\n:::wiki {"type":"paragraph"}',
-  ':::wiki {"type":"image","attrs":{"src":"[asset](<javascript:alert(1)>)"}}',
-  ':::wiki {"type":"image","attrs":{"src":"   "}}',
-  ':::wiki {"type":"missing"}',
-  ':::wiki {"type":"paragraph","__proto__":{}}',
-  ':::wiki {"type":"paragraph","attrs":{"style":"position:absolute"}}',
-  ':::wiki {"type":"heading","attrs":{"level":8}}',
-  ':::wiki {"type":"image","attrs":{"src":"javascript:alert(1)"}}',
-  ':::wiki {"type":"embedBlock","attrs":{"url":"data:text/html,test"}}',
-  ':::wiki {"type":"image","attrs":{"src":"/ok","alt":["script",{},"alert(1)"]}}',
-  ':::wiki {"type":"paragraph","content":[{"type":"heading"}]}',
-  ':::wiki {"type":"paragraph","content":[{"type":"text","text":"x","marks":[{"type":"link","attrs":{"href":"/","rel":"opener"}}]}]}',
-  ':::wiki {"type":"paragraph","content":[{"type":"text","text":"x","marks":[{"type":"link","attrs":{"href":"javascript:alert(1)"}}]}]}',
+  '[title][r]\n\n[r]: /reference\n\n:::wiki rich {"type":"paragraph"}',
+  ':::wiki rich {"type":"image","attrs":{"src":"[asset](<javascript:alert(1)>)"}}',
+  ':::wiki rich {"type":"image","attrs":{"src":"   "}}',
+  ':::wiki rich {"type":"missing"}',
+  ':::wiki rich {"type":"paragraph","__proto__":{}}',
+  ':::wiki rich {"type":"paragraph","attrs":{"style":"position:absolute"}}',
+  ':::wiki rich {"type":"heading","attrs":{"level":8}}',
+  ':::wiki rich {"type":"image","attrs":{"src":"javascript:alert(1)"}}',
+  ':::wiki rich {"type":"embedBlock","attrs":{"url":"data:text/html,test"}}',
+  ':::wiki rich {"type":"image","attrs":{"src":"/ok","alt":["script",{},"alert(1)"]}}',
+  ':::wiki rich {"type":"paragraph","content":[{"type":"heading"}]}',
+  ':::wiki rich {"type":"paragraph","content":[{"type":"text","text":"x","marks":[{"type":"link","attrs":{"href":"/","rel":"opener"}}]}]}',
+  ':::wiki rich {"type":"paragraph","content":[{"type":"text","text":"x","marks":[{"type":"link","attrs":{"href":"javascript:alert(1)"}}]}]}',
   '<img src="https://example.test/x">',
   "[a][id]\n\n[id]: /legacy",
 ])("keeps invalid or legacy input in source mode (%s)", (source) => {
@@ -247,7 +247,7 @@ it("can encode syntax colliding with Markdown block boundaries and every combina
   }
   for (const text of [
     ":::wiki break",
-    ':::wiki {"type":"heading"}',
+    ':::wiki rich {"type":"heading"}',
     "<img src=x>",
     "  ",
     "[]()",
@@ -271,7 +271,7 @@ it("can encode syntax colliding with Markdown block boundaries and every combina
 it("rejects malformed or oversized attributes even if present in the schema", () => {
   open();
   for (const attrs of [{ alt: 10 }, { title: false }, { src: "mailto:test@example.org" }, { width: -10 }]) {
-    const source = ":::wiki " + JSON.stringify({ type: "image", attrs: { src: "/image", ...attrs } });
+    const source = ":::wiki rich " + JSON.stringify({ type: "image", attrs: { src: "/image", ...attrs } });
     expect(() => parseWikiMarkdown(editor, source)).toThrow();
   }
 });
@@ -279,7 +279,7 @@ it("rejects malformed or oversized attributes even if present in the schema", ()
 type Cell = { colspan?: number; rowspan?: number };
 function tableSource(rows: Cell[][]) {
   return (
-    ":::wiki " +
+    ":::wiki rich " +
     JSON.stringify({
       type: "table",
       content: rows.map((cells) => ({
@@ -318,7 +318,7 @@ it("limits expanded cell counts before allocating a table map", () => {
 it("requires CommonMark destinations for directive assets so ZIP export sees them", () => {
   open();
   for (const src of [path, "/api/wiki/assets/legacy"]) {
-    const image = (url: string) => `:::wiki ${JSON.stringify({ type: "image", attrs: { src: url } })}`;
+    const image = (url: string) => `:::wiki rich ${JSON.stringify({ type: "image", attrs: { src: url } })}`;
     expect(() => parseWikiMarkdown(editor, image(src))).toThrow();
     const wrapped = image(`[asset](<${src}>)`);
     expect(parseWikiMarkdown(editor, wrapped).firstChild?.attrs.src).toEqual(src);

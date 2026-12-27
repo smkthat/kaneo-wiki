@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.9"
-date: "2026-12-26"
-reason: "Record Wiki compatibility checks for Kaneo builds."
+version: "1.9.6"
+date: "2026-12-27"
+reason: "Bound malformed-card recognition and keep rich-node text literal in excerpts after the latest review."
 tags: [technical, wiki, plugins]
 ---
 
@@ -19,6 +19,35 @@ Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
 
+### Changed
+
+- Place icon-only Visual/Markdown controls in the header of new and existing
+  page editors. Use a text cursor for Visual editor and retain the pencil for
+  Suggest changes. Separate labels from the editor and linked tasks from attachments.
+- Use compact C as the only supported entity grammar. Mention is valid only for
+  users; inline references, text links and block cards support all entity kinds.
+- Preserve rich content through explicit `:::wiki rich <JSON>` fallback and validate
+  clipboard fields before normalization. Remove legacy writers, staged activation,
+  client-codec negotiation and format-conversion controls.
+- Automatically convert recognized old entity documents during explicit upgrade
+  maintenance and legacy import. Append canonical heads, retain raw history and
+  proposals, and use validated projections for visual history, review and restore.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65). Before upgrading, retain a
+  complete matching database/object backup and use matching browser/server preview
+  packages; follow [compact source recovery](docs/operations/maintenance.md#compact-source-recovery).
+- Offer exact original Markdown downloads independently of the converted view.
+  Retain previous collaboration state and dirty drafts; reject stale pre-cutover
+  writes. Interrupted maintenance resumes safely and incomplete startup is refused.
+  Malformed, unknown or ambiguous records retain source recovery and diagnostics;
+  one deeply nested record cannot block unrelated conversion.
+- Retain incompatible pre-C collaboration states before retiring their generations.
+  Verify source/model correspondence before opening or applying updates, preserve
+  matching sessions and keep ordinary polling free of Y.Doc allocation.
+- Preserve full nested native link/image labels without false entity matches,
+  adjacent atoms and their task occurrences. Rebuild parser6 projections to repair
+  earlier cached matches. Keep highlighted atoms in source mode
+  when the pinned manager cannot preserve their marks; rich fallback stays lossless.
+
 ### Added
 
 - [Check stable Kaneo releases](docs/operations/compatibility-monitor.md) daily or on demand.
@@ -27,6 +56,28 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Fixed
 
+- Keep malformed-card recognition bounded without changing standalone boundaries.
+  Preserve literal rich-node text in card excerpts while omitting entity metadata
+  and fenced examples.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
+
+- Revalidate old collaboration certificates after the stricter card grammar;
+  retain unsupported generations before opening the Markdown recovery route.
+  Preserve escaped literal card examples in excerpts.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
+
+- Keep EOF syntax declarations reversible after adding content, reject malformed
+  standalone card anchors, and omit compact entity metadata from card excerpts
+  while retaining protected code examples. Deliver delete-only collaboration
+  updates even when a material change made the revision certificate stale.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
+- Restore verified old discussion positions during maintenance and retain their
+  original coordinates before normalization. Show **Target needs verification**
+  when an unmarked range could refer to different fragments in the old and C
+  models; disable its navigation and highlights while preserving quotes, comments,
+  authors and timestamps. Certify new anchored discussions as C. Some older C
+  discussions without recorded provenance also require verification.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
 - Keep newer edits and the warning about unsaved changes when an earlier
   save finishes after you reopen the same page in the Markdown editor.
   [PR #60](https://github.com/smkthat/kaneo-wiki/pull/60)

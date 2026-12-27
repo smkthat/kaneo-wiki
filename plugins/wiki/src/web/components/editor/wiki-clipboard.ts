@@ -1,6 +1,6 @@
 import { Slice } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
-import { checkWikiDocument } from "../../../shared/document/wiki-directive.js";
+import { checkWikiDocument, checkWikiShape, requireValid } from "../../../shared/document/wiki-directive.js";
 
 const format = "application/x-kaneo-wiki+json";
 
@@ -25,7 +25,17 @@ export function pasteSelection(view: EditorView, event: ClipboardEvent) {
   // Check the final document before rendering any nodes from another clipboard.
   if (data && data.length <= 1_000_000) {
     try {
-      const slice = Slice.fromJSON(view.state.schema, JSON.parse(data));
+      const value: unknown = JSON.parse(data);
+      requireValid(value && typeof value === "object" && !Array.isArray(value));
+      const raw = value as Record<string, unknown>;
+      requireValid(Object.keys(raw).every((key) => ["content", "openStart", "openEnd"].includes(key)));
+      requireValid(Array.isArray(raw.content));
+      for (const key of ["openStart", "openEnd"])
+        requireValid(
+          raw[key] === undefined || (Number.isInteger(raw[key]) && Number(raw[key]) >= 0 && Number(raw[key]) <= 100),
+        );
+      for (const node of raw.content) checkWikiShape(view.state.schema, node, 0, false, false);
+      const slice = Slice.fromJSON(view.state.schema, raw);
       if (slice.size > 0 && slice.openStart <= 100 && slice.openEnd <= 100) {
         const tr = view.state.tr.replaceSelection(slice);
         checkWikiDocument(tr.doc);

@@ -1,10 +1,61 @@
-import { Marked, type Token } from "marked";
+/** Derive readable card fields without interpreting rich text children as new Markdown source. */
+import { Lexer, Marked, type Token } from "marked";
 import type { CustomField } from "../../../../card-preferences.js";
+import {
+  cardTokenizer,
+  inlineTokenizer,
+  literalCardTokenizer,
+} from "../../../../shared/document/entities/markdown-syntax.js";
+import { commonMarkLink } from "../../../../shared/document/entities/native-link.js";
 
-const lexer = new Marked({ gfm: true, breaks: true });
+const nativeLexer = new Lexer({ gfm: true, breaks: true });
+const lexer = new Marked({ gfm: true, breaks: true }).use({
+  extensions: [
+    {
+      name: "wikiExcerptLiteral",
+      level: "block",
+      start: () => -1,
+      tokenizer(source) {
+        const match = /^:::wiki\b([^\n]*)(?:\n|$)/.exec(source);
+        if (!match) return;
+        let text = "";
+        try {
+          const current = /^ rich\s+(.+)$/.exec(match[1] ?? "");
+          if (current?.[1]) text = directiveText(JSON.parse(current[1]));
+        } catch {
+          // Partial or malformed directives never expose their serialized fields.
+        }
+        return { type: "wikiExcerptLiteral", raw: match[0], text };
+      },
+    },
+    {
+      name: cardTokenizer.name,
+      level: "block",
+      start: cardTokenizer.start,
+      tokenizer: (source) => cardTokenizer.tokenize(source) ?? undefined,
+    },
+    {
+      name: inlineTokenizer.name,
+      level: "inline",
+      start: inlineTokenizer.start,
+      tokenizer: (source) => inlineTokenizer.tokenize(source) ?? undefined,
+    },
+    {
+      name: literalCardTokenizer.name,
+      level: "inline",
+      start: literalCardTokenizer.start,
+      tokenizer: (source) => literalCardTokenizer.tokenize(source) ?? undefined,
+    },
+    {
+      name: "wikiExcerptNativeLink",
+      level: "inline",
+      start: (source) => source.search(/!?\[/),
+      tokenizer: (source) => commonMarkLink(source, nativeLexer),
+    },
+  ],
+});
 
-// Wiki fallback blocks can contain entity IDs, URLs, and other metadata.
-// Read only the text children, never attrs, marks or serialized JSON.
+/** Read only literal text children; fallback attributes, marks and serialized metadata stay hidden. */
 function directiveText(node: unknown, depth = 0): string {
   if (!node || typeof node !== "object" || depth > 100) return "";
   if ("type" in node && node.type === "text" && "text" in node && typeof node.text === "string") return node.text;
@@ -12,8 +63,11 @@ function directiveText(node: unknown, depth = 0): string {
   return node.content.map((child) => directiveText(child, depth + 1)).join(" ");
 }
 
+/** Read ordinary Markdown tokens and opaque rich literals without retokenizing the latter. */
 function tokenText(token: Token): string {
   switch (token.type) {
+    case "wikiExcerptLiteral":
+      return "text" in token && typeof token.text === "string" ? token.text : "";
     case "image":
     case "html":
     case "code":
@@ -35,15 +89,9 @@ function tokenText(token: Token): string {
   return token.type === "text" || token.type === "codespan" || token.type === "escape" ? token.text : "";
 }
 
+/** Bound excerpt input and retain rich text as opaque block tokens inside the normal fence-aware lexer. */
 export function cardExcerpt(source: string) {
-  // A partial directive at the chunk boundary is discarded in full.
-  const markdown = source.slice(0, 32 * 1024).replace(/^\s*:::wiki\b(.*)$/gm, (_, raw) => {
-    try {
-      return `\n${directiveText(JSON.parse(raw))}\n`;
-    } catch {
-      return "\n";
-    }
-  });
+  const markdown = source.slice(0, 32 * 1024).replace(/^\s*:::wiki\b.*$/gm, (line) => `\n${line.trimStart()}\n`);
   try {
     return lexer.lexer(markdown).map(tokenText).join(" ").replace(/\s+/g, " ").trim().slice(0, 640);
   } catch {

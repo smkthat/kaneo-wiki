@@ -43,7 +43,7 @@ export const scoped = "workspace_id=$1 AND project_id=$2 AND page_id=$3";
 /** Read an existing revision or fail if the scoped revision cannot be found. */
 export async function contentAt({ db, args }: ReviewSession, revision: number) {
   const { rows } = await db.query<{ content: string }>(
-    `SELECT content FROM wiki_revision WHERE ${scoped} AND revision=$4`,
+    `SELECT content FROM wiki_canonical_revision WHERE ${scoped} AND revision=$4`,
     [...args, revision],
   );
   if (!rows[0]) throw missing();

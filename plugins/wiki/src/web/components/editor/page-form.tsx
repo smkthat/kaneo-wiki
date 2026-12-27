@@ -118,6 +118,7 @@ export function PageForm(props: PageSaveOptions & { initialSource?: boolean; onC
   const state = usePageSave(props);
   const { draft, dirty, change, clearDraft, pending, saveDisabled, save } = state;
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [modeTarget, setModeTarget] = useState<HTMLDivElement | null>(null);
   const assets = useAssetDownload(scope.projectId, page?.id ?? "");
   const [submitted, setSubmitted] = useState(false);
   const [discardTrigger, setDiscardTrigger] = useState<HTMLButtonElement | null>(null);
@@ -149,6 +150,7 @@ export function PageForm(props: PageSaveOptions & { initialSource?: boolean; onC
     <form className="wiki-panel-form" onSubmit={submit}>
       <div className="wiki-document-toolbar">
         <div className="wiki-panel-form-actions">
+          <div className="wiki-editor-mode-slot" ref={setModeTarget} />
           <Button
             disabled={pending}
             onClick={(event) => {
@@ -188,7 +190,9 @@ export function PageForm(props: PageSaveOptions & { initialSource?: boolean; onC
         <WikiEditor
           onEditor={setEditor}
           initialSource={initialSource}
-          editable={!pending}
+          editable
+          disabled={pending}
+          modeTarget={modeTarget}
           scope={scope}
           pageId={page?.id}
           onAssetClick={assets.onAssetClick}

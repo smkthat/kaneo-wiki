@@ -6,7 +6,7 @@ export function registerTaskRelationTests({ call, taskProjects, deliverMove, roo
     const taskId = "cursor-task";
     taskProjects.set(taskId, "p1");
     const card =
-      ":::wiki " +
+      ":::wiki rich " +
       JSON.stringify({
         type: "wikiEntityCard",
         attrs: { kind: "task", id: taskId },
@@ -54,7 +54,7 @@ export function registerTaskRelationTests({ call, taskProjects, deliverMove, roo
     const task = "/projects/p1/tasks/t2";
     const pin = (method: string) => call(`${task}/pages/${id}`, method);
     const attrs = { kind: "task", id: "t2" };
-    const content = ":::wiki " + JSON.stringify({ type: "wikiEntityCard", attrs });
+    const content = ":::wiki rich " + JSON.stringify({ type: "wikiEntityCard", attrs });
     expect(
       (
         await call(page, "PATCH", {

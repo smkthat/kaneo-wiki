@@ -101,8 +101,8 @@ it("toggles a Kaneo checkbox and reopens the corresponding Markdown", async () =
 it("switches the language of node controls without modifying the draft", async () => {
   const original = [
     "- [ ] Pending",
-    ':::wiki {"type":"wikiCallout","content":[{"type":"paragraph"}]}',
-    ':::wiki {"type":"details","content":[{"type":"detailsSummary","content":[{"type":"text","text":"Summary"}]},{"type":"detailsContent","content":[{"type":"paragraph"}]}]}',
+    ':::wiki rich {"type":"wikiCallout","content":[{"type":"paragraph"}]}',
+    ':::wiki rich {"type":"details","content":[{"type":"detailsSummary","content":[{"type":"text","text":"Summary"}]},{"type":"detailsContent","content":[{"type":"paragraph"}]}]}',
   ].join("\n\n");
   const onChange = vi.fn();
   const render = () => act(async () => fixture.root.render(<Draft original={original} onChange={onChange} />));
@@ -234,7 +234,7 @@ it("pastes clipboard text without embedding external HTML", async () => {
 });
 
 it("keeps a block without an ID byte-identical across visual and source tabs", async () => {
-  const original = ':::wiki {"type":"wikiCallout","content":[{"type":"paragraph"}]}';
+  const original = ':::wiki rich {"type":"wikiCallout","content":[{"type":"paragraph"}]}';
   const onChange = vi.fn<(markdown: string) => void>();
   await act(async () => fixture.root.render(<Draft original={original} onChange={onChange} />));
   await act(async () => {
@@ -252,7 +252,7 @@ it("keeps a block without an ID byte-identical across visual and source tabs", a
 
 it("edits Wiki directives as source and never automatically loads embedded media", async () => {
   const original =
-    ':::wiki {"type":"embedBlock","attrs":{"url":"https://www.youtube.com/watch?v=abc123","mode":"embed"}}';
+    ':::wiki rich {"type":"embedBlock","attrs":{"url":"https://www.youtube.com/watch?v=abc123","mode":"embed"}}';
   const onChange = vi.fn<(markdown: string) => void>();
   await act(async () => fixture.root.render(<Draft original={original} onChange={onChange} />));
   expect(fixture.host.querySelector("iframe,img")).toBeNull();
@@ -267,11 +267,11 @@ it("edits Wiki directives as source and never automatically loads embedded media
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(textarea, text);
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
     });
-  await setSource(":::wiki {");
-  expect(onChange).toHaveBeenLastCalledWith(":::wiki {");
+  await setSource(":::wiki rich {");
+  expect(onChange).toHaveBeenLastCalledWith(":::wiki rich {");
   await act(async () => visual.click());
   expect(fixture.host.querySelector(".wiki-editor-content")).toBeNull();
-  expect(textarea.value).toBe(":::wiki {");
+  expect(textarea.value).toBe(":::wiki rich {");
   await setSource(`## Changed\n\n${original.replace("abc123", "xyz789")}`);
   await act(async () => visual.click());
   expect(fixture.host.querySelector("h2")?.textContent).toBe("Changed");

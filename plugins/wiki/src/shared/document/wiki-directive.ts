@@ -16,7 +16,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Reject unknown fields and excessive nesting before ProseMirror can discard extra properties. */
-function checkShape(schema: Schema, value: unknown, depth = 0, mark = false) {
+export function checkWikiShape(schema: Schema, value: unknown, depth = 0, mark = false, assetWrappers = true) {
   requireValid(depth <= 100 && isRecord(value) && typeof value.type === "string");
   const types = mark ? schema.marks : schema.nodes;
   const type = types[value.type];
@@ -32,7 +32,7 @@ function checkShape(schema: Schema, value: unknown, depth = 0, mark = false) {
     requireValid(isRecord(value.attrs));
     for (const [key, attr] of Object.entries(value.attrs)) {
       requireValid(Object.hasOwn(type.spec.attrs ?? {}, key));
-      if (urlKey.test(key) && typeof attr === "string") {
+      if (assetWrappers && urlKey.test(key) && typeof attr === "string") {
         const destination = asset.exec(attr);
         // ZIP import/export only recognizes CommonMark destinations.
         requireValid(destination || !assetRoute.test(attr));
@@ -45,11 +45,11 @@ function checkShape(schema: Schema, value: unknown, depth = 0, mark = false) {
   }
   if ("marks" in value) {
     requireValid(Array.isArray(value.marks));
-    for (const item of value.marks) checkShape(schema, item, depth + 1, true);
+    for (const item of value.marks) checkWikiShape(schema, item, depth + 1, true, assetWrappers);
   }
   if ("content" in value) {
     requireValid(Array.isArray(value.content));
-    for (const child of value.content) checkShape(schema, child, depth + 1);
+    for (const child of value.content) checkWikiShape(schema, child, depth + 1, false, assetWrappers);
   }
 }
 
@@ -124,6 +124,7 @@ function checkAttrs(item: Node | Mark) {
         typeof attrs.id === "string" &&
         /^[A-Za-z0-9_-]{1,256}$/.test(attrs.id),
     );
+    if (type.name === "wikiEntityMention") requireValid(attrs.kind === "user");
   }
 }
 
@@ -162,7 +163,7 @@ export function checkWikiDocument(doc: Node) {
 
 export function readDirective(schema: Schema, source: string) {
   const value: unknown = JSON.parse(source);
-  checkShape(schema, value);
+  checkWikiShape(schema, value);
   const node = schema.nodeFromJSON(value);
   requireValid(node.isBlock && node.type !== schema.topNodeType);
   return node;
@@ -180,5 +181,5 @@ export function writeDirective(node: Node) {
       return token.replaceAll("<", "\\u003c").replaceAll("\x60", "\\u0060").replaceAll("](", "\\u005d(");
     },
   );
-  return `:::wiki ${content}`;
+  return `:::wiki rich ${content}`;
 }

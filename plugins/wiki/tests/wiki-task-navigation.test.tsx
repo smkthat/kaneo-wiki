@@ -10,7 +10,7 @@ it.each(["available", "unavailable"])(
   "keeps article focus after saving with an initially %s task link",
   async (state) => {
     const wiki = setupWikiNavigation("p", "a");
-    const content = ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t"}}';
+    const content = ':::wiki rich {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t"}}';
     wiki.pages.set("p", [{ ...fixturePage("a", "Overview", 0), content }]);
     const rows = [{ taskId: "t", count: 1, manual: false }];
     wiki.fixture.readRelatedTasks = async () => {

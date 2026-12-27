@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.7"
-date: "2026-12-26"
-reason: "Explain selection and focus when a suggestion comparison refreshes."
+version: "0.9.3"
+date: "2026-12-27"
+reason: "Explain retained quotes and available discussion actions when an old target requires verification."
 tags: [guide, wiki, plugins]
 ---
 
@@ -203,9 +203,9 @@ Wiki data. External HTML falls back to plain text. Use
 
 ## References and media
 
-Type `@` to mention a page, task, project or user. For other displays choose
+Type `@` to mention a user. To refer to a page, task, project or user, choose
 a card in **Insert block** or select text and choose **Link to Kaneo**.
-Pick **Inline reference**, **Mention**, **Text link** or **Block card**.
+Pick **Inline reference**, **Text link** or **Block card**; **Mention** is available for users.
 Use **Change reference display** to switch later. A text link keeps your
 wording. Search covers pages and tasks in this project and the projects and
 members available to you in this workspace.
@@ -295,10 +295,13 @@ If you still have read access,
 
 ## Markdown source
 
-Choose **Markdown** to finish pending live saves and switch to manual
-editing. The **Visual editor** and **Markdown source** tabs share this
-draft. Choose **Save** to publish it. Saving a replacement body restarts
-live editing.
+Use the icon-only mode control in the top action row on both new and existing
+pages. Hover or focus an icon for its name: the text cursor selects **Visual editor**,
+and the code brackets select **Markdown source**. The pencil remains **Suggest changes**.
+Choosing source finishes pending live saves before opening manual editing.
+The manual visual and source modes share the same draft. Choose **Save** to publish it.
+Saving a replacement body restarts live editing. Unsupported source keeps the visual
+mode disabled; both manual mode controls are disabled while a save is pending.
 
 After saving an existing Markdown page, focus moves to the article heading
 if you stayed on that page. If you reopen the same page in the same tab while a save is pending, you can
@@ -322,12 +325,12 @@ edits it writes ordinary Markdown wherever parsing it recreates the same
 content and formatting. Visual and live edits keep a leading horizontal rule
 in the page body, even when the following text looks like YAML. This also applies
 when deleting an introductory paragraph exposes a rule at the start of the page.
-A standalone `:::wiki` line carries a single block
+A standalone `:::wiki rich` line carries a single block
 as JSON when Markdown alone would lose information. Leave a blank line on
 each side. For example, this inserts an empty callout.
 
 ```markdown
-:::wiki {"type":"wikiCallout","content":[{"type":"paragraph"}]}
+:::wiki rich {"type":"wikiCallout","content":[{"type":"paragraph"}]}
 ```
 
 Preserve generated `:::wiki break` separators between blocks that Markdown
@@ -335,8 +338,42 @@ would combine. Keep generated `[asset](<…>)` destinations inside directives
 intact so exports can rewrite them. Use a fenced code block to show literal
 directives. Wiki checks the schema, attributes and URLs before rendering.
 Raw HTML, reference-style link definitions and unsupported directives may
-leave a page in source mode. Some formatting on atomic nodes also requires
-manual saving. Preserve the original before converting legacy content.
+leave a page in source mode. Bold, italic, strikethrough or highlight wrappers around compact
+Inline/Mention tokens also stay in source mode to preserve their formatting.
+Use Download Markdown source to retain unsupported content before manual repair.
+
+### Compact entity Markdown
+
+C is the only supported entity grammar in this experimental preview. Ordinary
+Markdown uses the same parser; no conversion action or compatibility package is
+needed. An optional first body line `:::wiki syntax 2` is current source metadata,
+not a selector between old and new codecs.
+
+| Display            | Compact spelling                           |
+| ------------------ | ------------------------------------------ |
+| User Mention       | `@[user:User_ID]`                          |
+| Inline reference   | `[[task:Task_ID]]`                         |
+| Authored text link | `[my **label**](wiki:page/Page_ID)`        |
+| Block card         | `![[project:Project_ID]]` on its own block |
+
+Inline, text-link and card support `user`, `task`, `page` and `project`.
+Use complete, case-sensitive IDs of 1–256 ASCII letters, digits, `_` or `-`.
+A generated card may end with `{#stable_block_id}`; preserve that anchor.
+Names and logins never resolve automatically. Code, math, escaped openers and
+ordinary link/image labels keep token-looking text literal. A card inside a
+sentence is literal. Rich attributes use the explicit `:::wiki rich` JSON fallback.
+Mention is valid only for users, including inside structured content.
+
+Recognized old `:::wiki {…}` entity documents are converted automatically during
+[upgrade maintenance](../operations/maintenance.md#compact-source-recovery). Old
+non-user Mention becomes Inline reference; user Mention stays Mention. Valid old
+pages and revisions open visually, and restoring an old revision creates C content.
+History offers **Download original Markdown** separately from the converted view,
+preserving BOM, YAML and line endings. Automatic revisions are labelled explicitly.
+
+Malformed or ambiguous old source stays unchanged with a maintenance diagnostic.
+Its unsupported view offers **Download Markdown source** for recovery and manual
+repair. Readers never need a per-page conversion action.
 
 ## Comments and suggestions
 
@@ -351,7 +388,11 @@ or pending suggestions. Hover for the count.
    The thread author can delete the whole discussion only when all remaining
    comments are theirs. Resolve a discussion to keep other authors' replies.
    Threads can overlap. **Text removed** keeps the discussion accessible
-   after its target disappears.
+   after its target disappears. **Target needs verification** means an older
+   discussion's original coordinate format cannot be determined safely. Its quote
+   and comments remain available for replying, resolving and reopening, but Wiki
+   does not navigate to or highlight an uncertain fragment. This can affect some
+   older C discussions whose coordinate origin was not recorded.
 2. Choose **Suggest changes** to work on a separate copy of the page body.
    Edit text, formatting or blocks, use **Preview changes**, add an optional
    note and choose **Send suggestions**. The proposal excludes title and

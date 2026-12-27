@@ -80,7 +80,7 @@ it("refuses CSS and remote resources smuggled through style attributes", () => {
         },
       ],
     };
-    expect(() => parseWikiMarkdown(editor, `:::wiki ${JSON.stringify(block)}`)).toThrow();
+    expect(() => parseWikiMarkdown(editor, `:::wiki rich ${JSON.stringify(block)}`)).toThrow();
   }
   editor.destroy();
 });

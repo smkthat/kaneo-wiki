@@ -13,6 +13,7 @@ import { publishedTaskOccurrences } from "../../../shared/document/task-source.j
 import { taskRows } from "../../../domain/task-occurrences.js";
 import { isDocumentUrl } from "../../../domain/document-url.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
+import { SourceDownload } from "../editor/source-download.js";
 import { assetDownloadPath } from "../materials/page-assets.js";
 import { readableTaskIds } from "../../fetchers/tasks.js";
 import { useWorkspaceApi } from "../../hooks/use-workspace-api.js";
@@ -182,7 +183,7 @@ export function RevisionPreview({
           <span className="wiki-history-key">{t(side === "before" ? "comparisonRemoved" : "comparisonAdded")}</span>
         )}
         <strong>{label}</strong>
-        <span>{author(value.authorId)}</span>
+        <span>{value.convertedFrom ? t("editorAutomaticConversion") : author(value.authorId)}</span>
         <time dateTime={value.createdAt}>{date.format(new Date(value.createdAt))}</time>
         {value.restoredFrom && <span>{t("comparisonRestored", { number: value.restoredFrom })}</span>}
       </header>
@@ -193,6 +194,13 @@ export function RevisionPreview({
         >
           <h3>{diff ? <HighlightedText parts={diff.title} /> : value.title}</h3>
           {!diff?.source && <HistoricalLabels source={value.content} />}
+          {(value.originalContent !== undefined || diff?.source) && (
+            <SourceDownload
+              source={value.originalContent ?? value.content}
+              revision={value.revision}
+              original={value.originalContent !== undefined}
+            />
+          )}
           {diff?.source ? (
             <pre className="wiki-history-source">
               <HighlightedText parts={diff.source} />

@@ -1,3 +1,4 @@
+/** Keep English and Russian review states and actions aligned. */
 import { defineLocale } from "../../../shared/i18n/locale.js";
 const english = {
   reviewTitle: "Review",
@@ -55,6 +56,7 @@ const english = {
     "This discussion changed. Keep your draft as a new page comment or copy it before canceling.",
   reviewStartDiscussion: "Start a new discussion",
   reviewTextRemoved: "Text removed",
+  reviewAnchorAmbiguous: "Target needs verification",
   reviewLineBreak: "Line break",
   reviewObject: "Object",
   reviewOnSuggestion: "On a suggestion",
@@ -171,6 +173,7 @@ const russian = defineLocale(english)({
     "Обсуждение изменилось. Начните новое обсуждение с этим текстом или скопируйте его перед отменой.",
   reviewStartDiscussion: "Начать новое обсуждение",
   reviewTextRemoved: "Текст удалён",
+  reviewAnchorAmbiguous: "Привязка требует проверки",
   reviewLineBreak: "Перенос строки",
   reviewObject: "Объект",
   reviewOnSuggestion: "К предложению",

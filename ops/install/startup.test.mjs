@@ -157,11 +157,11 @@ test("classify connection and statement failures without exposing stderr", async
 });
 
 test("guarded schema checks reject an incomplete restore even when the ledger is intact", async () => {
-  const { checkInstallSchema, requiredColumns, requiredKeys } =
+  const { checkInstallSchema, requiredColumns, requiredKeys, requiredViews } =
     await import("../../plugins/wiki/scripts/install-target.mjs");
   const rows = Object.entries(requiredColumns).map(([name, cols]) => ({
     name,
-    kind: name === "wiki_material_head" ? "v" : "r",
+    kind: requiredViews.includes(name) ? "v" : "r",
     columns: cols.split(","),
     keys: requiredKeys?.[name] ?? [],
     triggers:
@@ -216,4 +216,15 @@ test("enabled startup preserves original plugins and settings on repeated checks
       assert.deepEqual(settings, snapshot);
     }
   }
+});
+
+test("guarded startup requires completed Markdown data maintenance", async () => {
+  const { verifyMarkdownReady } = await import("../../plugins/wiki/scripts/install-target.mjs");
+  assert.doesNotThrow(() => verifyMarkdownReady({ version: 1, completed_at: "2026-01-01T00:00:00Z" }));
+  for (const row of [
+    undefined,
+    { version: 1, completed_at: null },
+    { version: 2, completed_at: "2026-01-01T00:00:00Z" },
+  ])
+    assert.throws(() => verifyMarkdownReady(row), /Markdown maintenance/);
 });

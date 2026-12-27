@@ -29,15 +29,38 @@ export async function inspectInstallTarget(client, files) {
     // An interrupted label transition requires the per-project maintenance procedure.
     const { rowCount } = await client.query("SELECT 1 FROM public.wiki_page WHERE body_offset IS NULL LIMIT 1");
     if (rowCount) throw new Error("Reconcile project labels before enabling Wiki");
+    const {
+      rows: [markdown],
+    } = await client.query("SELECT version,completed_at FROM public.wiki_markdown_state WHERE version=1");
+    verifyMarkdownReady(markdown);
   }
 }
+
+/** Refuse an incomplete data cutover on ordinary startup; explicit maintenance owns conversion. */
+export function verifyMarkdownReady(row) {
+  if (row?.version !== 1 || !row.completed_at)
+    throw new Error("Complete Wiki Markdown maintenance before enabling Wiki");
+}
+
+export const requiredViews = ["wiki_material_head", "wiki_canonical_revision", "wiki_canonical_suggestion"];
 
 // Column order matters for snapshots that select the material view as a row.
 export const requiredColumns = {
   wiki_migration: "name,checksum",
+  wiki_markdown_conversion:
+    "workspace_id,project_id,page_id,source_hash,converter_version,original_content,content,status,diagnostic,created_at",
+  wiki_markdown_cutover:
+    "workspace_id,project_id,page_id,revision,previous_revision,source_hash,converter_version,before_page,after_page,previous_generation,previous_state,previous_vector,previous_body_only,created_at",
+  wiki_markdown_state: "version,completed_at",
+  wiki_canonical_revision:
+    "workspace_id,project_id,page_id,revision,title,content,author_id,created_at,original_content,converted_from",
+  wiki_canonical_suggestion:
+    "workspace_id,project_id,page_id,id,author_id,created_at,base_revision,content,note,group_id,status,decided_by,decided_at,decision_revision,original_content",
   wiki_asset: "workspace_id,project_id,page_id,id,filename,mime_type,size,object_key,status,created_at,linked",
   wiki_card_default: "workspace_id,project_id,kind,version,preferences",
-  wiki_collaboration: "workspace_id,project_id,page_id,generation,state,vector,body_only",
+  wiki_collaboration: "workspace_id,project_id,page_id,generation,state,vector,body_only,verified_revision",
+  wiki_collaboration_retained:
+    "workspace_id,project_id,page_id,generation,source_revision,source_content,state,vector,body_only,reason,retained_at",
   wiki_comment: "workspace_id,project_id,page_id,thread_id,id,author_id,body,created_at,updated_at",
   wiki_document_link: "workspace_id,project_id,page_id,id,title,url,created_at,target_project_id,target_page_id",
   wiki_material_head: "workspace_id,project_id,page_id,revision,asset_ids,task_ids,documents",
@@ -56,15 +79,19 @@ export const requiredColumns = {
   wiki_task_occurrence: "workspace_id,project_id,page_id,task_id,occurrences,ordinal",
   wiki_task_projection: "workspace_id,project_id,page_id,body_hash,parser_version,supported,current",
   wiki_thread:
-    "workspace_id,project_id,page_id,id,author_id,created_at,suggestion_id,anchor_revision,anchor_from,anchor_to,quote,resolved_by,resolved_at,anchor_format",
+    "workspace_id,project_id,page_id,id,author_id,created_at,suggestion_id,anchor_revision,anchor_from,anchor_to,quote,resolved_by,resolved_at,anchor_format,original_anchor",
 };
 
 // ON CONFLICT needs an immediate, valid unique index on the actual column set.
 export const requiredKeys = {
   wiki_migration: ["p:name"],
+  wiki_markdown_conversion: ["p:workspace_id,project_id,page_id,source_hash,converter_version"],
+  wiki_markdown_cutover: ["p:workspace_id,project_id,page_id,revision"],
+  wiki_markdown_state: ["p:version"],
   wiki_asset: ["p:workspace_id,project_id,page_id,id", "u:object_key"],
   wiki_card_default: ["p:workspace_id,project_id,kind"],
   wiki_collaboration: ["p:workspace_id,project_id,page_id", "u:generation"],
+  wiki_collaboration_retained: ["p:workspace_id,project_id,page_id,generation"],
   wiki_comment: ["p:workspace_id,project_id,page_id,thread_id,id"],
   wiki_document_link: ["p:workspace_id,project_id,page_id,id"],
   wiki_object_cleanup: ["p:object_key"],
@@ -85,7 +112,7 @@ export function checkInstallSchema(rows) {
   const requiredTriggers = { wiki_page: "wiki_task_projection_changed", wiki_asset: "wiki_queue_deleted_asset" };
   for (const [name, columns] of Object.entries(requiredColumns)) {
     const row = rows.find((item) => item.name === name);
-    const kind = name === "wiki_material_head" ? "v" : "r";
+    const kind = requiredViews.includes(name) ? "v" : "r";
     if (
       row?.kind !== kind ||
       row.columns.join(",") !== columns ||

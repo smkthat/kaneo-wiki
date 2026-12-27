@@ -3,14 +3,17 @@ import { editSource } from "../../../domain/edit-source.js";
 import { joinWikiSource, splitWikiSource } from "../../../domain/source-body.js";
 import { readTags } from "../../../domain/tags.js";
 import { Tabs } from "@base-ui/react/tabs";
-import { Button, Textarea } from "@kaneo/plugin-sdk/ui";
+import { Textarea } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import type { Editor } from "@tiptap/core";
 import { TableOfContents } from "@tiptap/extension-table-of-contents";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { CodeXml, Info, PenLine } from "lucide-react";
+import { Info } from "lucide-react";
+import { createPortal } from "react-dom";
+import { EditorModeTabs } from "./editor-modes.js";
+import { SourceDownload } from "./source-download.js";
 import { type MouseEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { collaborativeExtensions } from "../../lib/live/extensions.js";
 import type { LiveSession } from "../../lib/live/session.js";
@@ -53,6 +56,8 @@ type WikiEditorProps = {
   session?: LiveSession;
   onEditor?: (editor: Editor | null) => void;
   initialSource?: boolean;
+  disabled?: boolean;
+  modeTarget?: HTMLElement | null;
 };
 
 function VisualEditor({
@@ -97,8 +102,8 @@ function VisualEditor({
   const editor = useEditor({
     extensions,
     onBeforeCreate: ({ editor }) => {
-      if (session) return;
-      editor.options.content = parseWikiMarkdown(editor, value).toJSON();
+      const doc = parseWikiMarkdown(editor, value);
+      if (!session) editor.options.content = doc.toJSON();
     },
     editable,
     immediatelyRender: false,
@@ -201,6 +206,7 @@ export function WikiEditor(props: WikiEditorProps) {
   const split = useMemo(() => splitWikiSource(value), [value]);
   const visual = {
     ...props,
+    editable: editable && !props.disabled,
     value: split.body,
     onChange: (body: string) => onChange?.(joinWikiSource(split.prefix, body)),
   };
@@ -216,6 +222,7 @@ export function WikiEditor(props: WikiEditorProps) {
     <p className="wiki-editor-notice" id={descriptionId}>
       <Info size={14} aria-hidden="true" />
       {t("editorSourceOnly")}
+      <SourceDownload source={value} revision={props.revision} />
     </p>
   );
 
@@ -240,22 +247,18 @@ export function WikiEditor(props: WikiEditorProps) {
       value={source ? "source" : "visual"}
       onValueChange={(mode) => setShowSource(mode === "source")}
     >
-      <Tabs.List className="wiki-editor-modes" aria-label={t("editorMode")}>
-        <Tabs.Tab value="visual" disabled={sourceOnly} render={<Button size="sm" variant="ghost" />}>
-          <PenLine size={14} aria-hidden="true" />
-          {t("editorVisual")}
-        </Tabs.Tab>
-        <Tabs.Tab value="source" render={<Button size="sm" variant="ghost" />}>
-          <CodeXml size={14} aria-hidden="true" />
-          {t("editorSource")}
-        </Tabs.Tab>
-      </Tabs.List>
+      {props.modeTarget === undefined ? (
+        <EditorModeTabs disabled={props.disabled} sourceOnly={sourceOnly} />
+      ) : props.modeTarget ? (
+        createPortal(<EditorModeTabs disabled={props.disabled} sourceOnly={sourceOnly} />, props.modeTarget)
+      ) : null}
       {notice}
       <Tabs.Panel value="visual" className="wiki-editor-panel">
         {!source && <VisualEditor {...visual} />}
       </Tabs.Panel>
       <Tabs.Panel value="source" className="wiki-editor-panel">
         <Textarea
+          disabled={props.disabled}
           aria-label={t("editorSource")}
           aria-describedby={sourceOnly ? descriptionId : undefined}
           className="wiki-editor-source"

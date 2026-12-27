@@ -20,6 +20,10 @@ export const installMigrations = {
   "009_project_tags.sql": "dcea9540cb6a89c147f335abfac0494b5d8d6a7d520494545c0042331019495e",
   "010_task_projection.sql": "38afce90847b872c3c192a440ab4ede7db4130437cbabdbbfae7f430541c6bb3",
   "011_document_targets.sql": "5f26a03ccf9eb2cb8c24d360efa3c24c58bbcdf77f5bfa2ba2ef279be0b034d6",
+  "012_markdown_conversion.sql": "a1242ddb002ace9854f2d6f64bcd2f7aa284d87ab78980709f025f24de963f07",
+  "013_collaboration_source.sql": "8a85525cea8da2960e1a6c940f54a4b4fe68076447eded27fab717f7a338947e",
+  "014_review_anchor_original.sql": "19e7f044395a7a46f5c591d834bcef4fead8438da92333723065ee37eb8f7476",
+  "015_revalidate_collaboration.sql": "0ae629dd46fe578573d75598e18e213b83b8ae6eadcfb0da4021e443a6a5f9a4",
 };
 
 export function checkMigrationList(names) {

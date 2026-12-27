@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.7"
-date: "2026-12-26"
-reason: "Record the task calendar adapter, runtime checks and conditions for removing the fallback."
+version: "1.4.5"
+date: "2026-12-27"
+reason: "Document conservative unknown-origin discussion mapping and server-authored C provenance."
 tags: [technical, wiki, plugins]
 ---
 
@@ -21,6 +21,8 @@ task links and settings.
 The [supported host](../development/setup.md#compatibility) supplies
 [React, React DOM and TanStack Query][shared].
 Wiki bundles Tiptap 3.32.0 and the [Kaneo editor](../../vendor/kaneo-editor/UPSTREAM.md).
+The compact reader uses the existing CommonMark parser for nested native link labels;
+its bundled dependencies are covered by the generated third-party notices.
 The local `parseWidth` checks the required digit capture before parsing it under
 `noUncheckedIndexedAccess`. The [width regression](../../plugins/wiki/tests/index-access.test.ts)
 covers pixel values, zero and other units. Remove the guard when the upstream
@@ -203,6 +205,73 @@ without updates and clears on restart.
 | `/sync/open` and `/sync` bodies                                            | 1,024 and 1,600,000 bytes respectively.                           |
 | [Base64 input](../../plugins/wiki/src/server/collaboration/protocol.ts)    | 1,500,000 characters per update and 64,000 per state vector.      |
 | [Stored Yjs data](../../plugins/wiki/src/server/collaboration/document.ts) | 4,000,000 bytes for the document and 48,000 for its state vector. |
+
+## Markdown codec admission
+
+All supported source uses one C reader/writer. Runtime and generated OpenAPI request
+schemas have no Markdown capability or activation fields. Source-only documents can
+still be stored and downloaded for repair; live sessions and proposals require a
+valid current model. Permissions, workspace ownership, revision preconditions and
+live generations remain independent server checks before changes.
+
+Thirteen entity combinations are supported: Mention for users, and inline/link/card
+for every kind. The writer validates model equality, preserves unchanged source bytes
+and uses explicit `:::wiki rich <JSON>` when native Markdown would lose information.
+The optional current syntax header is metadata, not a document node or a legacy
+reader selector. Clipboard validates raw fields before normalization and rejects
+non-user Mention. Existing `body-v1` review anchors keep their positions.
+
+The pinned Markdown manager applies `strong`, `em`, `del` and `highlight` only to text.
+Wiki rejects C Inline/Mention tokens nested under those wrappers before parsing,
+so they stay source-only instead of silently losing marks on a later edit.
+Marked atoms in explicit rich fallback remain lossless, as do authored text-link
+marks and protected literals. The regression lives in `compact-codec.test.ts`.
+Remove this guard only after an SDK upgrade preserves atom marks and the same
+native-source, rich-model and literal-boundary cases pass without it.
+
+The migration-only legacy decoder validates the original model, normalizes only
+non-user Mention, writes through C and verifies model equality. SQL012 stores scoped
+hash/version/source projections and immutable before/after head provenance, including
+previous Yjs state. Runtime history/review/restore query canonical views; raw revisions
+and suggestions remain immutable. Exact originals are separate authorized API fields.
+The decoder is absent from browser assets and request parsing. Stale manual bases
+before cutover and old Yjs generations are rejected; dirty draft recovery remains.
+
+SQL013 retains incompatible collaboration generations separately. Before reuse, an
+unverified state is compared with the current C model. A matching state gains a
+revision certificate; ordinary polling then needs no Y.Doc allocation. A mismatch
+is retained before retirement and old clients receive the generation conflict.
+Unsupported current source follows the existing Markdown route. A C head whose
+state is retired keeps its source, revision and author. Updates independently verify
+the stored model before applying incoming data. Future parser/schema changes must
+invalidate existing revision certificates in their maintenance migration.
+SQL015 performs this reset for the stricter standalone-card validation; matching
+state/vector bytes and generations survive revalidation, and unsupported states
+follow the existing retention/Markdown path.
+Revalidation sends a delta when the page revision differs even if state vectors
+match, because delete-only updates do not advance those vectors. The two-client
+regression is in `coderabbit-review.test.ts`.
+
+SQL014 retains a repaired thread's original anchor in `original_anchor`. Explicit
+maintenance validates it against the pre-C model and maps only a verified unchanged
+span into canonical coordinates. The original source, quote, author and timestamps
+stay retained; ambiguous ranges are not guessed. Runtime review continues using C
+without an old parser. C validity alone cannot establish the origin of an unmarked
+range. Maintenance compares both models and archives divergent or unprovable targets
+as ambiguous without changing their working coordinates. New discussions receive a
+server-authored C record in the same JSONB column. The response exposes only an
+optional `anchorStatus: "ambiguous"` and a null `mappedAnchor`, never the archive;
+summaries omit these highlights while retaining their pending count. Poll signals
+include provenance changes, so an open review refreshes after maintenance even if
+the page revision stays unchanged. Remove this maintenance fallback only after all retained
+installations have normalized their anchored history and recovery checks still pass.
+
+Task parser version6 rebuilds derived rows under the existing locks after conversion,
+including earlier matches from sources with malformed standalone card anchors.
+Unsupported source hides automatic matches while retaining manual pins. Maintenance
+and import share the same converter; import replay requires exact journal snapshots.
+See [maintenance and recovery](../operations/maintenance.md#compact-source-recovery).
+See [preview compatibility](../operations/compatibility.md#markdown-client-compatibility).
 
 ## Related documents
 

@@ -23,6 +23,24 @@ import { QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { ReviewTools } from "./review-tools.js";
 import { wikiKey } from "../../lib/wiki-data.js";
 
+it("keeps ambiguous quotes visible without navigation or highlighting in either locale", async () => {
+  await click("Review");
+  await click("Comments");
+  const ambiguous = { ...thread, anchorStatus: "ambiguous", mappedAnchor: { from: 1, to: 2, revision: 4, quote: "F" } };
+  await refresh([], [ambiguous]);
+  const quote = document.querySelector<HTMLButtonElement>(".wiki-review-quote");
+  expect(quote?.disabled).toBe(true);
+  expect(quote?.textContent).toContain("Target needs verification");
+  expect(quote?.textContent).toContain("Removed");
+  expect(quote?.textContent).not.toContain("Text removed");
+  expect(document.querySelector(".wiki-comment-mark")).toBeNull();
+  const t = switchToRussian();
+  await renderReview();
+  expect(document.querySelector(".wiki-review-quote")?.textContent).toContain("Привязка требует проверки");
+  expect(document.querySelector<HTMLButtonElement>(".wiki-review-quote")?.disabled).toBe(true);
+  expect(button(t("reviewReply"))?.disabled).toBe(false);
+});
+
 it("switches the review locale without replacing the comment draft or author content", async () => {
   await click("Review");
   await click("Comments");

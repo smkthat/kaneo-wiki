@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.1.5"
-date: "2026-12-26"
-reason: "Rehearse the host migration and restore the old image with its complete cold snapshot."
+version: "1.3.5"
+date: "2026-12-27"
+reason: "Preserve unknown discussion origins and suppress ambiguous targets while certifying newly created C ranges."
 tags: [technical, wiki, plugins]
 ---
 
@@ -209,6 +209,10 @@ history. Keep unknown headers and history intact while diagnosing a refusal.
 | 009                                        | Project label directory, page assignments and revision labels. See the [label upgrade procedure](compatibility.md#upgrade-to-the-build-with-project-labels). |
 | 010                                        | Saved task occurrences and index coverage. See [task index recovery](#task-links-after-a-database-outage).                                                   |
 | 011                                        | Optional project/page references for related Wiki documents                                                                                                  |
+| 012                                        | Retained originals, canonical history/proposal projections, head-cutover provenance and maintenance readiness                                                |
+| 013                                        | Retained incompatible collaboration generations and current-revision model certificates                                                                      |
+| 014                                        | Original discussion coordinates retained before verified normalization to the canonical model                                                                |
+| 015                                        | One-time revalidation of collaboration certificates issued before the stricter standalone-card grammar                                                       |
 
 Existing links keep their title and URL. To persist verified target references
 for a project after migration 011, set `WIKI_DATABASE_URL` to the dedicated Wiki
@@ -284,6 +288,85 @@ Never expire `assets/` or `import/`.
 
 No purge is required. Kaneo’s purge clears plugin storage and settings held in core.
 The external database and bucket have separate lifecycles.
+
+## Compact source recovery
+
+The preview has one C runtime codec. The normal explicit upgrade command above
+also performs automatic legacy conversion after SQL012–015 and before rebuilding task
+projections. Writers must remain stopped. No per-page action or second conversion
+command is required. The index-only `--rebuild-task-links` flag does not convert source.
+Guarded installed-package startup does not upgrade existing source or schema.
+The local `./wiki` development preview runs the migrator on startup, including
+Markdown conversion; see [Migrations](#migrations). Preserve its backup before restarting.
+
+On the restored rehearsal copy, preview source eligibility without applying SQL or
+writing conversion records. Dry-run requires the retained Wiki schema006 or later;
+the normal upgrade applies pending SQL before conversion. From the plugin runtime directory:
+
+```bash
+node node_modules/kaneo-plugin-wiki/dist/migrate.mjs --dry-run-markdown
+```
+
+Expect a JSON count summary and exit0. Dry-run source counts include repeated
+historical values; the apply summary counts newly persisted unique conversions.
+These source counts do not include coordinate-only discussion repairs.
+A deeply nested or otherwise failing individual document is diagnosed locally;
+unrelated valid pages still convert. Code examples are not treated as directives.
+It does not replace the backup/upgrade/restore rehearsal. The normal upgrade emits
+`markdown-maintenance` counts: visited pages, converted heads/sources and retained
+unsupported sources. It never prints source text or credentials.
+
+Valid old documents gain a new canonical head revision. Original revisions,
+suggestions, material snapshots and previous Yjs bytes remain retained. Canonical
+projections serve history, comparisons, review and restore; **Download original
+Markdown** retrieves the exact stored original, including BOM/YAML/CRLF. Non-user
+Mention becomes Inline reference; user Mention remains unchanged. Already canonical
+heads retain their source bytes and revision. Matching C generations remain byte-unchanged.
+Unverified old states are compared with the current C model; incompatible generations
+are retained in `wiki_collaboration_retained` before retirement, including the exact
+source, revision, state/vector bytes and a bounded reason. The same guard protects
+opening and updates, including source that contains no old directive. A revision
+certificate keeps ordinary matching polls free of Y.Doc allocation.
+SQL015 clears certificates issued under the earlier card grammar before this
+reconciliation. It keeps source and Yjs bytes; matching sessions are certified
+again without changing generation, while unsupported old states are retained
+before retirement. The guarded launcher requires this migration before startup.
+
+Maintenance also verifies old discussion ranges against their original document
+model before translating them into canonical body coordinates. SQL014 retains the
+original revision, range, quote, format and exact source hashes in
+`wiki_thread.original_anchor` before changing the working range. Comment text,
+authors and timestamps remain unchanged. Without recorded provenance, a valid C range
+alone does not prove which model created it. If both models are plausible but lead to
+different targets, or a valid old range cannot map uniquely, maintenance records an
+unknown, ambiguous origin in the same archive and leaves the working range intact.
+Review shows **Target needs verification**, keeps the quote and discussion actions,
+and suppresses navigation and highlights. Some unmarked C discussions can also need
+verification because their stored data is indistinguishable from pre-C coordinates.
+Unambiguous targets remain navigable; removed or invalid ranges stay unlinked.
+Repeated maintenance preserves existing archives. This pre-C reconstruction is confined
+to maintenance; runtime review reads use C only. New anchored discussions receive
+server-authored C provenance when created. Project transfer carries each archive with
+its scoped thread row. SQL001–015 remain unchanged; this policy adds no schema.
+
+Conversion commits per page under the normal locks. Failure rolls back that page;
+completed pages resume without duplicate cutovers. A failed data phase leaves
+`wiki_markdown_state` incomplete. Guarded startup refuses with an instruction to
+complete Markdown maintenance; rerun the normal upgrade command, then verify startup.
+Malformed, unknown or ambiguous standalone directives are retained with bounded diagnostics and count as a
+completed diagnosed result. They keep **Download Markdown source** for manual repair.
+
+Converted heads invalidate old live generations. Existing tabs must reload after
+an upgrade; a dirty old client is rejected and retains **Download draft**. Stale
+manual writes from before conversion are rejected too. The new task projection
+indexes canonical heads; unsupported bodies hide automatic counts and retain manual pins.
+
+Use the [preview rollback boundary](compatibility.md#markdown-client-compatibility)
+and a complete matching pre-upgrade backup before changing packages. Restore the
+whole database and retained objects for an old package; SQL012–014 are additive and
+SQL015 resets derived certificates, but its
+canonical heads are unreadable to older codecs. Never remove history or rewrite old
+revisions to simulate a downgrade. Project transfer carries conversion/provenance rows.
 
 ## Related documents
 

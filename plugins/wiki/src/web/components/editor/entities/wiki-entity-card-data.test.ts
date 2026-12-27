@@ -80,6 +80,37 @@ describe("Kaneo task days", () => {
 });
 
 describe("Wiki entity card projections", () => {
+  it("keeps rich-node literal text opaque while hiding actual entity nodes and attributes", () => {
+    const literal = "Keep [[task:literal]] @[user:literal] ![[page:literal]] **plain** `code`";
+    const rich =
+      ":::wiki rich " +
+      JSON.stringify({
+        type: "paragraph",
+        content: [
+          { type: "text", text: literal, marks: [{ type: "wikiEntityLink", attrs: { id: "hidden-mark" } }] },
+          { type: "wikiEntityInline", attrs: { kind: "task", id: "hidden-node" } },
+        ],
+      });
+    expect(cardExcerpt("Before [[task:hidden]]\n\n" + rich + "\n\nAfter @[user:hidden]")).toBe(
+      "Before " + literal + " After",
+    );
+    expect(cardExcerpt("```md\n" + rich + "\n```\n\nAfter")).toBe("After");
+    expect(cardExcerpt(rich.slice(0, -3))).toBe("");
+  });
+
+  it("omits compact entity metadata from excerpts while preserving protected code examples", () => {
+    expect(cardExcerpt("Before [[task:secret]] and @[user:private]\n\n![[page:hidden]]{#anchor}\n\nAfter")).toBe(
+      "Before and After",
+    );
+    expect(cardExcerpt("Keep `[[task:literal]]` and `![[page:literal]]`\n\n```md\n![[task:hidden]]\n```")).toBe(
+      "Keep [[task:literal]] and ![[page:literal]]",
+    );
+    expect(cardExcerpt("[Readable label](wiki:task/secret)")).toBe("Readable label");
+    expect(cardExcerpt("[[[task:literal]]](https://example.test/guide)")).toBe("[[task:literal]]");
+    expect(cardExcerpt(String.raw`before \![[task:hidden]]{#anchor} after`)).toBe(
+      "before ![[task:hidden]]{#anchor} after",
+    );
+  });
   it("uses local days for timestamps and preserves calendar-only custom dates", () => {
     const midnight = new Date(2026, 11, 19, 0, 0);
     const evening = new Date(2026, 11, 19, 23, 59);
@@ -131,7 +162,7 @@ describe("Wiki entity card projections", () => {
   });
 
   it("caches a plain excerpt and exact counts instead of retaining the task or page source", async () => {
-    const source = '# Review\n\n- [x] ship\n- [ ]\n\n:::wiki {"type":"wikiEntityCard","attrs":{"id":"secret"}}';
+    const source = '# Review\n\n- [x] ship\n- [ ]\n\n:::wiki rich {"type":"wikiEntityCard","attrs":{"id":"secret"}}';
     const scope = { userId: "u", projectId: "p", workspaceId: "w" };
     const apis = {
       kaneo: api({
@@ -202,9 +233,9 @@ describe("Wiki entity card projections", () => {
     const source = [
       "# Team **report**",
       "[Roadmap](https://internal.invalid/secret) ![Hidden](https://example.test/asset)",
-      ':::wiki {"type":"wikiEntityCard","attrs":{"id":"secret"}}',
-      ':::wiki {"type":"paragraph","content":[{"type":"text","text":"Approved","marks":[{"type":"wikiEntityLink","attrs":{"id":"secret"}}]}]}',
-      ':::wiki {"type":"paragraph","attrs":{"id":"truncated',
+      ':::wiki rich {"type":"wikiEntityCard","attrs":{"id":"secret"}}',
+      ':::wiki rich {"type":"paragraph","content":[{"type":"text","text":"Approved","marks":[{"type":"wikiEntityLink","attrs":{"id":"secret"}}]}]}',
+      ':::wiki rich {"type":"paragraph","attrs":{"id":"truncated',
     ].join("\n\n");
     expect(cardExcerpt(source)).toBe("Team report Roadmap Approved");
   });

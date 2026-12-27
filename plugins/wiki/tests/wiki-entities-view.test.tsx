@@ -344,7 +344,7 @@ it("localizes built-in roles and project counts and leaves custom roles and stat
   expect(host.textContent).toContain(`${ru("entityMember")}, QA_Lead`);
 });
 
-it("inserts a mention with the editor keyboard and uses only the reference ID", async () => {
+it("queries only members and inserts a user mention with the editor keyboard", async () => {
   pageSearch.mockClear();
   await act(async () => root.render(<Fixture editable value="<p>See</p>" />));
   if (!editor) throw new Error("Editor was not mounted");
@@ -353,22 +353,17 @@ it("inserts a mention with the editor keyboard and uses only the reference ID", 
   await act(async () => {
     current.view.focus();
     current.commands.setTextSelection(4);
-    current.commands.insertContent(" @machine");
+    current.commands.insertContent(" @review");
   });
-  await vi.waitFor(() => expect(document.querySelector('[role="option"]')?.textContent).toContain(task.title));
-  await vi.waitFor(() => {
-    const queries = pageSearch.mock.calls.map(([path]) => new URL(path, "https://example.test").searchParams);
-    expect(queries.some((q) => q.get("q") === "machine" && q.get("expectedWorkspaceId") === scope.workspaceId)).toBe(
-      true,
-    );
-  });
+  await vi.waitFor(() => expect(document.querySelector('[role="option"]')?.textContent).toContain(user.name));
+  expect(pageSearch).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(surface);
   expect(surface.getAttribute("aria-activedescendant")).not.toBeNull();
   expect(document.querySelector(".wiki-entity-picker")?.textContent).not.toContain("Private project task");
   await act(async () => key(surface, "Enter"));
   expect(current.getJSON().content?.[0]?.content).toEqual([
     { type: "text", text: "See " },
-    { type: entityNames.mention, attrs: { kind: "task", id: task.id } },
+    { type: entityNames.mention, attrs: { kind: "user", id: user.id } },
     { type: "text", text: " " },
   ]);
   expect(document.querySelector(".wiki-entity-picker")).toBeNull();

@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.1.7"
-date: "2026-12-26"
-reason: "Identify the WebKit task panel failure on both tested host and package pairs."
+version: "1.3.2"
+date: "2026-12-27"
+reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
 tags: [reference, wiki, plugins]
 ---
 
@@ -18,6 +18,28 @@ For an existing server, check the exact Kaneo source revision before installing 
 > Installation, migration and rollback can interrupt service or lose data.
 > Test on a separate instance and verify a restore before switching.
 > Wiki comes without warranty. See the [MIT license](../../LICENSE).
+
+## Markdown client compatibility
+
+This experimental preview supports one [canonical entity grammar](../user/editor.md#compact-entity-markdown).
+It has no legacy codec, compatibility writer, staged activation or client-version
+negotiation. Use the same package for the browser and server and reload existing
+tabs after an update; mixed preview versions are unsupported.
+
+Recognized old entity documents are converted during explicit
+[upgrade maintenance](maintenance.md#compact-source-recovery), with original
+revisions and files retained. The runtime has no legacy parsing path. Stored Yjs models are checked against C
+before reuse; incompatible generations are retained and retired, while matching
+generations remain unchanged. Unsupported source uses the Markdown editor. Visual
+history/restore use validated C projections; the original download stays separate.
+Malformed or ambiguous records remain source-only with exact recovery. The explicit
+current rich fallback is `:::wiki rich <JSON>`.
+
+Back up the complete installation before changing preview packages. A package that
+cannot read current C content requires its matching complete backup for rollback;
+restore the database and retained objects together. Do not rewrite history to
+simulate an older format. Revision restore retains the usual administrator permission
+and revision precondition.
 
 ## Check compatibility first
 

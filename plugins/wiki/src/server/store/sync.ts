@@ -6,11 +6,12 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { WikiPage } from "../../contracts.js";
 import type { SyncOpen, SyncInput, SyncResult } from "../../sync.js";
-import { seedDocument, mergeDocument, diff, readVector, type StoredDocument } from "../collaboration/document.js";
+import { seedDocument, mergeDocument, diff, readVector } from "../collaboration/document.js";
 import { conflict, fullPage, inScope, metadata, missing, scopeArgs, transaction, type Scope } from "./db.js";
 import { changeDocument } from "./pages.js";
+import { reconcileStoredSession, type StoredSession } from "./session-source.js";
 
-type Session = StoredDocument & { generation: string; body_only: boolean };
+type Session = StoredSession;
 const key = "workspace_id=$1 AND project_id=$2 AND page_id=$3";
 
 async function lockedPage(db: PoolClient, scope: Scope, id: string) {
@@ -26,7 +27,10 @@ async function lockedPage(db: PoolClient, scope: Scope, id: string) {
   // concurrent writer's commit is visible under READ COMMITTED.
   const {
     rows: [session],
-  } = await db.query<Session>(`SELECT generation,state,vector,body_only FROM wiki_collaboration WHERE ${key}`, args);
+  } = await db.query<Session>(
+    `SELECT generation,state,vector,body_only,verified_revision FROM wiki_collaboration WHERE ${key}`,
+    args,
+  );
   return { page, session, args };
 }
 
@@ -38,15 +42,17 @@ function liveBody(content: string) {
   }
 }
 
-async function startSession(db: PoolClient, args: string[], content: string) {
+async function startSession(db: PoolClient, args: string[], content: string, revision: number) {
   const session = {
     generation: randomUUID(),
+    body_only: true,
+    verified_revision: revision,
     ...seedDocument(liveBody(content).body),
   };
   await db.query(
-    `INSERT INTO wiki_collaboration(workspace_id,project_id,page_id,generation,state,vector,body_only) VALUES($1,$2,$3,$4,$5,$6,true)
-	ON CONFLICT (workspace_id,project_id,page_id) DO UPDATE SET generation=EXCLUDED.generation,state=EXCLUDED.state,vector=EXCLUDED.vector,body_only=true`,
-    [...args, session.generation, session.state, session.vector],
+    `INSERT INTO wiki_collaboration(workspace_id,project_id,page_id,generation,state,vector,body_only,verified_revision) VALUES($1,$2,$3,$4,$5,$6,true,$7)
+	ON CONFLICT (workspace_id,project_id,page_id) DO UPDATE SET generation=EXCLUDED.generation,state=EXCLUDED.state,vector=EXCLUDED.vector,body_only=true,verified_revision=EXCLUDED.verified_revision`,
+    [...args, session.generation, session.state, session.vector, revision],
   );
   return session;
 }
@@ -57,7 +63,9 @@ export function openSync(pool: Pool, scope: Scope, id: string): Promise<SyncOpen
     scope,
     async (db) => {
       const { page, session, args } = await lockedPage(db, scope, id);
-      const current = session?.body_only ? session : await startSession(db, args, page.content);
+      const admitted = await reconcileStoredSession(db, scope, page, session);
+      if (admitted.unsupported) return null;
+      const current = admitted.session ?? (await startSession(db, args, page.content, page.revision));
       return {
         generation: current.generation,
         update: current.state.toString("base64"),
@@ -66,7 +74,10 @@ export function openSync(pool: Pool, scope: Scope, id: string): Promise<SyncOpen
       };
     },
     "page",
-  );
+  ).then((current) => {
+    if (!current) throw new HTTPException(422, { message: "Wiki source editing required" });
+    return current;
+  });
 }
 
 type Reply = Omit<SyncResult, "peers">;
@@ -87,7 +98,7 @@ export async function syncPage(
     const {
       rows: [row],
     } = await pool.query<Session & WikiPage>(
-      `SELECT ${metadata}, p.author_id AS "authorId", c.generation, c.vector, c.body_only,
+      `SELECT ${metadata}, p.author_id AS "authorId", c.generation, c.vector, c.body_only, c.verified_revision,
         CASE WHEN p.revision<>$4 THEN p.content END AS content,
         CASE WHEN p.revision<>$4 OR c.vector<>$5 THEN c.state END AS state
       FROM wiki_page p LEFT JOIN wiki_collaboration c
@@ -96,12 +107,27 @@ export async function syncPage(
       [...scopeArgs(scope), id, revision, vector],
     );
     if (!row) throw missing();
-    if (row.body_only === false) {
-      await openSync(pool, scope, id);
-      throw conflict("wiki_generation_conflict");
+    if (row.body_only !== true || row.verified_revision !== row.revision) {
+      const fresh = await openSync(pool, scope, id);
+      if (fresh.generation !== generation) throw conflict("wiki_generation_conflict");
+      return {
+        generation: fresh.generation,
+        vector: fresh.vector,
+        ...((fresh.page.revision !== revision || fresh.vector !== input.vector) && {
+          update: diff(Buffer.from(fresh.update, "base64"), vector),
+        }),
+        ...(fresh.page.revision !== revision && { page: fresh.page }),
+      };
     }
     if (row.generation !== generation) throw conflict("wiki_generation_conflict");
-    const { state, vector: stored, generation: current, body_only: _bodyOnly, ...page } = row;
+    const {
+      state,
+      vector: stored,
+      generation: current,
+      body_only: _bodyOnly,
+      verified_revision: _verified,
+      ...page
+    } = row;
     return {
       generation: current,
       vector: stored.toString("base64"),
@@ -114,11 +140,14 @@ export async function syncPage(
     pool,
     scope,
     async (db) => {
-      const { page, session, args } = await lockedPage(db, scope, id);
-      if (session && !session.body_only) {
-        await startSession(db, args, page.content);
+      const { page, session: prior, args } = await lockedPage(db, scope, id);
+      const admitted = await reconcileStoredSession(db, scope, page, prior);
+      if (admitted.unsupported) return "source" as const;
+      if (admitted.retired) {
+        await startSession(db, args, page.content, page.revision);
         return null;
       }
+      const session = admitted.session;
       if (session?.generation !== generation) throw conflict("wiki_generation_conflict");
       if (title && title.expected !== page.title && title.value !== page.title) throw conflict("wiki_title_conflict");
       const { prefix, body } = liveBody(page.content);
@@ -150,11 +179,14 @@ export async function syncPage(
         authority,
       );
       if (!session.state.equals(next.state))
-        await db.query(`UPDATE wiki_collaboration SET state=$4,vector=$5 WHERE ${key}`, [
+        await db.query(`UPDATE wiki_collaboration SET state=$4,vector=$5,verified_revision=$6 WHERE ${key}`, [
           ...args,
           next.state,
           next.vector,
+          saved.revision,
         ]);
+      else if (session.verified_revision !== saved.revision)
+        await db.query(`UPDATE wiki_collaboration SET verified_revision=$4 WHERE ${key}`, [...args, saved.revision]);
       return {
         generation,
         vector: next.vector.toString("base64"),
@@ -164,6 +196,7 @@ export async function syncPage(
     },
     input.labels ? "project" : "page",
   );
+  if (result === "source") throw new HTTPException(422, { message: "Wiki source editing required" });
   if (!result) throw conflict("wiki_generation_conflict");
   return result;
 }

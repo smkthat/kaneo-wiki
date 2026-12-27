@@ -14,7 +14,7 @@
 .wiki-editor-modes {
   display: inline-flex;
   align-self: flex-start;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   max-width: 100%;
   gap: 0.125rem;
   padding: 0.125rem;
@@ -22,19 +22,46 @@
   background: var(--muted);
 }
 
-.wiki-editor-modes [role="tab"] {
+.wiki-editor-modes .wiki-editor-mode {
   color: var(--muted-foreground);
   border-radius: var(--radius-md);
+  inline-size: 2rem;
+  block-size: 1.75rem;
+  padding: 0;
+  flex: none;
 }
 
-.wiki-editor-modes [data-active] {
+.wiki-editor-modes :is([data-active], [aria-pressed="true"]) {
   background: var(--background);
   color: var(--foreground);
   box-shadow: 0 1px 3px color-mix(in srgb, currentColor 5%, transparent);
 }
 
-.dark .wiki-editor-modes [data-active] {
+.wiki-editor-mode[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dark .wiki-editor-modes :is([data-active], [aria-pressed="true"]) {
   background: var(--input);
+}
+
+.wiki-editor-mode-slot {
+  display: flex;
+  flex: none;
+}
+
+.wiki-panel-editor-field > .wiki-editor,
+.wiki-live-page > .wiki-editor {
+  margin-block-start: 1rem;
+}
+
+.wiki-panel-form > [data-material-kind="tasks"] + [data-material-kind="attachments"] {
+  margin-block-start: 0.5rem;
+}
+
+.wiki-live-page > [data-material-kind="tasks"] + [data-material-kind="attachments"] {
+  margin-block-start: 1.5rem;
 }
 
 .wiki-editor-panel {
@@ -153,6 +180,7 @@
 
 .wiki-editor-notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0.375rem;
   margin-block: 0 0.3rem;
@@ -167,6 +195,10 @@
 }
 
 @media (max-width: 639.98px) {
+  .wiki-editor-modes .wiki-editor-mode {
+    inline-size: 2.25rem;
+    block-size: 2rem;
+  }
   .wiki-editor-toolbar {
     gap: 0;
   }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Revision } from "../../../contracts.js";
 import { compareRevisions } from "../../lib/comparison/revision-diff.js";
 import { translateChange } from "../comparison/translations.js";
+import { SourceDownload } from "../editor/source-download.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
 import type { ReviewData } from "../../hooks/queries/review/use-review.js";
 
@@ -16,12 +17,16 @@ export function ProposalDiff({
   baseContent,
   content,
   published,
+  baseOriginalContent,
+  originalContent,
 }: {
   review: ReviewData;
   baseRevision: number;
   baseContent: string;
   content: string;
   published?: boolean;
+  baseOriginalContent?: string;
+  originalContent?: string;
 }) {
   const t = useWikiT();
   const ref = useRef<HTMLDivElement>(null);
@@ -104,39 +109,45 @@ export function ProposalDiff({
         )}
       </div>
       <div className="wiki-review-versions">
-        {(["before", "after"] as const).map((side) => (
-          <div key={side} className="wiki-review-version" data-side={side}>
-            <h4>
-              {side === "before"
-                ? t("reviewOriginal", { revision: baseRevision })
-                : published
-                  ? t("reviewPublished")
-                  : t("reviewProposed")}
-            </h4>
-            {diff[side].source ? (
-              <pre>
-                {diff[side].source?.map((part) =>
-                  part.change === undefined ? (
-                    part.text
-                  ) : (
-                    <span key={part.change} data-wiki-change={part.change}>
-                      {part.text}
-                    </span>
-                  ),
-                )}
-              </pre>
-            ) : (
-              <WikiEditor
-                scope={review.scope}
-                pageId={review.page.id}
-                revision={side === "after" && published ? review.page.revision : baseRevision}
-                editable={false}
-                value={side === "before" ? baseContent : content}
-                decorations={diff[side].decorations}
-              />
-            )}
-          </div>
-        ))}
+        {(["before", "after"] as const).map((side) => {
+          const original = side === "before" ? baseOriginalContent : published ? undefined : originalContent;
+          return (
+            <div key={side} className="wiki-review-version" data-side={side}>
+              <h4>
+                {side === "before"
+                  ? t("reviewOriginal", { revision: baseRevision })
+                  : published
+                    ? t("reviewPublished")
+                    : t("reviewProposed")}
+              </h4>
+              {original !== undefined && (
+                <SourceDownload source={original} revision={side === "before" ? baseRevision : undefined} original />
+              )}
+              {diff[side].source ? (
+                <pre>
+                  {diff[side].source?.map((part) =>
+                    part.change === undefined ? (
+                      part.text
+                    ) : (
+                      <span key={part.change} data-wiki-change={part.change}>
+                        {part.text}
+                      </span>
+                    ),
+                  )}
+                </pre>
+              ) : (
+                <WikiEditor
+                  scope={review.scope}
+                  pageId={review.page.id}
+                  revision={side === "after" && published ? review.page.revision : baseRevision}
+                  editable={false}
+                  value={side === "before" ? baseContent : content}
+                  decorations={diff[side].decorations}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
     </section>
   );

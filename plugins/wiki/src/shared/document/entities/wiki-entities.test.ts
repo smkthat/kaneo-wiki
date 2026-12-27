@@ -49,7 +49,9 @@ describe("Wiki entity schema", () => {
 
   it.each(entityKinds)("stores just the ID and kind for each %s display", (kind) => {
     const reference = { kind, id: "entity-1", title: "Private name" };
-    for (const display of ["inline", "mention", "card", "link"] as const) {
+    for (const display of (["inline", "mention", "card", "link"] as const).filter(
+      (display) => display !== "mention" || kind === "user",
+    )) {
       const instance = open();
       expect(applyEntity(instance, { from: 8, to: 14 }, reference, display)).toBe(true);
       const json = JSON.stringify(instance.getJSON());
@@ -78,8 +80,8 @@ describe("Wiki entity schema", () => {
     expect(switchEntityDisplay(instance, { from: 8, to: 9 }, reference, "inline", "card")).toBe(true);
     expect(instance.state.doc.child(1).type.name).toBe(entityNames.card);
     const cardPos = instance.state.doc.child(0).nodeSize;
-    expect(switchEntityDisplay(instance, { from: cardPos, to: cardPos + 1 }, reference, "card", "mention")).toBe(true);
-    expect(switchEntityDisplay(instance, { from: cardPos + 1, to: cardPos + 2 }, reference, "mention", "link")).toBe(
+    expect(switchEntityDisplay(instance, { from: cardPos, to: cardPos + 1 }, reference, "card", "inline")).toBe(true);
+    expect(switchEntityDisplay(instance, { from: cardPos + 1, to: cardPos + 2 }, reference, "inline", "link")).toBe(
       true,
     );
     expect(instance.getText()).toContain("Task reference");

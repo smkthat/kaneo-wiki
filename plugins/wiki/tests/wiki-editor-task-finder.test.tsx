@@ -15,7 +15,7 @@ it("updates the finder while typing without scrolling back to the match", async 
     type: "wikiEntityCard",
     attrs: { kind: "task", id: "a" },
   };
-  const draft = <Draft original={`:::wiki ${JSON.stringify(card)}\n\nEnd`} onChange={vi.fn()} />;
+  const draft = <Draft original={`:::wiki rich ${JSON.stringify(card)}\n\nEnd`} onChange={vi.fn()} />;
   await act(async () => fixture.root.render(draft));
   const editor = fixture.host.querySelector<HTMLElement & { editor: Editor }>(".wiki-editor-content")?.editor;
   if (!editor) throw new Error("Missing editor");
@@ -62,7 +62,9 @@ it.each(["en-US", "ru-RU"] as const)(
     const attrs = { kind: "task", id: "a" };
     const source =
       "---\ntags: [QA]\n---\n" +
-      ["wikiEntityCard", "wikiEntityCard"].map((type) => ":::wiki " + JSON.stringify({ type, attrs })).join("\n\n");
+      ["wikiEntityCard", "wikiEntityCard"]
+        .map((type) => ":::wiki rich " + JSON.stringify({ type, attrs }))
+        .join("\n\n");
     for (const editable of [false, true]) {
       let editor: Editor | null = null;
       const changed = vi.fn(),

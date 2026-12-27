@@ -1,5 +1,7 @@
 import { checkBrowserLabels } from "./check-browser-labels.mjs";
 import { checkBrowserRelations } from "./check-browser-relations.mjs";
+import { checkBrowserCompact } from "./check-browser-compact.mjs";
+import { checkBrowserEditorModes } from "./check-browser-editor-modes.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -44,9 +46,9 @@ async function checkRestoredSource(owner, editor, card) {
     prefix +
     [
       "🧭 Start",
-      ":::wiki " + JSON.stringify(card),
+      ":::wiki rich " + JSON.stringify(card),
       "Second reference",
-      ":::wiki " + JSON.stringify(card),
+      ":::wiki rich " + JSON.stringify(card),
       "Closing line",
     ].join("\r\n\r\n");
   const created = await owner.request.post(api, options({ title, parentId: null, content }));
@@ -260,7 +262,7 @@ try {
         "## Release checklist",
         "1. Review the editor and test live collaboration.\n2. Verify the upgrade on a copy of the database.\n3. Approve the release package.",
         "## Linked task",
-        `:::wiki ${JSON.stringify(card)}`,
+        `:::wiki rich ${JSON.stringify(card)}`,
         "## Rollout",
         "| Phase | Owner | Status |\n| --- | --- | --- |\n| Internal preview | Engineering | Complete |\n| Documentation | Support | In review |",
       ].join("\n\n"),
@@ -426,6 +428,8 @@ try {
     assert.equal(stored.revision, page.revision + 2);
     assert.equal(stored.content, source.replace("'1'", "'2'").replace("[QA]", '["Ochre draft"]'));
   }
+  await checkBrowserCompact({ login, api, url, options, fixture });
+  await checkBrowserEditorModes({ login, api, url, options, fixture });
   assert.deepEqual(errors, []);
   console.log(
     "PASS: live task card, two editors, offline draft, emoji input, label conflict, reviewed color and accepted Markdown.",

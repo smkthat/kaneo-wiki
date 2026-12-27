@@ -21,6 +21,7 @@ import { entityGlyphs } from "./glyphs.js";
 import { displayKeys, kindKeys } from "./labels.js";
 import { closeEntityPicker, type EntityPickerRequest, entityPickerKey, openEntityPicker } from "./picker-state.js";
 import { type EntityDisplay, type EntityKind, entityKinds } from "../../../../shared/document/entities/schema.js";
+import { canCreateEntityDisplay } from "../../../../shared/document/entities/display-policy.js";
 
 type EntityContext = NonNullable<ReturnType<typeof useEntityContext>>;
 
@@ -78,8 +79,10 @@ function EntityPicker({
   const t = useWikiT();
   const mention = request.mode === "mention";
   const [input, setInput] = useState("");
-  const [kind, setKind] = useState<EntityKind | undefined>(mention ? undefined : request.kind);
-  const [display, setDisplay] = useState<EntityDisplay>(mention ? "mention" : request.display);
+  const [kind, setKind] = useState<EntityKind | undefined>(mention ? "user" : request.kind);
+  const [display, setDisplay] = useState<EntityDisplay>(
+    mention ? "mention" : request.display === "mention" && request.kind !== "user" ? "inline" : request.display,
+  );
   const [active, setActive] = useState(0);
   const term = mention ? request.term : input;
   const [search, setSearch] = useState(term);
@@ -215,6 +218,7 @@ function EntityPicker({
                     value={kind ?? ""}
                     onChange={(value) => {
                       setKind(value || undefined);
+                      if (value !== "user" && display === "mention") setDisplay("inline");
                       setActive(0);
                     }}
                     options={[
@@ -233,10 +237,13 @@ function EntityPicker({
                     onChange={(value) => {
                       if (value) setDisplay(value);
                     }}
-                    options={(Object.keys(displayKeys) as EntityDisplay[]).map((value) => ({
-                      value,
-                      label: t(displayKeys[value]),
-                    }))}
+                    options={(Object.keys(displayKeys) as EntityDisplay[])
+                      .filter((value) => value !== "mention" || kind === "user")
+                      .filter((value) => !kind || canCreateEntityDisplay(kind, value))
+                      .map((value) => ({
+                        value,
+                        label: t(displayKeys[value]),
+                      }))}
                   />
                 </div>
               </>

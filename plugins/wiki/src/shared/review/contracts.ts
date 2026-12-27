@@ -1,3 +1,4 @@
+/** Validate review requests and responses, keeping coordinate provenance server-authored. */
 import { z } from "zod";
 import { MAX_CONTENT_LENGTH } from "../../contracts.js";
 
@@ -61,12 +62,15 @@ export const thread = authored.extend({
   resolvedBy: z.string().nullable(),
   anchor: reviewAnchor.nullable(),
   mappedAnchor: reviewAnchor.nullable(),
+  anchorStatus: z.literal("ambiguous").optional(),
   suggestionId: id.nullable(),
   comments: z.array(comment),
 });
 export const suggestion = authored.extend({
   baseRevision: revision,
   baseContent: z.string(),
+  baseOriginalContent: z.string().optional(),
+  originalContent: z.string().optional(),
   content: z.string(),
   note: z.string(),
   groupId: z.string().nullable(),

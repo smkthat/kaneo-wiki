@@ -1,7 +1,7 @@
 import { defineLocale } from "../../i18n/locale.js";
 const english = {
   entityInsert: "Insert reference",
-  entityMentionPrompt: "Mention a reference",
+  entityMentionPrompt: "Mention a person",
   entitySearch: "Search references",
   entitySearchPlaceholder: "Search references…",
   entityKind: "Kind",
@@ -93,7 +93,7 @@ const english = {
 
 const russian = defineLocale(english)({
   entityInsert: "Вставить ссылку на объект",
-  entityMentionPrompt: "Добавить упоминание",
+  entityMentionPrompt: "Упомянуть пользователя",
   entitySearch: "Поиск объектов",
   entitySearchPlaceholder: "Поиск объектов…",
   entityKind: "Тип",

@@ -157,7 +157,9 @@ export function updatePage(
     if (page.revision !== doc.expectedRevision) {
       const base = (
         await db.query<Document>(
-          "SELECT title,content FROM wiki_revision WHERE workspace_id=$1 AND project_id=$2 AND page_id=$3 AND revision=$4",
+          `SELECT title,content FROM wiki_canonical_revision WHERE workspace_id=$1 AND project_id=$2 AND page_id=$3 AND revision=$4
+          AND NOT EXISTS (SELECT 1 FROM wiki_markdown_cutover c
+            WHERE (c.workspace_id,c.project_id,c.page_id)=($1,$2,$3) AND c.revision>$4)`,
           [...scopeArgs(scope), id, doc.expectedRevision],
         )
       ).rows[0];
@@ -189,7 +191,7 @@ export async function history(
 ) {
   await requirePage(pool, scope, id);
   const { rows } = await pool.query<Revision>(
-    `SELECT r.revision, r.title, r.content, r.author_id AS "authorId", r.created_at AS "createdAt",
+    `SELECT r.revision, r.title, r.content, r.original_content AS "originalContent", r.converted_from AS "convertedFrom", r.author_id AS "authorId", r.created_at AS "createdAt",
       m.restored_from AS "restoredFrom", m.tags IS NULL AS "legacyTagEvidence",
       EXISTS(SELECT 1 FROM jsonb_array_elements(m.tags) saved WHERE NOT EXISTS(SELECT 1 FROM wiki_tag t WHERE (t.workspace_id,t.project_id,t.id)=(m.workspace_id,m.project_id,saved->>'id'))) AS "missingTags",
       CASE WHEN m.revision IS NOT NULL THEN jsonb_build_object(
@@ -199,7 +201,7 @@ export async function history(
         'taskIds',m.task_ids, 'unavailableTasks',0,
         'documents', ARRAY(SELECT d - 'created_at' - 'target_workspace_id' - 'target_project_id' - 'target_page_id' FROM jsonb_array_elements(m.documents) d)
       ) END AS materials
-      FROM wiki_revision r LEFT JOIN wiki_revision_material m USING (workspace_id,project_id,page_id,revision)
+      FROM wiki_canonical_revision r LEFT JOIN wiki_revision_material m USING (workspace_id,project_id,page_id,revision)
       JOIN wiki_page p ON (p.workspace_id, p.project_id, p.id) =
       (r.workspace_id, r.project_id, r.page_id) WHERE ${inScope} AND p.id = $3 AND p.deleted_at IS NULL
       AND ($4::int IS NULL OR r.revision < $4) ORDER BY r.revision DESC LIMIT $5`,
@@ -209,6 +211,8 @@ export async function history(
     legacyTagEvidence?: boolean;
     missingTags?: boolean;
   })[]) {
+    if (row.originalContent == null) delete row.originalContent;
+    if (row.convertedFrom == null) delete row.convertedFrom;
     if (row.legacyTagEvidence) {
       try {
         row.missingTags = sourceNames(row.content).length > 0;
@@ -237,7 +241,7 @@ export function restoreRevision(
     const current = await requirePage(db, scope, id);
     if (current.revision !== expected) throw conflict("Wiki revision conflict");
     const { rows } = await db.query<Document>(
-      "SELECT title, content FROM wiki_revision WHERE workspace_id = $1 AND project_id = $2 AND page_id = $3 AND revision = $4",
+      "SELECT title, content FROM wiki_canonical_revision WHERE workspace_id = $1 AND project_id = $2 AND page_id = $3 AND revision = $4",
       [...scopeArgs(scope), id, revision],
     );
     if (!rows[0]) throw missing();

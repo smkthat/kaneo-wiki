@@ -13,6 +13,7 @@ import type { EntityContext } from "./context.js";
 import type { EntityRecord } from "./data.js";
 import { displayKeys, roleLabel } from "./labels.js";
 import type { EntityDisplay, EntityReference } from "../../../../shared/document/entities/schema.js";
+import { canCreateEntityDisplay } from "../../../../shared/document/entities/display-policy.js";
 
 export function DisplayMenu({
   display,
@@ -41,6 +42,7 @@ export function DisplayMenu({
           <Menu.Popup className="wiki-entity-menu">
             {Object.entries(displayKeys).map(([key, label]) => {
               const mode = key as EntityDisplay;
+              if (!canCreateEntityDisplay(reference.kind, mode)) return null;
               return (
                 <Menu.Item
                   className="wiki-entity-menu-item"

@@ -1,3 +1,4 @@
+/** Validate stored discussion ranges and map only exact targets between canonical revisions. */
 import { splitWikiSource } from "../../domain/source-body.js";
 import type { Change } from "@tiptap/pm/changeset";
 import { Slice, type Node } from "@tiptap/pm/model";
@@ -7,11 +8,17 @@ import { invalid } from "../store/db.js";
 import { documentOf, parts } from "./document.js";
 import { contextRadius, differences, shiftFor, uniqueBlock, uniqueMatch } from "./positions.js";
 
+/** Limit stored quotes to the same UTF-16 boundary in every coordinate model. */
 function quote(doc: Node, from: number, to: number) {
   return doc
     .textBetween(from, to, "\n")
     .slice(0, 512)
     .replace(/[\uD800-\uDBFF]$/, "");
+}
+
+/** Verify the exact stored range in a reconstructed coordinate model without guessing its origin. */
+export function matchesAnchor(doc: Node, { from, to, quote: value }: ReviewAnchor) {
+  return from >= 0 && from < to && to <= doc.content.size && quote(doc, from, to) === value;
 }
 
 export function canonicalAnchor(content: string, anchor: ReviewAnchor) {
@@ -33,7 +40,8 @@ function findQuote(before: Node, head: Node, { from, to, quote: value }: Omit<Re
   return pos === null ? null : pos + from - left;
 }
 
-export function resolveAnchors(page: Pick<WikiPage, "content" | "revision">) {
+/** Map validated ranges; explicit maintenance may supply the original model reconstructed outside runtime parsing. */
+export function resolveAnchors(page: Pick<WikiPage, "content" | "revision">, originalDocument?: Node) {
   const history = new Map<number, { doc: Node; changes?: readonly Change[] }>();
   let head: Node | undefined;
   return (anchor: ReviewAnchor | null, source: string | null): ReviewAnchor | null => {
@@ -101,14 +109,15 @@ export function resolveAnchors(page: Pick<WikiPage, "content" | "revision">) {
       head ??= documentOf(headParts.kind === "ambiguous" ? page.content : headParts.body);
       let state = history.get(anchor.revision);
       if (!state) {
-        const doc = documentOf(boundary.kind === "ambiguous" ? source : boundary.body);
+        const doc = originalDocument
+          ? head.type.schema.nodeFromJSON(originalDocument.toJSON())
+          : documentOf(boundary.kind === "ambiguous" ? source : boundary.body);
         state = { doc };
         history.set(anchor.revision, state);
       }
       const { from, to, quote: value } = anchor;
-      if (from < 0 || from >= to || to > state.doc.content.size || quote(state.doc, from, to) !== value) return null;
-      if (source === page.content || (anchor.format === "body-v1" && head.eq(state.doc)))
-        return { ...anchor, revision: page.revision };
+      if (!matchesAnchor(state.doc, anchor)) return null;
+      if (head.eq(state.doc)) return { ...anchor, revision: page.revision };
       if (value && value.length === to - from && !value.includes("\n")) {
         const at = findQuote(state.doc, head, anchor);
         if (at !== null && state.doc.slice(from, to).eq(head.slice(at, at + value.length)))
