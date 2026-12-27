@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.4.4"
+version: "1.4.5"
 date: "2026-12-27"
-reason: "Revalidate old session certificates after the standalone-card grammar guard changed."
+reason: "Document conservative unknown-origin discussion mapping and server-authored C provenance."
 tags: [technical, wiki, plugins]
 ---
 
@@ -256,7 +256,14 @@ SQL014 retains a repaired thread's original anchor in `original_anchor`. Explici
 maintenance validates it against the pre-C model and maps only a verified unchanged
 span into canonical coordinates. The original source, quote, author and timestamps
 stay retained; ambiguous ranges are not guessed. Runtime review continues using C
-without an old parser. Remove this maintenance fallback only after all retained
+without an old parser. C validity alone cannot establish the origin of an unmarked
+range. Maintenance compares both models and archives divergent or unprovable targets
+as ambiguous without changing their working coordinates. New discussions receive a
+server-authored C record in the same JSONB column. The response exposes only an
+optional `anchorStatus: "ambiguous"` and a null `mappedAnchor`, never the archive;
+summaries omit these highlights while retaining their pending count. Poll signals
+include provenance changes, so an open review refreshes after maintenance even if
+the page revision stays unchanged. Remove this maintenance fallback only after all retained
 installations have normalized their anchored history and recovery checks still pass.
 
 Task parser version6 rebuilds derived rows under the existing locks after conversion,

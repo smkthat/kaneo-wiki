@@ -1,14 +1,17 @@
-import { randomUUID } from "node:crypto";
+/** Persist scoped discussions with server-authored coordinate provenance and expose only safe mapped targets. */
+import { createHash, randomUUID } from "node:crypto";
 import type { NewThread, ReviewComment, ReviewThread } from "../../shared/review/contracts.js";
 import { conflict, missing } from "../store/db.js";
 import { canonicalAnchor, resolveAnchors } from "./anchors.js";
 import { addComment } from "./comments.js";
 import { checkAuthor, contentAt, type PageWindow, type ReviewSession, scoped } from "./session.js";
 
+/** Return quotes and comments for every thread, but never map an archived ambiguous origin. */
 export async function listThreads({ db, args, page }: ReviewSession, { limit, offset }: PageWindow) {
-  const { rows } = await db.query<ReviewThread>(
+  const { rows } = await db.query<ReviewThread & { ambiguous: boolean }>(
     `SELECT t.id, t.author_id AS "authorId", t.created_at AS "createdAt",
  t.resolved_by AS "resolvedBy", t.resolved_at AS "resolvedAt", t.suggestion_id AS "suggestionId",
+ coalesce(t.original_anchor->>'resolution'='ambiguous',false) AS ambiguous,
  CASE WHEN t.anchor_revision IS NOT NULL THEN json_strip_nulls(json_build_object('revision',t.anchor_revision,
  'from',t.anchor_from, 'to',t.anchor_to, 'quote',t.quote,'format',t.anchor_format)) END AS anchor
  FROM wiki_thread t WHERE ${scoped} ORDER BY t.created_at DESC,t.id LIMIT $4 OFFSET $5`,
@@ -41,17 +44,28 @@ export async function listThreads({ db, args, page }: ReviewSession, { limit, of
     comments.set(threadId, entries);
   }
   const map = resolveAnchors(page);
-  return rows.map((row) => ({
+  return rows.map(({ ambiguous, ...row }) => ({
     ...row,
-    mappedAnchor: map(row.anchor, row.anchor ? (sources.get(row.anchor.revision) ?? null) : null),
+    ...(ambiguous ? { anchorStatus: "ambiguous" as const } : {}),
+    mappedAnchor: ambiguous ? null : map(row.anchor, row.anchor ? (sources.get(row.anchor.revision) ?? null) : null),
     comments: comments.get(row.id) ?? [],
   }));
 }
 
+/** Certify coordinates against the canonical revision inside the caller's authorized transaction. */
 export async function addThread(review: ReviewSession, input: NewThread) {
   const { db, args, user } = review;
   const id = randomUUID();
-  const anchor = input.anchor && canonicalAnchor(await contentAt(review, input.anchor.revision), input.anchor);
+  const source = input.anchor ? await contentAt(review, input.anchor.revision) : null;
+  const anchor = input.anchor && source !== null ? canonicalAnchor(source, input.anchor) : null;
+  const hash = source === null ? null : createHash("sha256").update(source).digest("hex");
+  const original = anchor && {
+    ...anchor,
+    format: anchor.format ?? null,
+    model: "c",
+    sourceHash: hash,
+    canonicalHash: hash,
+  };
   if (input.suggestionId) {
     const target = await db.query(`SELECT 1 FROM wiki_suggestion WHERE ${scoped} AND id=$4`, [
       ...args,
@@ -60,9 +74,20 @@ export async function addThread(review: ReviewSession, input: NewThread) {
     if (!target.rowCount) throw missing();
   }
   await db.query(
-    `INSERT INTO wiki_thread (workspace_id,project_id,page_id,id,author_id,suggestion_id,anchor_revision,anchor_from,anchor_to,quote,anchor_format)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-    [...args, id, user, input.suggestionId, anchor?.revision, anchor?.from, anchor?.to, anchor?.quote, anchor?.format],
+    `INSERT INTO wiki_thread (workspace_id,project_id,page_id,id,author_id,suggestion_id,anchor_revision,anchor_from,anchor_to,quote,anchor_format,original_anchor)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)`,
+    [
+      ...args,
+      id,
+      user,
+      input.suggestionId,
+      anchor?.revision,
+      anchor?.from,
+      anchor?.to,
+      anchor?.quote,
+      anchor?.format,
+      original ? JSON.stringify(original) : null,
+    ],
   );
   await addComment(review, id, input.body);
   return { id };

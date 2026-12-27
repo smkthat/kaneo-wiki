@@ -1,6 +1,7 @@
 /** Exercise real maintenance, visual history and retained drafts on the owned disposable host. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -26,20 +27,28 @@ async function capture(client, name) {
   }
 }
 
-/** Seed only the current check project's database, then run its installed maintenance entry point. */
-function convertFixture(fixture, id, source) {
+/** Execute synthetic fixture SQL only inside the disposable host owned by the active check. */
+function fixtureSQL(input) {
   assert(process.env.WIKI_CHECK_HOST === "1" && /^wiki-check-[a-f0-9]{12}$/.test(process.env.COMPOSE_PROJECT_NAME));
-  /** Quote synthetic fixture values for the fixed psql statements. */
-  const literal = (text) => "'" + text.replaceAll("'", "''") + "'";
   execFileSync(
     "docker",
     ["compose", "exec", "-T", "postgres", "psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-U", "wiki", "-d", "wiki"],
     {
-      input: `BEGIN; UPDATE wiki_page SET content=${literal(source)} WHERE (workspace_id,project_id,id)=(${literal(fixture.workspaceId)},${literal(fixture.projectId)},${literal(id)});
-      UPDATE wiki_revision SET content=${literal(source)} WHERE (workspace_id,project_id,page_id)=(${literal(fixture.workspaceId)},${literal(fixture.projectId)},${literal(id)}); COMMIT;`,
+      input,
       stdio: ["pipe", "pipe", "pipe"],
     },
   );
+}
+
+/** Quote synthetic fixture values for the fixed psql statements. */
+function literal(text) {
+  return "'" + text.replaceAll("'", "''") + "'";
+}
+
+/** Seed only the current check project's database, then run its installed maintenance entry point. */
+function convertFixture(fixture, id, source) {
+  fixtureSQL(`BEGIN; UPDATE wiki_page SET content=${literal(source)} WHERE (workspace_id,project_id,id)=(${literal(fixture.workspaceId)},${literal(fixture.projectId)},${literal(id)});
+      UPDATE wiki_revision SET content=${literal(source)} WHERE (workspace_id,project_id,page_id)=(${literal(fixture.workspaceId)},${literal(fixture.projectId)},${literal(id)}); COMMIT;`);
   execFileSync(
     "docker",
     ["compose", "exec", "-T", "kaneo", "node", "/kaneo/node_modules/kaneo-plugin-wiki/dist/migrate.mjs"],
@@ -47,6 +56,58 @@ function convertFixture(fixture, id, source) {
   );
 }
 
+/** Exercise identical stored ranges with unknown and server-certified C origins through the actual dialog. */
+async function checkAmbiguousDiscussion({ owner, api, url, options, fixture, userId }) {
+  const token = "[[page:long_id]]",
+    source = token + " a" + " ".repeat(token.length - 2) + "a";
+  const created = await owner.request.post(api, options({ title: "Discussion target verification", content: source }));
+  assert.equal(created.status(), 201);
+  const page = await created.json(),
+    path = `${api}/${page.id}/review`;
+  const anchor = { revision: 1, format: "body-v1", from: 18, to: 19, quote: "a" };
+  const known = await owner.request.post(path + "/threads", options({ body: "New C target", anchor }));
+  assert.equal(known.status(), 201);
+  const { id: currentId } = await known.json(),
+    id = randomUUID();
+  fixtureSQL(`BEGIN;
+    INSERT INTO wiki_thread(workspace_id,project_id,page_id,id,author_id,anchor_revision,anchor_from,anchor_to,quote,anchor_format)
+    VALUES(${literal(fixture.workspaceId)},${literal(fixture.projectId)},${literal(page.id)},${literal(id)},${literal(userId)},1,18,19,'a','body-v1');
+    INSERT INTO wiki_comment(workspace_id,project_id,page_id,thread_id,id,author_id,body)
+    VALUES(${literal(fixture.workspaceId)},${literal(fixture.projectId)},${literal(page.id)},${literal(id)},${literal(randomUUID())},${literal(userId)},'Retained pre-C target'); COMMIT;`);
+  convertFixture(fixture, page.id, source);
+  const threads = await (await owner.request.get(path + "/threads")).json();
+  assert.equal(threads.find((row) => row.id === id).anchorStatus, "ambiguous");
+  assert.equal(threads.find((row) => row.id === id).mappedAnchor, null);
+  assert.deepEqual(threads.find((row) => row.id === currentId).mappedAnchor, anchor);
+  const summary = await (await owner.request.get(path + "/summary")).json();
+  assert.equal(summary.pending, 2);
+  assert.deepEqual(
+    summary.anchors.map((row) => row.id),
+    [currentId],
+  );
+  await owner.goto(url + page.id);
+  await owner.getByRole("button", { name: "Review", exact: true }).click();
+  await owner.getByRole("button", { name: "Comments", exact: true }).click();
+  const discussion = owner.locator(".wiki-review-thread").filter({ hasText: "Retained pre-C target" });
+  const quote = discussion.getByRole("button", { name: "Target needs verification · a", exact: true });
+  await quote.waitFor();
+  assert(await quote.isDisabled());
+  const current = owner.locator(".wiki-review-thread").filter({ hasText: "New C target" });
+  assert(await current.getByRole("button", { name: "a", exact: true }).isEnabled());
+  await owner.locator(`.wiki-comment-mark[data-wiki-thread="${currentId}"]`).first().waitFor();
+  assert.equal(await owner.locator(`.wiki-comment-mark[data-wiki-thread="${id}"]`).count(), 0);
+  const reply = discussion.getByRole("button", { name: "Reply", exact: true });
+  await reply.focus();
+  assert(await reply.evaluate((element) => element === document.activeElement));
+  await capture(owner, "25_anchor_verification.png");
+  await owner.setViewportSize({ width: 390, height: 900 });
+  assert(await quote.isDisabled());
+  assert(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await capture(owner, "26_anchor_verification_mobile.png");
+  await owner.getByRole("button", { name: "Close review", exact: true }).click();
+}
+
+/** Verify automatic conversion and recovery without changing any persistent preview or installation. */
 export async function checkBrowserSourceRecovery({ owner, editor, viewer, api, url, options, fixture, userId }) {
   const prefix = "\uFEFF---\r\ncustom: original\r\n---\r\n";
   const paragraph = {
@@ -146,5 +207,9 @@ export async function checkBrowserSourceRecovery({ owner, editor, viewer, api, u
   assert.equal(revisions.find((revision) => revision.revision === page.revision).originalContent, source);
   console.log(
     "PASS: automatic legacy conversion, visual history/compare/restore, byte-exact originals, user-only Mention, mobile readers and retained offline draft after generation cutover.",
+  );
+  await checkAmbiguousDiscussion({ owner, api, url, options, fixture, userId });
+  console.log(
+    "PASS: unknown-origin quote retained without navigation/highlights, new C target navigable, pending count and desktop/mobile review keyboard access.",
   );
 }

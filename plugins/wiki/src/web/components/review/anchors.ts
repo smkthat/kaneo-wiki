@@ -1,11 +1,14 @@
+/** Build review highlights only for trustworthy ranges in the current document. */
 import type { Node } from "@tiptap/pm/model";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { ReviewThread } from "../../../shared/review/contracts.js";
 
+/** Highlight only current, unresolved targets with a verified coordinate origin. */
 export function anchorHighlights(
   doc: Node,
   threads: (Pick<ReviewThread, "id" | "mappedAnchor"> & {
     resolvedAt?: string | null;
+    anchorStatus?: ReviewThread["anchorStatus"];
   })[],
   revision: number,
   active?: string,
@@ -13,7 +16,7 @@ export function anchorHighlights(
   const decorations: Decoration[] = [];
   for (const thread of threads) {
     const anchor = thread.mappedAnchor;
-    if (!anchor || thread.resolvedAt || anchor.revision !== revision) continue;
+    if (!anchor || thread.anchorStatus === "ambiguous" || thread.resolvedAt || anchor.revision !== revision) continue;
     const { from, to } = anchor;
     if (from < 0 || to <= from || to > doc.content.size) continue;
     const attrs = {

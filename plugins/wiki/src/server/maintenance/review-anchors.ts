@@ -1,12 +1,12 @@
-/** Normalize proven pre-C discussion positions during maintenance while retaining their exact original coordinates. */
+/** Normalize proven pre-C positions and retain ambiguous origins without attaching them to a guessed target. */
 import type { PoolClient } from "pg";
 import type { ReviewAnchor } from "../../shared/review/contracts.js";
-import { resolveAnchors } from "../review/anchors.js";
+import { matchesAnchor, resolveAnchors } from "../review/anchors.js";
 import { scopeArgs, type Scope } from "../store/db.js";
 import { markdownSourceHash } from "./conversion-source.js";
 import { legacyReviewDocument } from "./legacy-markdown.js";
 
-/** Caller holds the page transaction lock; read and repair only bounded, page-scoped immutable anchors. */
+/** Caller holds the page lock; certify bounded, page-scoped ranges once and preserve every existing archive. */
 export async function normalizeReviewAnchors(db: PoolClient, scope: Scope, pageId: string) {
   const args = [...scopeArgs(scope), pageId];
   let cursor = "";
@@ -26,18 +26,21 @@ export async function normalizeReviewAnchors(db: PoolClient, scope: Scope, pageI
     for (const { id, source, canonical, ...stored } of rows) {
       const anchor: ReviewAnchor = { ...stored, ...(stored.format ? {} : { format: undefined }) };
       const page = { content: canonical, revision: anchor.revision };
-      if (resolveAnchors(page)(anchor, canonical)) continue;
+      const current = resolveAnchors(page)(anchor, canonical);
       let mapped: ReviewAnchor | null;
       try {
         const before = legacyReviewDocument(source, anchor.format === "body-v1");
+        if (!matchesAnchor(before, anchor)) continue;
         mapped = resolveAnchors(page, before)({ ...anchor, format: "body-v1" }, canonical);
       } catch {
         // An unsupported or ambiguous original is retained for manual recovery, never guessed.
         continue;
       }
-      if (!mapped) continue;
+      if (current && mapped && current.from === mapped.from && current.to === mapped.to) continue;
+      const ambiguous = !!current || !mapped;
+      const target = !current && mapped ? mapped : anchor;
       await db.query(
-        `UPDATE wiki_thread SET original_anchor=$5::jsonb,anchor_from=$6,anchor_to=$7,anchor_format='body-v1'
+        `UPDATE wiki_thread SET original_anchor=$5::jsonb,anchor_from=$6,anchor_to=$7,anchor_format=$8
         WHERE workspace_id=$1 AND project_id=$2 AND page_id=$3 AND id=$4 AND original_anchor IS NULL`,
         [
           ...args,
@@ -46,9 +49,12 @@ export async function normalizeReviewAnchors(db: PoolClient, scope: Scope, pageI
             ...stored,
             sourceHash: markdownSourceHash(source),
             canonicalHash: markdownSourceHash(canonical),
+            model: ambiguous ? "unknown" : "pre-c",
+            resolution: ambiguous ? "ambiguous" : "mapped",
           }),
-          mapped.from,
-          mapped.to,
+          target.from,
+          target.to,
+          ambiguous ? stored.format : "body-v1",
         ],
       );
     }

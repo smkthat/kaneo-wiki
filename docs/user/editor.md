@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.9.2"
+version: "0.9.3"
 date: "2026-12-27"
-reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
+reason: "Explain retained quotes and available discussion actions when an old target requires verification."
 tags: [guide, wiki, plugins]
 ---
 
@@ -388,7 +388,11 @@ or pending suggestions. Hover for the count.
    The thread author can delete the whole discussion only when all remaining
    comments are theirs. Resolve a discussion to keep other authors' replies.
    Threads can overlap. **Text removed** keeps the discussion accessible
-   after its target disappears.
+   after its target disappears. **Target needs verification** means an older
+   discussion's original coordinate format cannot be determined safely. Its quote
+   and comments remain available for replying, resolving and reopening, but Wiki
+   does not navigate to or highlight an uncertain fragment. This can affect some
+   older C discussions whose coordinate origin was not recorded.
 2. Choose **Suggest changes** to work on a separate copy of the page body.
    Edit text, formatting or blocks, use **Preview changes**, add an optional
    note and choose **Send suggestions**. The proposal excludes title and

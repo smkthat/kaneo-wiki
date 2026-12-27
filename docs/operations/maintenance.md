@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.3.4"
+version: "1.3.5"
 date: "2026-12-27"
-reason: "Invalidate certificates from the earlier card grammar before retaining and revalidating their sessions."
+reason: "Preserve unknown discussion origins and suppress ambiguous targets while certifying newly created C ranges."
 tags: [technical, wiki, plugins]
 ---
 
@@ -336,10 +336,18 @@ Maintenance also verifies old discussion ranges against their original document
 model before translating them into canonical body coordinates. SQL014 retains the
 original revision, range, quote, format and exact source hashes in
 `wiki_thread.original_anchor` before changing the working range. Comment text,
-authors and timestamps remain unchanged. Ambiguous or removed spans stay unlinked;
-repeated maintenance preserves the archive. This pre-C reconstruction is confined
-to maintenance; runtime review reads use C only. Project transfer carries the archive
-with its scoped thread row. Current C ranges that already validate are not rewritten.
+authors and timestamps remain unchanged. Without recorded provenance, a valid C range
+alone does not prove which model created it. If both models are plausible but lead to
+different targets, or a valid old range cannot map uniquely, maintenance records an
+unknown, ambiguous origin in the same archive and leaves the working range intact.
+Review shows **Target needs verification**, keeps the quote and discussion actions,
+and suppresses navigation and highlights. Some unmarked C discussions can also need
+verification because their stored data is indistinguishable from pre-C coordinates.
+Unambiguous targets remain navigable; removed or invalid ranges stay unlinked.
+Repeated maintenance preserves existing archives. This pre-C reconstruction is confined
+to maintenance; runtime review reads use C only. New anchored discussions receive
+server-authored C provenance when created. Project transfer carries each archive with
+its scoped thread row. SQL001–015 remain unchanged; this policy adds no schema.
 
 Conversion commits per page under the normal locks. Failure rolls back that page;
 completed pages resume without duplicate cutovers. A failed data phase leaves

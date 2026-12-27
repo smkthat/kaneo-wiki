@@ -12,7 +12,7 @@ export async function getReviewChanges(pool: Pool, scope: Scope, pageId: string)
   const { rows } = await pool.query<ReviewChanges>(
     `SELECT revision,
  concat_ws(':',
-   (SELECT coalesce(sum(hashtextextended(concat_ws(':',id,resolved_at,resolved_by),0)),0)
+   (SELECT coalesce(sum(hashtextextended(concat_ws(':',id,resolved_at,resolved_by,original_anchor),0)),0)
     FROM wiki_thread WHERE ${scoped}),
    (SELECT coalesce(sum(hashtextextended(concat_ws(':',id,updated_at),0)),0)
     FROM wiki_comment WHERE ${scoped})
@@ -52,6 +52,7 @@ export async function reviewSummary({ db, args, page }: ReviewSession) {
         'id', id, 'from', anchor_from, 'to', anchor_to, 'quote', quote, 'format',anchor_format
       )) ORDER BY id) AS targets
       FROM wiki_thread WHERE ${scoped} AND resolved_at IS NULL AND anchor_revision IS NOT NULL
+        AND original_anchor->>'resolution' IS DISTINCT FROM 'ambiguous'
       GROUP BY anchor_revision
     ) a LEFT JOIN wiki_canonical_revision r ON r.workspace_id=$1 AND r.project_id=$2 AND r.page_id=$3
       AND r.revision=a.revision AND r.revision<>$4 ORDER BY a.revision`,

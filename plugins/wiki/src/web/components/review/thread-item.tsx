@@ -1,3 +1,4 @@
+/** Render retained quotes and scoped discussion actions without navigating to uncertain targets. */
 import { Button } from "@kaneo/plugin-sdk/ui";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
@@ -9,6 +10,7 @@ import { Byline, Message } from "./message.js";
 export type Draft = { threadId?: string; edit?: string; body: string };
 export type Delete = { thread: ReviewThread; comment?: string };
 
+/** Keep ambiguous quotes readable and discussion actions available without navigating to an unverified range. */
 export function ThreadItem({
   thread,
   selected,
@@ -35,6 +37,7 @@ export function ThreadItem({
   const t = useWikiT();
   const { scope, names, pending } = review;
   const linked = thread.suggestionId;
+  const ambiguous = thread.anchorStatus === "ambiguous";
   const action = thread.resolvedAt ? t("reviewReopen") : t("reviewResolve");
   return (
     <article className="wiki-review-thread" data-active={selected || undefined} data-review-id={thread.id}>
@@ -42,10 +45,14 @@ export function ThreadItem({
         <button
           type="button"
           className="wiki-review-quote"
-          disabled={!thread.mappedAnchor || !!thread.resolvedAt}
+          disabled={ambiguous || !thread.mappedAnchor || !!thread.resolvedAt}
           onClick={() => setActive(thread.id)}
         >
-          {thread.anchor && !thread.mappedAnchor && <>{t("reviewTextRemoved")} · </>}
+          {ambiguous ? (
+            <>{t("reviewAnchorAmbiguous")} · </>
+          ) : (
+            thread.anchor && !thread.mappedAnchor && <>{t("reviewTextRemoved")} · </>
+          )}
           {thread.anchor?.quote ||
             (thread.anchor ? t("reviewSelectedBlock") : linked ? t("reviewOnSuggestion") : t("reviewEntirePage"))}
         </button>

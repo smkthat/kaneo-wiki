@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.9.4"
+version: "1.9.5"
 date: "2026-12-27"
-reason: "Invalidate old collaboration certificates after parser tightening and preserve escaped excerpt examples."
+reason: "Keep unknown-origin discussion quotes while disabling ambiguous targets and certifying new C ranges."
 tags: [technical, wiki, plugins]
 ---
 
@@ -67,8 +67,11 @@ Releases. The document version in the header tracks edits to this log.
   updates even when a material change made the revision certificate stale.
   [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
 - Restore verified old discussion positions during maintenance and retain their
-  original coordinates before normalization. Leave ambiguous and removed spans
-  unlinked; preserve original quotes, comments, authors and timestamps.
+  original coordinates before normalization. Show **Target needs verification**
+  when an unmarked range could refer to different fragments in the old and C
+  models; disable its navigation and highlights while preserving quotes, comments,
+  authors and timestamps. Certify new anchored discussions as C. Some older C
+  discussions without recorded provenance also require verification.
   [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
 - Keep newer edits and the warning about unsaved changes when an earlier
   save finishes after you reopen the same page in the Markdown editor.

@@ -136,9 +136,20 @@ describe.skipIf(!dsn)("CodeRabbit review regressions", () => {
     ).toBe(201);
     const before = (await db.pool.query("SELECT * FROM wiki_thread WHERE page_id=$1 ORDER BY id", [page.id])).rows;
     await runMarkdownMaintenance(db.pool);
-    expect((await db.pool.query("SELECT * FROM wiki_thread WHERE page_id=$1 ORDER BY id", [page.id])).rows).toEqual(
-      before,
-    );
+    const after = (await db.pool.query("SELECT * FROM wiki_thread WHERE page_id=$1 ORDER BY id", [page.id])).rows;
+    expect(after.find((row) => row.id === ids[0]).original_anchor).toMatchObject({
+      from,
+      to: from + 7,
+      quote: "lasting",
+      model: "unknown",
+      resolution: "ambiguous",
+    });
+    expect(after.map((row) => (row.id === ids[0] ? { ...row, original_anchor: null } : row))).toEqual(before);
+    const threads = await (await db.call(path)).json();
+    expect(threads.find((row: { id: string }) => row.id === ids[0])).toMatchObject({
+      anchorStatus: "ambiguous",
+      mappedAnchor: null,
+    });
   });
 
   it("carries archived original coordinates with the thread through an isolated project transfer", async () => {
