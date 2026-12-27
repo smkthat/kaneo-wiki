@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.3.3"
+version: "1.3.4"
 date: "2026-12-27"
-reason: "Clarify preview startup and preserve original discussion coordinates during explicit maintenance."
+reason: "Invalidate certificates from the earlier card grammar before retaining and revalidating their sessions."
 tags: [technical, wiki, plugins]
 ---
 
@@ -212,6 +212,7 @@ history. Keep unknown headers and history intact while diagnosing a refusal.
 | 012                                        | Retained originals, canonical history/proposal projections, head-cutover provenance and maintenance readiness                                                |
 | 013                                        | Retained incompatible collaboration generations and current-revision model certificates                                                                      |
 | 014                                        | Original discussion coordinates retained before verified normalization to the canonical model                                                                |
+| 015                                        | One-time revalidation of collaboration certificates issued before the stricter standalone-card grammar                                                       |
 
 Existing links keep their title and URL. To persist verified target references
 for a project after migration 011, set `WIKI_DATABASE_URL` to the dedicated Wiki
@@ -291,7 +292,7 @@ The external database and bucket have separate lifecycles.
 ## Compact source recovery
 
 The preview has one C runtime codec. The normal explicit upgrade command above
-also performs automatic legacy conversion after SQL012–014 and before rebuilding task
+also performs automatic legacy conversion after SQL012–015 and before rebuilding task
 projections. Writers must remain stopped. No per-page action or second conversion
 command is required. The index-only `--rebuild-task-links` flag does not convert source.
 Guarded installed-package startup does not upgrade existing source or schema.
@@ -326,6 +327,10 @@ are retained in `wiki_collaboration_retained` before retirement, including the e
 source, revision, state/vector bytes and a bounded reason. The same guard protects
 opening and updates, including source that contains no old directive. A revision
 certificate keeps ordinary matching polls free of Y.Doc allocation.
+SQL015 clears certificates issued under the earlier card grammar before this
+reconciliation. It keeps source and Yjs bytes; matching sessions are certified
+again without changing generation, while unsupported old states are retained
+before retirement. The guarded launcher requires this migration before startup.
 
 Maintenance also verifies old discussion ranges against their original document
 model before translating them into canonical body coordinates. SQL014 retains the
@@ -350,7 +355,8 @@ indexes canonical heads; unsupported bodies hide automatic counts and retain man
 
 Use the [preview rollback boundary](compatibility.md#markdown-client-compatibility)
 and a complete matching pre-upgrade backup before changing packages. Restore the
-whole database and retained objects for an old package; SQL012–014 are additive, but its
+whole database and retained objects for an old package; SQL012–014 are additive and
+SQL015 resets derived certificates, but its
 canonical heads are unreadable to older codecs. Never remove history or rewrite old
 revisions to simulate a downgrade. Project transfer carries conversion/provenance rows.
 

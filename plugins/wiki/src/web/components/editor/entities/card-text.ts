@@ -1,6 +1,10 @@
 import { Lexer, Marked, type Token } from "marked";
 import type { CustomField } from "../../../../card-preferences.js";
-import { cardTokenizer, inlineTokenizer } from "../../../../shared/document/entities/markdown-syntax.js";
+import {
+  cardTokenizer,
+  inlineTokenizer,
+  literalCardTokenizer,
+} from "../../../../shared/document/entities/markdown-syntax.js";
 import { commonMarkLink } from "../../../../shared/document/entities/native-link.js";
 
 const nativeLexer = new Lexer({ gfm: true, breaks: true });
@@ -17,6 +21,12 @@ const lexer = new Marked({ gfm: true, breaks: true }).use({
       level: "inline",
       start: inlineTokenizer.start,
       tokenizer: (source) => inlineTokenizer.tokenize(source) ?? undefined,
+    },
+    {
+      name: literalCardTokenizer.name,
+      level: "inline",
+      start: literalCardTokenizer.start,
+      tokenizer: (source) => literalCardTokenizer.tokenize(source) ?? undefined,
     },
     {
       name: "wikiExcerptNativeLink",

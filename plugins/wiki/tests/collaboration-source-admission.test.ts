@@ -1,5 +1,6 @@
 /** Reproduce pre-C Yjs/source mismatches and prove retained state survives project transfer. */
 import { randomUUID } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
 import { Editor } from "@tiptap/core";
 import { prosemirrorToYDoc } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
@@ -60,6 +61,43 @@ describe.skipIf(!dsn)("Stored collaboration source admission", () => {
       "editor",
     );
   }
+  it.each([false, true])(
+    "revalidates a schema14 certificate after the stricter card grammar, unsupported=%s",
+    async (unsupported) => {
+      const value = await old(unsupported ? "![[task:t1]]{#bad.id}" : "Matching schema14 session");
+      await db.pool.query("UPDATE wiki_collaboration SET verified_revision=$2 WHERE page_id=$1", [
+        value.page.id,
+        value.page.revision,
+      ]);
+      const directory = new URL("../migrations/", import.meta.url);
+      const migration = (await readdir(directory)).find((name) => name.startsWith("015_"));
+      if (migration) await db.pool.query(await readFile(new URL(migration, directory), "utf8"));
+      await runMarkdownMaintenance(db.pool);
+      const response = await db.call(value.path + "/sync/open", "POST", {}, "editor");
+      expect(response.status).toBe(unsupported ? 422 : 200);
+      const current = response.status === 200 ? await response.json() : null;
+      const retained =
+        (
+          await db.pool.query(
+            "SELECT state,vector,generation,source_content,reason FROM wiki_collaboration_retained WHERE page_id=$1",
+            [value.page.id],
+          )
+        ).rows[0] ?? null;
+      const expectedRetained = unsupported
+        ? {
+            state: value.state,
+            vector: value.vector,
+            generation: value.generation,
+            source_content: value.source,
+            reason: "unsupported_source",
+          }
+        : null;
+      expect(retained).toEqual(expectedRetained);
+      expect((await (await db.call(value.path)).json()).content).toBe(value.source);
+      expect(current?.generation ?? null).toBe(unsupported ? null : value.generation);
+      expect(current ? Buffer.from(current.update, "base64") : null).toEqual(unsupported ? null : value.state);
+    },
+  );
   it("retires an old literal model on open and retains exact bytes before an independent C edit", async () => {
     const value = await old("Refer to [[task:t1]]");
     const response = await db.call(value.path + "/sync/open", "POST", {}, "editor");

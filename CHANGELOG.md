@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.9.3"
+version: "1.9.4"
 date: "2026-12-27"
-reason: "Record CodeRabbit-confirmed codec, excerpt and deletion-delivery fixes and explicit upgrade precautions."
+reason: "Invalidate old collaboration certificates after parser tightening and preserve escaped excerpt examples."
 tags: [technical, wiki, plugins]
 ---
 
@@ -55,6 +55,11 @@ Releases. The document version in the header tracks edits to this log.
   in an isolated disposable VM.
 
 ### Fixed
+
+- Revalidate old collaboration certificates after the stricter card grammar;
+  retain unsupported generations before opening the Markdown recovery route.
+  Preserve escaped literal card examples in excerpts.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
 
 - Keep EOF syntax declarations reversible after adding content, reject malformed
   standalone card anchors, and omit compact entity metadata from card excerpts

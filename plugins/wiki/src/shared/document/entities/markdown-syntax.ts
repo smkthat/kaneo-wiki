@@ -62,7 +62,7 @@ export const cardTokenizer = {
 } satisfies MarkdownTokenizer;
 
 /** Keep a card-like construct inside prose literal rather than binding its inner brackets. */
-export const literalCardTokenizer: MarkdownTokenizer = {
+export const literalCardTokenizer = {
   name: "wikiLiteralCard",
   level: "inline",
   start: (source) => source.search(/\\?!\[\[/),
@@ -71,7 +71,7 @@ export const literalCardTokenizer: MarkdownTokenizer = {
     const match = literalCard.exec(escaped ? source.slice(1) : source);
     return match ? { type: "text", raw: (escaped ? "\\" : "") + match[0], text: match[0] } : undefined;
   },
-};
+} satisfies MarkdownTokenizer;
 
 /** Reserved link targets carry only a kind and ID, never a title, query or resolved fields. */
 export function linkEntity(href: string) {

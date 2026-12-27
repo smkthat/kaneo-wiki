@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.4.3"
+version: "1.4.4"
 date: "2026-12-27"
-reason: "Preserve original review coordinates and deliver revision-triggered deletion deltas after revalidation."
+reason: "Revalidate old session certificates after the standalone-card grammar guard changed."
 tags: [technical, wiki, plugins]
 ---
 
@@ -245,6 +245,9 @@ Unsupported current source follows the existing Markdown route. A C head whose
 state is retired keeps its source, revision and author. Updates independently verify
 the stored model before applying incoming data. Future parser/schema changes must
 invalidate existing revision certificates in their maintenance migration.
+SQL015 performs this reset for the stricter standalone-card validation; matching
+state/vector bytes and generations survive revalidation, and unsupported states
+follow the existing retention/Markdown path.
 Revalidation sends a delta when the page revision differs even if state vectors
 match, because delete-only updates do not advance those vectors. The two-client
 regression is in `coderabbit-review.test.ts`.

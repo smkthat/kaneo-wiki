@@ -89,6 +89,9 @@ describe("Wiki entity card projections", () => {
     );
     expect(cardExcerpt("[Readable label](wiki:task/secret)")).toBe("Readable label");
     expect(cardExcerpt("[[[task:literal]]](https://example.test/guide)")).toBe("[[task:literal]]");
+    expect(cardExcerpt(String.raw`before \![[task:hidden]]{#anchor} after`)).toBe(
+      "before ![[task:hidden]]{#anchor} after",
+    );
   });
   it("uses local days for timestamps and preserves calendar-only custom dates", () => {
     const midnight = new Date(2026, 11, 19, 0, 0);
