@@ -76,7 +76,7 @@ vi.mock("../src/web/components/editor/wiki-editor.js", () => ({
   },
 }));
 
-async function openOfflineDraft(edit: "labels" | "rule" | "text") {
+async function openOfflineDraft(edit: "labels" | "rule" | "text" | "compact") {
   const labels = edit === "labels";
   vi.stubGlobal("ClipboardEvent", Event);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -87,9 +87,10 @@ async function openOfflineDraft(edit: "labels" | "rule" | "text") {
   const formKey = JSON.stringify([workspaceId, projectId, "page"]);
   const key = JSON.stringify([userId, formKey]);
   const body =
-    edit === "rule"
+    (edit === "compact" ? ":::wiki syntax 2\n\n" : "") +
+    (edit === "rule"
       ? "# Intro\r\n\r\n---\r\n\r\nversion: 1\r\n\r\n---\r\n\r\n__Body__\r\n"
-      : "Research &amp; ops __marked__ today\r\n\r\nSecond paragraph\r\n";
+      : "Research &amp; ops __marked__ today\r\n\r\nSecond paragraph\r\n");
   const source = (edit === "rule" ? "\uFEFF" : "\uFEFF---\r\n# keep spacing\r\ntags: []\r\n---\r\n") + body;
   const page = {
     id: "page",
@@ -126,8 +127,8 @@ async function openOfflineDraft(edit: "labels" | "rule" | "text") {
   const root = createRoot(host);
   const client = new QueryClient();
   const guard: { current: LeaveGuard | null } = { current: null };
-  const render = async (user: string, project: string, manual = false) =>
-    act(async () => {
+  const render = async (user: string, project: string, manual = false) => {
+    await act(async () => {
       const Form = manual ? PageForm : LivePageForm;
       root.render(
         <QueryClientProvider client={client}>
@@ -144,6 +145,13 @@ async function openOfflineDraft(edit: "labels" | "rule" | "text") {
         </QueryClientProvider>,
       );
     });
+    await vi.waitFor(async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+      expect(host.textContent).not.toContain("liveOpening");
+    });
+  };
   const url = vi.fn((_blob: Blob) => "blob:draft");
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   const NativeURL = URL;
@@ -187,6 +195,12 @@ async function openOfflineDraft(edit: "labels" | "rule" | "text") {
     return downloaded;
   }
   await render(userId, projectId);
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    expect(openedSession).toBeDefined();
+  });
   const session = openedSession;
   if (!session) throw new Error("Expected an open live editor");
   if (!liveEditor.isInitialized)
@@ -281,6 +295,17 @@ it("recovers offline text edits before and after a peer switches to HTML", async
   await recoverDownloads();
   await act(async () => guard.current?.discard());
 
+  checkDiscarded();
+});
+
+it("keeps canonical content and YAML in live and retained offline draft downloads", async () => {
+  const { guard, recoverDownloads, checkDiscarded } = await openOfflineDraft("compact");
+  await act(async () => {
+    liveEditor.commands.insertContentAt(1, "Offline [[task:literal]] ");
+  });
+  const downloads = await recoverDownloads();
+  for (const source of downloads) expect(splitWikiSource(source).body).toContain("Research &amp; ops");
+  await act(async () => guard.current?.discard());
   checkDiscarded();
 });
 

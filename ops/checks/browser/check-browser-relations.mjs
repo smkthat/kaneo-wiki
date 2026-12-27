@@ -166,10 +166,10 @@ export async function checkBrowserRelations({
   const head = await (await owner.request.get(pagePath)).json();
   const source = [
     original.content,
-    ...["wikiEntityMention", "wikiEntityInline"].map(
-      (type) => ":::wiki " + JSON.stringify({ type: "paragraph", content: [{ type, attrs }] }),
+    ...["wikiEntityInline", "wikiEntityInline"].map(
+      (type) => ":::wiki rich " + JSON.stringify({ type: "paragraph", content: [{ type, attrs }] }),
     ),
-    ":::wiki " +
+    ":::wiki rich " +
       JSON.stringify({
         type: "paragraph",
         content: [
@@ -180,7 +180,7 @@ export async function checkBrowserRelations({
       }),
     ...samples.slice(1).map(
       (item) =>
-        ":::wiki " +
+        ":::wiki rich " +
         JSON.stringify({
           type: "wikiEntityCard",
           attrs: { kind: "task", id: item.id },

@@ -24,7 +24,7 @@ export function registerMaterialHistoryTests({ call, taskProjects, root, make, p
       const path = `${page}/assets/${asset.id}`;
       const download = `${path}/download`;
       const link = assetPath("p1", id, asset.id);
-      const taskCard = ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t2"}}';
+      const taskCard = ':::wiki rich {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t2"}}';
       const content = `[File](${link})\n\n${taskCard}`;
       expect(
         (

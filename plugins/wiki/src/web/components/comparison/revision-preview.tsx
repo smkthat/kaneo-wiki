@@ -13,6 +13,7 @@ import { publishedTaskOccurrences } from "../../../shared/document/task-source.j
 import { taskRows } from "../../../domain/task-occurrences.js";
 import { isDocumentUrl } from "../../../domain/document-url.js";
 import { WikiEditor } from "../editor/wiki-editor.js";
+import { SourceDownload } from "../editor/source-download.js";
 import { assetDownloadPath } from "../materials/page-assets.js";
 import { readableTaskIds } from "../../fetchers/tasks.js";
 import { useWorkspaceApi } from "../../hooks/use-workspace-api.js";
@@ -193,6 +194,7 @@ export function RevisionPreview({
         >
           <h3>{diff ? <HighlightedText parts={diff.title} /> : value.title}</h3>
           {!diff?.source && <HistoricalLabels source={value.content} />}
+          {diff?.source && <SourceDownload source={value.content} revision={value.revision} />}
           {diff?.source ? (
             <pre className="wiki-history-source">
               <HighlightedText parts={diff.source} />

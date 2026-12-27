@@ -131,7 +131,7 @@ describe("Wiki entity card projections", () => {
   });
 
   it("caches a plain excerpt and exact counts instead of retaining the task or page source", async () => {
-    const source = '# Review\n\n- [x] ship\n- [ ]\n\n:::wiki {"type":"wikiEntityCard","attrs":{"id":"secret"}}';
+    const source = '# Review\n\n- [x] ship\n- [ ]\n\n:::wiki rich {"type":"wikiEntityCard","attrs":{"id":"secret"}}';
     const scope = { userId: "u", projectId: "p", workspaceId: "w" };
     const apis = {
       kaneo: api({
@@ -202,9 +202,9 @@ describe("Wiki entity card projections", () => {
     const source = [
       "# Team **report**",
       "[Roadmap](https://internal.invalid/secret) ![Hidden](https://example.test/asset)",
-      ':::wiki {"type":"wikiEntityCard","attrs":{"id":"secret"}}',
-      ':::wiki {"type":"paragraph","content":[{"type":"text","text":"Approved","marks":[{"type":"wikiEntityLink","attrs":{"id":"secret"}}]}]}',
-      ':::wiki {"type":"paragraph","attrs":{"id":"truncated',
+      ':::wiki rich {"type":"wikiEntityCard","attrs":{"id":"secret"}}',
+      ':::wiki rich {"type":"paragraph","content":[{"type":"text","text":"Approved","marks":[{"type":"wikiEntityLink","attrs":{"id":"secret"}}]}]}',
+      ':::wiki rich {"type":"paragraph","attrs":{"id":"truncated',
     ].join("\n\n");
     expect(cardExcerpt(source)).toBe("Team report Roadmap Approved");
   });

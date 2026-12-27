@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.7.9"
-date: "2026-12-26"
-reason: "Record Wiki compatibility checks for Kaneo builds."
+version: "1.9.0"
+date: "2026-12-27"
+reason: "Record canonical C as the sole preview grammar, legacy removal and exact source recovery."
 tags: [technical, wiki, plugins]
 ---
 
@@ -18,6 +18,19 @@ Git history in Magadan (UTC+11). These builds had no release tags or GitHub
 Releases. The document version in the header tracks edits to this log.
 
 ## Unreleased
+
+### Changed
+
+- Place icon-only Visual/Markdown controls in the header of new and existing
+  page editors. Use a text cursor for Visual editor and retain the pencil for
+  Suggest changes. Separate labels from the editor and linked tasks from attachments.
+- Use compact C as the only supported entity grammar. Mention is valid only for
+  users; inline references, text links and block cards support all entity kinds.
+- Preserve rich content through explicit `:::wiki rich <JSON>` fallback and validate
+  clipboard fields before normalization. Remove legacy writers, staged activation,
+  client-codec negotiation and format-conversion controls.
+- Keep unsupported old page and revision source downloadable without automatic
+  conversion or history rewriting. Rebuild only derived task-index rows at parser 4.
 
 ### Added
 

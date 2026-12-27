@@ -1509,7 +1509,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEAL
 ------------------------------------------------------------
 
 character-entities@2.0.2 (MIT) [server]
-mdast-util-to-string@4.0.0 (MIT) [server]
+mdast-util-to-string@4.0.0 (MIT) [server, web]
 
 (The MIT License)
 
@@ -1536,26 +1536,26 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------
 
-decode-named-character-reference@1.3.0 (MIT) [server]
+decode-named-character-reference@1.3.0 (MIT) [server, web]
 lowlight@3.3.0 (MIT) [server, web, label-reconcile]
-mdast-util-from-markdown@2.0.2 (MIT) [server]
-micromark-core-commonmark@2.0.4 (MIT) [server]
-micromark-factory-destination@2.0.1 (MIT) [server]
-micromark-factory-label@2.0.1 (MIT) [server]
-micromark-factory-space@2.1.0 (MIT) [server]
-micromark-factory-title@2.0.1 (MIT) [server]
-micromark-factory-whitespace@2.0.1 (MIT) [server]
-micromark-util-character@2.1.1 (MIT) [server]
-micromark-util-chunked@2.0.1 (MIT) [server]
-micromark-util-classify-character@2.0.1 (MIT) [server]
-micromark-util-combine-extensions@2.0.1 (MIT) [server]
-micromark-util-decode-numeric-character-reference@2.0.2 (MIT) [server]
-micromark-util-decode-string@2.0.1 (MIT) [server]
-micromark-util-edit-map@1.0.0 (MIT) [server]
-micromark-util-normalize-identifier@2.0.1 (MIT) [server]
-micromark-util-resolve-all@2.0.1 (MIT) [server]
-micromark-util-subtokenize@2.1.0 (MIT) [server]
-micromark@4.0.3 (MIT) [server]
+mdast-util-from-markdown@2.0.2 (MIT) [server, web]
+micromark-core-commonmark@2.0.4 (MIT) [server, web]
+micromark-factory-destination@2.0.1 (MIT) [server, web]
+micromark-factory-label@2.0.1 (MIT) [server, web]
+micromark-factory-space@2.1.0 (MIT) [server, web]
+micromark-factory-title@2.0.1 (MIT) [server, web]
+micromark-factory-whitespace@2.0.1 (MIT) [server, web]
+micromark-util-character@2.1.1 (MIT) [server, web]
+micromark-util-chunked@2.0.1 (MIT) [server, web]
+micromark-util-classify-character@2.0.1 (MIT) [server, web]
+micromark-util-combine-extensions@2.0.1 (MIT) [server, web]
+micromark-util-decode-numeric-character-reference@2.0.2 (MIT) [server, web]
+micromark-util-decode-string@2.0.1 (MIT) [server, web]
+micromark-util-edit-map@1.0.0 (MIT) [server, web]
+micromark-util-normalize-identifier@2.0.1 (MIT) [server, web]
+micromark-util-resolve-all@2.0.1 (MIT) [server, web]
+micromark-util-subtokenize@2.1.0 (MIT) [server, web]
+micromark@4.0.3 (MIT) [server, web]
 
 (The MIT License)
 
@@ -2234,7 +2234,7 @@ This software is provided by the copyright holders and contributors “as is” 
 
 ------------------------------------------------------------
 
-micromark-util-html-tag-name@2.0.1 (MIT) [server]
+micromark-util-html-tag-name@2.0.1 (MIT) [server, web]
 
 (The MIT License)
 
@@ -2741,7 +2741,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------
 
-unist-util-stringify-position@4.0.0 (MIT) [server]
+unist-util-stringify-position@4.0.0 (MIT) [server, web]
 
 (The MIT License)
 

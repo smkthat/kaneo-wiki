@@ -131,7 +131,7 @@ function seed(db, baseline) {
              ('w','p','broken-labels',2,'Old trash',E'---\\ntags: [unfinished',1);
     INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
       VALUES ('w','p','task-body',4,'Task reference',
-        ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"body-task"}}',1);
+        ':::wiki rich {"type":"wikiEntityCard","attrs":{"kind":"task","id":"body-task"}}',1);
     INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
       SELECT 'w','p','long-title',3,string_agg(md5(n::text),'' ORDER BY n),'Legacy',1 FROM generate_series(1,256) n;
     UPDATE wiki_page SET deleted_at=now(),deletion_root_id=id WHERE id='broken-labels';

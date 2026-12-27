@@ -2,9 +2,48 @@ import { assert, expect, it } from "vitest";
 import { assetPath } from "../../src/domain/assets.js";
 import { runCleanup, uploadAsset } from "../../src/server/storage/assets.js";
 import { createObjects } from "../../src/server/storage/objects.js";
+import { splitWikiSource } from "../../src/domain/source-body.js";
 import type { DatabaseFixture } from "./database.js";
 
 export function registerStorageTests({ call, root, make, pool, options }: DatabaseFixture) {
+  it.skipIf(!options)(
+    "exports owned assets in mixed v2 source without rewriting source or disclosing another page",
+    async () => {
+      const { id } = await make("Compact export");
+      const other = await make("Foreign export");
+      async function upload(pageId: string, value: string) {
+        const response = await call(`${root}/${pageId}/assets`, "POST", {
+          filename: "fixture.txt",
+          mimeType: "text/plain",
+          base64: Buffer.from(value).toString("base64"),
+        });
+        expect(response.status).toBe(201);
+        return (await response.json()).id as string;
+      }
+      const owned = assetPath("p1", id, await upload(id, "Owned compact bytes"));
+      const foreign = assetPath("p1", other.id, await upload(other.id, "Foreign compact bytes"));
+      const source = `---\ntags: []\n---\n:::wiki syntax 2\n\n[[task:t1]] @[user:U1]\n\n[file](<${owned}>)\n\n:::wiki rich {"type":"image","attrs":{"src":"[asset](<${owned}>)"}}\n\n\`[literal](<${owned}>)\`\n\n[foreign](<${foreign}>)\n\n[missing](/api/wiki/assets/missing)`;
+      // Model an existing compact installation without activating production writes.
+      await pool.query("UPDATE wiki_page SET content=$2,body_offset=$3 WHERE id=$1", [
+        id,
+        source,
+        Array.from(splitWikiSource(source).prefix).length,
+      ]);
+      const before = (await pool.query("SELECT content,revision FROM wiki_page WHERE id=$1", [id])).rows[0];
+      const response = await call("/projects/p1/exports", "POST", { pageId: id });
+      expect(response.status).toBe(200);
+      const result = await response.json();
+      expect(result.skipped).toEqual(["missing"]);
+      const zip = Buffer.from(await (await fetch(result.url)).arrayBuffer());
+      expect(zip.includes(Buffer.from("Owned compact bytes"))).toBe(true);
+      expect(zip.includes(Buffer.from("Foreign compact bytes"))).toBe(false);
+      expect(zip.includes(Buffer.from(":::wiki syntax 2\n\n[[task:t1]] @[user:U1]"))).toBe(true);
+      expect(zip.includes(Buffer.from(`[foreign](<${foreign}>)`))).toBe(true);
+      expect(zip.includes(Buffer.from(`\`[literal](<${owned}>)\``))).toBe(true);
+      expect(zip.includes(Buffer.from('"src":"[asset](<../assets/'))).toBe(true);
+      expect((await pool.query("SELECT content,revision FROM wiki_page WHERE id=$1", [id])).rows[0]).toEqual(before);
+    },
+  );
   async function expectMissingObject(url: string) {
     // Moto checks signed response metadata against headers for missing keys.
     const disposition = new URL(url).searchParams.get("response-content-disposition");

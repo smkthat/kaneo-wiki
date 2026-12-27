@@ -41,11 +41,12 @@ export function registerTaskProjectionTests({ call, taskProjects, root, pool, op
     a.doc.destroy();
     b.doc.destroy();
   });
-  it("preserves shared source and hidden pins across coverage loss, header edits and restore", async () => {
+  it("preserves canonical source and hidden pins across unsupported legacy content, header edits and restore", async () => {
     const taskId = "fixture-task";
     taskProjects.set(taskId, "p1");
     const title = "Projection lifecycle";
-    const source = fixtureHeader + fixtureBody;
+    const body = "# Projection\r\n\r\n![[task:fixture-task]]\r\n\r\n[[task:fixture-task]]";
+    const source = fixtureHeader + body;
     const created = await call(root, "POST", { title, content: source });
     expect(created.status).toBe(201);
     const { id } = await created.json();
@@ -91,7 +92,7 @@ export function registerTaskProjectionTests({ call, taskProjects, root, pool, op
         expect(await forward()).toEqual([card]);
         expect(await reverse()).toMatchObject([{ id, manual: true, count: 2 }]);
       }
-      const ambiguous = "---\ntags: [\n---\n" + fixtureBody;
+      const ambiguous = "---\ntags: [\n---\n" + body;
       const rejected = await call(path, "PATCH", {
         title,
         content: ambiguous,
@@ -100,8 +101,8 @@ export function registerTaskProjectionTests({ call, taskProjects, root, pool, op
       expect(rejected.status).toBe(400);
       expect(await stored()).toEqual(initial);
       expect(await forward()).toEqual([card]);
-      // Old rows can have an ambiguous boundary or a valid mapping with non-label values.
-      for (const legacy of [source.replace("tags: []", "tags: 12"), ambiguous]) {
+      // Unsupported old entity syntax or invalid metadata must hide stale derived occurrences, preserving source and pins.
+      for (const legacy of [fixtureHeader + fixtureBody, source.replace("tags: []", "tags: 12"), ambiguous]) {
         await pool.query("UPDATE wiki_page SET content=$2 WHERE id=$1", [id, legacy]);
         await pool.query("UPDATE wiki_task_projection SET parser_version=1, current=true WHERE page_id=$1", [id]);
         expect(await forward()).toEqual([{ ...card, count: 0 }]);
@@ -149,7 +150,7 @@ export function registerTaskProjectionTests({ call, taskProjects, root, pool, op
   it("publishes the accepted projection once and hides pending and rejected suggestions", async () => {
     const { page, initial, submit, connect } = await openPair("Relation proposal");
     const content =
-      "---\ntags: [Accepted label]\n---\n" + ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t2"}}';
+      "---\ntags: [Accepted label]\n---\n" + ':::wiki rich {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t2"}}';
     const forward = async () => (await (await call(`${page}/related-tasks?expectedWorkspaceId=w1`)).json()).items;
     const response = await call(`${page}/review/suggestions/batch`, "POST", {
       baseRevision: 1,

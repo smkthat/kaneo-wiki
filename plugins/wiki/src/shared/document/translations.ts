@@ -2,6 +2,7 @@ import { defineLocale, type PlainKeys } from "../i18n/locale.js";
 import { englishBlocks, russianBlocks } from "./block-translations.js";
 
 const english = {
+  editorDownloadSource: "Download Markdown source",
   editorBold: "Bold",
   editorItalic: "Italic",
   editorUnderline: "Underline",
@@ -114,6 +115,7 @@ const english = {
 } as const;
 
 const russian = defineLocale(english)({
+  editorDownloadSource: "Скачать исходный Markdown",
   editorBold: "Полужирный",
   editorItalic: "Курсив",
   editorUnderline: "Подчёркнутый",

@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.7.7"
-date: "2026-12-26"
-reason: "Explain selection and focus when a suggestion comparison refreshes."
+version: "0.9.0"
+date: "2026-12-27"
+reason: "Define canonical C, explicit rich fallback and raw recovery without a legacy converter."
 tags: [guide, wiki, plugins]
 ---
 
@@ -203,9 +203,9 @@ Wiki data. External HTML falls back to plain text. Use
 
 ## References and media
 
-Type `@` to mention a page, task, project or user. For other displays choose
+Type `@` to mention a user. To refer to a page, task, project or user, choose
 a card in **Insert block** or select text and choose **Link to Kaneo**.
-Pick **Inline reference**, **Mention**, **Text link** or **Block card**.
+Pick **Inline reference**, **Text link** or **Block card**; **Mention** is available for users.
 Use **Change reference display** to switch later. A text link keeps your
 wording. Search covers pages and tasks in this project and the projects and
 members available to you in this workspace.
@@ -295,10 +295,13 @@ If you still have read access,
 
 ## Markdown source
 
-Choose **Markdown** to finish pending live saves and switch to manual
-editing. The **Visual editor** and **Markdown source** tabs share this
-draft. Choose **Save** to publish it. Saving a replacement body restarts
-live editing.
+Use the icon-only mode control in the top action row on both new and existing
+pages. Hover or focus an icon for its name: the text cursor selects **Visual editor**,
+and the code brackets select **Markdown source**. The pencil remains **Suggest changes**.
+Choosing source finishes pending live saves before opening manual editing.
+The manual visual and source modes share the same draft. Choose **Save** to publish it.
+Saving a replacement body restarts live editing. Unsupported source keeps the visual
+mode disabled; both manual mode controls are disabled while a save is pending.
 
 After saving an existing Markdown page, focus moves to the article heading
 if you stayed on that page. If you reopen the same page in the same tab while a save is pending, you can
@@ -322,12 +325,12 @@ edits it writes ordinary Markdown wherever parsing it recreates the same
 content and formatting. Visual and live edits keep a leading horizontal rule
 in the page body, even when the following text looks like YAML. This also applies
 when deleting an introductory paragraph exposes a rule at the start of the page.
-A standalone `:::wiki` line carries a single block
+A standalone `:::wiki rich` line carries a single block
 as JSON when Markdown alone would lose information. Leave a blank line on
 each side. For example, this inserts an empty callout.
 
 ```markdown
-:::wiki {"type":"wikiCallout","content":[{"type":"paragraph"}]}
+:::wiki rich {"type":"wikiCallout","content":[{"type":"paragraph"}]}
 ```
 
 Preserve generated `:::wiki break` separators between blocks that Markdown
@@ -335,8 +338,37 @@ would combine. Keep generated `[asset](<…>)` destinations inside directives
 intact so exports can rewrite them. Use a fenced code block to show literal
 directives. Wiki checks the schema, attributes and URLs before rendering.
 Raw HTML, reference-style link definitions and unsupported directives may
-leave a page in source mode. Some formatting on atomic nodes also requires
-manual saving. Preserve the original before converting legacy content.
+leave a page in source mode. Bold, italic or strikethrough wrappers around compact
+Inline/Mention tokens also stay in source mode to preserve their formatting.
+Use Download Markdown source to retain unsupported content before manual repair.
+
+### Compact entity Markdown
+
+C is the only supported entity grammar in this experimental preview. Ordinary
+Markdown uses the same parser; no conversion action or compatibility package is
+needed. An optional first body line `:::wiki syntax 2` is current source metadata,
+not a selector between old and new codecs.
+
+| Display            | Compact spelling                           |
+| ------------------ | ------------------------------------------ |
+| User Mention       | `@[user:User_ID]`                          |
+| Inline reference   | `[[task:Task_ID]]`                         |
+| Authored text link | `[my **label**](wiki:page/Page_ID)`        |
+| Block card         | `![[project:Project_ID]]` on its own block |
+
+Inline, text-link and card support `user`, `task`, `page` and `project`.
+Use complete, case-sensitive IDs of 1–256 ASCII letters, digits, `_` or `-`.
+A generated card may end with `{#stable_block_id}`; preserve that anchor.
+Names and logins never resolve automatically. Code, math, escaped openers and
+ordinary link/image labels keep token-looking text literal. A card inside a
+sentence is literal. Rich attributes use the explicit `:::wiki rich` JSON fallback.
+Mention is valid only for users, including inside structured content.
+
+Old `:::wiki {…}` entity notation is unsupported. Wiki preserves saved source,
+revisions and files rather than converting them. Unsupported current and historical
+views offer **Download Markdown source**, retaining the original bytes for recovery.
+Malformed reserved syntax keeps the page in source mode. Raw source can be repaired
+manually; there is no automatic corpus or history migration.
 
 ## Comments and suggestions
 

@@ -160,14 +160,10 @@ try {
     assert.deepEqual((await db.query("SELECT t.name FROM wiki_page_tag a JOIN wiki_tag t ON t.id=a.tag_id")).rows, [
       { name: "QA" },
     ]);
-    assert.deepEqual(
-      (
-        await db.query(
-          "SELECT current, supported, occurrences FROM wiki_task_projection JOIN wiki_task_occurrence USING(workspace_id,project_id,page_id)",
-        )
-      ).rows,
-      [{ current: true, supported: true, occurrences: 1 }],
-    );
+    assert.deepEqual((await db.query("SELECT current, supported FROM wiki_task_projection")).rows, [
+      { current: true, supported: false },
+    ]);
+    assert.equal((await db.query("SELECT 1 FROM wiki_task_occurrence")).rowCount, 0);
     assert.equal((await db.query("SELECT tags->0->>'name' AS name FROM wiki_revision_material")).rows[0].name, "QA");
     const assets = await db.query("SELECT object_key, status FROM wiki_asset");
     assert.equal(assets.rowCount, 1);
@@ -179,7 +175,7 @@ try {
     const result = await s3.send(new GetObjectCommand({ Bucket: targetBucket, Key: originalKey }));
     assert.deepEqual(Buffer.from(await result.Body.transformToByteArray()), downloaded);
   }
-  console.log("PASS: Legacy import dry run, replay, history and attachment download.");
+  console.log("PASS: Legacy import preserves unsupported source, manual task links, replay, history and attachments.");
 } finally {
   s3.destroy();
   await db.end();

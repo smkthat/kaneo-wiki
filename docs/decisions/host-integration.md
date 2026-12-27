@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.2.7"
-date: "2026-12-26"
-reason: "Record the task calendar adapter, runtime checks and conditions for removing the fallback."
+version: "1.4.0"
+date: "2026-12-27"
+reason: "Use canonical C with source recovery and guard marked atoms against the pinned Markdown manager's formatting loss."
 tags: [technical, wiki, plugins]
 ---
 
@@ -21,6 +21,8 @@ task links and settings.
 The [supported host](../development/setup.md#compatibility) supplies
 [React, React DOM and TanStack Query][shared].
 Wiki bundles Tiptap 3.32.0 and the [Kaneo editor](../../vendor/kaneo-editor/UPSTREAM.md).
+The compact reader uses the existing CommonMark parser for nested native link labels;
+its bundled dependencies are covered by the generated third-party notices.
 The local `parseWidth` checks the required digit capture before parsing it under
 `noUncheckedIndexedAccess`. The [width regression](../../plugins/wiki/tests/index-access.test.ts)
 covers pixel values, zero and other units. Remove the guard when the upstream
@@ -203,6 +205,34 @@ without updates and clears on restart.
 | `/sync/open` and `/sync` bodies                                            | 1,024 and 1,600,000 bytes respectively.                           |
 | [Base64 input](../../plugins/wiki/src/server/collaboration/protocol.ts)    | 1,500,000 characters per update and 64,000 per state vector.      |
 | [Stored Yjs data](../../plugins/wiki/src/server/collaboration/document.ts) | 4,000,000 bytes for the document and 48,000 for its state vector. |
+
+## Markdown codec admission
+
+All supported source uses one C reader/writer. Runtime and generated OpenAPI request
+schemas have no Markdown capability or activation fields. Source-only documents can
+still be stored and downloaded for repair; live sessions and proposals require a
+valid current model. Permissions, workspace ownership, revision preconditions and
+live generations remain independent server checks before changes.
+
+Thirteen entity combinations are supported: Mention for users, and inline/link/card
+for every kind. The writer validates model equality, preserves unchanged source bytes
+and uses explicit `:::wiki rich <JSON>` when native Markdown would lose information.
+The optional current syntax header is metadata, not a document node or a legacy
+reader selector. Clipboard validates raw fields before normalization and rejects
+non-user Mention. Existing `body-v1` review anchors keep their positions.
+
+The pinned Markdown manager applies `strong`, `em` and `del` only to text.
+Wiki rejects C Inline/Mention tokens nested under those wrappers before parsing,
+so they stay source-only instead of silently losing marks on a later edit.
+Marked atoms in explicit rich fallback remain lossless, as do authored text-link
+marks and protected literals. The regression lives in `compact-codec.test.ts`.
+Remove this guard only after an SDK upgrade preserves atom marks and the same
+native-source, rich-model and literal-boundary cases pass without it.
+
+Task parser version 4 rebuilds derived rows only under the existing locks. Old
+entity notation remains in stored source/history and becomes source-only recovery;
+automatic matches are hidden for unsupported bodies, while manual pins remain.
+See [preview compatibility](../operations/compatibility.md#markdown-client-compatibility).
 
 ## Related documents
 

@@ -8,7 +8,8 @@ import { useKaneoApi } from "@kaneo/plugin-sdk/web";
 import { useWikiT } from "../../hooks/use-wiki-t.js";
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
-import { Check, CloudOff, CodeXml, Download } from "lucide-react";
+import { Check, CloudOff, Download } from "lucide-react";
+import { LiveEditorModes } from "../editor/editor-modes.js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { downloadDraft } from "./retained-draft.js";
 import { inspectWikiSource } from "../../../shared/document/markdown-codec.js";
@@ -167,17 +168,7 @@ export function LiveDocument({
             unsaved={dirty || !!labels}
             onBusyChange={setReviewBusy}
           />
-          <Button
-            size="sm"
-            type="button"
-            variant="ghost"
-            disabled={!canFinish || !!labels}
-            aria-label={t("editorSource")}
-            title={t("editorSource")}
-            onClick={() => void finish(true)}
-          >
-            <CodeXml size={14} /> <span className="wiki-source-label">{t("liveMarkdown")}</span>
-          </Button>
+          <LiveEditorModes disabled={!canFinish || !!labels} onSource={() => void finish(true)} />
           <Button size="sm" type="button" disabled={!canFinish} onClick={() => void finish()}>
             {t("liveDone")}
           </Button>

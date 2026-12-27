@@ -2,6 +2,7 @@
 import { type Editor, getMarkRange, type Range } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { Selection, type Transaction } from "@tiptap/pm/state";
+import { canCreateEntityDisplay } from "../../../../shared/document/entities/display-policy.js";
 import {
   type EntityDisplay,
   type EntityReference,
@@ -101,7 +102,7 @@ function replaceEntity(
   options: ReplacementOptions,
 ) {
   const entity = readEntity(reference);
-  if (!editor.isEditable || !entity) return false;
+  if (!editor.isEditable || !entity || !canCreateEntityDisplay(entity.kind, display)) return false;
   const { doc, schema, tr } = editor.state;
   if (!acceptsRange(doc, range, display, options)) return false;
 

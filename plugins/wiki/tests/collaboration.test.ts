@@ -94,7 +94,7 @@ it("preserves rich content and entity ids in the collaborative projection", () =
     { type: "wikiCallout", content: [paragraph] },
     { type: "video", attrs: { src: "https://example.com/v.mp4" } },
   ]
-    .map((node) => `:::wiki ${JSON.stringify(node)}`)
+    .map((node) => `:::wiki rich ${JSON.stringify(node)}`)
     .join("\n\n");
   const stored = seedDocument(source);
   const doc = new Y.Doc();

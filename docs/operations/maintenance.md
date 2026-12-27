@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.1.5"
-date: "2026-12-26"
-reason: "Rehearse the host migration and restore the old image with its complete cold snapshot."
+version: "1.3.0"
+date: "2026-12-27"
+reason: "Document no-converter canonical C recovery while retaining stored source and history."
 tags: [technical, wiki, plugins]
 ---
 
@@ -284,6 +284,21 @@ Never expire `assets/` or `import/`.
 
 No purge is required. Kaneo’s purge clears plugin storage and settings held in core.
 The external database and bucket have separate lifecycles.
+
+## Compact source recovery
+
+The preview has one C codec and no converter for old entity notation. Current pages,
+revisions and retained files are not rewritten during startup. Unsupported views offer
+**Download Markdown source** for exact raw recovery, including YAML/BOM and original
+line endings. Preserve that file before manual source repair.
+
+Use the [preview rollback boundary](compatibility.md#markdown-client-compatibility)
+and a complete matching backup before changing packages. Do not mix browser/server
+preview versions, remove history or rewrite old revisions to make a downgrade work.
+
+Startup rebuilds task parser version 4 projections in bounded transactions. This
+refreshes automatic occurrences only: page source, revisions, files and manual pins
+stay intact. Unsupported source hides unreliable counts while preserving manual links.
 
 ## Related documents
 

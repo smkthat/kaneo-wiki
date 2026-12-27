@@ -39,7 +39,8 @@ export function cardExcerpt(source: string) {
   // A partial directive at the chunk boundary is discarded in full.
   const markdown = source.slice(0, 32 * 1024).replace(/^\s*:::wiki\b(.*)$/gm, (_, raw) => {
     try {
-      return `\n${directiveText(JSON.parse(raw))}\n`;
+      const current = /^ rich\s+(.+)$/.exec(raw);
+      return current?.[1] ? `\n${directiveText(JSON.parse(current[1]))}\n` : "\n";
     } catch {
       return "\n";
     }

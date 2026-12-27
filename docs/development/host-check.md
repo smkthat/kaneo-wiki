@@ -2,9 +2,9 @@
 title: "Verify Wiki on a disposable Kaneo host"
 description: "Build the supported Kaneo revision and test the packed plugin with or without S3."
 status: ACTIVE
-version: "1.1.10"
-date: "2026-12-26"
-reason: "Check the pinned host and validate plugin loading before migration."
+version: "1.1.11"
+date: "2026-12-27"
+reason: "Document optional browser screenshots without a branch-specific output path."
 tags: [technical, wiki, plugins]
 ---
 
@@ -72,6 +72,12 @@ and Russian. It compares a permitted task in the native List view and Wiki,
 checks one-line fields at multiple panel widths and verifies the reader tabs
 at 320 and 390 px and the continuous article at 391 px. Two
 editor sessions verify saved text reaches the reader.
+
+Browser screenshots are optional. Set `WIKI_CHECK_RELATION_SCREENSHOTS` to a
+private [branch output directory](commands.md#branch-materials) to retain captures
+from the material, label and editor-mode checks. Without this variable, those
+checks still run but do not write their optional screenshots. Editor-mode captures
+use the selected directory rather than a fixed feature-branch path.
 
 ## Pilot checks
 

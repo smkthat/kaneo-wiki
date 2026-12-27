@@ -164,7 +164,7 @@ export function choices({ editor: e, panel }: BlockPickerProps, mode: Menu): Cho
     {
       key: "editorMention",
       icon: AtSign,
-      run: () => openEntityPicker(e, undefined, "mention"),
+      run: () => openEntityPicker(e, "user", "mention"),
     },
     { key: "editorEmoji", icon: Smile, run: () => panel("editorEmoji") },
     {

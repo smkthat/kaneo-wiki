@@ -302,7 +302,7 @@ it("paginates the task panel on demand and drops all links after fresh authoriza
 });
 
 it("shows only readable task occurrences from the selected revision, including legacy content", async () => {
-  const card = ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"task"}}';
+  const card = ':::wiki rich {"type":"wikiEntityCard","attrs":{"kind":"task","id":"task"}}';
   const old = {
     ...initial,
     revision: 1,

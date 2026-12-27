@@ -71,8 +71,8 @@ export function setupEditorView() {
     tabs() {
       const tabs = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
       const t = translate(locale);
-      const visual = tabs.find((tab) => tab.textContent === t("editorVisual"));
-      const source = tabs.find((tab) => tab.textContent === t("editorSource"));
+      const visual = tabs.find((tab) => tab.getAttribute("aria-label") === t("editorVisual"));
+      const source = tabs.find((tab) => tab.getAttribute("aria-label") === t("editorSource"));
       if (!visual || !source) throw new Error("Missing visual or Markdown editor tab");
       return { visual, source };
     },

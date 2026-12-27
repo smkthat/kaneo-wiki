@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { taskOccurrences, taskRows } from "./task-occurrences.js";
 import { createWikiExtensions, parseWikiMarkdown } from "../shared/document/markdown.js";
 
-it("counts the four native displays and joins split marked text in tree coordinates", () => {
+it("counts supported inline, card and link references in tree coordinates", () => {
   const editor = new Editor({
     element: null,
     extensions: createWikiExtensions(),
@@ -26,7 +26,7 @@ it("counts the four native displays and joins split marked text in tree coordina
               type: "paragraph",
               content: [
                 { type: "text", text: "🧭" },
-                { type: "wikiEntityMention", attrs },
+                { type: "wikiEntityInline", attrs },
                 { type: "wikiEntityInline", attrs },
                 { type: "text", text: "a", marks: [link] },
                 { type: "text", text: "bc", marks: [link, { type: "bold" }] },
@@ -67,7 +67,7 @@ it("keeps separate links apart across code without the same task mark", () => {
   });
   const code = { type: "code" };
   const source =
-    ":::wiki " +
+    ":::wiki rich " +
     JSON.stringify({
       type: "paragraph",
       content: [
@@ -87,7 +87,7 @@ it("keeps separate links apart across code without the same task mark", () => {
   ]);
 });
 
-it("keeps the common WIKI-116 fixture and its independent tree coordinates stable", () => {
+it("retains the original unsupported fixture bytes and raw source coordinates", () => {
   const source = header + body;
   expect(createHash("sha256").update(source).digest("hex")).toBe(
     "258f80dd92f3252fd463242da8ea4bb88fad7c5eac1ee1991166d5f80b36f9a5",
@@ -101,21 +101,19 @@ it("keeps the common WIKI-116 fixture and its independent tree coordinates stabl
     content: { type: "doc", content: [{ type: "paragraph" }] },
   });
   try {
-    const doc = parseWikiMarkdown(editor, body);
-    const ranges = taskOccurrences(doc);
-    expect(ranges.map((r) => [doc.nodeAt(r.from)?.type.name, r.taskId])).toEqual([
-      ["wikiEntityCard", "fixture-task"],
-      ["wikiEntityMention", "fixture-task"],
-    ]);
-    expect(taskRows(["fixture-task"], ranges)).toEqual([{ taskId: "fixture-task", manual: true, count: 2 }]);
+    expect(() => parseWikiMarkdown(editor, body)).toThrow();
   } finally {
     editor.destroy();
   }
 });
 
 it("derives only current, supported authored body references", () => {
+  expect(publishedTaskOccurrences("![[task:fixture-task]]\n\n[[task:fixture-task]]").map((row) => row.taskId)).toEqual([
+    "fixture-task",
+    "fixture-task",
+  ]);
   const expected = publishedTaskOccurrences(header + body);
-  expect(expected.map((r) => r.taskId)).toEqual(["fixture-task", "fixture-task"]);
+  expect(expected).toEqual([]);
   expect(publishedTaskOccurrences(header.replace("tags: []", "tags: [longer]") + body)).toEqual(expected);
   for (const source of [
     header,
