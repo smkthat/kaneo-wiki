@@ -3,6 +3,7 @@ import { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { Marked } from "marked";
 import { joinWikiSource, splitWikiSource } from "../../domain/source-body.js";
+import { MAX_CONTENT_LENGTH } from "../../domain/limits.js";
 import { createWikiExtensions, isSafeWikiHref } from "../../shared/document/markdown.js";
 import { inspectWikiSource, serializeWikiMarkdown } from "../../shared/document/markdown-codec.js";
 import { checkWikiDocument, checkWikiShape, requireValid } from "../../shared/document/wiki-directive.js";
@@ -93,6 +94,7 @@ export function convertLegacyMarkdown(source: string): LegacyConversion {
     const instance = editor();
     const expected = legacyDocument(instance, boundary.body);
     const content = joinWikiSource(boundary.prefix, serializeWikiMarkdown(instance, expected));
+    requireValid(Array.from(content).length <= MAX_CONTENT_LENGTH);
     const converted = splitWikiSource(content);
     requireValid(converted.prefix === boundary.prefix && converted.kind !== "ambiguous");
     requireValid(inspectWikiSource(instance, converted.body).eq(expected));

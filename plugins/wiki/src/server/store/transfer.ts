@@ -8,6 +8,8 @@ import { conflict, type Scope, scopeArgs, transaction, unavailable } from "./db.
 export const transferTables = [
   "wiki_page",
   "wiki_revision",
+  "wiki_markdown_conversion",
+  "wiki_markdown_cutover",
   "wiki_page_task",
   "wiki_task_projection",
   "wiki_task_occurrence",

@@ -106,6 +106,7 @@ export function createDatabaseFixture(dsn: string | undefined) {
       "009_project_tags.sql",
       "010_task_projection.sql",
       "011_document_targets.sql",
+      "012_markdown_conversion.sql",
     );
   });
   afterAll(async () => {

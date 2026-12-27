@@ -9,6 +9,11 @@ import { createPoolProvider } from "./server/store/db.js";
 export { backfillDocumentTargets } from "./server/store/document-links.js";
 export { splitWikiSource } from "./domain/source-body.js";
 export { indexImportedPage } from "./server/store/tags.js";
+export {
+  runMarkdownMaintenance,
+  previewMarkdownMaintenance,
+  migrateMarkdownPage,
+} from "./server/maintenance/markdown-maintenance.js";
 export { rebuildTaskProjection } from "./server/store/task-projection.js";
 export { generateWikiOpenApi } from "./server/openapi.js";
 export { createPoolProvider, registerWikiEvents, registerWikiRoutes };

@@ -3,6 +3,7 @@ import { Editor } from "@tiptap/core";
 import { createWikiExtensions, parseWikiMarkdown } from "../../shared/document/markdown.js";
 import { splitWikiSource } from "../../domain/source-body.js";
 import { taskOccurrences } from "../../domain/task-occurrences.js";
+import { MAX_CONTENT_LENGTH } from "../../domain/limits.js";
 import { convertLegacyMarkdown } from "./legacy-markdown.js";
 
 const editor = new Editor({
@@ -140,4 +141,14 @@ it("preserves nested callout/list/table models and attachment destinations", () 
   expect(parseWikiMarkdown(editor, result.content).toJSON()).toEqual(
     editor.schema.nodeFromJSON({ type: "doc", content: expected }).toJSON(),
   );
+});
+
+it("does not write a canonical projection above the current source size limit", () => {
+  const suffix = '\n\n:::wiki {"type":"paragraph"}';
+  const literal = " [[task:literal]]".repeat(100);
+  const source = "x".repeat(MAX_CONTENT_LENGTH - suffix.length - literal.length) + literal + suffix;
+  expect(source.length).toBe(MAX_CONTENT_LENGTH);
+  const result = convertLegacyMarkdown(source);
+  expect(result.status).toBe("unsupported");
+  expect(result.content).toBe(source);
 });
