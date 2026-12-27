@@ -111,16 +111,19 @@ describe.skipIf(!dsn)("Stored collaboration source admission", () => {
         .state,
     ).toEqual(value.state);
   });
-  it("routes unsupported C source away from an old visual session without accepting its update", async () => {
-    const value = await old("Refer to @[task:t1]");
-    expect((await stale(value)).status).toBe(422);
-    expect((await db.call(value.path + "/sync/open", "POST", {}, "editor")).status).toBe(422);
-    expect((await (await db.call(value.path)).json()).content).toBe(value.source);
-    expect(
-      (await db.pool.query("SELECT state FROM wiki_collaboration_retained WHERE page_id=$1", [value.page.id])).rows[0]
-        .state,
-    ).toEqual(value.state);
-  });
+  it.each(["Refer to @[task:t1]", ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"t1"}}'])(
+    "routes unsupported source %s away from an old visual session without accepting its update",
+    async (source) => {
+      const value = await old(source);
+      expect((await stale(value)).status).toBe(422);
+      expect((await db.call(value.path + "/sync/open", "POST", {}, "editor")).status).toBe(422);
+      expect((await (await db.call(value.path)).json()).content).toBe(value.source);
+      expect(
+        (await db.pool.query("SELECT state FROM wiki_collaboration_retained WHERE page_id=$1", [value.page.id])).rows[0]
+          .state,
+      ).toEqual(value.state);
+    },
+  );
   it.each([false, true])(
     "keeps matching canonical sessions byte-identical with deleted history=%s",
     async (deletedHistory) => {

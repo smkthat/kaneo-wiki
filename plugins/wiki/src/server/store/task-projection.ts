@@ -4,7 +4,7 @@ import { taskRows } from "../../domain/task-occurrences.js";
 import { inspectTaskBody, taskBody } from "../../shared/document/task-source.js";
 import { type Scope, scopeArgs, transaction } from "./db.js";
 
-export const taskParserVersion = 5;
+export const taskParserVersion = 6;
 const identity = "workspace_id=$1 AND project_id=$2 AND page_id=$3";
 
 export async function refreshTaskProjection(db: PoolClient, scope: Scope, pageId: string, source: string) {

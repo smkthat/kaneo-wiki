@@ -99,6 +99,8 @@ function baselineQuery(db, { rebuilding = false, backfill = false } = {}) {
       table_name,
       CASE WHEN ${backfill} AND table_name='wiki_document_link' THEN
         'CASE WHEN (t.workspace_id,t.project_id,t.page_id,t.id)=(''w'',''p'',''page'',''internal'') THEN to_jsonb(t)-''target_project_id''-''target_page_id'' ELSE to_jsonb(t) END'
+        WHEN ${rebuilding} AND table_name='wiki_thread' THEN
+        'CASE WHEN t.id=''anchor-thread'' THEN to_jsonb(t)-''anchor_from''-''anchor_to''-''anchor_format'' ELSE to_jsonb(t) END'
         ELSE 'to_jsonb(t)' END,
       string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position), table_name,
       CASE WHEN ${rebuilding} AND table_name='wiki_page' THEN ' WHERE id<>''legacy-entities'''
@@ -138,10 +140,17 @@ function seed(db, baseline) {
     INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
       VALUES ('w','p','legacy-entities',5,'Old entities',chr(65279)||E'---\\r\\ncustom: original\\r\\n---\\r\\n:::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"legacy-task"}}\\r\\n',1);
     INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
+      VALUES ('w','p','anchor-history',6,'Old discussion','Before [[page:target]] lasting',1);
+    INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
       SELECT 'w','p','long-title',3,string_agg(md5(n::text),'' ORDER BY n),'Legacy',1 FROM generate_series(1,256) n;
     UPDATE wiki_page SET deleted_at=now(),deletion_root_id=id WHERE id='broken-labels';
     INSERT INTO wiki_revision (workspace_id,project_id,page_id,revision,title,content)
-      SELECT workspace_id,project_id,id,revision,title,content FROM wiki_page WHERE id IN ('old-labels','broken-labels','long-title','task-body','legacy-entities');
+      SELECT workspace_id,project_id,id,revision,title,content FROM wiki_page WHERE id IN ('old-labels','broken-labels','long-title','task-body','legacy-entities','anchor-history');
+    INSERT INTO wiki_thread(workspace_id,project_id,page_id,id,author_id,anchor_revision,anchor_from,anchor_to,quote)
+      SELECT 'w','p','anchor-history','anchor-thread','reviewer',1,strpos(content,'lasting'),strpos(content,'lasting')+7,'lasting'
+      FROM wiki_page WHERE id='anchor-history';
+    INSERT INTO wiki_comment(workspace_id,project_id,page_id,thread_id,id,author_id,body)
+      VALUES('w','p','anchor-history','anchor-thread','anchor-comment','reviewer','Keep this exact discussion');
     INSERT INTO wiki_asset (workspace_id, project_id, page_id, id, filename, mime_type, size, object_key, status)
       VALUES ('w', 'p', 'page', 'file', 'notes.txt', 'text/plain', 13, 'wiki/notes.txt', 'ready');
     INSERT INTO wiki_page_task VALUES ('w', 'p', 'page', 'task');
@@ -200,6 +209,19 @@ try {
       assert.equal(migrate(db), fresh, "Upgraded schema differs from fresh installation");
       assert.equal(contents(db, upgradeQuery), userData, "Upgrade changed data outside the declared head cutover");
       assert.equal(
+        sql(
+          db,
+          `SELECT t.anchor_from=10 AND t.anchor_to=17 AND t.anchor_format='body-v1'
+          AND t.original_anchor->>'from'=strpos(r.content,'lasting')::text
+          AND t.original_anchor->>'to'=(strpos(r.content,'lasting')+7)::text
+          AND t.original_anchor->>'quote'='lasting' AND t.original_anchor->'format'='null'::jsonb
+          FROM wiki_thread t JOIN wiki_revision r USING(workspace_id,project_id,page_id)
+          WHERE t.id='anchor-thread' AND r.revision=1`,
+        ),
+        "t",
+        "Upgrade must normalize the verified old range and retain its exact original coordinates",
+      );
+      assert.equal(
         sql(db, "SELECT before_page-'body_offset' FROM wiki_markdown_cutover WHERE page_id='legacy-entities'"),
         legacyHead,
       );
@@ -233,8 +255,8 @@ try {
         "Legacy history has no label identity evidence",
       );
       assert.equal(sql(db, "SELECT current AND supported FROM wiki_task_projection WHERE page_id='page'"), "t");
-      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection"), "6");
-      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection WHERE current AND supported"), "5");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection"), "7");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection WHERE current AND supported"), "6");
       assert.equal(
         sql(db, "SELECT page_id, task_id, occurrences, ordinal FROM wiki_task_occurrence ORDER BY page_id, task_id"),
         "legacy-entities|legacy-task|1|0\ntask-body|body-task|1|0",

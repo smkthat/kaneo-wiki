@@ -1,7 +1,31 @@
-import { Marked, type Token } from "marked";
+import { Lexer, Marked, type Token } from "marked";
 import type { CustomField } from "../../../../card-preferences.js";
+import { cardTokenizer, inlineTokenizer } from "../../../../shared/document/entities/markdown-syntax.js";
+import { commonMarkLink } from "../../../../shared/document/entities/native-link.js";
 
-const lexer = new Marked({ gfm: true, breaks: true });
+const nativeLexer = new Lexer({ gfm: true, breaks: true });
+const lexer = new Marked({ gfm: true, breaks: true }).use({
+  extensions: [
+    {
+      name: cardTokenizer.name,
+      level: "block",
+      start: cardTokenizer.start,
+      tokenizer: (source) => cardTokenizer.tokenize(source) ?? undefined,
+    },
+    {
+      name: inlineTokenizer.name,
+      level: "inline",
+      start: inlineTokenizer.start,
+      tokenizer: (source) => inlineTokenizer.tokenize(source) ?? undefined,
+    },
+    {
+      name: "wikiExcerptNativeLink",
+      level: "inline",
+      start: (source) => source.search(/!?\[/),
+      tokenizer: (source) => commonMarkLink(source, nativeLexer),
+    },
+  ],
+});
 
 // Wiki fallback blocks can contain entity IDs, URLs, and other metadata.
 // Read only the text children, never attrs, marks or serialized JSON.

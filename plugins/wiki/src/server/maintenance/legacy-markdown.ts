@@ -81,6 +81,13 @@ function legacyDocument(instance: Editor, body: string) {
   return document;
 }
 
+/** Reconstruct the verified pre-C coordinate model only for explicit maintenance, never for a runtime request. */
+export function legacyReviewDocument(source: string, bodyOnly: boolean) {
+  const boundary = splitWikiSource(source);
+  requireValid(boundary.kind !== "ambiguous");
+  return legacyDocument(editor(), bodyOnly ? boundary.body : source);
+}
+
 /** Convert a recognized old document atomically in memory; failures return the exact untouched input and a safe code. */
 export function convertLegacyMarkdown(source: string): LegacyConversion {
   // Ordinary Markdown needs no old grammar; avoid its recursive lexer entirely.

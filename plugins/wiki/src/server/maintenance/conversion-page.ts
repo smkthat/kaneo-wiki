@@ -4,6 +4,7 @@ import { scopeArgs, type Scope } from "../store/db.js";
 import { snapshot } from "../store/materials.js";
 import { refreshTaskProjection } from "../store/task-projection.js";
 import { reconcileStoredSession } from "../store/session-source.js";
+import { normalizeReviewAnchors } from "./review-anchors.js";
 import {
   cacheConvertedSource,
   emptyConversionReport,
@@ -89,5 +90,6 @@ export async function migrateMarkdownPage(db: PoolClient, scope: Scope, pageId: 
   } else {
     await reconcileStoredSession(db, scope, { id: pageId, content: page.content, revision: page.revision });
   }
+  await normalizeReviewAnchors(db, scope, pageId);
   return report;
 }

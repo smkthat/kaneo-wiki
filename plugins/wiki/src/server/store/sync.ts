@@ -113,7 +113,9 @@ export async function syncPage(
       return {
         generation: fresh.generation,
         vector: fresh.vector,
-        ...(fresh.vector !== input.vector && { update: diff(Buffer.from(fresh.update, "base64"), vector) }),
+        ...((fresh.page.revision !== revision || fresh.vector !== input.vector) && {
+          update: diff(Buffer.from(fresh.update, "base64"), vector),
+        }),
         ...(fresh.page.revision !== revision && { page: fresh.page }),
       };
     }

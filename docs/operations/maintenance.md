@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.3.2"
+version: "1.3.3"
 date: "2026-12-27"
-reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
+reason: "Clarify preview startup and preserve original discussion coordinates during explicit maintenance."
 tags: [technical, wiki, plugins]
 ---
 
@@ -211,6 +211,7 @@ history. Keep unknown headers and history intact while diagnosing a refusal.
 | 011                                        | Optional project/page references for related Wiki documents                                                                                                  |
 | 012                                        | Retained originals, canonical history/proposal projections, head-cutover provenance and maintenance readiness                                                |
 | 013                                        | Retained incompatible collaboration generations and current-revision model certificates                                                                      |
+| 014                                        | Original discussion coordinates retained before verified normalization to the canonical model                                                                |
 
 Existing links keep their title and URL. To persist verified target references
 for a project after migration 011, set `WIKI_DATABASE_URL` to the dedicated Wiki
@@ -290,10 +291,12 @@ The external database and bucket have separate lifecycles.
 ## Compact source recovery
 
 The preview has one C runtime codec. The normal explicit upgrade command above
-also performs automatic legacy conversion after SQL012/013 and before rebuilding task
+also performs automatic legacy conversion after SQL012–014 and before rebuilding task
 projections. Writers must remain stopped. No per-page action or second conversion
 command is required. The index-only `--rebuild-task-links` flag does not convert source.
-Ordinary startup does not upgrade existing source or schema.
+Guarded installed-package startup does not upgrade existing source or schema.
+The local `./wiki` development preview runs the migrator on startup, including
+Markdown conversion; see [Migrations](#migrations). Preserve its backup before restarting.
 
 On the restored rehearsal copy, preview source eligibility without applying SQL or
 writing conversion records. Dry-run requires the retained Wiki schema006 or later;
@@ -305,6 +308,7 @@ node node_modules/kaneo-plugin-wiki/dist/migrate.mjs --dry-run-markdown
 
 Expect a JSON count summary and exit0. Dry-run source counts include repeated
 historical values; the apply summary counts newly persisted unique conversions.
+These source counts do not include coordinate-only discussion repairs.
 A deeply nested or otherwise failing individual document is diagnosed locally;
 unrelated valid pages still convert. Code examples are not treated as directives.
 It does not replace the backup/upgrade/restore rehearsal. The normal upgrade emits
@@ -323,6 +327,15 @@ source, revision, state/vector bytes and a bounded reason. The same guard protec
 opening and updates, including source that contains no old directive. A revision
 certificate keeps ordinary matching polls free of Y.Doc allocation.
 
+Maintenance also verifies old discussion ranges against their original document
+model before translating them into canonical body coordinates. SQL014 retains the
+original revision, range, quote, format and exact source hashes in
+`wiki_thread.original_anchor` before changing the working range. Comment text,
+authors and timestamps remain unchanged. Ambiguous or removed spans stay unlinked;
+repeated maintenance preserves the archive. This pre-C reconstruction is confined
+to maintenance; runtime review reads use C only. Project transfer carries the archive
+with its scoped thread row. Current C ranges that already validate are not rewritten.
+
 Conversion commits per page under the normal locks. Failure rolls back that page;
 completed pages resume without duplicate cutovers. A failed data phase leaves
 `wiki_markdown_state` incomplete. Guarded startup refuses with an instruction to
@@ -337,7 +350,7 @@ indexes canonical heads; unsupported bodies hide automatic counts and retain man
 
 Use the [preview rollback boundary](compatibility.md#markdown-client-compatibility)
 and a complete matching pre-upgrade backup before changing packages. Restore the
-whole database and retained objects for an old package; SQL012/013 are additive, but its
+whole database and retained objects for an old package; SQL012–014 are additive, but its
 canonical heads are unreadable to older codecs. Never remove history or rewrite old
 revisions to simulate a downgrade. Project transfer carries conversion/provenance rows.
 

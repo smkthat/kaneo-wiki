@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.4.2"
+version: "1.4.3"
 date: "2026-12-27"
-reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
+reason: "Preserve original review coordinates and deliver revision-triggered deletion deltas after revalidation."
 tags: [technical, wiki, plugins]
 ---
 
@@ -245,8 +245,19 @@ Unsupported current source follows the existing Markdown route. A C head whose
 state is retired keeps its source, revision and author. Updates independently verify
 the stored model before applying incoming data. Future parser/schema changes must
 invalidate existing revision certificates in their maintenance migration.
+Revalidation sends a delta when the page revision differs even if state vectors
+match, because delete-only updates do not advance those vectors. The two-client
+regression is in `coderabbit-review.test.ts`.
 
-Task parser version5 rebuilds derived rows under the existing locks after conversion.
+SQL014 retains a repaired thread's original anchor in `original_anchor`. Explicit
+maintenance validates it against the pre-C model and maps only a verified unchanged
+span into canonical coordinates. The original source, quote, author and timestamps
+stay retained; ambiguous ranges are not guessed. Runtime review continues using C
+without an old parser. Remove this maintenance fallback only after all retained
+installations have normalized their anchored history and recovery checks still pass.
+
+Task parser version6 rebuilds derived rows under the existing locks after conversion,
+including earlier matches from sources with malformed standalone card anchors.
 Unsupported source hides automatic matches while retaining manual pins. Maintenance
 and import share the same converter; import replay requires exact journal snapshots.
 See [maintenance and recovery](../operations/maintenance.md#compact-source-recovery).

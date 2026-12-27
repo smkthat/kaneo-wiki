@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.9.2"
+version: "1.9.3"
 date: "2026-12-27"
-reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
+reason: "Record CodeRabbit-confirmed codec, excerpt and deletion-delivery fixes and explicit upgrade precautions."
 tags: [technical, wiki, plugins]
 ---
 
@@ -32,6 +32,9 @@ Releases. The document version in the header tracks edits to this log.
 - Automatically convert recognized old entity documents during explicit upgrade
   maintenance and legacy import. Append canonical heads, retain raw history and
   proposals, and use validated projections for visual history, review and restore.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65). Before upgrading, retain a
+  complete matching database/object backup and use matching browser/server preview
+  packages; follow [compact source recovery](docs/operations/maintenance.md#compact-source-recovery).
 - Offer exact original Markdown downloads independently of the converted view.
   Retain previous collaboration state and dirty drafts; reject stale pre-cutover
   writes. Interrupted maintenance resumes safely and incomplete startup is refused.
@@ -41,7 +44,7 @@ Releases. The document version in the header tracks edits to this log.
   Verify source/model correspondence before opening or applying updates, preserve
   matching sessions and keep ordinary polling free of Y.Doc allocation.
 - Preserve full nested native link/image labels without false entity matches,
-  adjacent atoms and their task occurrences. Rebuild parser5 projections to repair
+  adjacent atoms and their task occurrences. Rebuild parser6 projections to repair
   earlier cached matches. Keep highlighted atoms in source mode
   when the pinned manager cannot preserve their marks; rich fallback stays lossless.
 
@@ -53,6 +56,15 @@ Releases. The document version in the header tracks edits to this log.
 
 ### Fixed
 
+- Keep EOF syntax declarations reversible after adding content, reject malformed
+  standalone card anchors, and omit compact entity metadata from card excerpts
+  while retaining protected code examples. Deliver delete-only collaboration
+  updates even when a material change made the revision certificate stale.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
+- Restore verified old discussion positions during maintenance and retain their
+  original coordinates before normalization. Leave ambiguous and removed spans
+  unlinked; preserve original quotes, comments, authors and timestamps.
+  [PR #65](https://github.com/smkthat/kaneo-wiki/pull/65)
 - Keep newer edits and the warning about unsaved changes when an earlier
   save finishes after you reopen the same page in the Markdown editor.
   [PR #60](https://github.com/smkthat/kaneo-wiki/pull/60)

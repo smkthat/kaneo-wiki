@@ -80,6 +80,16 @@ describe("Kaneo task days", () => {
 });
 
 describe("Wiki entity card projections", () => {
+  it("omits compact entity metadata from excerpts while preserving protected code examples", () => {
+    expect(cardExcerpt("Before [[task:secret]] and @[user:private]\n\n![[page:hidden]]{#anchor}\n\nAfter")).toBe(
+      "Before and After",
+    );
+    expect(cardExcerpt("Keep `[[task:literal]]` and `![[page:literal]]`\n\n```md\n![[task:hidden]]\n```")).toBe(
+      "Keep [[task:literal]] and ![[page:literal]]",
+    );
+    expect(cardExcerpt("[Readable label](wiki:task/secret)")).toBe("Readable label");
+    expect(cardExcerpt("[[[task:literal]]](https://example.test/guide)")).toBe("[[task:literal]]");
+  });
   it("uses local days for timestamps and preserves calendar-only custom dates", () => {
     const midnight = new Date(2026, 11, 19, 0, 0);
     const evening = new Date(2026, 11, 19, 23, 59);

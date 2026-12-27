@@ -76,6 +76,7 @@ it.each(["[[task:t1]]", "@[user:u1]"])(
 it.each([
   ["[[task:t1]][[task:t2]]", ["t1", "t2"]],
   ["@[user:u1][[task:t1]]", ["u1", "t1"]],
+  ["@[user:u1] [[task:t1]]", ["u1", "t1"]],
   ["[[task:t1]][label](https://example.test/a)", ["t1"]],
 ])("preserves every adjacent atom and a following native link %s", (source, ids) => {
   const instance = open(),

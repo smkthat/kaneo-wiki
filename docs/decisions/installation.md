@@ -2,9 +2,9 @@
 title: "Installation and storage boundaries"
 description: "Explain the supported installation model and accepted limits of the first experimental package."
 status: ACTIVE
-version: "1.0.5"
+version: "1.0.6"
 date: "2026-12-27"
-reason: "Close independent review findings on native boundaries, marked atoms, diagnostics and retained Yjs admission."
+reason: "Retain original discussion anchors before verified maintenance normalization."
 tags: [technical, wiki, plugins]
 ---
 
@@ -88,7 +88,9 @@ verified prerequisites is separate future work. The explicit migrator now also
 performs bounded automatic Markdown conversion, followed by task projection. It
 retains original history and a per-page checkpoint; infrastructure failure leaves
 data readiness incomplete and guarded startup refuses. SQL013 also retains old
-collaboration states that do not match C before their generations are retired. Fresh initialization
+collaboration states that do not match C before their generations are retired.
+SQL014 retains original discussion coordinates before maintenance normalizes verified
+ranges to C; ambiguous spans remain unlinked. Fresh initialization
 completes empty maintenance. See the [maintenance contract](../operations/maintenance.md#compact-source-recovery).
 
 A loaded plugin can recover when its database becomes available again. A plugin

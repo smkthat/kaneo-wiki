@@ -96,6 +96,13 @@ function writeBlock(editor: Editor, node: Node) {
   return source;
 }
 
+/** An edited nonempty body needs a complete declaration separator, including EOF-only originals. */
+function joinDeclaration(prefix: string, body: string) {
+  if (!prefix || !body) return prefix + body;
+  const newline = prefix.includes("\r\n") ? "\r\n" : "\n";
+  return prefix.replace(/(?:\r?\n)*$/, "") + newline + newline + body;
+}
+
 export function serializeWikiMarkdown(editor: Editor, doc: Node = editor.state.doc) {
   const original = originals.get(editor);
   if (original?.doc.eq(doc)) return original.source;
@@ -103,20 +110,22 @@ export function serializeWikiMarkdown(editor: Editor, doc: Node = editor.state.d
   requireValid(editor.markdown && doc.type === editor.schema.topNodeType);
   checkWikiDocument(doc);
   const source = tryNative(editor, doc);
-  if (source !== null) return prefix + source;
+  if (source !== null) return joinDeclaration(prefix, source);
   const blocks = doc.content.content.map((block) => writeBlock(editor, block));
-  const mixed = prefix + blocks.join("\n\n");
+  const mixed = joinDeclaration(prefix, blocks.join("\n\n"));
   if (reversible(editor, doc, mixed)) return mixed;
   // Markdown can merge adjacent blocks, e.g. two independent bullet lists.
-  const separated = prefix + blocks.join("\n\n:::wiki break\n\n");
+  const separated = joinDeclaration(prefix, blocks.join("\n\n:::wiki break\n\n"));
   if (reversible(editor, doc, separated)) return separated;
   // A literal, unterminated code fence can also consume a following separator.
   return serializeWikiDirectives(editor, doc);
 }
 
 export function serializeWikiDirectives(editor: Editor, doc: Node) {
-  const directives =
-    sourceBody(originals.get(editor)?.source ?? "").prefix + doc.content.content.map(writeDirective).join("\n\n");
+  const directives = joinDeclaration(
+    sourceBody(originals.get(editor)?.source ?? "").prefix,
+    doc.content.content.map(writeDirective).join("\n\n"),
+  );
   requireValid(reversible(editor, doc, directives));
   return directives;
 }

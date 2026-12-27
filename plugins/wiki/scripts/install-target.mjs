@@ -79,7 +79,7 @@ export const requiredColumns = {
   wiki_task_occurrence: "workspace_id,project_id,page_id,task_id,occurrences,ordinal",
   wiki_task_projection: "workspace_id,project_id,page_id,body_hash,parser_version,supported,current",
   wiki_thread:
-    "workspace_id,project_id,page_id,id,author_id,created_at,suggestion_id,anchor_revision,anchor_from,anchor_to,quote,resolved_by,resolved_at,anchor_format",
+    "workspace_id,project_id,page_id,id,author_id,created_at,suggestion_id,anchor_revision,anchor_from,anchor_to,quote,resolved_by,resolved_at,anchor_format,original_anchor",
 };
 
 // ON CONFLICT needs an immediate, valid unique index on the actual column set.
