@@ -1,0 +1,107 @@
+/** Decode old experimental documents only during explicit maintenance; the runtime codec stays canonical C. */
+import { Editor } from "@tiptap/core";
+import type { Node } from "@tiptap/pm/model";
+import { Marked } from "marked";
+import { joinWikiSource, splitWikiSource } from "../../domain/source-body.js";
+import { createWikiExtensions, isSafeWikiHref } from "../../shared/document/markdown.js";
+import { inspectWikiSource, serializeWikiMarkdown } from "../../shared/document/markdown-codec.js";
+import {
+  checkWikiDocument,
+  checkWikiShape,
+  readDirective,
+  requireValid,
+} from "../../shared/document/wiki-directive.js";
+
+export type LegacyConversion =
+  | { status: "unchanged" | "converted"; content: string }
+  | { status: "unsupported"; content: string; code: "ambiguous_source" | "mixed_format" | "invalid_legacy" };
+const lexer = new Marked({ breaks: true, gfm: true });
+let codec: Editor | undefined;
+
+/** Reuse a headless maintenance-only editor; no original-source cache is registered for its old model. */
+function editor() {
+  codec ??= new Editor({
+    element: null,
+    extensions: createWikiExtensions(),
+    content: { type: "doc", content: [{ type: "paragraph" }] },
+  });
+  return codec;
+}
+
+/** Preserve every field except the one approved non-user Mention node-type normalization. */
+function normalized(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const node = value as Record<string, unknown>;
+  const attrs = node.attrs as Record<string, unknown> | undefined;
+  return {
+    ...node,
+    ...(node.type === "wikiEntityMention" && attrs?.kind !== "user" ? { type: "wikiEntityInline" } : {}),
+    ...(Array.isArray(node.content) ? { content: node.content.map(normalized) } : {}),
+    ...(Array.isArray(node.marks) ? { marks: node.marks.map(normalized) } : {}),
+  };
+}
+
+/** Validate legacy native destinations before the pinned pre-C handler can discard unsupported input. */
+function nativeBlocks(instance: Editor, source: string): Node[] {
+  requireValid(instance.markdown);
+  const tokens = lexer.lexer(source);
+  requireValid(Object.keys(tokens.links).length === 0);
+  lexer.walkTokens(tokens, (token) => {
+    requireValid(token.type !== "html");
+    if (token.type === "link" || token.type === "image") requireValid(isSafeWikiHref(token.href));
+  });
+  return (instance.markdown.parse(source).content ?? []).map((block) => instance.schema.nodeFromJSON(block));
+}
+
+/** Decode standalone old directives while leaving ordinary C-looking text literal under the old grammar. */
+function legacyDocument(instance: Editor, body: string) {
+  const blocks: Node[] = [];
+  let native = "";
+  for (const token of lexer.lexer(body)) {
+    if (token.type !== "paragraph" || !/^:::wiki(?:\s|$)/.test(token.raw)) {
+      native += token.raw;
+      continue;
+    }
+    blocks.push(...nativeBlocks(instance, native.replace(/^\n\n|\n\n$/g, "")));
+    native = "";
+    const line = token.raw.trimEnd();
+    requireValid(!line.includes("\n"));
+    if (line === ":::wiki break") continue;
+    requireValid(/^:::wiki[ \t]+\{/.test(line));
+    const value: unknown = JSON.parse(line.slice(":::wiki".length));
+    checkWikiShape(instance.schema, value);
+    const node = readDirective(instance.schema, JSON.stringify(normalized(value)));
+    blocks.push(node);
+  }
+  blocks.push(...nativeBlocks(instance, native.replace(/^\n\n/, "")));
+  if (!blocks.length) blocks.push(instance.schema.node("paragraph"));
+  const document = instance.schema.topNodeType.create(null, blocks);
+  checkWikiDocument(document);
+  return document;
+}
+
+/** Convert a recognized old document atomically in memory; failures return the exact untouched input and a safe code. */
+export function convertLegacyMarkdown(source: string): LegacyConversion {
+  const boundary = splitWikiSource(source);
+  if (boundary.kind === "ambiguous")
+    return /^:::wiki[ \t]+\{/m.test(source)
+      ? { status: "unsupported", content: source, code: "ambiguous_source" }
+      : { status: "unchanged", content: source };
+  const directives = lexer
+    .lexer(boundary.body)
+    .filter((token) => token.type === "paragraph" && /^:::wiki(?:\s|$)/.test(token.raw));
+  if (!directives.some((token) => /^:::wiki[ \t]+\{/.test(token.raw))) return { status: "unchanged", content: source };
+  if (directives.some((token) => /^:::wiki (?:rich|syntax)(?:\s|$)/.test(token.raw)))
+    return { status: "unsupported", content: source, code: "mixed_format" };
+  try {
+    const instance = editor();
+    const expected = legacyDocument(instance, boundary.body);
+    const content = joinWikiSource(boundary.prefix, serializeWikiMarkdown(instance, expected));
+    const converted = splitWikiSource(content);
+    requireValid(converted.prefix === boundary.prefix && converted.kind !== "ambiguous");
+    requireValid(inspectWikiSource(instance, converted.body).eq(expected));
+    return { status: "converted", content };
+  } catch {
+    return { status: "unsupported", content: source, code: "invalid_legacy" };
+  }
+}
