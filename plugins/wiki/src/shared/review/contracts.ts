@@ -67,6 +67,8 @@ export const thread = authored.extend({
 export const suggestion = authored.extend({
   baseRevision: revision,
   baseContent: z.string(),
+  baseOriginalContent: z.string().optional(),
+  originalContent: z.string().optional(),
   content: z.string(),
   note: z.string(),
   groupId: z.string().nullable(),

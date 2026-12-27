@@ -3,6 +3,8 @@ import { englishBlocks, russianBlocks } from "./block-translations.js";
 
 const english = {
   editorDownloadSource: "Download Markdown source",
+  editorDownloadOriginalSource: "Download original Markdown",
+  editorAutomaticConversion: "Automatic Markdown conversion",
   editorBold: "Bold",
   editorItalic: "Italic",
   editorUnderline: "Underline",
@@ -116,6 +118,8 @@ const english = {
 
 const russian = defineLocale(english)({
   editorDownloadSource: "Скачать исходный Markdown",
+  editorDownloadOriginalSource: "Скачать оригинальный Markdown",
+  editorAutomaticConversion: "Автоматическая конвертация Markdown",
   editorBold: "Полужирный",
   editorItalic: "Курсив",
   editorUnderline: "Подчёркнутый",

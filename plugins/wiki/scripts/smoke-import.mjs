@@ -148,22 +148,33 @@ try {
   let originalKey;
   for (let pass = 0; pass < 2; pass++) {
     execute("./import-legacy.mjs", input, manifest, "--apply");
-    assert.deepEqual((await db.query("SELECT content FROM wiki_page")).rows, [{ content: rewritten }]);
+    const head = (await db.query("SELECT revision,content FROM wiki_page")).rows[0];
+    assert.equal(head.revision, 3);
+    assert(head.content.startsWith(header));
+    assert(!head.content.includes(":::wiki {"));
+    assert(head.content.includes("task:task"));
+    assert(head.content.includes("/assets/document/download"));
+    assert.equal((await db.query("SELECT 1 FROM wiki_markdown_cutover")).rowCount, 1);
     assert.deepEqual((await db.query("SELECT revision, content FROM wiki_revision ORDER BY revision")).rows, [
       { revision: 1, content: "Draft" },
       { revision: 2, content: rewritten },
+      { revision: 3, content: head.content },
     ]);
-    assert.deepEqual((await db.query("SELECT revision, asset_ids, task_ids FROM wiki_revision_material")).rows, [
-      { revision: 2, asset_ids: ["document"], task_ids: ["task"] },
-    ]);
+    assert.deepEqual(
+      (await db.query("SELECT revision, asset_ids, task_ids FROM wiki_revision_material ORDER BY revision")).rows,
+      [
+        { revision: 2, asset_ids: ["document"], task_ids: ["task"] },
+        { revision: 3, asset_ids: ["document"], task_ids: ["task"] },
+      ],
+    );
     assert.deepEqual((await db.query("SELECT task_id FROM wiki_page_task")).rows, [{ task_id: "task" }]);
     assert.deepEqual((await db.query("SELECT t.name FROM wiki_page_tag a JOIN wiki_tag t ON t.id=a.tag_id")).rows, [
       { name: "QA" },
     ]);
     assert.deepEqual((await db.query("SELECT current, supported FROM wiki_task_projection")).rows, [
-      { current: true, supported: false },
+      { current: true, supported: true },
     ]);
-    assert.equal((await db.query("SELECT 1 FROM wiki_task_occurrence")).rowCount, 0);
+    assert.equal((await db.query("SELECT 1 FROM wiki_task_occurrence")).rowCount, 1);
     assert.equal((await db.query("SELECT tags->0->>'name' AS name FROM wiki_revision_material")).rows[0].name, "QA");
     const assets = await db.query("SELECT object_key, status FROM wiki_asset");
     assert.equal(assets.rowCount, 1);
@@ -175,7 +186,15 @@ try {
     const result = await s3.send(new GetObjectCommand({ Bucket: targetBucket, Key: originalKey }));
     assert.deepEqual(Buffer.from(await result.Body.transformToByteArray()), downloaded);
   }
-  console.log("PASS: Legacy import preserves unsupported source, manual task links, replay, history and attachments.");
+  await db.query("UPDATE wiki_page SET title='Genuine later edit',revision=revision+1,updated_at=clock_timestamp()");
+  assert.throws(
+    () => execute("./import-legacy.mjs", input, manifest, "--apply"),
+    /Conflicting data already exists in wiki_page/,
+  );
+  assert.equal((await db.query("SELECT title FROM wiki_page")).rows[0].title, "Genuine later edit");
+  console.log(
+    "PASS: Legacy import converts heads, retains exact history/materials, safely replays and rejects later edits.",
+  );
 } finally {
   s3.destroy();
   await db.end();

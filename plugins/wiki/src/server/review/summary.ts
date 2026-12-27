@@ -53,7 +53,7 @@ export async function reviewSummary({ db, args, page }: ReviewSession) {
       )) ORDER BY id) AS targets
       FROM wiki_thread WHERE ${scoped} AND resolved_at IS NULL AND anchor_revision IS NOT NULL
       GROUP BY anchor_revision
-    ) a LEFT JOIN wiki_revision r ON r.workspace_id=$1 AND r.project_id=$2 AND r.page_id=$3
+    ) a LEFT JOIN wiki_canonical_revision r ON r.workspace_id=$1 AND r.project_id=$2 AND r.page_id=$3
       AND r.revision=a.revision AND r.revision<>$4 ORDER BY a.revision`,
       [...args, page.revision],
     );

@@ -35,6 +35,11 @@ export async function runMarkdownMaintenance(pool: Pool): Promise<ConversionRepo
   const total = emptyConversionReport();
   try {
     await coordinator.query("SELECT pg_advisory_lock(hashtext('local-kaneo-wiki-markdown'))");
+    const {
+      rows: [previous],
+    } = await coordinator.query<{ completed_at: string | null }>(
+      "SELECT completed_at::text AS completed_at FROM wiki_markdown_state WHERE version=1",
+    );
     const started = await coordinator.query("UPDATE wiki_markdown_state SET completed_at=NULL WHERE version=1");
     if (started.rowCount !== 1) throw new Error("Wiki Markdown maintenance version missing");
     await visitPages(coordinator, async (page) => {
@@ -47,7 +52,10 @@ export async function runMarkdownMaintenance(pool: Pool): Promise<ConversionRepo
       "SELECT count(*)::int AS count FROM wiki_markdown_conversion WHERE converter_version=1 AND status='unsupported'",
     );
     total.unsupportedSources = diagnostics?.count ?? 0;
-    await coordinator.query("UPDATE wiki_markdown_state SET completed_at=clock_timestamp() WHERE version=1");
+    await coordinator.query(
+      "UPDATE wiki_markdown_state SET completed_at=coalesce($1::timestamptz,clock_timestamp()) WHERE version=1",
+      [previous?.completed_at ?? null],
+    );
     return total;
   } finally {
     try {

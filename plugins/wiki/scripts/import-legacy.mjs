@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { planImport } from "./plan-import.mjs";
 import { importObjects, rewriteAssetLinks } from "./import-objects.mjs";
+import { migratedPageReplay } from "./import-replay.mjs";
 
 const [snapshotFile, manifestFile, mode] = process.argv.slice(2);
 if (!snapshotFile || !manifestFile || (mode !== undefined && mode !== "--apply")) {
@@ -33,7 +34,7 @@ if (shared.rows[0].kaneo) {
   await client.end();
   throw new Error("Import requires a dedicated Wiki database");
 }
-const { indexImportedPage, splitWikiSource } = await import("../dist/server.js");
+const { indexImportedPage, splitWikiSource, migrateMarkdownPage } = await import("../dist/server.js");
 let importedAssets;
 try {
   importedAssets = await importObjects(client, plan);
@@ -52,18 +53,30 @@ try {
   await client.query("BEGIN");
   await client.query("SET LOCAL statement_timeout = '30s'");
   await client.query("SELECT pg_advisory_xact_lock(hashtext('local-kaneo-wiki-import'))");
+  await client.query("SET LOCAL TIME ZONE 'UTC'");
+  // Match writer lock order: project admission precedes table/row locks.
+  const projects = await client.query(
+    "SELECT DISTINCT workspace_id,project_id FROM jsonb_to_recordset($1::jsonb) AS p(workspace_id text,project_id text) ORDER BY workspace_id,project_id",
+    [JSON.stringify(plan.pages)],
+  );
+  for (const project of projects.rows)
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))", [
+      project.workspace_id,
+      project.project_id,
+    ]);
   // The lock prevents concurrent UI and API writes during import.
   await client.query(
-    "LOCK TABLE wiki_page, wiki_revision, wiki_page_task, wiki_asset, wiki_document_link, wiki_revision_material, wiki_tag, wiki_page_tag, wiki_task_projection, wiki_task_occurrence IN SHARE ROW EXCLUSIVE MODE",
+    "LOCK TABLE wiki_page, wiki_revision, wiki_page_task, wiki_asset, wiki_document_link, wiki_revision_material, wiki_tag, wiki_page_tag, wiki_task_projection, wiki_task_occurrence, wiki_markdown_conversion, wiki_markdown_cutover, wiki_collaboration IN SHARE ROW EXCLUSIVE MODE",
   );
   for (const { name, keys, rows } of tables) {
     if (!rows.length) continue;
     // Table and column names come from the local schema contract. Values are parameterized.
     const match = keys.map((key) => `d.${key}=s.${key}`).join(" AND ");
     const derived = name === "wiki_page" ? " - 'body_offset'" : "";
+    const replay = name === "wiki_page" ? ` AND NOT ${migratedPageReplay}` : "";
     const existing = await client.query(
       `SELECT 1 FROM jsonb_populate_recordset(NULL::${name}, $1::jsonb) s
-      JOIN ${name} d ON ${match} WHERE (to_jsonb(d)${derived}) IS DISTINCT FROM (to_jsonb(s)${derived}) LIMIT 1`,
+      JOIN ${name} d ON ${match} WHERE (to_jsonb(d)${derived}) IS DISTINCT FROM (to_jsonb(s)${derived})${replay} LIMIT 1`,
       [JSON.stringify(rows)],
     );
     if (existing.rowCount) throw new Error(`Conflicting data already exists in ${name}. No data was overwritten.`);
@@ -76,11 +89,18 @@ try {
   // Only the imported head has a known set of materials. Replaying a snapshot
   // must never rewrite an existing revision or infer older memberships.
   for (const page of plan.pages) {
+    const {
+      rows: [stored],
+    } = await client.query("SELECT content FROM wiki_page WHERE workspace_id=$1 AND project_id=$2 AND id=$3", [
+      page.workspace_id,
+      page.project_id,
+      page.id,
+    ]);
     page.tags = await indexImportedPage(
       client,
       { workspaceId: page.workspace_id, projectId: page.project_id },
       page.id,
-      page.content,
+      stored.content,
     );
   }
   const pages = [JSON.stringify(plan.pages)];
@@ -106,6 +126,8 @@ try {
     ON CONFLICT DO NOTHING`,
     pages,
   );
+  for (const page of plan.pages)
+    await migrateMarkdownPage(client, { workspaceId: page.workspace_id, projectId: page.project_id }, page.id);
   for (const key of importedAssets.candidates) {
     const removed = await client.query(
       "DELETE FROM wiki_object_cleanup WHERE object_key=$1 AND attempts=0 AND due_at>now()",

@@ -183,7 +183,7 @@ export function RevisionPreview({
           <span className="wiki-history-key">{t(side === "before" ? "comparisonRemoved" : "comparisonAdded")}</span>
         )}
         <strong>{label}</strong>
-        <span>{author(value.authorId)}</span>
+        <span>{value.convertedFrom ? t("editorAutomaticConversion") : author(value.authorId)}</span>
         <time dateTime={value.createdAt}>{date.format(new Date(value.createdAt))}</time>
         {value.restoredFrom && <span>{t("comparisonRestored", { number: value.restoredFrom })}</span>}
       </header>
@@ -194,7 +194,13 @@ export function RevisionPreview({
         >
           <h3>{diff ? <HighlightedText parts={diff.title} /> : value.title}</h3>
           {!diff?.source && <HistoricalLabels source={value.content} />}
-          {diff?.source && <SourceDownload source={value.content} revision={value.revision} />}
+          {(value.originalContent !== undefined || diff?.source) && (
+            <SourceDownload
+              source={value.originalContent ?? value.content}
+              revision={value.revision}
+              original={value.originalContent !== undefined}
+            />
+          )}
           {diff?.source ? (
             <pre className="wiki-history-source">
               <HighlightedText parts={diff.source} />

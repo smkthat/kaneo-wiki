@@ -23,7 +23,7 @@ export async function listThreads({ db, args, page }: ReviewSession, { limit, of
   }
   if (revisions.size) {
     const history = await db.query<{ revision: number; content: string }>(
-      `SELECT revision,content FROM wiki_revision WHERE ${scoped} AND revision=ANY($4)`,
+      `SELECT revision,content FROM wiki_canonical_revision WHERE ${scoped} AND revision=ANY($4)`,
       [...args, [...revisions]],
     );
     for (const row of history.rows) sources.set(row.revision, row.content);

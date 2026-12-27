@@ -63,7 +63,23 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
         ])
       ).rows[0].task_ids,
     ).toEqual(["t1"]);
+    const history = await (await db.call(`${path}/revisions`)).json();
+    const old = history.find((row: { revision: number }) => row.revision === before.revision);
+    expect(old.originalContent).toBe(source);
+    expect(inspectWikiBody(splitWikiSource(old.content).body)).not.toBeNull();
+    expect(history[0].convertedFrom).toBe(before.revision);
+    const proposals = await (await db.call(`${path}/review/suggestions`)).json();
+    expect(proposals[0].originalContent).toBe(source + "\r\nProposal");
+    expect(proposals[0].baseOriginalContent).toBe(source);
+    expect(inspectWikiBody(splitWikiSource(proposals[0].baseContent).body)).not.toBeNull();
+    expect(inspectWikiBody(splitWikiSource(proposals[0].content).body)).not.toBeNull();
+    const ready = (
+      await db.pool.query("SELECT completed_at::text AS completed_at FROM wiki_markdown_state WHERE version=1")
+    ).rows;
     const again = await runMarkdownMaintenance(db.pool);
+    expect(
+      (await db.pool.query("SELECT completed_at::text AS completed_at FROM wiki_markdown_state WHERE version=1")).rows,
+    ).toEqual(ready);
     expect(again.convertedPages).toBe(0);
     expect((await (await db.call(path)).json()).revision).toBe(current.revision);
     expect((await db.pool.query("SELECT 1 FROM wiki_markdown_cutover WHERE page_id=$1", [page.id])).rowCount).toBe(1);
@@ -74,6 +90,70 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
         ])
       ).rowCount,
     ).toBe(0);
+  });
+  it("keeps body anchors and old proposal decisions usable and restores canonical content with original materials", async () => {
+    const raw = source + "\r\nReview anchor";
+    const page = await create(raw);
+    const path = `${db.root}/${page.id}`;
+    const proposal = randomUUID(),
+      thread = randomUUID();
+    const body = inspectWikiBody("[[task:t1]]\n\nReview anchor");
+    if (!body) throw new Error("Missing synthetic anchor model");
+    let from = 0;
+    body.descendants((node, pos) => {
+      if (node.isText && node.text === "Review anchor") from = pos;
+    });
+    await db.pool.query(
+      "INSERT INTO wiki_thread(workspace_id,project_id,page_id,id,author_id,anchor_revision,anchor_from,anchor_to,quote,anchor_format) VALUES('w1','p1',$1,$2,'writer',1,$3,$4,'Review','body-v1')",
+      [page.id, thread, from, from + 6],
+    );
+    await db.pool.query(
+      "INSERT INTO wiki_comment(workspace_id,project_id,page_id,thread_id,id,author_id,body) VALUES('w1','p1',$1,$2,$3,'writer','Keep this comment')",
+      [page.id, thread, randomUUID()],
+    );
+    await db.pool.query(
+      "INSERT INTO wiki_suggestion(workspace_id,project_id,page_id,id,author_id,base_revision,content,note) VALUES('w1','p1',$1,$2,'editor',1,$3,'Keep note')",
+      [page.id, proposal, raw + "\r\n\r\nProposed"],
+    );
+    await runMarkdownMaintenance(db.pool);
+    const migrated = await (await db.call(path)).json();
+    const threads = await (await db.call(`${path}/review/threads`)).json();
+    expect(threads[0].mappedAnchor).toMatchObject({ from, to: from + 6, revision: migrated.revision, quote: "Review" });
+    expect(threads[0].comments[0].body).toBe("Keep this comment");
+    const stale = await db.call(path, "PATCH", {
+      title: page.title,
+      content: raw + "\n\nOld draft",
+      expectedRevision: 1,
+    });
+    expect(stale.status).toBe(409);
+    const decision = await db.call(
+      `${path}/review/decisions`,
+      "POST",
+      { expectedRevision: migrated.revision, ids: [proposal], decision: "accept" },
+      "editor",
+    );
+    expect(decision.status).toBe(200);
+    const accepted = await decision.json();
+    expect(accepted.content).toContain("Proposed");
+    const decided = await (await db.call(`${path}/review/suggestions`)).json();
+    expect(decided.find((row: { id: string }) => row.id === proposal)).toMatchObject({
+      status: "accepted",
+      originalContent: raw + "\r\n\r\nProposed",
+      baseOriginalContent: raw,
+    });
+    const restored = await db.call(`${path}/revisions/1/restore`, "POST", { expectedRevision: accepted.revision });
+    expect(restored.status).toBe(200);
+    expect((await restored.json()).content).toContain("[[task:t1]]");
+    expect(
+      (await db.pool.query("SELECT content,note,status FROM wiki_suggestion WHERE id=$1", [proposal])).rows[0],
+    ).toEqual({ content: raw + "\r\n\r\nProposed", note: "Keep note", status: "accepted" });
+    const history = await (await db.call(`${path}/revisions`)).json();
+    expect(history.at(-1).originalContent).toBe(raw);
+    expect((await db.call(`/projects/p2/pages/${page.id}/revisions`)).status).toBe(404);
+    expect(
+      (await db.call(`${path}/revisions/1/restore`, "POST", { expectedRevision: history[0].revision }, "reader"))
+        .status,
+    ).toBe(403);
   });
   it("leaves malformed legacy pages unchanged with bounded diagnostics", async () => {
     const content = ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"bad.id"}}';
@@ -105,11 +185,13 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
       0,
     );
     expect(
-      (await db.pool.query("SELECT completed_at FROM wiki_markdown_state WHERE version=1")).rows[0].completed_at,
+      (await db.pool.query("SELECT completed_at::text AS completed_at FROM wiki_markdown_state WHERE version=1"))
+        .rows[0].completed_at,
     ).toBeNull();
     expect((await runMarkdownMaintenance(db.pool)).convertedPages).toBe(1);
     expect(
-      (await db.pool.query("SELECT completed_at FROM wiki_markdown_state WHERE version=1")).rows[0].completed_at,
+      (await db.pool.query("SELECT completed_at::text AS completed_at FROM wiki_markdown_state WHERE version=1"))
+        .rows[0].completed_at,
     ).not.toBeNull();
   });
   it("retains trash state and leaves canonical heads and generations byte-unchanged", async () => {
@@ -139,11 +221,15 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
   it("serializes overlapping runs, retains old Yjs state and rejects the pre-conversion generation", async () => {
     const pair = await db.openPair("Conversion generation");
     const id = pair.initial.page.id;
+    const oldClient = pair.connect();
+    oldClient.body.insert(0, "Unsaved pre-conversion draft ");
     await db.pool.query("UPDATE wiki_page SET content=$2 WHERE id=$1", [id, source]);
     await db.pool.query("UPDATE wiki_revision SET content=$2 WHERE page_id=$1", [id, source]);
     const reports = await Promise.all([runMarkdownMaintenance(db.pool), runMarkdownMaintenance(db.pool)]);
     expect(reports.reduce((sum, report) => sum + report.convertedPages, 0)).toBe(1);
     expect((await pair.submit({})).status).toBe(409);
+    expect((await pair.submit({ update: oldClient.update(), vector: oldClient.vector() })).status).toBe(409);
+    oldClient.doc.destroy();
     const fresh = await pair.open();
     expect(fresh.generation).not.toBe(pair.initial.generation);
     expect(fresh.page.content).toContain("[[task:t1]]");

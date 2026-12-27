@@ -24,6 +24,8 @@ export const revisions = z.array(
     authorId: z.string().nullable(),
     createdAt: z.iso.datetime(),
     missingTags: z.boolean().optional(),
+    originalContent: z.string().optional(),
+    convertedFrom: z.int().positive().optional(),
     restoredFrom: z.int().positive().nullable(),
     materials: z
       .object({

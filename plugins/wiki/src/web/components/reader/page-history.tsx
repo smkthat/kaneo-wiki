@@ -312,7 +312,7 @@ function HistoryContent({
   ) : revisions.length ? (
     <div className="wiki-history-layout">
       <nav className="wiki-history-list" aria-label={t("comparisonList")}>
-        {revisions.map(({ revision, title, createdAt, authorId }) => (
+        {revisions.map(({ revision, title, createdAt, authorId, convertedFrom }) => (
           <Button
             key={revision}
             aria-current={selected?.revision === revision ? "true" : undefined}
@@ -332,7 +332,7 @@ function HistoryContent({
             </strong>
             <time dateTime={createdAt}>{date.format(new Date(createdAt))}</time>
             <span>
-              {author(authorId)} · {title}
+              {convertedFrom ? t("editorAutomaticConversion") : author(authorId)} · {title}
             </span>
           </Button>
         ))}

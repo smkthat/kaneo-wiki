@@ -8,8 +8,8 @@ import { mergeSuggestions } from "./merge-suggestions.js";
 import { contentAt, type PageWindow, type ReviewSession, scoped } from "./session.js";
 
 const withBase = `SELECT s.id,s.author_id AS "authorId",s.created_at AS "createdAt",s.content,s.base_revision AS "baseRevision",
- r.content AS "baseContent",s.note,s.group_id AS "groupId",s.status,s.decided_by AS "decidedBy",s.decided_at AS "decidedAt",
- s.decision_revision AS "decisionRevision" FROM wiki_suggestion s JOIN wiki_revision r USING(workspace_id,project_id,page_id)
+ r.content AS "baseContent",r.original_content AS "baseOriginalContent",s.original_content AS "originalContent",s.note,s.group_id AS "groupId",s.status,s.decided_by AS "decidedBy",s.decided_at AS "decidedAt",
+ s.decision_revision AS "decisionRevision" FROM wiki_canonical_suggestion s JOIN wiki_canonical_revision r USING(workspace_id,project_id,page_id)
  WHERE ${scoped} AND r.revision=s.base_revision`;
 
 export async function listSuggestions({ db, args }: ReviewSession, { limit, offset }: PageWindow) {
@@ -18,6 +18,10 @@ export async function listSuggestions({ db, args }: ReviewSession, { limit, offs
     limit,
     offset,
   ]);
+  for (const row of rows) {
+    if (row.originalContent == null) delete row.originalContent;
+    if (row.baseOriginalContent == null) delete row.baseOriginalContent;
+  }
   return rows;
 }
 
