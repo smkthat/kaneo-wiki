@@ -2,9 +2,9 @@
 title: "Migrating an existing Wiki"
 description: "Move project pages from the legacy Kaneo fork to the separate Wiki plugin database."
 status: DRAFT
-version: "0.3.6"
-date: "2026-12-17"
-reason: "Include the build required to apply imports from a clean checkout."
+version: "0.3.7"
+date: "2026-12-27"
+reason: "Describe automatic imported-head conversion and exact migration-only replay matching."
 tags: [technical, wiki, migration]
 ---
 
@@ -84,10 +84,16 @@ node scripts/import-legacy.mjs "${snapshot:?}/wiki.json" "$snapshot/target-map.j
 The importer checks each file’s size (up to 25 MiB) and SHA-256 before committing
 metadata. It queues new objects for cleanup in case of interruption.
 
-Import builds label assignments and task occurrences from the imported head in the same transaction.
+Import retains the raw imported head revision and known material snapshot, then
+runs the same [automatic converter](maintenance.md#compact-source-recovery) in the
+scoped transaction. A valid old head gains a canonical revision and task occurrences;
+old revisions and original source stay retained. Already canonical heads are unchanged.
+Label assignments and occurrences use the actual stored head on replay.
 A malformed label header stops the import before metadata commits. Repair the copy and retry.
 Retrying the same snapshot skips identical
-records and stops on conflicts. The importer records materials for the current
+records. A migrated head is accepted only when the input and current head exactly
+match the retained cutover before/after snapshots; later genuine edits still conflict.
+The importer records materials for the current
 revision, creating that revision from the page if missing. It cannot reconstruct
 earlier file and task memberships. See [history limits](../user/editor.md#history-and-restore).
 

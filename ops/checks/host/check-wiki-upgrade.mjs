@@ -95,12 +95,15 @@ function baselineQuery(db, { rebuilding = false, backfill = false } = {}) {
   return sql(
     db,
     `
-    SELECT format('SELECT %L, %s FROM (SELECT %s FROM public.%I) t ORDER BY 2;',
+    SELECT format('SELECT %L, %s FROM (SELECT %s FROM public.%I%s) t ORDER BY 2;',
       table_name,
       CASE WHEN ${backfill} AND table_name='wiki_document_link' THEN
         'CASE WHEN (t.workspace_id,t.project_id,t.page_id,t.id)=(''w'',''p'',''page'',''internal'') THEN to_jsonb(t)-''target_project_id''-''target_page_id'' ELSE to_jsonb(t) END'
         ELSE 'to_jsonb(t)' END,
-      string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position), table_name)
+      string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position), table_name,
+      CASE WHEN ${rebuilding} AND table_name='wiki_page' THEN ' WHERE id<>''legacy-entities'''
+        WHEN ${rebuilding} AND table_name IN ('wiki_revision','wiki_revision_material') THEN ' WHERE page_id<>''legacy-entities'' OR revision=1'
+        ELSE '' END)
     FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('wiki_migration','wiki_material_head')
     AND (NOT ${rebuilding} OR table_name NOT IN ('wiki_task_projection','wiki_task_occurrence'))
     GROUP BY table_name ORDER BY table_name
@@ -133,10 +136,12 @@ function seed(db, baseline) {
       VALUES ('w','p','task-body',4,'Task reference',
         ':::wiki rich {"type":"wikiEntityCard","attrs":{"kind":"task","id":"body-task"}}',1);
     INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
+      VALUES ('w','p','legacy-entities',5,'Old entities',chr(65279)||E'---\\r\\ncustom: original\\r\\n---\\r\\n:::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"legacy-task"}}\\r\\n',1);
+    INSERT INTO wiki_page (workspace_id,project_id,id,position,title,content,revision)
       SELECT 'w','p','long-title',3,string_agg(md5(n::text),'' ORDER BY n),'Legacy',1 FROM generate_series(1,256) n;
     UPDATE wiki_page SET deleted_at=now(),deletion_root_id=id WHERE id='broken-labels';
     INSERT INTO wiki_revision (workspace_id,project_id,page_id,revision,title,content)
-      SELECT workspace_id,project_id,id,revision,title,content FROM wiki_page WHERE id IN ('old-labels','broken-labels','long-title','task-body');
+      SELECT workspace_id,project_id,id,revision,title,content FROM wiki_page WHERE id IN ('old-labels','broken-labels','long-title','task-body','legacy-entities');
     INSERT INTO wiki_asset (workspace_id, project_id, page_id, id, filename, mime_type, size, object_key, status)
       VALUES ('w', 'p', 'page', 'file', 'notes.txt', 'text/plain', 13, 'wiki/notes.txt', 'ready');
     INSERT INTO wiki_page_task VALUES ('w', 'p', 'page', 'task');
@@ -184,27 +189,46 @@ try {
       const before = restoreSnapshot(db);
       const query = baselineQuery(db);
       const original = contents(db, query);
+      const legacyHead = sql(db, "SELECT to_jsonb(p)-'body_offset' FROM wiki_page p WHERE id='legacy-entities'");
       const upgradeQuery = baselineQuery(db, { rebuilding: true });
       const userData = contents(db, upgradeQuery);
       const backup = execFileSync("pg_dump", ["--dbname", db, "--format=custom"], { env });
       assert.equal(migrate(db), fresh, "Upgraded schema differs from fresh installation");
-      assert.equal(contents(db, upgradeQuery), userData, "Upgrade changed existing Wiki data");
+      assert.equal(contents(db, upgradeQuery), userData, "Upgrade changed data outside the declared head cutover");
+      assert.equal(
+        sql(db, "SELECT before_page-'body_offset' FROM wiki_markdown_cutover WHERE page_id='legacy-entities'"),
+        legacyHead,
+      );
+      assert.equal(
+        sql(db, "SELECT revision,content FROM wiki_page WHERE id='legacy-entities'"),
+        "2|\uFEFF---\r\ncustom: original\r\n---\r\n![[task:legacy-task]]",
+      );
+      assert.equal(
+        sql(
+          db,
+          "SELECT original_content=before_page->>'content' FROM wiki_markdown_conversion c JOIN wiki_markdown_cutover j USING(workspace_id,project_id,page_id,source_hash,converter_version) WHERE c.page_id='legacy-entities'",
+        ),
+        "t",
+      );
       assert.equal(
         sql(db, "SELECT count(*) FROM wiki_collaboration WHERE body_only"),
         "0",
         "Legacy sessions must rotate",
       );
       assert.equal(
-        sql(db, "SELECT count(*) FROM wiki_revision_material WHERE tags IS NOT NULL"),
+        sql(
+          db,
+          "SELECT count(*) FROM wiki_revision_material WHERE tags IS NOT NULL AND NOT (page_id='legacy-entities' AND revision=2)",
+        ),
         "0",
         "Legacy history has no label identity evidence",
       );
       assert.equal(sql(db, "SELECT current AND supported FROM wiki_task_projection WHERE page_id='page'"), "t");
-      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection"), "5");
-      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection WHERE current AND supported"), "4");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection"), "6");
+      assert.equal(sql(db, "SELECT count(*) FROM wiki_task_projection WHERE current AND supported"), "5");
       assert.equal(
         sql(db, "SELECT page_id, task_id, occurrences, ordinal FROM wiki_task_occurrence ORDER BY page_id, task_id"),
-        "task-body|body-task|1|0",
+        "legacy-entities|legacy-task|1|0\ntask-body|body-task|1|0",
         "Rebuild must index the saved task reference exactly once",
       );
       for (const mutation of [

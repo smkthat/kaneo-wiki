@@ -2,9 +2,9 @@
 title: "Can my Kaneo instance run Wiki?"
 description: "Check host compatibility and prerequisites before installing Wiki or moving data."
 status: ACTIVE
-version: "1.3.0"
+version: "1.3.1"
 date: "2026-12-27"
-reason: "Define the preview single-codec boundary and retained-source recovery without legacy negotiation."
+reason: "Define automatic maintenance conversion and full-backup rollback for the single-codec preview."
 tags: [reference, wiki, plugins]
 ---
 
@@ -26,16 +26,18 @@ It has no legacy codec, compatibility writer, staged activation or client-versio
 negotiation. Use the same package for the browser and server and reload existing
 tabs after an update; mixed preview versions are unsupported.
 
-Old `:::wiki {…}` entity source is not rendered as structured content. Saved page
-and revision strings and retained files are preserved. Unsupported views provide
-**Download Markdown source** for exact recovery. The explicit current rich fallback
-is `:::wiki rich <JSON>`. There is no one-shot converter or automatic history rewrite.
+Recognized old entity documents are converted during explicit
+[upgrade maintenance](maintenance.md#compact-source-recovery), with original
+revisions and files retained. The runtime has no legacy parsing path. Visual
+history/restore use validated C projections; the original download stays separate.
+Malformed or ambiguous records remain source-only with exact recovery. The explicit
+current rich fallback is `:::wiki rich <JSON>`.
 
 Back up the complete installation before changing preview packages. A package that
 cannot read current C content requires its matching complete backup for rollback;
 restore the database and retained objects together. Do not rewrite history to
 simulate an older format. Revision restore retains the usual administrator permission
-and revision precondition, even when the restored source needs manual repair.
+and revision precondition.
 
 ## Check compatibility first
 

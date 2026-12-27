@@ -115,6 +115,39 @@ try {
     INSERT INTO wiki_asset (workspace_id,project_id,page_id,id,filename,mime_type,size,object_key,status)
       VALUES ('w','p','page','retained','notes.txt','text/plain',8,'wiki/retained.txt','ready')`);
   assert.equal((await migrate("wiki_seed_rebuild", ["--install"]).finished).code, 0);
+  const old = ':::wiki {"type":"wikiEntityCard","attrs":{"kind":"task","id":"legacy-task"}}';
+  await client.query(
+    "INSERT INTO wiki_page(workspace_id,project_id,id,position,title,content,revision,body_offset) VALUES('w','p','old',1,'Old entities',$1,1,0)",
+    [old],
+  );
+  assert.equal((await migrate("wiki_rebuild_only", ["--rebuild-task-links"]).finished).code, 0);
+  assert.deepEqual(
+    (await client.query("SELECT content,revision FROM wiki_page WHERE id='old'")).rows,
+    [{ content: old, revision: 1 }],
+    "An index-only rebuild changed user source",
+  );
+  assert.equal((await migrate("wiki_convert").finished).code, 0);
+  assert.equal(
+    (await client.query("SELECT content FROM wiki_page WHERE id='old'")).rows[0].content,
+    "![[task:legacy-task]]",
+  );
+  await client.query(
+    "UPDATE wiki_task_projection SET parser_version=0; CREATE FUNCTION reject_occurrence() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic_projection_failure'; END $$; CREATE TRIGGER reject_occurrence BEFORE INSERT ON wiki_task_occurrence FOR EACH ROW EXECUTE FUNCTION reject_occurrence()",
+  );
+  const derivedFailure = await migrate("wiki_derived_failure").finished;
+  assert.notEqual(derivedFailure.code, 0);
+  assert.match(derivedFailure.stderr, /synthetic_projection_failure/);
+  assert.equal(
+    (await client.query("SELECT completed_at FROM wiki_markdown_state")).rows[0].completed_at,
+    null,
+    "Failed post-conversion maintenance left startup ready",
+  );
+  const incomplete = await migrate("wiki_incomplete", ["--install"]).finished;
+  assert.notEqual(incomplete.code, 0);
+  assert.match(incomplete.stderr, /Complete Wiki Markdown maintenance/);
+  await client.query("DROP TRIGGER reject_occurrence ON wiki_task_occurrence; DROP FUNCTION reject_occurrence()");
+  assert.equal((await migrate("wiki_derived_recovery").finished).code, 0);
+  assert.equal((await client.query("SELECT count(*)::int AS count FROM wiki_markdown_cutover")).rows[0].count, 1);
   const before = snapshot();
   assert.equal((await migrate("wiki_repeat", ["--install"]).finished).code, 0);
   assert.equal(snapshot(), before, "Repeat migration changed data");

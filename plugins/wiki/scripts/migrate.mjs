@@ -61,9 +61,14 @@ try {
     const {
       rows: [state],
     } = await client.query("SELECT completed_at FROM wiki_markdown_state WHERE version=1");
-    if (!installing || !state?.completed_at)
-      console.log(JSON.stringify({ mode: "markdown-maintenance", ...(await runMarkdownMaintenance(pool)) }));
-    await rebuildTaskProjection(pool);
+    if (!flags.includes("--rebuild-task-links") && (!installing || !state?.completed_at))
+      console.log(
+        JSON.stringify({
+          mode: "markdown-maintenance",
+          ...(await runMarkdownMaintenance(pool, () => rebuildTaskProjection(pool))),
+        }),
+      );
+    else await rebuildTaskProjection(pool);
   }
 } catch (error) {
   if (transactionOpen) await client.query("ROLLBACK");

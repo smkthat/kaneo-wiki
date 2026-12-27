@@ -2,9 +2,9 @@
 title: "Wiki changelog"
 description: "User-visible changes and upgrade notes for the Wiki plugin for Kaneo."
 status: ACTIVE
-version: "1.9.0"
+version: "1.9.1"
 date: "2026-12-27"
-reason: "Record canonical C as the sole preview grammar, legacy removal and exact source recovery."
+reason: "Record automatic legacy conversion, retained originals and guarded resumable maintenance."
 tags: [technical, wiki, plugins]
 ---
 
@@ -29,8 +29,13 @@ Releases. The document version in the header tracks edits to this log.
 - Preserve rich content through explicit `:::wiki rich <JSON>` fallback and validate
   clipboard fields before normalization. Remove legacy writers, staged activation,
   client-codec negotiation and format-conversion controls.
-- Keep unsupported old page and revision source downloadable without automatic
-  conversion or history rewriting. Rebuild only derived task-index rows at parser 4.
+- Automatically convert recognized old entity documents during explicit upgrade
+  maintenance and legacy import. Append canonical heads, retain raw history and
+  proposals, and use validated projections for visual history, review and restore.
+- Offer exact original Markdown downloads independently of the converted view.
+  Retain previous collaboration state and dirty drafts; reject stale pre-cutover
+  writes. Interrupted maintenance resumes safely and incomplete startup is refused.
+  Malformed or ambiguous records retain source recovery and diagnostics.
 
 ### Added
 

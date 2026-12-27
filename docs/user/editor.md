@@ -2,9 +2,9 @@
 title: "Editing and reviewing Wiki pages"
 description: "Navigate a project, write and review pages, export materials and recover drafts."
 status: ACTIVE
-version: "0.9.0"
+version: "0.9.1"
 date: "2026-12-27"
-reason: "Define canonical C, explicit rich fallback and raw recovery without a legacy converter."
+reason: "Describe automatic legacy conversion, visual history and exact original downloads."
 tags: [guide, wiki, plugins]
 ---
 
@@ -364,11 +364,16 @@ ordinary link/image labels keep token-looking text literal. A card inside a
 sentence is literal. Rich attributes use the explicit `:::wiki rich` JSON fallback.
 Mention is valid only for users, including inside structured content.
 
-Old `:::wiki {…}` entity notation is unsupported. Wiki preserves saved source,
-revisions and files rather than converting them. Unsupported current and historical
-views offer **Download Markdown source**, retaining the original bytes for recovery.
-Malformed reserved syntax keeps the page in source mode. Raw source can be repaired
-manually; there is no automatic corpus or history migration.
+Recognized old `:::wiki {…}` entity documents are converted automatically during
+[upgrade maintenance](../operations/maintenance.md#compact-source-recovery). Old
+non-user Mention becomes Inline reference; user Mention stays Mention. Valid old
+pages and revisions open visually, and restoring an old revision creates C content.
+History offers **Download original Markdown** separately from the converted view,
+preserving BOM, YAML and line endings. Automatic revisions are labelled explicitly.
+
+Malformed or ambiguous old source stays unchanged with a maintenance diagnostic.
+Its unsupported view offers **Download Markdown source** for recovery and manual
+repair. Readers never need a per-page conversion action.
 
 ## Comments and suggestions
 

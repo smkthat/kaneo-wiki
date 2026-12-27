@@ -115,6 +115,11 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
       "INSERT INTO wiki_suggestion(workspace_id,project_id,page_id,id,author_id,base_revision,content,note) VALUES('w1','p1',$1,$2,'editor',1,$3,'Keep note')",
       [page.id, proposal, raw + "\r\n\r\nProposed"],
     );
+    const rejected = randomUUID();
+    await db.pool.query(
+      "INSERT INTO wiki_suggestion(workspace_id,project_id,page_id,id,author_id,base_revision,content,note) SELECT workspace_id,project_id,page_id,$2,author_id,base_revision,content,note FROM wiki_suggestion WHERE id=$1",
+      [proposal, rejected],
+    );
     await runMarkdownMaintenance(db.pool);
     const migrated = await (await db.call(path)).json();
     const threads = await (await db.call(`${path}/review/threads`)).json();
@@ -126,6 +131,16 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
       expectedRevision: 1,
     });
     expect(stale.status).toBe(409);
+    expect(
+      (
+        await db.call(
+          `${path}/review/decisions`,
+          "POST",
+          { expectedRevision: migrated.revision, ids: [rejected], decision: "reject" },
+          "editor",
+        )
+      ).status,
+    ).toBe(200);
     const decision = await db.call(
       `${path}/review/decisions`,
       "POST",
@@ -138,6 +153,11 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
     const decided = await (await db.call(`${path}/review/suggestions`)).json();
     expect(decided.find((row: { id: string }) => row.id === proposal)).toMatchObject({
       status: "accepted",
+      originalContent: raw + "\r\n\r\nProposed",
+      baseOriginalContent: raw,
+    });
+    expect(decided.find((row: { id: string }) => row.id === rejected)).toMatchObject({
+      status: "rejected",
       originalContent: raw + "\r\n\r\nProposed",
       baseOriginalContent: raw,
     });
@@ -193,6 +213,20 @@ describe.skipIf(!dsn)("Automatic Markdown maintenance", () => {
       (await db.pool.query("SELECT completed_at::text AS completed_at FROM wiki_markdown_state WHERE version=1"))
         .rows[0].completed_at,
     ).not.toBeNull();
+  });
+  it("keeps readiness incomplete when the final derived maintenance step fails", async () => {
+    const page = await create();
+    await expect(
+      runMarkdownMaintenance(db.pool, async () => {
+        throw new Error("synthetic_final_maintenance_failure");
+      }),
+    ).rejects.toThrow("synthetic_final_maintenance_failure");
+    expect((await db.pool.query("SELECT completed_at FROM wiki_markdown_state")).rows[0].completed_at).toBeNull();
+    const converted = (await db.pool.query("SELECT revision,content FROM wiki_page WHERE id=$1", [page.id])).rows;
+    await runMarkdownMaintenance(db.pool);
+    expect((await db.pool.query("SELECT revision,content FROM wiki_page WHERE id=$1", [page.id])).rows).toEqual(
+      converted,
+    );
   });
   it("retains trash state and leaves canonical heads and generations byte-unchanged", async () => {
     const trash = await create();

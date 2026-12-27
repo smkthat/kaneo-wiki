@@ -29,8 +29,8 @@ function collect(total: ConversionReport, page: ConversionReport) {
   total.unsupportedSources += page.unsupportedSources;
 }
 
-/** Mark readiness only after every page transaction commits; errors leave a resumable incomplete version. */
-export async function runMarkdownMaintenance(pool: Pool): Promise<ConversionReport> {
+/** Mark readiness after every page and the caller's finalizer; errors leave a resumable incomplete version. */
+export async function runMarkdownMaintenance(pool: Pool, finish?: () => Promise<void>): Promise<ConversionReport> {
   const coordinator = await pool.connect();
   const total = emptyConversionReport();
   try {
@@ -52,6 +52,7 @@ export async function runMarkdownMaintenance(pool: Pool): Promise<ConversionRepo
       "SELECT count(*)::int AS count FROM wiki_markdown_conversion WHERE converter_version=1 AND status='unsupported'",
     );
     total.unsupportedSources = diagnostics?.count ?? 0;
+    await finish?.();
     await coordinator.query(
       "UPDATE wiki_markdown_state SET completed_at=coalesce($1::timestamptz,clock_timestamp()) WHERE version=1",
       [previous?.completed_at ?? null],

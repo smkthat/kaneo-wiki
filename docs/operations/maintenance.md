@@ -2,9 +2,9 @@
 title: "Wiki maintenance and recovery"
 description: "Back up the preview, manage access and storage, and upgrade or restore a pilot."
 status: ACTIVE
-version: "1.3.0"
+version: "1.3.1"
 date: "2026-12-27"
-reason: "Document no-converter canonical C recovery while retaining stored source and history."
+reason: "Document explicit automatic Markdown maintenance, diagnostics, resume and retained originals."
 tags: [technical, wiki, plugins]
 ---
 
@@ -209,6 +209,7 @@ history. Keep unknown headers and history intact while diagnosing a refusal.
 | 009                                        | Project label directory, page assignments and revision labels. See the [label upgrade procedure](compatibility.md#upgrade-to-the-build-with-project-labels). |
 | 010                                        | Saved task occurrences and index coverage. See [task index recovery](#task-links-after-a-database-outage).                                                   |
 | 011                                        | Optional project/page references for related Wiki documents                                                                                                  |
+| 012                                        | Retained originals, canonical history/proposal projections, head-cutover provenance and maintenance readiness                                                |
 
 Existing links keep their title and URL. To persist verified target references
 for a project after migration 011, set `WIKI_DATABASE_URL` to the dedicated Wiki
@@ -287,18 +288,50 @@ The external database and bucket have separate lifecycles.
 
 ## Compact source recovery
 
-The preview has one C codec and no converter for old entity notation. Current pages,
-revisions and retained files are not rewritten during startup. Unsupported views offer
-**Download Markdown source** for exact raw recovery, including YAML/BOM and original
-line endings. Preserve that file before manual source repair.
+The preview has one C runtime codec. The normal explicit upgrade command above
+also performs automatic legacy conversion after SQL012 and before rebuilding task
+projections. Writers must remain stopped. No per-page action or second conversion
+command is required. The index-only `--rebuild-task-links` flag does not convert source.
+Ordinary startup does not upgrade existing source or schema.
+
+On the restored rehearsal copy, preview source eligibility without applying SQL or
+writing conversion records. Dry-run requires the retained Wiki schema006 or later;
+the normal upgrade applies pending SQL before conversion. From the plugin runtime directory:
+
+```bash
+node node_modules/kaneo-plugin-wiki/dist/migrate.mjs --dry-run-markdown
+```
+
+Expect a JSON count summary and exit0. Dry-run source counts include repeated
+historical values; the apply summary counts newly persisted unique conversions.
+It does not replace the backup/upgrade/restore rehearsal. The normal upgrade emits
+`markdown-maintenance` counts: visited pages, converted heads/sources and retained
+unsupported sources. It never prints source text or credentials.
+
+Valid old documents gain a new canonical head revision. Original revisions,
+suggestions, material snapshots and previous Yjs bytes remain retained. Canonical
+projections serve history, comparisons, review and restore; **Download original
+Markdown** retrieves the exact stored original, including BOM/YAML/CRLF. Non-user
+Mention becomes Inline reference; user Mention remains unchanged. Already canonical
+heads retain their bytes, revision and generation.
+
+Conversion commits per page under the normal locks. Failure rolls back that page;
+completed pages resume without duplicate cutovers. A failed data phase leaves
+`wiki_markdown_state` incomplete. Guarded startup refuses with an instruction to
+complete Markdown maintenance; rerun the normal upgrade command, then verify startup.
+Malformed/ambiguous documents are retained with bounded diagnostics and count as a
+completed diagnosed result. They keep **Download Markdown source** for manual repair.
+
+Converted heads invalidate old live generations. Existing tabs must reload after
+an upgrade; a dirty old client is rejected and retains **Download draft**. Stale
+manual writes from before conversion are rejected too. The new task projection
+indexes canonical heads; unsupported bodies hide automatic counts and retain manual pins.
 
 Use the [preview rollback boundary](compatibility.md#markdown-client-compatibility)
-and a complete matching backup before changing packages. Do not mix browser/server
-preview versions, remove history or rewrite old revisions to make a downgrade work.
-
-Startup rebuilds task parser version 4 projections in bounded transactions. This
-refreshes automatic occurrences only: page source, revisions, files and manual pins
-stay intact. Unsupported source hides unreliable counts while preserving manual links.
+and a complete matching pre-upgrade backup before changing packages. Restore the
+whole database and retained objects for an old package; SQL012 is additive, but its
+canonical heads are unreadable to older codecs. Never remove history or rewrite old
+revisions to simulate a downgrade. Project transfer carries conversion/provenance rows.
 
 ## Related documents
 

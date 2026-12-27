@@ -104,6 +104,6 @@ export async function checkBrowserCompact({ login, api, url, options, fixture })
   console.log(
     "PASS: compact two-client offline convergence, user-only @ keyboard insertion, reload and 320/390 light/dark read-only layouts.",
   );
-  await checkBrowserSourceRecovery({ owner, api, url, options });
+  await checkBrowserSourceRecovery({ owner, editor, viewer, api, url, options, fixture, userId: session.user.id });
   for (const client of [owner, editor, viewer]) await client.context().close();
 }

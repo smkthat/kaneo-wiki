@@ -2,9 +2,9 @@
 title: "Installation and storage boundaries"
 description: "Explain the supported installation model and accepted limits of the first experimental package."
 status: ACTIVE
-version: "1.0.3"
-date: "2026-12-26"
-reason: "Keep the published and development installation targets separate."
+version: "1.0.4"
+date: "2026-12-27"
+reason: "Require completed data maintenance while preserving explicit existing-database upgrade authority."
 tags: [technical, wiki, plugins]
 ---
 
@@ -75,7 +75,7 @@ See the [operating limits](host-integration.md#operating-limits).
 The installer-prepared image retains an independently runnable baseline without Wiki.
 Before each launch, its guarded startup checks settings, host compatibility,
 plugin inventory and the target schema. It initializes an empty Wiki database or
-reopens the exact current schema. A preparation failure selects the baseline,
+reopens the exact current schema with completed Markdown data maintenance. A preparation failure selects the baseline,
 starts Kaneo without Wiki and reports a redacted failure category. Time limits
 bound connection, lock and statement waits.
 
@@ -84,7 +84,11 @@ stopping writes and verifying a recoverable backup. The migrator applies pending
 SQL in one transaction under a database advisory lock and checks previously
 applied checksums. Ordinary restart must not silently upgrade an old schema.
 The owner accepted this limit for the test release; automatic upgrade with
-verified prerequisites is separate future work.
+verified prerequisites is separate future work. The explicit migrator now also
+performs bounded automatic Markdown conversion, followed by task projection. It
+retains original history and a per-page checkpoint; infrastructure failure leaves
+data readiness incomplete and guarded startup refuses. Fresh initialization
+completes empty maintenance. See the [maintenance contract](../operations/maintenance.md#compact-source-recovery).
 
 A loaded plugin can recover when its database becomes available again. A plugin
 omitted during startup needs an administrator-controlled restart; hot registration

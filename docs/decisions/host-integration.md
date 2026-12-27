@@ -2,9 +2,9 @@
 title: "How Wiki integrates with Kaneo"
 description: "Host and SDK choices, UI fallbacks, persistence and collaboration limits."
 status: ACTIVE
-version: "1.4.0"
+version: "1.4.1"
 date: "2026-12-27"
-reason: "Use canonical C with source recovery and guard marked atoms against the pinned Markdown manager's formatting loss."
+reason: "Record maintenance-only decoding, canonical read views and stale-client recovery boundaries."
 tags: [technical, wiki, plugins]
 ---
 
@@ -229,9 +229,18 @@ marks and protected literals. The regression lives in `compact-codec.test.ts`.
 Remove this guard only after an SDK upgrade preserves atom marks and the same
 native-source, rich-model and literal-boundary cases pass without it.
 
-Task parser version 4 rebuilds derived rows only under the existing locks. Old
-entity notation remains in stored source/history and becomes source-only recovery;
-automatic matches are hidden for unsupported bodies, while manual pins remain.
+The migration-only legacy decoder validates the original model, normalizes only
+non-user Mention, writes through C and verifies model equality. SQL012 stores scoped
+hash/version/source projections and immutable before/after head provenance, including
+previous Yjs state. Runtime history/review/restore query canonical views; raw revisions
+and suggestions remain immutable. Exact originals are separate authorized API fields.
+The decoder is absent from browser assets and request parsing. Stale manual bases
+before cutover and old Yjs generations are rejected; dirty draft recovery remains.
+
+Task parser version4 rebuilds derived rows under the existing locks after conversion.
+Unsupported source hides automatic matches while retaining manual pins. Maintenance
+and import share the same converter; import replay requires exact journal snapshots.
+See [maintenance and recovery](../operations/maintenance.md#compact-source-recovery).
 See [preview compatibility](../operations/compatibility.md#markdown-client-compatibility).
 
 ## Related documents
